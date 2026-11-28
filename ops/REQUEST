@@ -1,3 +1,3 @@
-ACTION=recompress-apply
+ACTION=deploy
 ARG=
-# 2026-11-28: owner-approved APPLY of the photo recompression after the dry run (25 photos, 15.7 MB -> 5.4 MB). Backup first; same names and formats.
+# 2026-11-28: owner-approved UAT round 3 (go given): transfer screen (one app, change payment method, "I've sent" locks), single map button, map place list + location dot, custom-request voice/photos in admin, vendor logo/banner remove, product photo carousel. No migrations. No reset, signing or settlement changes.
