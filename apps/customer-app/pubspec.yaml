@@ -70,6 +70,7 @@ dependencies:
   path_provider: ^2.1.4
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+  android_intent_plus: ^6.1.0
 
 dev_dependencies:
   flutter_test:

@@ -2801,7 +2801,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get transferStep3Body =>
-      'في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي. كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة. ثم اضغط الزر بالأسفل.';
+      'في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي (في أعلى القائمة). كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة.';
 
   @override
   String get orderTransferProofNeededTitle => 'أرسل إثبات التحويل';
@@ -2825,4 +2825,46 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get orderTransferRejectedBody => 'من فضلك تواصل مع هاتلي على واتساب.';
+
+  @override
+  String get transferTapToOpenApp => 'اضغط لفتح التطبيق';
+
+  @override
+  String get transferChangeMethod => 'تغيير طريقة الدفع';
+
+  @override
+  String get transferChangeMethodTitle => 'ادفع بطريقة أخرى';
+
+  @override
+  String get transferSwitchToCod => 'الدفع عند الاستلام';
+
+  @override
+  String get transferSwitchToCodHint => 'ادفع للمندوب عند وصول الطلب';
+
+  @override
+  String get transferSwitchedToCod => 'أصبح طلبك بالدفع عند الاستلام.';
+
+  @override
+  String get transferChangeMethodFailed =>
+      'تعذّر تغيير طريقة الدفع. حاول مرة أخرى.';
+
+  @override
+  String get transferShareLaterLink =>
+      'إن لم تكن أرسلت الإثبات بعد، أرسله إلى هاتلي على واتساب';
+
+  @override
+  String get transferStep4Title => 'أبلغ هاتلي أنك دفعت';
+
+  @override
+  String get transferStep4Body =>
+      'لا يراجع فريق هاتلي تحويلك إلا بعد الضغط على هذا الزر. يُجهَّز طلبك بعد تأكيد التحويل.';
+
+  @override
+  String get transferIveSent => 'لقد أرسلت التحويل';
+
+  @override
+  String get transferSentForReview => 'أُرسل إلى هاتلي للتأكيد';
+
+  @override
+  String get transferViewOrder => 'عرض طلبي';
 }

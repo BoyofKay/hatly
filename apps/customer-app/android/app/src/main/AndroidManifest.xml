@@ -54,6 +54,12 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Manual transfer (owner UAT 2026-11-28): open the customer's transfer app directly when it is installed. -->
+        <package android:name="com.egyptianbanks.instapay"/>
+        <package android:name="com.emeint.android.myservices"/>
+        <package android:name="com.orange.mobinilandme"/>
+        <package android:name="com.TE.WEWallet"/>
+        <package android:name="com.etisalat.flous"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

@@ -27,16 +27,20 @@ class ManualTransferDestination {
 
 class ManualTransferConfig {
   const ManualTransferConfig(
-      {required this.destination, required this.whatsappNumber});
+      {required this.destination, required this.whatsappNumber, this.electronicMethods = const []});
 
   final ManualTransferDestination destination;
   final String whatsappNumber;
+
+  /// The transfer apps currently offered (to switch app before sending).
+  final List<String> electronicMethods;
 
   factory ManualTransferConfig.fromJson(Map<String, dynamic> json) {
     return ManualTransferConfig(
       destination: ManualTransferDestination.fromJson(
           json['destination'] as Map<String, dynamic>),
       whatsappNumber: json['whatsappNumber'] as String,
+      electronicMethods: ((json['electronicMethods'] as List?) ?? const []).whereType<String>().toList(),
     );
   }
 }
@@ -67,6 +71,15 @@ class ManualTransferApi {
   Future<void> claimTransfer(String orderId) {
     return _client.request<void>(
       (dio) => dio.post('/payments/manual-transfer/orders/$orderId/claim'),
+      (data) {},
+    );
+  }
+
+  /// Owner UAT 2026-11-28: pay with another transfer app ([electronicMethod]), or switch to cash on delivery (null) — before sending.
+  Future<void> changePaymentMethod(String orderId, String? electronicMethod) {
+    return _client.request<void>(
+      (dio) => dio.post('/payments/manual-transfer/orders/$orderId/payment-method',
+          data: electronicMethod == null ? {'paymentMethod': 'COD'} : {'paymentMethod': 'MANUAL_TRANSFER', 'electronicPaymentMethod': electronicMethod}),
       (data) {},
     );
   }

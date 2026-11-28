@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:android_intent_plus/android_intent.dart';
 import 'payment_labels.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -59,45 +60,121 @@ class TransferInstructionsScreen extends ConsumerStatefulWidget {
 class _TransferInstructionsScreenState
     extends ConsumerState<TransferInstructionsScreen> {
   bool _claimed = false;
-  bool _sendingProof = false;
+  bool _claiming = false;
+  bool _opening = false;
+  bool _changing = false;
+  String? _method;
+  String? _error;
 
-  // Polish pass fix (corrects an earlier fix in this same pass): the guard
-  // must cover the WHOLE button press — opening WhatsApp AND claiming —
-  // not just the claim call. `_isClaiming` alone only became true once
-  // `_claim()` ran, which is AFTER `openWhatsAppWithMessage` already
-  // resolved, leaving the WhatsApp-launch step itself unguarded against a
-  // fast double-tap.
-  Future<void> _sendProof(ManualTransferConfig config, {bool claim = true}) async {
-    if (_sendingProof) return;
-    setState(() => _sendingProof = true);
+  @override
+  void initState() {
+    super.initState();
+    _method = widget.paymentMethodCode;
+    // Coming back to this page after sending: the button stays locked (owner UAT 2026-11-28).
+    Future.microtask(() async {
+      try {
+        final order = await ref.read(orderDetailsProvider(widget.orderId).future);
+        final status = order.payment?.status;
+        if (!mounted) return;
+        setState(() {
+          _method ??= order.payment?.electronicMethod ?? order.electronicPaymentMethod;
+          if (status != null && status != 'PENDING') _claimed = true;
+        });
+      } catch (_) {/* offline: the server stays the source of truth */}
+    });
+  }
+
+  Future<String> _orderNumber() async {
+    if (widget.orderNumber != null) return widget.orderNumber!;
     try {
-      var orderNumber = widget.orderNumber;
-      if (orderNumber == null) {
-        try {
-          orderNumber =
-              (await ref.read(orderDetailsProvider(widget.orderId).future))
-                  .orderNumber;
-        } catch (_) {
-          orderNumber =
-              widget.orderId; // offline: still identifies the order for staff
-        }
-      }
+      return (await ref.read(orderDetailsProvider(widget.orderId).future)).orderNumber;
+    } catch (_) {
+      return widget.orderId;
+    }
+  }
+
+  /// WhatsApp with the ready message (order number, app, amount) — puts Hatly at the top of the share list. Never marks anything as sent.
+  Future<void> _whatsApp(ManualTransferConfig config) async {
+    if (_opening) return;
+    setState(() => _opening = true);
+    try {
+      final number = await _orderNumber();
       if (!mounted) return;
       final message = buildTransferProofMessage(
-        orderNumber: orderNumber,
-        paymentMethodLabel: widget.paymentMethodLabel,
-        formattedAmount: widget.totalMinor != null
-            ? formatMinorUnits(widget.totalMinor!, context)
-            : '—',
+        orderNumber: number,
+        paymentMethodLabel: _method == null ? widget.paymentMethodLabel : electronicMethodLabel(context, _method!),
+        formattedAmount: widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—',
       );
-      await openWhatsAppWithMessage(
-          phoneNumber: config.whatsappNumber, message: message);
-      if (claim && !_claimed) {
-        await ref.read(manualTransferApiProvider).claimTransfer(widget.orderId);
-        if (mounted) setState(() => _claimed = true);
-      }
+      await openWhatsAppWithMessage(phoneNumber: config.whatsappNumber, message: message);
     } finally {
-      if (mounted) setState(() => _sendingProof = false);
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  /// "I've sent the transfer": only now does Hatly's team see it for checking (owner UAT 2026-11-28). Locks afterwards.
+  Future<void> _claim() async {
+    if (_claiming || _claimed) return;
+    setState(() {
+      _claiming = true;
+      _error = null;
+    });
+    try {
+      await ref.read(manualTransferApiProvider).claimTransfer(widget.orderId);
+      ref.invalidate(orderDetailsProvider(widget.orderId));
+      if (mounted) setState(() => _claimed = true);
+    } catch (_) {
+      if (mounted) setState(() => _error = AppLocalizations.of(context).somethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _claiming = false);
+    }
+  }
+
+  Future<void> _changeMethod(ManualTransferConfig config) async {
+    final l10n = AppLocalizations.of(context);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.md), child: Text(l10n.transferChangeMethodTitle, style: ctx.type.title)),
+          const SizedBox(height: HatlySpacing.sm),
+          for (final code in config.electronicMethods.where((m) => m != _method))
+            ListTile(
+              key: Key('transfer-method-$code'),
+              leading: _AppBadge(app: _appFor(code), size: 36),
+              title: Text(electronicMethodLabel(ctx, code)),
+              onTap: () => Navigator.of(ctx).pop(code),
+            ),
+          ListTile(
+            key: const Key('transfer-method-COD'),
+            leading: const CircleAvatar(radius: 18, child: Icon(Icons.payments_outlined)),
+            title: Text(l10n.transferSwitchToCod),
+            subtitle: Text(l10n.transferSwitchToCodHint),
+            onTap: () => Navigator.of(ctx).pop('COD'),
+          ),
+          const SizedBox(height: HatlySpacing.sm),
+        ]),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    setState(() {
+      _changing = true;
+      _error = null;
+    });
+    try {
+      await ref.read(manualTransferApiProvider).changePaymentMethod(widget.orderId, choice == 'COD' ? null : choice);
+      ref.invalidate(orderDetailsProvider(widget.orderId));
+      if (!mounted) return;
+      if (choice == 'COD') {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.transferSwitchedToCod)));
+        GoRouter.of(context).replaceFlowWith('/orders/${widget.orderId}');
+        return;
+      }
+      setState(() => _method = choice);
+    } catch (_) {
+      if (mounted) setState(() => _error = l10n.transferChangeMethodFailed);
+    } finally {
+      if (mounted) setState(() => _changing = false);
     }
   }
 
@@ -106,58 +183,68 @@ class _TransferInstructionsScreenState
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final configAsync = ref.watch(manualTransferConfigProvider);
+    final amount = widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—';
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.transferInstructionsTitle)),
       body: configAsync.when(
-        // Polish pass: raw `CircularProgressIndicator` -> the shared
-        // `HatlyLoadingView`, matching every other loading state in this flow.
         loading: () => const HatlyLoadingView(),
-        // CONFIRMED: fails closed if BusinessConfig isn't set up yet —
-        // never a fabricated destination (see ManualTransferApi's own
-        // comment). Surfaced plainly, not silently retried forever.
-        // Polish pass: was missing a retry action — every other error state
-        // in this flow (Checkout, Orders, Order Details/Tracking) offers one;
-        // a transient failure here left the customer on a dead end.
         error: (error, stackTrace) => HatlyStateView(
           icon: Icons.error_outline,
           title: l10n.transferNotAvailable,
           retryLabel: l10n.retry,
           onRetry: () => ref.invalidate(manualTransferConfigProvider),
         ),
-        data: (config) => ListView(
-          padding: const EdgeInsets.all(HatlySpacing.md),
-          children: [
-            // Owner UAT 2026-11-27 (MT-01): clear steps — tell Hatly on WhatsApp (so Hatly is at the top of the share list),
-            // transfer in your app, then share the receipt from that app to Hatly.
-            _Step(
-              number: 1,
-              title: l10n.transferStep1Title,
-              body: l10n.transferStep1Body,
-              child: OutlinedButton.icon(
-                key: const Key('transfer-step1-whatsapp'),
-                icon: const Icon(Icons.chat_outlined),
-                label: Text(l10n.transferStep1Button),
-                onPressed: _sendingProof ? null : () => _sendProof(config, claim: false),
+        data: (config) {
+          final app = _method == null ? null : _appFor(_method!);
+          return ListView(
+            padding: const EdgeInsets.all(HatlySpacing.md),
+            children: [
+              // Owner UAT 2026-11-28 (MT-01): the chosen app, big; tapping it opens the app itself.
+              if (app != null)
+                Center(
+                  child: Column(children: [
+                    InkWell(
+                      key: const Key('transfer-open-app'),
+                      borderRadius: BorderRadius.circular(24),
+                      onTap: () => _openApp(app),
+                      child: _AppBadge(app: app, size: 96),
+                    ),
+                    const SizedBox(height: HatlySpacing.xs),
+                    Text(electronicMethodLabel(context, app.code), style: context.type.title),
+                    Text(l10n.transferTapToOpenApp, style: context.type.caption),
+                  ]),
+                ),
+              Center(
+                child: TextButton.icon(
+                  key: const Key('transfer-change-method'),
+                  onPressed: _changing || _claimed ? null : () => _changeMethod(config),
+                  icon: const Icon(Icons.swap_horiz),
+                  label: Text(l10n.transferChangeMethod),
+                ),
               ),
-            ),
-            _Step(
-              number: 2,
-              title: l10n.transferStep2Title(widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—'),
-              body: l10n.transferStep2Body,
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Card(
+              const SizedBox(height: HatlySpacing.sm),
+              _Step(
+                number: 1,
+                title: l10n.transferStep1Title,
+                body: l10n.transferStep1Body,
+                child: OutlinedButton.icon(
+                  key: const Key('transfer-step1-whatsapp'),
+                  icon: const Icon(Icons.chat_outlined),
+                  label: Text(l10n.transferStep1Button),
+                  onPressed: _opening ? null : () => _whatsApp(config),
+                ),
+              ),
+              _Step(
+                number: 2,
+                title: l10n.transferStep2Title(amount),
+                body: l10n.transferStep2Body,
+                child: Card(
                   margin: EdgeInsets.zero,
                   child: Padding(
                     padding: const EdgeInsets.all(HatlySpacing.ms),
                     child: Row(children: [
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(config.destination.label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          LtrText(config.destination.phoneOrAccountNumber, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-                          if (config.destination.accountName != null) Text(config.destination.accountName!, style: TextStyle(color: p.textMuted)),
-                        ]),
-                      ),
+                      Expanded(child: LtrText(config.destination.phoneOrAccountNumber, key: const Key('transfer-number'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
                       IconButton(
                         key: const Key('transfer-copy-number'),
                         tooltip: l10n.transferCopyNumber,
@@ -170,43 +257,54 @@ class _TransferInstructionsScreenState
                     ]),
                   ),
                 ),
-                const SizedBox(height: HatlySpacing.sm),
-                Wrap(spacing: HatlySpacing.sm, runSpacing: HatlySpacing.sm, children: [
-                  for (final app in _orderedApps(widget.paymentMethodCode))
-                    _AppTile(app: app, selected: app.code == widget.paymentMethodCode, label: electronicMethodLabel(context, app.code)),
-                ]),
-              ]),
-            ),
-            _Step(
-              number: 3,
-              title: l10n.transferStep3Title,
-              body: l10n.transferStep3Body,
-              child: FilledButton.icon(
-                key: const Key('transfer-step3-sent'),
-                icon: const Icon(Icons.check_circle_outline),
-                label: Text(l10n.transferSendProofButton),
-                onPressed: _sendingProof ? null : () => _sendProof(config),
               ),
-            ),
-            if (_sendingProof) const HatlyLoadingView(inline: true),
-            if (_claimed) ...[
-              const SizedBox(height: HatlySpacing.sm),
-              Text(l10n.transferAwaitingVerification, key: const Key('transfer-awaiting'), style: TextStyle(color: p.textMuted)),
+              _Step(
+                number: 3,
+                title: l10n.transferStep3Title,
+                body: l10n.transferStep3Body,
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('transfer-step3-whatsapp'),
+                    onPressed: _opening ? null : () => _whatsApp(config),
+                    icon: const Icon(Icons.chat_outlined),
+                    label: Text(l10n.transferShareLaterLink),
+                  ),
+                ),
+              ),
+              _Step(
+                number: 4,
+                title: l10n.transferStep4Title,
+                body: l10n.transferStep4Body,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('transfer-step3-sent'),
+                    icon: Icon(_claimed ? Icons.check_circle : Icons.send_outlined),
+                    label: Text(_claimed ? l10n.transferSentForReview : l10n.transferIveSent),
+                    onPressed: _claimed || _claiming ? null : _claim,
+                  ),
+                ),
+              ),
+              if (_claiming) const HatlyLoadingView(inline: true),
+              if (_claimed)
+                Text(l10n.transferAwaitingVerification, key: const Key('transfer-awaiting'), style: TextStyle(color: p.textMuted)),
+              if (_error != null) Text(_error!, style: TextStyle(color: p.urgent)),
+              const SizedBox(height: HatlySpacing.lg),
+              OutlinedButton(
+                key: const Key('transfer-view-order'),
+                onPressed: () => GoRouter.of(context).replaceFlowWith('/orders/${widget.orderId}'),
+                child: Text(l10n.transferViewOrder),
+              ),
             ],
-            const SizedBox(height: HatlySpacing.lg),
-            OutlinedButton(
-              onPressed: () => GoRouter.of(context).replaceFlowWith('/orders/${widget.orderId}'),
-              child: Text(l10n.checkoutOrderPlacedTitle),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
 }
 
-
-/// The transfer apps (PD-006). Tapping one opens its store page, where the app opens if installed (exact app links can be set later).
+/// The transfer apps (PD-006) and how to open each one: the installed app itself on Android (its launcher entry), else its store page.
 class _TransferApp {
   const _TransferApp(this.code, this.storeQuery, this.color, {this.androidId});
   final String code;
@@ -232,38 +330,36 @@ const _transferApps = [
   _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651), androidId: 'com.etisalat.flous'),
 ];
 
-List<_TransferApp> _orderedApps(String? chosen) => [
-      ..._transferApps.where((a) => a.code == chosen),
-      ..._transferApps.where((a) => a.code != chosen),
-    ];
+_TransferApp _appFor(String code) =>
+    _transferApps.firstWhere((a) => a.code == code, orElse: () => _TransferApp(code, code, const Color(0xFF6B6B6B)));
 
-class _AppTile extends StatelessWidget {
-  const _AppTile({required this.app, required this.selected, required this.label});
+/// Owner UAT 2026-11-28 (MT-04): open the transfer app itself; only when it is not installed, its store page.
+Future<void> _openApp(_TransferApp app) async {
+  if (defaultTargetPlatform == TargetPlatform.android && app.androidId != null) {
+    try {
+      final intent = AndroidIntent(action: 'android.intent.action.MAIN', category: 'android.intent.category.LAUNCHER', package: app.androidId);
+      if (await intent.canResolveActivity() ?? false) {
+        await intent.launch();
+        return;
+      }
+    } catch (_) {/* fall back to the store page */}
+  }
+  await launchUrl(app.storeUri, mode: LaunchMode.externalApplication);
+}
+
+class _AppBadge extends StatelessWidget {
+  const _AppBadge({required this.app, required this.size});
   final _TransferApp app;
-  final bool selected;
-  final String label;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
-    return InkWell(
-      key: Key('transfer-app-${app.code}'),
-      borderRadius: BorderRadius.circular(HatlyRadius.card),
-      onTap: () => launchUrl(app.storeUri, mode: LaunchMode.externalApplication),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.ms, vertical: HatlySpacing.sm),
-        decoration: BoxDecoration(
-          border: Border.all(color: selected ? app.color : p.border, width: selected ? 2 : 1),
-          borderRadius: BorderRadius.circular(HatlyRadius.card),
-        ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          CircleAvatar(radius: 12, backgroundColor: app.color, child: Icon(electronicMethodIcon(app.code), size: 14, color: Colors.white)),
-          const SizedBox(width: HatlySpacing.sm),
-          Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
-          const SizedBox(width: 4),
-          Icon(Icons.open_in_new, size: 14, color: p.textMuted),
-        ]),
-      ),
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(color: app.color, borderRadius: BorderRadius.circular(size * 0.24), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))]),
+      alignment: Alignment.center,
+      child: Icon(electronicMethodIcon(app.code), color: Colors.white, size: size * 0.5),
     );
   }
 }

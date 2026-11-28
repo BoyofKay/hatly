@@ -3,7 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ServiceArea } from '../../service-areas/entities/service-area.entity';
 import { ServiceAreaResolverService } from '../../service-areas/service-area-resolver.service';
-import { boxAround, nominatimSearch, openGeocoderEnabled } from '../../location/open-geocoder';
+import { boxAround, nominatimPlaces, nominatimSearch, openGeocoderEnabled } from '../../location/open-geocoder';
 import { Controller, Get, Inject, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { IsLatitude, IsLongitude, IsString, MaxLength, MinLength } from 'class-validator';
@@ -89,6 +89,28 @@ export class GeoController {
   async mapsLink(@Query() query: MapsLinkQuery) {
     const point = await resolveMapsLink(query.url).catch(() => null);
     return { data: point ? { latitude: point.lat, longitude: point.lng } : null };
+  }
+
+  /** Several matching places with a name, for the map's search list (owner UAT 2026-11-28, ML-06). Empty when nothing matches. */
+  @Throttled(RateLimitPolicies.geoLookup)
+  @Get('places')
+  async places(@Query() query: SearchQuery) {
+    const out: Array<{ latitude: number; longitude: number; label: string }> = [];
+    try {
+      const point = await this.mapProvider.geocode(query.q);
+      if (point) out.push({ latitude: point.latitude, longitude: point.longitude, label: query.q });
+    } catch {
+      /* the configured provider is off or failed: use the open fallback */
+    }
+    if (out.length === 0 && openGeocoderEnabled()) {
+      try {
+        const box = boxAround((await this.serviceAreas.find({ where: { isActive: true } })).map((a) => ({ centerLatitude: Number(a.centerLatitude), centerLongitude: Number(a.centerLongitude), radiusMeters: Number(a.radiusMeters) })));
+        out.push(...(await nominatimPlaces(query.q, box, 5)));
+      } catch {
+        /* no suggestion */
+      }
+    }
+    return { data: out };
   }
 
   @Throttled(RateLimitPolicies.geoLookup)

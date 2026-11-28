@@ -54,3 +54,32 @@ export function boxAround(areas: Array<{ centerLatitude: number; centerLongitude
   }
   return { south, west, north, east };
 }
+
+/** Up to [limit] places for a typed search, with a readable name (owner UAT 2026-11-28: the map shows a list to choose from). */
+export async function nominatimPlaces(query: string, box: Box | null, limit = 5, fetchImpl: typeof fetch = fetch): Promise<Array<{ latitude: number; longitude: number; label: string }>> {
+  const q = query.trim().slice(0, 200);
+  if (q.length < 3) return [];
+  const key = `places|${q.toLowerCase()}|${box ? [box.south, box.west, box.north, box.east].map((n) => n.toFixed(2)).join(',') : ''}`;
+  const hit = placesCache.get(key);
+  if (hit && Date.now() - hit.at < 24 * 3600_000) return hit.value;
+  const wait = lastCall + 1100 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  lastCall = Date.now();
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('format', 'jsonv2');
+  url.searchParams.set('limit', String(Math.min(10, Math.max(1, limit))));
+  url.searchParams.set('countrycodes', 'eg');
+  url.searchParams.set('accept-language', 'ar,en');
+  url.searchParams.set('q', q);
+  if (box) url.searchParams.set('viewbox', `${box.west},${box.north},${box.east},${box.south}`);
+  const res = await fetchImpl(url.toString(), { headers: { 'User-Agent': 'HatlyDelivery/1.2 (address search)', Accept: 'application/json' }, signal: AbortSignal.timeout(6_000) });
+  if (!res.ok) return [];
+  const rows = (await res.json()) as Array<{ lat?: string; lon?: string; display_name?: string }>;
+  const value = (Array.isArray(rows) ? rows : [])
+    .filter((r) => Number.isFinite(Number(r.lat)) && Number.isFinite(Number(r.lon)))
+    .map((r) => ({ latitude: Number(r.lat), longitude: Number(r.lon), label: String(r.display_name ?? '').split(',').slice(0, 3).join('،').trim() }));
+  placesCache.set(key, { at: Date.now(), value });
+  if (placesCache.size > 2000) placesCache.delete(placesCache.keys().next().value as string);
+  return value;
+}
+const placesCache = new Map<string, { at: number; value: Array<{ latitude: number; longitude: number; label: string }> }>();

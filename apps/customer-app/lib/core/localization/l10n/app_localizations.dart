@@ -5015,7 +5015,7 @@ abstract class AppLocalizations {
   /// No description provided for @transferStep3Body.
   ///
   /// In ar, this message translates to:
-  /// **'في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي. كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة. ثم اضغط الزر بالأسفل.'**
+  /// **'في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي (في أعلى القائمة). كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة.'**
   String get transferStep3Body;
 
   /// No description provided for @orderTransferProofNeededTitle.
@@ -5059,6 +5059,84 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'من فضلك تواصل مع هاتلي على واتساب.'**
   String get orderTransferRejectedBody;
+
+  /// No description provided for @transferTapToOpenApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'اضغط لفتح التطبيق'**
+  String get transferTapToOpenApp;
+
+  /// No description provided for @transferChangeMethod.
+  ///
+  /// In ar, this message translates to:
+  /// **'تغيير طريقة الدفع'**
+  String get transferChangeMethod;
+
+  /// No description provided for @transferChangeMethodTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'ادفع بطريقة أخرى'**
+  String get transferChangeMethodTitle;
+
+  /// No description provided for @transferSwitchToCod.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدفع عند الاستلام'**
+  String get transferSwitchToCod;
+
+  /// No description provided for @transferSwitchToCodHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ادفع للمندوب عند وصول الطلب'**
+  String get transferSwitchToCodHint;
+
+  /// No description provided for @transferSwitchedToCod.
+  ///
+  /// In ar, this message translates to:
+  /// **'أصبح طلبك بالدفع عند الاستلام.'**
+  String get transferSwitchedToCod;
+
+  /// No description provided for @transferChangeMethodFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تغيير طريقة الدفع. حاول مرة أخرى.'**
+  String get transferChangeMethodFailed;
+
+  /// No description provided for @transferShareLaterLink.
+  ///
+  /// In ar, this message translates to:
+  /// **'إن لم تكن أرسلت الإثبات بعد، أرسله إلى هاتلي على واتساب'**
+  String get transferShareLaterLink;
+
+  /// No description provided for @transferStep4Title.
+  ///
+  /// In ar, this message translates to:
+  /// **'أبلغ هاتلي أنك دفعت'**
+  String get transferStep4Title;
+
+  /// No description provided for @transferStep4Body.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يراجع فريق هاتلي تحويلك إلا بعد الضغط على هذا الزر. يُجهَّز طلبك بعد تأكيد التحويل.'**
+  String get transferStep4Body;
+
+  /// No description provided for @transferIveSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'لقد أرسلت التحويل'**
+  String get transferIveSent;
+
+  /// No description provided for @transferSentForReview.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُرسل إلى هاتلي للتأكيد'**
+  String get transferSentForReview;
+
+  /// No description provided for @transferViewOrder.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض طلبي'**
+  String get transferViewOrder;
 }
 
 class _AppLocalizationsDelegate

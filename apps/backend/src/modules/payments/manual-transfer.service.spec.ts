@@ -20,6 +20,7 @@ function buildHarness(payment: any) {
       phoneOrAccountNumber: '01000000000',
     })),
     getCustomerServiceWhatsappNumber: jest.fn(async () => '01000000001'),
+    getEnabledElectronicPaymentMethods: jest.fn(async () => ['INSTAPAY', 'VODAFONE_CASH']),
   };
   const service = new ManualTransferService(
     paymentsRepository as any,
@@ -35,6 +36,7 @@ describe('ManualTransferService', () => {
     const config = await service.getConfig();
     expect(config.destination.phoneOrAccountNumber).toBe('01000000000');
     expect(config.whatsappNumber).toBe('01000000001');
+    expect(config.electronicMethods).toEqual(['INSTAPAY', 'VODAFONE_CASH']);
   });
 
   it('claimTransfer performs both confirmed transitions (PENDING -> CLAIMED -> UNDER_REVIEW) in one call', async () => {

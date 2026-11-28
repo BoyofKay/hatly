@@ -2832,7 +2832,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferStep3Body =>
-      'In your transfer app, open the receipt and tap Share, then choose WhatsApp → Hatly. Many apps block screenshots, so use Share. Then tap the button below.';
+      'In your transfer app, open the receipt and tap Share, then choose WhatsApp → Hatly (at the top of the list). Many apps block screenshots, so use Share.';
 
   @override
   String get orderTransferProofNeededTitle => 'Send the transfer proof';
@@ -2856,4 +2856,46 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get orderTransferRejectedBody => 'Please contact Hatly on WhatsApp.';
+
+  @override
+  String get transferTapToOpenApp => 'Tap to open the app';
+
+  @override
+  String get transferChangeMethod => 'Change payment method';
+
+  @override
+  String get transferChangeMethodTitle => 'Pay another way';
+
+  @override
+  String get transferSwitchToCod => 'Cash on delivery';
+
+  @override
+  String get transferSwitchToCodHint => 'Pay the driver when the order arrives';
+
+  @override
+  String get transferSwitchedToCod => 'Your order is now cash on delivery.';
+
+  @override
+  String get transferChangeMethodFailed =>
+      'The payment method could not be changed. Try again.';
+
+  @override
+  String get transferShareLaterLink =>
+      'If you haven\'t shared the proof yet, send it to Hatly on WhatsApp';
+
+  @override
+  String get transferStep4Title => 'Tell Hatly you have paid';
+
+  @override
+  String get transferStep4Body =>
+      'Hatly\'s team checks your transfer only after you tap this button. Your order is prepared once the transfer is confirmed.';
+
+  @override
+  String get transferIveSent => 'I\'ve sent the transfer';
+
+  @override
+  String get transferSentForReview => 'Sent to Hatly for confirmation';
+
+  @override
+  String get transferViewOrder => 'View my order';
 }

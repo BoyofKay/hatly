@@ -18,4 +18,15 @@ describe('GeoController — assistive suggestions that never block checkout', ()
     await expect(build({ geocode: jest.fn(async () => null) }).search({ q: 'nowhere' })).resolves.toEqual({ data: null });
     await expect(build({ geocode: jest.fn(async () => { throw new Error('x'); }) }).search({ q: 'anything' })).resolves.toEqual({ data: null });
   });
+
+  it('places (owner UAT 2026-11-28, ML-06): the provider match as a one-item list; nothing found or a failure is an empty list', async () => {
+    const prev = process.env.GEOCODER_FALLBACK;
+    process.env.GEOCODER_FALLBACK = 'none';
+    try {
+      await expect(build({ geocode: jest.fn(async () => ({ latitude: 30.4, longitude: 31.5 })) }).places({ q: 'بلبيس' })).resolves.toEqual({ data: [{ latitude: 30.4, longitude: 31.5, label: 'بلبيس' }] });
+      await expect(build({ geocode: jest.fn(async () => { throw new Error('x'); }) }).places({ q: 'anything' })).resolves.toEqual({ data: [] });
+    } finally {
+      if (prev === undefined) delete process.env.GEOCODER_FALLBACK; else process.env.GEOCODER_FALLBACK = prev;
+    }
+  });
 });

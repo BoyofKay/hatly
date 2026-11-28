@@ -32,6 +32,11 @@ class _FakeManualTransferApi implements ManualTransferApi {
     return (getConfigImpl ?? () async => _defaultConfig())();
   }
 
+  final List<String?> changes = [];
+
+  @override
+  Future<void> changePaymentMethod(String orderId, String? electronicMethod) async => changes.add(electronicMethod);
+
   @override
   Future<void> claimTransfer(String orderId) async {
     claimCalls++;
@@ -113,32 +118,70 @@ void main() {
 
     expect(api.getConfigCalls, 2);
     // The real destination content is now showing — the error state is gone.
-    expect(find.text('InstaPay'), findsWidgets); // the destination label and the InstaPay app tile
+    expect(find.text('01000000000'), findsOneWidget); // owner UAT 2026-11-28: the number card shows only the number
   });
 
   testWidgets(
-      'double-tapping "Send Proof" only opens WhatsApp once (Polish pass in-flight guard)',
+      'owner UAT 2026-11-28: "I\'ve sent the transfer" tells Hatly once (double tap guarded), does not open WhatsApp, then locks',
       (tester) async {
+    final fakeLauncher = _FakeUrlLauncherPlatform();
+    UrlLauncherPlatform.instance = fakeLauncher;
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = _FakeManualTransferApi()..claimGate = Completer<void>();
+    await _pump(tester, api);
+
+    final sent = find.byKey(const Key('transfer-step3-sent'));
+    await tester.ensureVisible(sent);
+    await tester.pumpAndSettle();
+    await tester.tap(sent);
+    await tester.tap(sent);
+    await tester.pump();
+    api.claimGate!.complete();
+    await tester.pumpAndSettle();
+
+    expect(api.claimCalls, 1);
+    expect(fakeLauncher.launchCalls, 0);
+    expect(find.text('Sent to Hatly for confirmation'), findsOneWidget);
+    expect(tester.widget<ButtonStyleButton>(sent).onPressed, isNull);
+  });
+
+  testWidgets('step 1 opens WhatsApp once on a double tap and never marks the transfer as sent', (tester) async {
     final fakeLauncher = _FakeUrlLauncherPlatform()..gate = Completer<void>();
     UrlLauncherPlatform.instance = fakeLauncher;
     final api = _FakeManualTransferApi();
     await _pump(tester, api);
-
-    final sendProof = find.byKey(const Key('transfer-step3-sent'));
-    expect(sendProof, findsOneWidget);
-    await tester.ensureVisible(sendProof);
-    await tester.pumpAndSettle();
-    // Both taps fire before any frame is pumped in between — the button
-    // itself hasn't yet rebuilt into its disabled state, so only the
-    // screen's own `_isClaiming ? null : ...` guard (not a rebuilt
-    // disabled FilledButton) is what stops the second launch.
-    await tester.tap(sendProof);
-    await tester.tap(sendProof);
+    final wa = find.byKey(const Key('transfer-step1-whatsapp'));
+    await tester.tap(wa);
+    await tester.tap(wa);
     await tester.pump();
     fakeLauncher.gate!.complete();
     await tester.pumpAndSettle();
-
     expect(fakeLauncher.launchCalls, 1);
-    expect(api.claimCalls, 1);
+    expect(api.claimCalls, 0);
+  });
+
+  testWidgets('the chosen app is shown big; "Change payment method" offers the other apps and cash on delivery', (tester) async {
+    final api = _FakeManualTransferApi(getConfigImpl: () async => const ManualTransferConfig(
+          destination: ManualTransferDestination(label: 'Hatly', phoneOrAccountNumber: '01000000000'),
+          whatsappNumber: '+201000000000',
+          electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
+        ));
+    await tester.pumpWidget(hatlyTestApp(
+      const TransferInstructionsScreen(orderId: 'o-1', totalMinor: 10000, paymentMethodLabel: 'InstaPay', orderNumber: 'HT-100001', paymentMethodCode: 'INSTAPAY'),
+      locale: const Locale('en'),
+      overrides: [manualTransferApiProvider.overrideWithValue(api)],
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('transfer-open-app')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('transfer-change-method')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('transfer-method-VODAFONE_CASH')), findsOneWidget);
+    expect(find.byKey(const Key('transfer-method-INSTAPAY')), findsNothing); // the current one is not offered again
+    expect(find.byKey(const Key('transfer-method-COD')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('transfer-method-VODAFONE_CASH')));
+    await tester.pumpAndSettle();
+    expect(api.changes, ['VODAFONE_CASH']);
   });
 }

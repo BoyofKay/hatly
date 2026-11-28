@@ -1367,7 +1367,7 @@
   "transferCopyNumber": "انسخ الرقم",
   "transferNumberCopied": "تم نسخ الرقم",
   "transferStep3Title": "شارك الإيصال مع هاتلي",
-  "transferStep3Body": "في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي. كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة. ثم اضغط الزر بالأسفل.",
+  "transferStep3Body": "في تطبيق التحويل افتح الإيصال واضغط مشاركة، ثم اختر واتساب ← هاتلي (في أعلى القائمة). كثير من التطبيقات تمنع لقطة الشاشة، فاستخدم المشاركة.",
   "orderTransferProofNeededTitle": "أرسل إثبات التحويل",
   "orderTransferProofNeededBody": "طلبك ينتظر تحويلك. افتح خطوات الدفع لإكماله.",
   "orderTransferProofButton": "أكمل الدفع",
@@ -1388,5 +1388,18 @@
         "type": "String"
       }
     }
-  }
+  },
+  "transferTapToOpenApp": "اضغط لفتح التطبيق",
+  "transferChangeMethod": "تغيير طريقة الدفع",
+  "transferChangeMethodTitle": "ادفع بطريقة أخرى",
+  "transferSwitchToCod": "الدفع عند الاستلام",
+  "transferSwitchToCodHint": "ادفع للمندوب عند وصول الطلب",
+  "transferSwitchedToCod": "أصبح طلبك بالدفع عند الاستلام.",
+  "transferChangeMethodFailed": "تعذّر تغيير طريقة الدفع. حاول مرة أخرى.",
+  "transferShareLaterLink": "إن لم تكن أرسلت الإثبات بعد، أرسله إلى هاتلي على واتساب",
+  "transferStep4Title": "أبلغ هاتلي أنك دفعت",
+  "transferStep4Body": "لا يراجع فريق هاتلي تحويلك إلا بعد الضغط على هذا الزر. يُجهَّز طلبك بعد تأكيد التحويل.",
+  "transferIveSent": "لقد أرسلت التحويل",
+  "transferSentForReview": "أُرسل إلى هاتلي للتأكيد",
+  "transferViewOrder": "عرض طلبي"
 }

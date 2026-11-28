@@ -121,11 +121,34 @@ class AddressesApi {
     );
   }
 
+  /// Several matching places with a readable name, for the map's search list (owner UAT 2026-11-28, ML-06). Empty = nothing found.
+  Future<List<({double latitude, double longitude, String label})>>
+      searchPlaces(String query) {
+    return _client.request(
+      (dio) => dio.get('/geo/places', queryParameters: {'q': query}),
+      (data) {
+        final rows = data['data'];
+        if (rows is! List) return const [];
+        return [
+          for (final r in rows)
+            if (r is Map && r['latitude'] is num && r['longitude'] is num)
+              (
+                latitude: (r['latitude'] as num).toDouble(),
+                longitude: (r['longitude'] as num).toDouble(),
+                label: '${r['label'] ?? ''}'
+              ),
+        ];
+      },
+    );
+  }
+
   /// The active service areas (owner UAT 2026-11-27) — for drawing on the map and checking a point before it is used.
   Future<List<ServiceAreaCircle>> getServiceAreas() {
     return _client.request(
       (dio) => dio.get('/geo/service-areas'),
-      (data) => ((data['data'] as List?) ?? const []).map((e) => ServiceAreaCircle.fromJson(e as Map<String, dynamic>)).toList(),
+      (data) => ((data['data'] as List?) ?? const [])
+          .map((e) => ServiceAreaCircle.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }

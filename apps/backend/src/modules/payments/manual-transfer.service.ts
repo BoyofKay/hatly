@@ -82,12 +82,15 @@ export class ManualTransferService {
   async getConfig(): Promise<{
     destination: { label: string; phoneOrAccountNumber: string; accountName?: string };
     whatsappNumber: string;
+    /** The transfer apps currently offered (owner UAT 2026-11-28: the customer may switch app before sending). */
+    electronicMethods: string[];
   }> {
-    const [destination, whatsappNumber] = await Promise.all([
+    const [destination, whatsappNumber, electronicMethods] = await Promise.all([
       this.businessConfigService.getManualTransferDestination(),
       this.businessConfigService.getCustomerServiceWhatsappNumber(),
+      this.businessConfigService.getEnabledElectronicPaymentMethods(),
     ]);
-    return { destination, whatsappNumber };
+    return { destination, whatsappNumber, electronicMethods };
   }
 
   /**
