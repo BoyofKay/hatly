@@ -1,3 +1,3 @@
-ACTION=recompress-dry-run
+ACTION=recompress-apply
 ARG=
-# 2026-11-28: owner-approved DRY RUN of the photo recompression (report only, nothing written).
+# 2026-11-28: owner-approved APPLY of the photo recompression after the dry run (25 photos, 15.7 MB -> 5.4 MB). Backup first; same names and formats.
