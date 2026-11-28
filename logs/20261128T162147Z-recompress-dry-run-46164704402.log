@@ -1,0 +1,13 @@
+action=recompress-dry-run arg= commit=2d9a0c1a07c7162b2c745d5f0357eacc08c3953a run=46164704402 started=2026-11-28T16:21:25Z
+
+==== recompress stored photos (DRY RUN)  (16:21:27 UTC)
+ Container hatly-prod-prod-backend-run-ac8b1af4200d Creating 
+ Container hatly-prod-prod-backend-run-ac8b1af4200d Created 
+database target: postgres/hatly_prod | NODE_ENV=production | OK (production)
+ Container hatly-prod-prod-backend-run-cba2c1da60fd Creating 
+ Container hatly-prod-prod-backend-run-cba2c1da60fd Created 
+DRY RUN: 25 photo(s) over 150 KB checked, 25 smaller after recompression, 0 skipped as unreadable.
+size of the checked photos: 15.7 MB → 5.4 MB (saves 10.3 MB)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
