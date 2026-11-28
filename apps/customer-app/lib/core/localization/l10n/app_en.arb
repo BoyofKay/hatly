@@ -1420,5 +1420,14 @@
   "orderCancelledPriceDeclined": "Cancelled: you declined the price.",
   "notificationPriceReadyTitle": "Your order price is ready",
   "notificationPriceReadyBody": "Open your order to accept the price before the time runs out.",
-  "orderBeingPricedTitle": "Hatly is pricing your request"
+  "orderBeingPricedTitle": "Hatly is pricing your request",
+  "orderShowFeeBreakdown": "Show delivery fee details",
+  "orderHideFeeBreakdown": "Hide delivery fee details",
+  "orderCallDriver": "Call the driver",
+  "timelinePriceSet": "Hatly entered the price",
+  "timelinePriceAccepted": "You accepted the price",
+  "timelineRefundSent": "Refund sent",
+  "timelineRefundProofSent": "Refund proof sent to you",
+  "notificationRefundSentTitle": "Your refund was sent",
+  "notificationRefundSentBody": "Hatly sent your refund successfully."
 }

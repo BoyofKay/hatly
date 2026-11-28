@@ -14,22 +14,12 @@ import { SUPER_ADMIN_STORAGE_STATE } from './env';
 test.describe('Admin Manual Transfer — record refund', () => {
   test.use({ storageState: SUPER_ADMIN_STORAGE_STATE });
 
-  // Since the Admin UX release the refund form starts from the order number the admin reads (HT-…), never an internal payment id.
-  test('an unknown order number is refused and NO refund request is sent', async ({ page }) => {
-    let refundRequestSent = false;
-    await page.route('**/admin/manual-transfer-payments/*/refund', async (route) => {
-      refundRequestSent = true;
-      await route.continue();
-    });
-
+  // Owner UAT 2026-11-28 (MT-06): the free "Record a Manual Transfer Refund" form was removed; refunds are handled as request cards.
+  test('the Refund requests tab shows the request cards and no manual refund form', async ({ page }) => {
     await page.goto('/manual-transfer');
-    await page.getByRole('tab', { name: 'Refund requests' }).click(); // owner UAT 2026-11-28: the refund form is in its own tab
-    await page.getByPlaceholder('HT-100234').fill('HT-000000001');
-    await page.getByTestId('refund-find').click();
-    await expect(page.getByText(/No Manual Transfer payment was found/i).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Record Refund' })).toBeDisabled();
-
-    expect(refundRequestSent).toBe(false);
-    await expect(page.getByText('Refund recorded.')).toHaveCount(0);
+    await page.getByRole('tab', { name: 'Refund requests' }).click();
+    await expect(page.getByTestId('refund-requests')).toBeVisible();
+    await expect(page.getByText('Record a Manual Transfer Refund')).toHaveCount(0);
+    await expect(page.getByTestId('refund-find')).toHaveCount(0);
   });
 });

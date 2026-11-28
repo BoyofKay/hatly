@@ -33,6 +33,15 @@ String orderStatusLabel(BuildContext context, String status) {
       return l10n.orderStatusCancelled;
     case 'FAILED_DELIVERY':
       return l10n.orderStatusFailedDelivery;
+    // Order milestones shown in the timeline (UAT 2026-11-28).
+    case 'PRICE_SET':
+      return l10n.timelinePriceSet;
+    case 'PRICE_ACCEPTED':
+      return l10n.timelinePriceAccepted;
+    case 'REFUND_SENT':
+      return l10n.timelineRefundSent;
+    case 'REFUND_PROOF_SENT':
+      return l10n.timelineRefundProofSent;
     default:
       return status;
   }

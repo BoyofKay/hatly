@@ -24,6 +24,8 @@ export enum CustomerNotificationType {
   ORDER_ITEM_UNAVAILABLE = 'ORDER_ITEM_UNAVAILABLE',
   /** VN-09: Operations priced the request; the customer must accept the price in time or the order is cancelled. */
   ORDER_PRICE_READY = 'ORDER_PRICE_READY',
+  /** UAT 2026-11-28 (MT-07): Hatly sent the customer's refund. */
+  ORDER_REFUND_SENT = 'ORDER_REFUND_SENT',
 }
 
 /** English fallback for clients that do not know a type; the Customer app renders its own localized wording. */
@@ -39,6 +41,7 @@ export const CUSTOMER_NOTIFICATION_FALLBACK_TEXT: Record<CustomerNotificationTyp
   [CustomerNotificationType.ORDER_CANCELLED]: { title: 'Order cancelled', body: 'Your order has been cancelled.' },
   [CustomerNotificationType.ORDER_FAILED_DELIVERY]: { title: 'Delivery failed', body: 'We were unable to deliver your order.' },
   [CustomerNotificationType.ORDER_ITEM_UNAVAILABLE]: { title: 'An item in your order is unavailable', body: 'Open your order to continue without it or to cancel the order.' },
+  [CustomerNotificationType.ORDER_REFUND_SENT]: { title: 'Your refund was sent', body: 'Hatly sent your refund successfully. Open your order for the details.' },
   [CustomerNotificationType.ORDER_PRICE_READY]: { title: 'Your order price is ready', body: 'Open your order to accept the price. The order is cancelled if it is not accepted in time.' },
 };
 

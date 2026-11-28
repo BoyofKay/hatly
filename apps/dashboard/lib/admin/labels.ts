@@ -13,6 +13,11 @@ export const ORDER_STATUS: Record<string, Pair> = {
   CANCELLED: ['Cancelled', 'ملغى'],
   FAILED_DELIVERY: ['Failed delivery', 'توصيل فاشل'],
   COLLECTED: ['Collected', 'تم الاستلام من الفرع'],
+  // Order milestones shown in the timeline (UAT 2026-11-28)
+  PRICE_SET: ['Price entered by Hatly', 'أدخلت هاتلي السعر'],
+  PRICE_ACCEPTED: ['Customer accepted the price', 'وافق العميل على السعر'],
+  REFUND_SENT: ['Refund sent (customer notified)', 'أُرسل الاسترداد (تم إشعار العميل)'],
+  REFUND_PROOF_SENT: ['Refund proof sent to the customer', 'أُرسل إثبات الاسترداد للعميل'],
 };
 
 export const PAYMENT_STATUS: Record<string, Pair> = {

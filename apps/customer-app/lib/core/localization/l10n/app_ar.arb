@@ -1434,5 +1434,14 @@
       }
     }
   },
-  "orderBeingPricedTitle": "هاتلي تقوم بتسعير طلبك"
+  "orderBeingPricedTitle": "هاتلي تقوم بتسعير طلبك",
+  "orderShowFeeBreakdown": "عرض تفاصيل رسوم التوصيل",
+  "orderHideFeeBreakdown": "إخفاء تفاصيل رسوم التوصيل",
+  "orderCallDriver": "اتصل بالمندوب",
+  "timelinePriceSet": "أدخلت هاتلي السعر",
+  "timelinePriceAccepted": "وافقت على السعر",
+  "timelineRefundSent": "تم إرسال الاسترداد",
+  "timelineRefundProofSent": "أُرسل لك إثبات الاسترداد",
+  "notificationRefundSentTitle": "تم إرسال المبلغ المسترد",
+  "notificationRefundSentBody": "أرسلت هاتلي المبلغ المسترد بنجاح."
 }

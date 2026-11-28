@@ -21,6 +21,7 @@ class OrderSummary {
     required this.paymentMethod,
     required this.vendorBranchNames,
     this.vendorBranchNamesAr = const [],
+    this.serviceRequestNames = const [],
     this.electronicPaymentMethod,
     this.awaitingPaymentApproval = false,
     this.fulfillmentType = 'DELIVERY',
@@ -57,6 +58,9 @@ class OrderSummary {
   /// Owner UAT 2026-11-28: the Arabic store names, same order as [vendorBranchNames] (null = none).
   final List<String?> vendorBranchNamesAr;
 
+  /// UAT 2026-11-28: the name the customer gave a Hatly / Wasally request (an order with no store shows it as its title).
+  final List<String> serviceRequestNames;
+
   /// The store names in the app's language (Arabic when there is one).
   List<String> vendorNamesFor(String languageCode) => [
         for (var i = 0; i < vendorBranchNames.length; i++)
@@ -76,6 +80,7 @@ class OrderSummary {
       vendorBranchNames:
           (json['vendorBranchNames'] as List).map((e) => e as String).toList(),
       vendorBranchNamesAr: ((json['vendorBranchNamesAr'] as List?) ?? const []).map((e) => e is String ? e : null).toList(),
+      serviceRequestNames: ((json['serviceRequestNames'] as List?) ?? const []).whereType<String>().toList(),
       electronicPaymentMethod: json['electronicPaymentMethod'] as String?,
       awaitingPaymentApproval:
           json['awaitingPaymentApproval'] as bool? ?? false,

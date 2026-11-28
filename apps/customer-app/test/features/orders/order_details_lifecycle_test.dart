@@ -49,14 +49,14 @@ double _top(WidgetTester tester, Finder f) => tester.getTopLeft(f).dy;
 
 void main() {
   group('sections, in the approved order', () {
-    testWidgets('status+ETA → timeline → vendors → pricing → delivery breakdown → payment → address → support', (tester) async {
+    // UAT 2026-11-28: the order progress lives in "Track order" only; the delivery fee details open inside the price summary.
+    testWidgets('status+ETA → vendors → pricing → payment → address → support (no duplicate timeline)', (tester) async {
       await _pump(tester, FakeOrdersReadApi(details: orderDetailsJson(status: 'PREPARING', canCancel: false)));
+      expect(find.byKey(const Key('order-timeline')), findsNothing);
       final order = [
         find.byKey(const Key('order-status-title')),
-        find.byKey(const Key('order-timeline')),
         find.text('برجر لحم'),
         find.text('ملخص الحساب'),
-        find.byKey(const Key('order-delivery-breakdown')),
         find.byKey(const Key('order-payment')),
         find.byKey(const Key('order-address')),
         find.byKey(const Key('order-support-contact')),
@@ -96,8 +96,12 @@ void main() {
       expect(find.text('105 ج.م'), findsOneWidget); // total
     });
 
-    testWidgets('the delivery breakdown is the FROZEN one: base + additional vendors + distance', (tester) async {
+    testWidgets('the delivery breakdown is the FROZEN one: base + additional vendors + distance — opened from the price summary', (tester) async {
       await _pump(tester, FakeOrdersReadApi());
+      expect(find.byKey(const Key('order-delivery-breakdown')), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('order-fee-breakdown-toggle')));
+      await tester.tap(find.byKey(const Key('order-fee-breakdown-toggle')));
+      await tester.pumpAndSettle();
       expect(find.text('10 ج.م'), findsOneWidget);
       expect(find.text('5 ج.م'), findsOneWidget);
       expect(find.text('3.4 كم'), findsOneWidget);

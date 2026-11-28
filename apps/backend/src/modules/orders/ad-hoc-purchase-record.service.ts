@@ -10,6 +10,7 @@ import { FinancialEventDirection, FinancialEventType } from '../finance/financia
 import { VendorStaffAuthorizationService } from '../vendors/vendor-staff-authorization.service';
 import { DriverAuthorizationService } from '../delivery/driver-authorization.service';
 import { applyOrderItemAmountDelta } from './apply-order-item-amount-delta.util';
+import { settleAmountDue } from './settle-amount-due.util';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { OrderStatus } from './order-status.enum';
 import { BusinessConfigService } from '../business-config/business-config.service';
@@ -308,6 +309,9 @@ export class AdHocPurchaseRecordService {
 
     await this.refreshPendingPricingFlag(manager, item.orderVendorSegmentId);
     await this.finalizeTotalsIfComplete(manager, segment.orderId);
+    // UAT 2026-11-28 (VN-13): a price added to an order whose total was already known (a store custom request next to products) moves the
+    // amount to collect too. Unpriced orders are cash on delivery only (C5): no wallet part.
+    await settleAmountDue(manager, order, undefined, { idempotencyKey: `order-refund:${order.id}:price:${item.id}`, reason: 'price recorded' });
     await this.startPriceConfirmationIfReady(manager, segment.orderId);
 
     return newRecord;

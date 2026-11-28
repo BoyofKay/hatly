@@ -2922,4 +2922,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get orderBeingPricedTitle => 'هاتلي تقوم بتسعير طلبك';
+
+  @override
+  String get orderShowFeeBreakdown => 'عرض تفاصيل رسوم التوصيل';
+
+  @override
+  String get orderHideFeeBreakdown => 'إخفاء تفاصيل رسوم التوصيل';
+
+  @override
+  String get orderCallDriver => 'اتصل بالمندوب';
+
+  @override
+  String get timelinePriceSet => 'أدخلت هاتلي السعر';
+
+  @override
+  String get timelinePriceAccepted => 'وافقت على السعر';
+
+  @override
+  String get timelineRefundSent => 'تم إرسال الاسترداد';
+
+  @override
+  String get timelineRefundProofSent => 'أُرسل لك إثبات الاسترداد';
+
+  @override
+  String get notificationRefundSentTitle => 'تم إرسال المبلغ المسترد';
+
+  @override
+  String get notificationRefundSentBody => 'أرسلت هاتلي المبلغ المسترد بنجاح.';
 }

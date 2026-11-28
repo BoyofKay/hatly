@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { OrderWalletRefundService } from './order-wallet-refund.service';
+import { settleAmountDue } from './settle-amount-due.util';
 import { DataSource } from 'typeorm';
 import { OrderItem } from './entities/order-item.entity';
 import { OrderVendorSegment } from './entities/order-vendor-segment.entity';
@@ -50,7 +52,10 @@ export const WEIGHT_ADJUSTMENT_MARGIN_GRAMS = 500;
 
 @Injectable()
 export class OrderItemWeightRecordService {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(
+    private readonly dataSource: DataSource,
+    @Optional() private readonly walletRefunds?: OrderWalletRefundService,
+  ) {}
 
   /**
    * Records the actual weight for one WEIGHT order item. Rejects if a
@@ -168,6 +173,8 @@ export class OrderItemWeightRecordService {
       await manager.save(OrderItem, item);
 
       await applyOrderItemAmountDelta(manager, segment, order, delta);
+      // UAT 2026-11-28 (VN-13): the amount the driver collects follows the new total (same rule as removing an item).
+      await settleAmountDue(manager, order, this.walletRefunds, { idempotencyKey: `order-refund:${order.id}:weight:${item.id}`, reason: 'Final weight below the order — the wallet payment of the amount no longer owed returned to the wallet.' });
 
       return newRecord;
     });

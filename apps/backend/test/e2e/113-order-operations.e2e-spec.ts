@@ -228,6 +228,13 @@ describe('E2E — order operations (rejection, on-behalf, refunds, auto-accept, 
       expectData(await world.api('post', `/admin/manual-transfer-payments/refunds/${eventId}/mark-sent`, { token: reviewer.accessToken, body: { note: 'InstaPay ref 123' } }), 201);
       await world.api('post', `/admin/manual-transfer-payments/refunds/${eventId}/mark-sent`, { token: reviewer.accessToken, body: {} }); // repeat: no second marker
       expect(await world.ds.query('SELECT id FROM refund_payouts WHERE financial_event_id = $1', [eventId])).toHaveLength(1);
+      // UAT 2026-11-28 (MT-07): the customer is told (inbox + push), and the order timeline shows it; then "proof sent" is recorded once.
+      expect(await world.ds.query(`SELECT id FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_REFUND_SENT'`, [order.id])).toHaveLength(1);
+      expectData(await world.api('post', `/admin/manual-transfer-payments/refunds/${eventId}/customer-notified`, { token: reviewer.accessToken, body: {} }), 201);
+      expect((await world.api('post', `/admin/manual-transfer-payments/refunds/${eventId}/customer-notified`, { token: reviewer.accessToken, body: {} })).status).toBe(409);
+      const statuses = (await details(c, order.id)).timeline.map((t: any) => t.status);
+      expect(statuses).toEqual(expect.arrayContaining(['REFUND_SENT', 'REFUND_PROOF_SENT']));
+      expect(expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/refunds?open=true', { token: reviewer.accessToken })).find((r) => r.eventId === eventId)).toBeUndefined();
 
       const d2 = await details(c, order.id);
       expect(d2.refundSummary).toMatchObject({ transferRefundRecordedMinor: removed, transferRefundSentMinor: removed });

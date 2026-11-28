@@ -184,7 +184,7 @@ class OrderSummaryCard extends StatelessWidget {
     final p = context.palette;
     final locale = Localizations.localeOf(context).languageCode;
 
-    final names = order.vendorNamesFor(locale);
+    final names = [...order.vendorNamesFor(locale), ...order.serviceRequestNames];
     final vendorSummary = names.isEmpty
         ? l10n.orderItemsTitle
         : names.length == 1

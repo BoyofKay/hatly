@@ -78,6 +78,12 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     expect(after.priceConfirmation.status).toBe('ACCEPTED');
     expect((await orderRow(orderId)).status).toBe('READY_FOR_PICKUP'); // a Hatly request has no store: ready for a driver
     expect(after.customerCanCancel).toBe(true); // an Operations price is not a purchase: the customer may still cancel before pickup
+    // UAT 2026-11-28: the price steps are in the timeline; a Hatly order has no store, so the store steps are not shown
+    const steps = after.timeline.map((t: any) => t.status);
+    expect(steps).toEqual(expect.arrayContaining(['PENDING', 'PRICE_SET', 'PRICE_ACCEPTED']));
+    expect(steps).not.toContain('READY_FOR_PICKUP');
+    const list = expectData<any>(await world.api('get', '/orders', { token: c.accessToken }));
+    expect((list.data ?? list).find((o: any) => o.id === orderId).serviceRequestNames).toEqual(['Corner Pharmacy']);
   });
 
   it('declining cancels the order; another customer can neither accept nor decline it', async () => {
@@ -119,6 +125,10 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     expect((await record(1500)).status).toBeLessThan(300); // exactly +0.5 kg is allowed
     const [row] = await world.ds.query('SELECT estimated_amount_minor, final_amount_minor FROM order_items WHERE id = $1', [item.id]);
     expect({ estimated: Number(row.estimated_amount_minor), final: Number(row.final_amount_minor) }).toEqual({ estimated: 20000, final: 30000 });
+    // VN-13: what the driver collects follows the new total
+    const o = (await world.ds.query('SELECT total_minor, amount_due_minor FROM orders WHERE id = $1', [order.id]))[0];
+    expect(Number(o.amount_due_minor)).toBe(Number(o.total_minor));
+    expect(Number(o.total_minor)).toBe(order.totalMinor + 10000);
   });
 
   it('a store custom request at an AUTO store: held at placement (the store cannot accept), Operations price it, the customer accepts → the store accepts automatically', async () => {

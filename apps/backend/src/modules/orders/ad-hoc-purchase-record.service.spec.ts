@@ -413,6 +413,7 @@ describe('totals finalization for the existing Driver/Vendor pricing paths', () 
       ownedBranchIds: ['branch-1'],
     });
     await service.recordVendorPrice('item-1', 5000, 'vendor-user-1');
-    expect(orders.get('order-1')).toMatchObject({ totalMinor: 18000, amountDueMinor: 13000 }); // delta logic unchanged; amountDue is not this step's concern
+    // UAT 2026-11-28 (VN-13): the amount to collect follows the new total (cash on delivery, no wallet part).
+    expect(orders.get('order-1')).toMatchObject({ totalMinor: 18000, amountDueMinor: 18000 });
   });
 });

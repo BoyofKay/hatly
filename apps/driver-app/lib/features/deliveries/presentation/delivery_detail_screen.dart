@@ -197,16 +197,30 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     await _updateStatus('FAILED_DELIVERY', failureReason: reason);
   }
 
+  /// UAT 2026-11-28: the result of saving shows as a floating message above the bottom buttons (never covering them).
+  void _float(String message, {required bool ok}) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        key: const Key('driver-float-message'),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: ok ? const Color(0xFF2E7D32) : const Color(0xFFB71C1C),
+        content: Text(message),
+      ));
+  }
+
   Future<void> _recordWeight(String itemId) async {
-    final grams = int.tryParse(_weightInputs[itemId] ?? '');
-    if (grams == null || grams <= 0) {
-      setState(() => _actionError = context.t('Enter a valid weight in grams.', 'أدخل وزنًا صحيحًا بالجرام.'));
+    // UAT 2026-11-28: the weight is typed in kilograms (1.25 = 1 kg 250 g).
+    final grams = parseKgToGrams(_weightInputs[itemId] ?? '');
+    if (grams == null) {
+      _float(context.t('Enter the weight in kg, for example 1.25.', 'أدخل الوزن بالكيلو، مثل 1.25.'), ok: false);
       return;
     }
     setState(() => _actionError = null);
     try {
       await ref.read(driverApiProvider).recordWeight(itemId, grams);
       ref.invalidate(deliveryDetailProvider(widget.deliveryId));
+      if (mounted) _float(context.t('Weight saved: ${formatGrams(grams)}.', 'تم حفظ الوزن: ${formatGrams(grams, arabic: true)}.'), ok: true);
     } on DioException catch (error) {
       if (!mounted) return;
       // First-actor-wins rejection (already recorded by the vendor) is a normal outcome — never a crash. A lost answer is re-read, because
@@ -215,9 +229,13 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
         final fresh = await _refreshOrNull();
         final recorded = fresh?.segments.expand((s) => s.items).any((i) => i.id == itemId && i.actualWeightGrams != null) ?? false;
         if (!mounted) return;
-        setState(() => _actionError = recorded ? null : context.t('No connection — the weight may not have been saved. Please try again.', 'لا يوجد اتصال — ربما لم يُحفظ الوزن. حاول مرة أخرى.'));
+        if (recorded) {
+          _float(context.t('Weight saved.', 'تم حفظ الوزن.'), ok: true);
+        } else {
+          _float(context.t('No connection — the weight may not have been saved. Please try again.', 'لا يوجد اتصال — ربما لم يُحفظ الوزن. حاول مرة أخرى.'), ok: false);
+        }
       } else {
-        setState(() => _actionError = _serverMessage(error, context.t('Could not record weight — it may already be recorded.', 'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')));
+        _float(_serverMessage(error, context.t('Could not record weight — it may already be recorded.', 'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')), ok: false);
       }
     }
   }
@@ -589,8 +607,9 @@ class _ItemTile extends StatelessWidget {
                           SizedBox(
                             width: 120,
                             child: TextField(
-                              decoration: InputDecoration(hintText: context.t('grams', 'جرام'), isDense: true),
-                              keyboardType: TextInputType.number,
+                              key: Key('driver-weight-kg-${item.id}'),
+                              decoration: InputDecoration(hintText: context.t('kg, e.g. 1.25', 'كجم، مثل 1.25'), suffixText: context.t('kg', 'كجم'), isDense: true),
+                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
                               onChanged: (v) {
                                 weightInputs[item.id] = v;
                                 onChanged();

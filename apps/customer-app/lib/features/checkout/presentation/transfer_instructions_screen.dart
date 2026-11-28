@@ -264,8 +264,7 @@ class _TransferInstructionsScreenState
                 number: 3,
                 title: l10n.transferStep3Title,
                 body: l10n.transferStep3Body,
-                child: Align(
-                  alignment: AlignmentDirectional.centerStart,
+                child: Center(
                   child: TextButton.icon(
                     key: const Key('transfer-step3-whatsapp'),
                     onPressed: _opening ? null : () => _whatsApp(config),
@@ -376,20 +375,24 @@ class _Step extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // UAT 2026-11-28: the number and the text are indented; the step's content (number card, app icon, buttons) uses the full page
+    // width, so it is centred on the page, not on the indented paragraph.
     return Padding(
       padding: const EdgeInsets.only(bottom: HatlySpacing.lg),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        CircleAvatar(radius: 14, backgroundColor: p.accent, child: Text('$number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
-        const SizedBox(width: HatlySpacing.ms),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 2),
-            Text(body, style: context.type.small.copyWith(color: p.textMuted)),
-            const SizedBox(height: HatlySpacing.sm),
-            child,
-          ]),
-        ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          CircleAvatar(radius: 14, backgroundColor: p.accent, child: Text('$number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+          const SizedBox(width: HatlySpacing.ms),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title, style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 2),
+              Text(body, style: context.type.small.copyWith(color: p.textMuted)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: HatlySpacing.sm),
+        child,
       ]),
     );
   }

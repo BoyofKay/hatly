@@ -37,3 +37,21 @@ String formatGrams(int grams, {bool arabic = false}) {
   final kg = frac.isEmpty ? '$whole' : '$whole.$frac';
   return arabic ? '$kg كجم' : '$kg kg';
 }
+
+/// UAT 2026-11-28: a weight typed in kilograms ("1.25", "١٫٢٥", "1,250") → grams, exact to the gram; null when it is not a weight.
+int? parseKgToGrams(String input) {
+  var s = input.trim();
+  if (s.isEmpty) return null;
+  const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+  final b = StringBuffer();
+  for (final rune in s.runes) {
+    final ch = String.fromCharCode(rune);
+    final i = arabicDigits.indexOf(ch);
+    b.write(i >= 0 ? '$i' : (ch == '٫' || ch == ',' ? '.' : ch));
+  }
+  s = b.toString();
+  final m = RegExp(r'^(\d{1,4})(?:\.(\d{1,3}))?$').firstMatch(s);
+  if (m == null) return null;
+  final grams = int.parse(m.group(1)!) * 1000 + int.parse((m.group(2) ?? '0').padRight(3, '0'));
+  return grams > 0 ? grams : null;
+}

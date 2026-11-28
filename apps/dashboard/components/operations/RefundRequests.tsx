@@ -19,7 +19,7 @@ export function matchesRefundSearch(r: RefundToSend, q: string, wallet: string):
 
 /**
  * Owner UAT 2026-11-28 (MT-01 points 7–9): one card per refund request. "Confirm refund" (the money was sent) asks to retype the exact amount;
- * then "Customer notified" closes it. The ledger entry stays the obligation; only these two marks say the money left and the customer knows.
+ * "Confirm Refund" also notifies the customer (push); "Refund proof sent" (after the proof went out on WhatsApp) closes it. The ledger entry stays the obligation; only these two marks say the money left and the customer knows.
  */
 export function RefundRequests() {
   const { t, money, dateTime } = useLang();
@@ -32,6 +32,8 @@ export function RefundRequests() {
   const [typed, setTyped] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** The result of the last action, shown ON the card it belongs to (UAT 2026-11-28: a toast alone was easy to miss). */
+  const [cardMsg, setCardMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -58,7 +60,8 @@ export function RefundRequests() {
     setBusyId(confirming.eventId);
     try {
       await markRefundSent(confirming.eventId);
-      toast.push('success', t('Refund confirmed as sent. Tell the customer, then mark "Customer notified".', 'تم تأكيد إرسال الاسترداد. أبلغ العميل ثم اضغط "تم إبلاغ العميل".'));
+      setCardMsg((m) => ({ ...m, [confirming.eventId]: { ok: true, text: t('Refund confirmed. The customer got a notification. Send the refund proof on WhatsApp, then press "Refund proof sent".', 'تم تأكيد الاسترداد ووصل العميل إشعار. أرسل إثبات الاسترداد على واتساب ثم اضغط "تم إرسال إثبات الاسترداد".') } }));
+      toast.push('success', t('Refund confirmed; the customer was notified.', 'تم تأكيد الاسترداد وإشعار العميل.'));
       setConfirming(null);
       await load();
     } catch (err) {
@@ -72,12 +75,15 @@ export function RefundRequests() {
   async function notified(r: RefundToSend) {
     if (busyId) return;
     setBusyId(r.eventId);
+    setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, text: t('Saving…', 'جارٍ الحفظ…') } }));
     try {
       await markRefundCustomerNotified(r.eventId);
-      toast.push('success', t('Marked: the customer was notified.', 'تم التسجيل: تم إبلاغ العميل.'));
-      await load();
+      toast.push('success', t('Done: the refund proof was sent to the customer. The request is closed.', 'تم: أُرسل إثبات الاسترداد للعميل وأُغلق الطلب.'));
+      // Keep the card on screen a moment with its result, then refresh (a closed request leaves the list).
+      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, text: t('Done — the request is closed.', 'تم — أُغلق الطلب.') } }));
+      setTimeout(() => void load(), 1500);
     } catch (err) {
-      toast.push('error', apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')));
+      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: false, text: apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')) } }));
       await load();
     } finally {
       setBusyId(null);
@@ -112,13 +118,18 @@ export function RefundRequests() {
                 <dd>{dateTime(r.recordedAt)}</dd>
                 {r.sentAt && <><dt className="text-gray-500">{t('Sent', 'أُرسل')}</dt><dd className="text-green-700">{dateTime(r.sentAt)}</dd></>}
               </dl>
+              {cardMsg[r.eventId] && (
+                <p role={cardMsg[r.eventId].ok ? 'status' : 'alert'} className={`mt-2 rounded-lg px-3 py-2 text-sm ${cardMsg[r.eventId].ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`} data-testid={`refund-msg-${r.eventId}`}>
+                  {cardMsg[r.eventId].text}
+                </p>
+              )}
               {canMark === false && <p className="mt-2 text-xs text-gray-500">{t('You do not have permission to confirm refunds.', 'ليست لديك صلاحية تأكيد الاسترداد.')}</p>}
               {canMark === true && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   {!r.sentAt ? (
                     <Button variant="primary" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => { setTyped(''); setDialogError(null); setConfirming(r); }} data-testid={`refund-mark-sent-${r.eventId}`}>{t('Confirm Refund', 'تأكيد الاسترداد')}</Button>
                   ) : (
-                    <Button variant="primary" className="min-h-[44px] flex-1 sm:flex-none" loading={busyId === r.eventId} onClick={() => void notified(r)} data-testid={`refund-notified-${r.eventId}`}>{t('Customer notified', 'تم إبلاغ العميل')}</Button>
+                    <Button variant="primary" className="min-h-[44px] flex-1 sm:flex-none" loading={busyId === r.eventId} onClick={() => void notified(r)} data-testid={`refund-notified-${r.eventId}`}>{t('Refund proof sent', 'تم إرسال إثبات الاسترداد')}</Button>
                   )}
                 </div>
               )}

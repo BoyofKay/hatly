@@ -2955,4 +2955,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get orderBeingPricedTitle => 'Hatly is pricing your request';
+
+  @override
+  String get orderShowFeeBreakdown => 'Show delivery fee details';
+
+  @override
+  String get orderHideFeeBreakdown => 'Hide delivery fee details';
+
+  @override
+  String get orderCallDriver => 'Call the driver';
+
+  @override
+  String get timelinePriceSet => 'Hatly entered the price';
+
+  @override
+  String get timelinePriceAccepted => 'You accepted the price';
+
+  @override
+  String get timelineRefundSent => 'Refund sent';
+
+  @override
+  String get timelineRefundProofSent => 'Refund proof sent to you';
+
+  @override
+  String get notificationRefundSentTitle => 'Your refund was sent';
+
+  @override
+  String get notificationRefundSentBody =>
+      'Hatly sent your refund successfully.';
 }

@@ -191,27 +191,6 @@ export default function ManualTransferPage() {
       {tab === 'refunds' ? (
         <>
           <RefundRequests />
-          <div className="mt-8 grid gap-4 lg:grid-cols-2">
-        <Card title={t('Record a Manual Transfer Refund', 'تسجيل استرداد لتحويل يدوي')}>
-          <p className="mb-3 text-xs text-gray-500">{t('For an already-approved (paid) transfer that needs money sent back to the customer outside the system.', 'لتحويل تمت الموافقة عليه (مدفوع) ويحتاج إعادة المبلغ للعميل خارج النظام.')}</p>
-          <form onSubmit={askRefund} className="space-y-3">
-            <div className="flex items-end gap-2">
-              <div className="flex-1"><LabeledInput label={t('Order number', 'رقم الطلب')} dir="ltr" placeholder="HT-100234" value={refundOrder} onChange={(e) => { setRefundOrder(e.target.value); setFound(null); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void findOrder(); } }} /></div>
-              <Button type="button" onClick={() => void findOrder()} loading={finding} className="min-h-[42px]" data-testid="refund-find">{t('Find', 'بحث')}</Button>
-            </div>
-            {found && (
-              <p className="rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700" data-testid="refund-found">
-                <bdi>{found.orderNumber}</bdi>{found.customerName && <> · <bdi>{found.customerName}</bdi></>} · {t('paid', 'مدفوع')} {found.amountMinor != null ? money(found.amountMinor) : '—'}
-                {found.refundedMinor > 0 && <> · {t('already refunded', 'تم استرداد')} {money(found.refundedMinor)}</>}
-              </p>
-            )}
-            <LabeledInput label={t('Amount (EGP)', 'المبلغ (ج.م)')} inputMode="decimal" dir="ltr" placeholder={t('Amount (EGP)', 'المبلغ (ج.م)')} value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} hint={refundMinor !== null ? `= ${money(refundMinor)}` : t('Up to two decimals.', 'حتى خانتين عشريتين.')} />
-            <LabeledInput label={t('Reason (optional)', 'السبب (اختياري)')} placeholder={t('Reason (optional)', 'السبب (اختياري)')} value={refundReason} onChange={(e) => setRefundReason(e.target.value)} />
-            {refundError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{refundError}</p>}
-            <Button type="submit" variant="primary" loading={isRefunding} disabled={!found || found.status !== 'PAID'} className="min-h-[44px] w-full sm:w-auto">{isRefunding ? t('Recording...', 'جارٍ التسجيل...') : t('Record Refund', 'تسجيل الاسترداد')}</Button>
-          </form>
-        </Card>
-          </div>
         </>
       ) : (
       <>

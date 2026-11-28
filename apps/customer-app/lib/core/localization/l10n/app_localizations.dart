@@ -5233,6 +5233,60 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'هاتلي تقوم بتسعير طلبك'**
   String get orderBeingPricedTitle;
+
+  /// No description provided for @orderShowFeeBreakdown.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض تفاصيل رسوم التوصيل'**
+  String get orderShowFeeBreakdown;
+
+  /// No description provided for @orderHideFeeBreakdown.
+  ///
+  /// In ar, this message translates to:
+  /// **'إخفاء تفاصيل رسوم التوصيل'**
+  String get orderHideFeeBreakdown;
+
+  /// No description provided for @orderCallDriver.
+  ///
+  /// In ar, this message translates to:
+  /// **'اتصل بالمندوب'**
+  String get orderCallDriver;
+
+  /// No description provided for @timelinePriceSet.
+  ///
+  /// In ar, this message translates to:
+  /// **'أدخلت هاتلي السعر'**
+  String get timelinePriceSet;
+
+  /// No description provided for @timelinePriceAccepted.
+  ///
+  /// In ar, this message translates to:
+  /// **'وافقت على السعر'**
+  String get timelinePriceAccepted;
+
+  /// No description provided for @timelineRefundSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إرسال الاسترداد'**
+  String get timelineRefundSent;
+
+  /// No description provided for @timelineRefundProofSent.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُرسل لك إثبات الاسترداد'**
+  String get timelineRefundProofSent;
+
+  /// No description provided for @notificationRefundSentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم إرسال المبلغ المسترد'**
+  String get notificationRefundSentTitle;
+
+  /// No description provided for @notificationRefundSentBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسلت هاتلي المبلغ المسترد بنجاح.'**
+  String get notificationRefundSentBody;
 }
 
 class _AppLocalizationsDelegate

@@ -1,17 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/theme/hatly_theme.dart';
 import '../../../shared_widgets/hatly_loading_view.dart';
-import '../../../shared_widgets/hatly_key_value_row.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/hatly_surface.dart';
-import '../../checkout/presentation/payment_labels.dart';
 import '../../support/presentation/support_contact_action.dart';
 import '../data/orders_providers.dart';
 import '../domain/order_tracking.dart';
-import 'order_status_label.dart';
 import 'order_widgets.dart';
 
 /// Tracking V1: where the order stands now — status, ETA, a vertical timeline, each vendor's progress and preparation ETA,
@@ -58,8 +54,6 @@ class _Content extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-    final locale = Localizations.localeOf(context).languageCode;
-    final timeFormat = DateFormat.jm(locale);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -105,59 +99,7 @@ class _Content extends StatelessWidget {
           child: HatlySurface(
               child: OrderTimelineView(entries: tracking.timeline)),
         ),
-        if (tracking.segments.isNotEmpty) ...[
-          const SizedBox(height: HatlySpacing.lg),
-          HatlySection(
-            title: l10n.orderVendorsLabel,
-          icon: Icons.storefront_outlined,
-            child: Column(
-              children: [
-                for (final segment in tracking.segments)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: HatlySpacing.sm),
-                    child: HatlySurface(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          HatlyTrailingRow(
-                            leading: Text(segment.vendorNameFor(Localizations.localeOf(context).languageCode) ?? '',
-                                style: context.type.title),
-                            trailing: OrderStatusBadge(status: segment.status),
-                          ),
-                          if (_showPrep(tracking, segment)) ...[
-                            const SizedBox(height: HatlySpacing.xs),
-                            Text(
-                              segment.expectedReadyAt != null
-                                  ? l10n.orderVendorReadyAt(timeFormat.format(
-                                      segment.expectedReadyAt!.toLocal()))
-                                  : l10n.orderVendorPreparationMinutes(
-                                      segment.preparationEstimateMinutes!),
-                              style: context.type.small,
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-        const SizedBox(height: HatlySpacing.md),
-        HatlySurface(
-          child: Row(
-            children: [
-              Icon(Icons.payments_outlined, color: p.textMuted),
-              const SizedBox(width: HatlySpacing.ms),
-              Expanded(
-                child: Text(
-                    paymentSummaryLabel(context, tracking.paymentMethod,
-                        electronicMethod: tracking.electronicPaymentMethod),
-                    style: context.type.body),
-              ),
-            ],
-          ),
-        ),
+        // UAT 2026-11-28: the stores and the payment method are on the order details, not repeated here.
         const SizedBox(height: HatlySpacing.md),
         SupportContactTile(
           key: const Key('tracking-support-contact'),
@@ -169,11 +111,4 @@ class _Content extends StatelessWidget {
     );
   }
 
-  /// Preparation ETA is only meaningful while the vendor has not finished (a delivered / cancelled / ready segment has none).
-  bool _showPrep(OrderTracking tracking, TrackingSegment segment) {
-    const open = {'PENDING', 'CONFIRMED', 'PREPARING'};
-    if (!open.contains(segment.status)) return false;
-    return segment.expectedReadyAt != null ||
-        segment.preparationEstimateMinutes != null;
-  }
 }

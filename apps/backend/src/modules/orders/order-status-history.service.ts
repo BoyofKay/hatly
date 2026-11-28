@@ -9,9 +9,37 @@ export interface OrderTimelineEntry {
 }
 
 /** The order's status history, oldest first — the ONE definition of a timeline, shared by the customer and admin views. */
-export async function loadOrderTimeline(repository: Pick<Repository<OrderStatusEvent>, 'find'>, orderId: string): Promise<OrderTimelineEntry[]> {
+export async function loadOrderTimeline(repository: Pick<Repository<OrderStatusEvent>, 'find'> & { manager?: { query?: (sql: string, params?: unknown[]) => Promise<any[]> } }, orderId: string): Promise<OrderTimelineEntry[]> {
   const events = await repository.find({ where: { orderId }, order: { createdAt: 'ASC' } });
-  return events.map((e) => ({ status: e.toStatus, at: e.createdAt, actorRole: e.actorRole ?? null }));
+  let timeline: OrderTimelineEntry[] = events.map((e) => ({ status: e.toStatus, at: e.createdAt, actorRole: e.actorRole ?? null }));
+  const query = repository.manager?.query?.bind(repository.manager);
+  if (!query) return timeline;
+  // UAT 2026-11-28: the order's own milestones besides status changes, in the same list (customer and admin).
+  const [facts] = await query(
+    `SELECT o.price_confirmed_at,
+            (SELECT max(r.created_at) FROM ad_hoc_purchase_records r JOIN order_items i ON i.id = r.order_item_id
+               JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
+              WHERE g.order_id = o.id AND r.recorded_by_role IN ('ADMIN', 'VENDOR')) AS priced_at,
+            (SELECT count(*) FROM order_vendor_segments g WHERE g.order_id = o.id AND g.group_type <> 'AD_HOC_SERVICE')::int AS store_parts,
+            o.requires_price_confirmation
+       FROM orders o WHERE o.id = $1`,
+    [orderId],
+  ).catch(() => [undefined]);
+  if (!facts) return timeline;
+  // A Hatly / Wasally order has no store: the store steps happen by themselves and mean nothing to anyone — hidden.
+  if (facts.store_parts === 0) timeline = timeline.filter((e) => !['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'].includes(e.status));
+  const extra: OrderTimelineEntry[] = [];
+  if (facts.requires_price_confirmation && facts.priced_at) extra.push({ status: 'PRICE_SET', at: new Date(facts.priced_at), actorRole: 'ADMIN' });
+  if (facts.price_confirmed_at) extra.push({ status: 'PRICE_ACCEPTED', at: new Date(facts.price_confirmed_at), actorRole: 'CUSTOMER' });
+  const refunds = await query(
+    `SELECT p.sent_at, p.customer_notified_at FROM refund_payouts p JOIN financial_events e ON e.id = p.financial_event_id WHERE e.order_id = $1`,
+    [orderId],
+  ).catch(() => []);
+  for (const r of refunds) {
+    if (r.sent_at) extra.push({ status: 'REFUND_SENT', at: new Date(r.sent_at), actorRole: 'ADMIN' });
+    if (r.customer_notified_at) extra.push({ status: 'REFUND_PROOF_SENT', at: new Date(r.customer_notified_at), actorRole: 'ADMIN' });
+  }
+  return [...timeline, ...extra].sort((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
 }
 
 /**

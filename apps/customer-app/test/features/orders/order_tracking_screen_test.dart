@@ -34,7 +34,8 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('shows status, ETA, the vertical timeline and per-vendor progress with preparation ETA', (tester) async {
+  // UAT 2026-11-28: the stores and the payment method are on the order details, not repeated in tracking.
+  testWidgets('shows status, ETA and the vertical timeline; no store or payment section', (tester) async {
     await _pump(tester, FakeOrdersReadApi());
     expect(find.byKey(const Key('order-status-title')), findsOneWidget);
     expect(find.text('جارٍ التحضير'), findsWidgets);
@@ -46,16 +47,9 @@ void main() {
     final pending = tester.getTopLeft(find.text('تم تقديم الطلب')).dy;
     final confirmed = tester.getTopLeft(find.text('تم التأكيد')).dy;
     expect(pending, lessThan(confirmed));
-    // vendors
-    expect(find.text('مطعم النخيل'), findsOneWidget);
-    expect(find.text('صيدلية الأمل'), findsOneWidget);
-    expect(find.textContaining('جاهز'), findsWidgets);
-  });
-
-  testWidgets('a vendor that is already ready shows no preparation ETA', (tester) async {
-    await _pump(tester, FakeOrdersReadApi());
-    // s2 is READY_FOR_PICKUP with nothing to estimate: only s1 (PREPARING) has a "ready around" line.
-    expect(find.textContaining('يكون جاهزًا حوالي'), findsOneWidget);
+    expect(find.text('مطعم النخيل'), findsNothing);
+    expect(find.text('صيدلية الأمل'), findsNothing);
+    expect(find.byIcon(Icons.payments_outlined), findsNothing);
   });
 
   testWidgets('V1 has NO live map, driver card or location', (tester) async {

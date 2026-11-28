@@ -57,6 +57,8 @@ export interface CustomerOrderSummaryView {
   vendorBranchNames: string[];
   /** Owner UAT 2026-11-28: the Arabic store names, same order as `vendorBranchNames` (null = no Arabic name). */
   vendorBranchNamesAr: Array<string | null>;
+  /** UAT 2026-11-28: the name the customer gave a Hatly / Wasally request (an order with no store shows it as its title). */
+  serviceRequestNames: string[];
   /** Up to 3 product images from the order's own snapshots, for the visual card. */
   itemImageUrls: string[];
   itemCount: number;
@@ -314,6 +316,7 @@ export class CustomerOrdersService {
           .filter((s) => s.vendorBranchId)
           .map((s) => s.vendorNameSnapshot ?? nameByBranchId.get(s.vendorBranchId!) ?? 'Vendor'),
         vendorBranchNamesAr: order.segments.filter((s) => s.vendorBranchId).map((s) => arByBranchId.get(s.vendorBranchId!) ?? null),
+        serviceRequestNames: order.segments.filter((s) => !s.vendorBranchId && (s.adHocPlaceNameSnapshot ?? '').trim()).map((s) => s.adHocPlaceNameSnapshot!.trim()),
         itemImageUrls: items.map((i) => i.productImageUrlSnapshot).filter((u): u is string => !!u).slice(0, 3),
         itemCount: items.length,
         eta: await this.orderEtaService.compute({

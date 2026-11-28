@@ -1,6 +1,8 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, IsNull } from 'typeorm';
+import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service';
+import { CUSTOMER_NOTIFICATION_FALLBACK_TEXT, CustomerNotificationType, recordOrderNotification } from '../notifications/customer-notification-events';
 import { RefundPayout } from './entities/refund-payout.entity';
 import { Payment } from './entities/payment.entity';
 import { PaymentStatus } from './payment-status.enum';
@@ -21,6 +23,7 @@ export class AdminManualTransferService {
     @InjectRepository(Payment) private readonly paymentsRepository: Repository<Payment>,
     private readonly paymentStateMachine: PaymentStateMachineService,
     private readonly dataSource: DataSource,
+    @Optional() private readonly outbox?: NotificationOutboxService,
   ) {}
 
   /**
@@ -189,7 +192,26 @@ export class AdminManualTransferService {
       throw new ConflictException({ message: 'This refund is already marked as sent.', details: { code: 'REFUND_ALREADY_SENT' } });
     }
     try {
-      const saved = await repo.save(repo.create({ financialEventId: eventId, sentByUserId: adminUserId, note: note?.trim() || null }));
+      const saved = await this.dataSource.transaction(async (m) => {
+        const row = await m.save(RefundPayout, m.create(RefundPayout, { financialEventId: eventId, sentByUserId: adminUserId, note: note?.trim() || null }));
+        // UAT 2026-11-28 (MT-07): the customer is told the refund was sent (inbox + push), in the same transaction.
+        const [o] = await m.query(
+          `SELECT o.id, o.customer_id, o.order_number FROM financial_events e JOIN orders o ON o.id = e.order_id WHERE e.id = $1`,
+          [eventId],
+        );
+        if (o) {
+          const type = CustomerNotificationType.ORDER_REFUND_SENT;
+          const inserted = await recordOrderNotification(m, { id: o.id, customerId: o.customer_id, orderNumber: o.order_number }, type, `refund:${eventId}`);
+          if (inserted && this.outbox) {
+            const text = CUSTOMER_NOTIFICATION_FALLBACK_TEXT[type];
+            await this.outbox.enqueue(m, {
+              eventKey: `customer:refund-sent:${eventId}`, recipientUserId: o.customer_id, recipientKind: 'CUSTOMER', channel: 'PUSH', category: type, severity: 'INFO',
+              title: text.title, body: text.body, data: { type, orderId: o.id },
+            });
+          }
+        }
+        return row;
+      });
       return { eventId, sentAt: saved.sentAt.toISOString() };
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
