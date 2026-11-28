@@ -1,0 +1,17 @@
+action=recompress-apply arg= commit=0ddc1eaa9e86d35b702156df7d34bab66ad31d21 run=46164844884 started=2026-11-28T16:22:57Z
+
+==== backup first  (16:22:59 UTC)
+backup OK: hatly-prod-20261128T162259Z.dump 2223870 bytes, 113 table-data sections, sha256 8781f571dff8…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261128T162300Z.tar.gz 26447881 bytes, 183 files, sha256 a1fb3a0cbd36…, off-site: NOT CONFIGURED
+
+==== recompress stored photos (APPLY)  (16:23:02 UTC)
+ Container hatly-prod-prod-backend-run-a976aef58339 Creating 
+ Container hatly-prod-prod-backend-run-a976aef58339 Created 
+database target: postgres/hatly_prod | NODE_ENV=production | OK (production)
+ Container hatly-prod-prod-backend-run-d02b3caace95 Creating 
+ Container hatly-prod-prod-backend-run-d02b3caace95 Created 
+APPLIED: 25 photo(s) over 150 KB checked, 25 smaller after recompression, 0 skipped as unreadable.
+size of the checked photos: 15.7 MB → 5.4 MB (saves 10.3 MB)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
