@@ -1,0 +1,550 @@
+action=deploy arg= commit=06464ce45b30f3c884a91d6c04ede0b0453357b5 run=46193250060 started=2026-11-28T21:46:14Z
+bundle OK: /home/runner/work/_temp/rel/hatly-prod-src.tar.gz  (30745381 bytes, 2015 entries, 108 migrations)
+release id: 20261128T214612Z-d92db446bc4c
+uploaded 20261128T214612Z-d92db446bc4c
+current release (rollback target): 20261128T184457Z-9ab037840155
+
+==== 1. verify + extract  (21:46:26 UTC)
+incoming/20261128T214612Z-d92db446bc4c.tar.gz: OK
+
+==== 2. build images (the live release keeps serving)  (21:46:26 UTC)
+ Image hatly-prod-backend:20261128T214612Z-d92db446bc4c Building 
+ Image hatly-prod-dashboard:20261128T214612Z-d92db446bc4c Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.29kB done
+#1 DONE 0.0s
+
+#2 [prod-backend internal] load build definition from backend.Dockerfile
+#2 transferring dockerfile: 2.58kB done
+#2 DONE 0.0s
+
+#3 [prod-dashboard internal] load build definition from dashboard.Dockerfile
+#3 transferring dockerfile: 2.02kB done
+#3 DONE 0.0s
+
+#4 [prod-dashboard internal] load metadata for docker.io/library/node:22-bookworm-slim
+#4 DONE 0.6s
+
+#5 [prod-dashboard build 2/9] WORKDIR /repo
+#5 CACHED
+
+#6 [prod-dashboard runtime 3/5] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#6 CACHED
+
+#7 [prod-dashboard build 1/9] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#7 resolve docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.0s done
+#7 CACHED
+
+#8 [prod-dashboard internal] load build context
+#8 transferring context: 3.29MB 0.1s done
+#8 DONE 0.1s
+
+#9 [prod-backend runtime 2/9] WORKDIR /repo/apps/backend
+#9 DONE 0.1s
+
+#10 [prod-dashboard build  3/10] COPY package.json package-lock.json ./
+#10 CACHED
+
+#11 [prod-dashboard build  6/10] COPY packages packages
+#11 CACHED
+
+#12 [prod-dashboard build  4/10] COPY apps/backend/package.json apps/backend/package.json
+#12 CACHED
+
+#13 [prod-dashboard build  5/10] COPY apps/dashboard/package.json apps/dashboard/package.json
+#13 CACHED
+
+#14 [prod-dashboard build  7/10] RUN npm ci --workspace=apps/dashboard --include-workspace-root
+#14 CACHED
+
+#15 [prod-backend internal] load build context
+#15 transferring context: 9.87MB 0.2s done
+#15 DONE 0.2s
+
+#11 [prod-dashboard build  6/10] COPY packages packages
+#11 CACHED
+
+#5 [prod-backend build 2/9] WORKDIR /repo
+#5 CACHED
+
+#16 [prod-backend build 5/9] COPY apps/dashboard/package.json apps/dashboard/package.json
+#16 CACHED
+
+#17 [prod-backend build 4/9] COPY apps/backend/package.json apps/backend/package.json
+#17 CACHED
+
+#18 [prod-backend build 6/9] COPY packages packages
+#18 CACHED
+
+#19 [prod-backend build 3/9] COPY package.json package-lock.json ./
+#19 CACHED
+
+#20 [prod-backend build 7/9] RUN npm ci --workspace=apps/backend --include-workspace-root
+#20 CACHED
+
+#21 [prod-dashboard build  8/10] COPY apps/dashboard apps/dashboard
+#21 DONE 0.1s
+
+#22 [prod-dashboard build  9/10] RUN test -f apps/dashboard/postcss.config.js
+#22 DONE 0.2s
+
+#23 [prod-backend build 8/9] COPY apps/backend apps/backend
+#23 DONE 0.3s
+
+#24 [prod-backend runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#24 0.224 Get:1 http://deb.debian.org/debian bookworm InRelease [151 kB]
+#24 0.253 Get:2 http://deb.debian.org/debian bookworm-updates InRelease [55.4 kB]
+#24 0.253 Get:3 http://deb.debian.org/debian-security bookworm-security InRelease [34.8 kB]
+#24 0.347 Get:4 http://deb.debian.org/debian bookworm/main amd64 Packages [8790 kB]
+#24 0.436 Get:5 http://deb.debian.org/debian bookworm-updates/main amd64 Packages [6924 B]
+#24 0.505 Get:6 http://deb.debian.org/debian-security bookworm-security/main amd64 Packages [383 kB]
+#24 1.186 Fetched 9422 kB in 1s (9698 kB/s)
+#24 1.186 Reading package lists...
+#24 1.672 Reading package lists...
+#24 2.092 Building dependency tree...
+#24 2.183 Reading state information...
+#24 2.275 The following additional packages will be installed:
+#24 2.275   libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3 libkeyutils1 libkrb5-3
+#24 2.275   libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5 librtmp1 libsasl2-2
+#24 2.275   libsasl2-modules-db libssh2-1 libssl3
+#24 2.275 Suggested packages:
+#24 2.275   krb5-doc krb5-user
+#24 2.275 Recommended packages:
+#24 2.275   ca-certificates krb5-locales libldap-common publicsuffix libsasl2-modules
+#24 2.352 The following NEW packages will be installed:
+#24 2.353   curl libbrotli1 libcurl4 libgssapi-krb5-2 libk5crypto3 libkeyutils1
+#24 2.353   libkrb5-3 libkrb5support0 libldap-2.5-0 libnghttp2-14 libpsl5 librtmp1
+#24 2.353   libsasl2-2 libsasl2-modules-db libssh2-1 libssl3
+#24 2.383 0 upgraded, 16 newly installed, 0 to remove and 5 not upgraded.
+#24 2.383 Need to get 4243 kB of archives.
+#24 2.383 After this operation, 12.0 MB of additional disk space will be used.
+#24 2.383 Get:1 http://deb.debian.org/debian-security bookworm-security/main amd64 libbrotli1 amd64 1.0.9-2+deb12u1 [275 kB]
+#24 2.409 Get:2 http://deb.debian.org/debian bookworm/main amd64 libkrb5support0 amd64 1.20.1-2+deb12u5 [33.2 kB]
+#24 2.409 Get:3 http://deb.debian.org/debian bookworm/main amd64 libk5crypto3 amd64 1.20.1-2+deb12u5 [79.7 kB]
+#24 2.409 Get:4 http://deb.debian.org/debian bookworm/main amd64 libkeyutils1 amd64 1.6.3-2 [8808 B]
+#24 2.414 Get:5 http://deb.debian.org/debian-security bookworm-security/main amd64 libssl3 amd64 3.0.22-1~deb12u2 [2040 kB]
+#24 2.430 Get:6 http://deb.debian.org/debian bookworm/main amd64 libkrb5-3 amd64 1.20.1-2+deb12u5 [332 kB]
+#24 2.434 Get:7 http://deb.debian.org/debian bookworm/main amd64 libgssapi-krb5-2 amd64 1.20.1-2+deb12u5 [135 kB]
+#24 2.435 Get:8 http://deb.debian.org/debian-security bookworm-security/main amd64 libsasl2-modules-db amd64 2.1.28+dfsg-10+deb12u1 [20.5 kB]
+#24 2.435 Get:9 http://deb.debian.org/debian-security bookworm-security/main amd64 libsasl2-2 amd64 2.1.28+dfsg-10+deb12u1 [59.9 kB]
+#24 2.436 Get:10 http://deb.debian.org/debian bookworm/main amd64 libldap-2.5-0 amd64 2.5.13+dfsg-5 [183 kB]
+#24 2.436 Get:11 http://deb.debian.org/debian bookworm/main amd64 libnghttp2-14 amd64 1.52.0-1+deb12u3 [72.4 kB]
+#24 2.437 Get:12 http://deb.debian.org/debian bookworm/main amd64 libpsl5 amd64 0.21.2-1 [58.7 kB]
+#24 2.437 Get:13 http://deb.debian.org/debian bookworm/main amd64 librtmp1 amd64 2.4+20151223.gitfa8646d.1-2+b2 [60.8 kB]
+#24 2.442 Get:14 http://deb.debian.org/debian-security bookworm-security/main amd64 libssh2-1 amd64 1.10.0-3+deb12u1 [176 kB]
+#24 2.442 Get:15 http://deb.debian.org/debian bookworm/main amd64 libcurl4 amd64 7.88.1-10+deb12u15 [392 kB]
+#24 2.444 Get:16 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+#24 2.560 debconf: delaying package configuration, since apt-utils is not installed
+#24 2.590 Fetched 4243 kB in 0s (47.5 MB/s)
+#24 2.605 Selecting previously unselected package libbrotli1:amd64.
+#24 2.605 (Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6096 files and directories currently installed.)
+#24 2.612 Preparing to unpack .../00-libbrotli1_1.0.9-2+deb12u1_amd64.deb ...
+#24 2.617 Unpacking libbrotli1:amd64 (1.0.9-2+deb12u1) ...
+#24 2.667 Selecting previously unselected package libkrb5support0:amd64.
+#24 2.668 Preparing to unpack .../01-libkrb5support0_1.20.1-2+deb12u5_amd64.deb ...
+#24 2.671 Unpacking libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#24 2.700 Selecting previously unselected package libk5crypto3:amd64.
+#24 2.702 Preparing to unpack .../02-libk5crypto3_1.20.1-2+deb12u5_amd64.deb ...
+#24 2.704 Unpacking libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#24 2.738 Selecting previously unselected package libkeyutils1:amd64.
+#24 2.739 Preparing to unpack .../03-libkeyutils1_1.6.3-2_amd64.deb ...
+#24 2.741 Unpacking libkeyutils1:amd64 (1.6.3-2) ...
+#24 2.780 Selecting previously unselected package libssl3:amd64.
+#24 2.780 Preparing to unpack .../04-libssl3_3.0.22-1~deb12u2_amd64.deb ...
+#24 2.780 Unpacking libssl3:amd64 (3.0.22-1~deb12u2) ...
+#24 2.924 Selecting previously unselected package libkrb5-3:amd64.
+#24 2.926 Preparing to unpack .../05-libkrb5-3_1.20.1-2+deb12u5_amd64.deb ...
+#24 2.929 Unpacking libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#24 2.982 Selecting previously unselected package libgssapi-krb5-2:amd64.
+#24 2.985 Preparing to unpack .../06-libgssapi-krb5-2_1.20.1-2+deb12u5_amd64.deb ...
+#24 2.985 Unpacking libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#24 3.021 Selecting previously unselected package libsasl2-modules-db:amd64.
+#24 3.021 Preparing to unpack .../07-libsasl2-modules-db_2.1.28+dfsg-10+deb12u1_amd64.deb ...
+#24 3.023 Unpacking libsasl2-modules-db:amd64 (2.1.28+dfsg-10+deb12u1) ...
+#24 3.052 Selecting previously unselected package libsasl2-2:amd64.
+#24 3.054 Preparing to unpack .../08-libsasl2-2_2.1.28+dfsg-10+deb12u1_amd64.deb ...
+#24 3.059 Unpacking libsasl2-2:amd64 (2.1.28+dfsg-10+deb12u1) ...
+#24 3.112 Selecting previously unselected package libldap-2.5-0:amd64.
+#24 3.112 Preparing to unpack .../09-libldap-2.5-0_2.5.13+dfsg-5_amd64.deb ...
+#24 3.116 Unpacking libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+#24 3.162 Selecting previously unselected package libnghttp2-14:amd64.
+#24 3.164 Preparing to unpack .../10-libnghttp2-14_1.52.0-1+deb12u3_amd64.deb ...
+#24 3.165 Unpacking libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+#24 3.212 Selecting previously unselected package libpsl5:amd64.
+#24 3.212 Preparing to unpack .../11-libpsl5_0.21.2-1_amd64.deb ...
+#24 3.216 Unpacking libpsl5:amd64 (0.21.2-1) ...
+#24 3.246 Selecting previously unselected package librtmp1:amd64.
+#24 3.248 Preparing to unpack .../12-librtmp1_2.4+20151223.gitfa8646d.1-2+b2_amd64.deb ...
+#24 3.250 Unpacking librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#24 3.287 Selecting previously unselected package libssh2-1:amd64.
+#24 3.288 Preparing to unpack .../13-libssh2-1_1.10.0-3+deb12u1_amd64.deb ...
+#24 3.290 Unpacking libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+#24 3.342 Selecting previously unselected package libcurl4:amd64.
+#24 3.343 Preparing to unpack .../14-libcurl4_7.88.1-10+deb12u15_amd64.deb ...
+#24 3.346 Unpacking libcurl4:amd64 (7.88.1-10+deb12u15) ...
+#24 3.418 Selecting previously unselected package curl.
+#24 3.420 Preparing to unpack .../15-curl_7.88.1-10+deb12u15_amd64.deb ...
+#24 3.422 Unpacking curl (7.88.1-10+deb12u15) ...
+#24 3.491 Setting up libkeyutils1:amd64 (1.6.3-2) ...
+#24 3.505 Setting up libpsl5:amd64 (0.21.2-1) ...
+#24 3.512 Setting up libbrotli1:amd64 (1.0.9-2+deb12u1) ...
+#24 3.521 Setting up libssl3:amd64 (3.0.22-1~deb12u2) ...
+#24 3.528 Setting up libnghttp2-14:amd64 (1.52.0-1+deb12u3) ...
+#24 3.535 Setting up libkrb5support0:amd64 (1.20.1-2+deb12u5) ...
+#24 3.544 Setting up libsasl2-modules-db:amd64 (2.1.28+dfsg-10+deb12u1) ...
+#24 3.547 Setting up librtmp1:amd64 (2.4+20151223.gitfa8646d.1-2+b2) ...
+#24 3.551 Setting up libk5crypto3:amd64 (1.20.1-2+deb12u5) ...
+#24 3.557 Setting up libsasl2-2:amd64 (2.1.28+dfsg-10+deb12u1) ...
+#24 3.562 Setting up libssh2-1:amd64 (1.10.0-3+deb12u1) ...
+#24 3.566 Setting up libkrb5-3:amd64 (1.20.1-2+deb12u5) ...
+#24 3.577 Setting up libldap-2.5-0:amd64 (2.5.13+dfsg-5) ...
+#24 3.579 Setting up libgssapi-krb5-2:amd64 (1.20.1-2+deb12u5) ...
+#24 3.589 Setting up libcurl4:amd64 (7.88.1-10+deb12u15) ...
+#24 3.597 Setting up curl (7.88.1-10+deb12u15) ...
+#24 3.601 Processing triggers for libc-bin (2.36-9+deb12u14) ...
+#24 DONE 3.8s
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 1.257    ▲ Next.js 15.5.27
+#25 1.257 
+#25 1.306    Creating an optimized production build ...
+#25 ...
+
+#26 [prod-backend prod-deps 7/7] RUN npm ci --omit=dev --workspace=apps/backend --include-workspace-root
+#26 4.615 npm warn deprecated jpeg-exif@1.1.4: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+#26 4.678 npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+#26 4.678 npm warn deprecated crypto-js@4.2.0: Active development of CryptoJS has been discontinued. This library is no longer maintained.
+#26 5.573 npm warn deprecated uuid@9.0.1: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#26 5.672 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 5.710 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 5.755 npm warn deprecated uuid@10.0.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#26 ...
+
+#27 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#27 ...
+
+#26 [prod-backend prod-deps 7/7] RUN npm ci --omit=dev --workspace=apps/backend --include-workspace-root
+#26 10.98 
+#26 10.98 added 453 packages, and audited 455 packages in 11s
+#26 10.98 
+#26 10.98 112 packages are looking for funding
+#26 10.98   run `npm fund` for details
+#26 11.01 
+#26 11.01 20 vulnerabilities (1 low, 15 moderate, 4 high)
+#26 11.01 
+#26 11.01 To address issues that do not require attention, run:
+#26 11.01   npm audit fix
+#26 11.01 
+#26 11.01 To address all issues (including breaking changes), run:
+#26 11.01   npm audit fix --force
+#26 11.01 
+#26 11.01 Run `npm audit` for details.
+#26 11.01 npm notice
+#26 11.01 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#26 11.01 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#26 11.01 npm notice To update run: npm install -g npm@12.2.3
+#26 11.01 npm notice
+#26 DONE 11.6s
+
+#27 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#27 ...
+
+#28 [prod-backend runtime 4/9] COPY --from=prod-deps /repo/node_modules /repo/node_modules
+#28 DONE 4.2s
+
+#27 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#27 ...
+
+#29 [prod-backend runtime 5/9] COPY --from=prod-deps /repo/apps/backend/node_modules ./node_modules
+#29 DONE 0.7s
+
+#27 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#27 DONE 19.4s
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 ...
+
+#30 [prod-backend runtime 6/9] COPY --from=build /repo/apps/backend/dist ./dist
+#30 DONE 0.4s
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 ...
+
+#31 [prod-backend runtime 7/9] COPY apps/backend/assets ./assets
+#31 DONE 0.0s
+
+#32 [prod-backend runtime 8/9] COPY apps/backend/package.json ./package.json
+#32 DONE 0.0s
+
+#33 [prod-backend runtime 9/9] RUN mkdir -p /data/uploads && chown -R node:node /data /repo/apps/backend
+#33 DONE 4.7s
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 21.16  ✓ Compiled successfully in 17.0s
+#25 21.16    Linting and checking validity of types ...
+#25 ...
+
+#34 [prod-backend] exporting to image
+#34 exporting layers
+#34 exporting layers 6.8s done
+#34 exporting manifest sha256:bcbbd01275b70c474ebf235d003871185ecf0b9b81e6d2ee8237693fea92af9c done
+#34 exporting config sha256:c2368be60c2a5e59e933f47c1d83c39a8ca65fb61d4dd8036ded5ab4b365f5c0 done
+#34 exporting attestation manifest sha256:98d92eb302ab80cdd507bdc55b36eeff94fd593fbc0273e109cd89829321a10a done
+#34 exporting manifest list sha256:2cb4d0fd7745903d2809a1aa730a57d1a7365458171ea89cd98c10aea0f4b33b done
+#34 naming to docker.io/library/hatly-prod-backend:20261128T214612Z-d92db446bc4c done
+#34 unpacking to docker.io/library/hatly-prod-backend:20261128T214612Z-d92db446bc4c
+#34 ...
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 32.87    Collecting page data ...
+#25 35.68    Generating static pages (0/84) ...
+#25 36.42    Generating static pages (21/84) 
+#25 36.49    Generating static pages (42/84) 
+#25 36.57    Generating static pages (63/84) 
+#25 36.61  ✓ Generating static pages (84/84)
+#25 ...
+
+#34 [prod-backend] exporting to image
+#34 unpacking to docker.io/library/hatly-prod-backend:20261128T214612Z-d92db446bc4c 5.6s done
+#34 DONE 12.5s
+
+#35 [prod-backend] resolving provenance for metadata file
+#35 DONE 0.0s
+
+#25 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#25 37.56    Finalizing page optimization ...
+#25 37.56    Collecting build traces ...
+#25 44.20 
+#25 44.20 Route (app)                                 Size  First Load JS
+#25 44.20 ┌ ○ /                                      136 B         103 kB
+#25 44.20 ├ ○ /_not-found                             1 kB         103 kB
+#25 44.20 ├ ○ /access/templates                     3.7 kB         159 kB
+#25 44.20 ├ ○ /account-deletion                    5.36 kB         126 kB
+#25 44.20 ├ ○ /account-deletion-requests           3.69 kB         154 kB
+#25 44.20 ├ ○ /alerts                              2.75 kB         162 kB
+#25 44.20 ├ ○ /audiences                           3.58 kB         159 kB
+#25 44.20 ├ ○ /audit-log                           3.38 kB         153 kB
+#25 44.20 ├ ○ /banners                               12 kB         152 kB
+#25 44.20 ├ ○ /branch-requests                     2.51 kB         153 kB
+#25 44.20 ├ ○ /branches                            4.84 kB         164 kB
+#25 44.20 ├ ƒ /branches/[id]                         14 kB         196 kB
+#25 44.20 ├ ○ /broadcasts                          4.28 kB         163 kB
+#25 44.20 ├ ƒ /broadcasts/[id]                     5.65 kB         165 kB
+#25 44.20 ├ ○ /campaigns                            3.3 kB         162 kB
+#25 44.20 ├ ƒ /campaigns/[id]                      5.57 kB         165 kB
+#25 44.20 ├ ○ /cash-remainders                     2.27 kB         156 kB
+#25 44.20 ├ ○ /catalog                                8 kB         180 kB
+#25 44.20 ├ ○ /change-password                     2.98 kB         145 kB
+#25 44.20 ├ ○ /config                               3.9 kB         163 kB
+#25 44.20 ├ ○ /control-tower                       14.2 kB         168 kB
+#25 44.20 ├ ○ /customers                           4.08 kB         163 kB
+#25 44.20 ├ ƒ /customers/[id]                      8.72 kB         168 kB
+#25 44.20 ├ ○ /delivery-zones                      6.93 kB         139 kB
+#25 44.20 ├ ○ /dispatch                              602 B         118 kB
+#25 44.20 ├ ○ /drivers                             10.6 kB         161 kB
+#25 44.20 ├ ○ /drivers-today                       11.3 kB         170 kB
+#25 44.20 ├ ○ /earnings                            3.09 kB         162 kB
+#25 44.20 ├ ○ /employee-loans                      4.74 kB         160 kB
+#25 44.20 ├ ○ /exceptions                           9.3 kB         168 kB
+#25 44.20 ├ ○ /executive                           8.22 kB         167 kB
+#25 44.20 ├ ○ /exports                              3.9 kB         159 kB
+#25 44.20 ├ ○ /failed-deliveries                   2.37 kB         156 kB
+#25 44.20 ├ ƒ /failed-deliveries/[id]              4.99 kB         158 kB
+#25 44.20 ├ ○ /finance                             4.93 kB         164 kB
+#25 44.20 ├ ○ /finance/ledger                      6.23 kB         165 kB
+#25 44.20 ├ ○ /finance/liabilities                  4.6 kB         160 kB
+#25 44.20 ├ ○ /finance/receivables                 2.85 kB         158 kB
+#25 44.20 ├ ○ /finance/reconciliation              3.29 kB         159 kB
+#25 44.20 ├ ○ /finance/revenue                     4.38 kB         160 kB
+#25 44.20 ├ ○ /fleet                               5.81 kB         165 kB
+#25 44.20 ├ ○ /growth                              2.54 kB         158 kB
+#25 44.20 ├ ○ /home                                 9.3 kB         191 kB
+#25 44.20 ├ ○ /inbox                                2.3 kB         179 kB
+#25 44.20 ├ ○ /insights                            3.08 kB         159 kB
+#25 44.20 ├ ○ /inventory                           2.16 kB         161 kB
+#25 44.20 ├ ○ /login                               6.24 kB         148 kB
+#25 44.20 ├ ○ /manual-transfer                      8.4 kB         162 kB
+#25 44.20 ├ ○ /media                               4.67 kB         166 kB
+#25 44.20 ├ ○ /my-branches                         5.54 kB         165 kB
+#25 44.20 ├ ○ /notification-setup                  5.93 kB         174 kB
+#25 44.20 ├ ○ /notifications                         392 B         158 kB
+#25 44.20 ├ ○ /offers                              10.3 kB         169 kB
+#25 44.20 ├ ○ /operations                          2.12 kB         172 kB
+#25 44.20 ├ ○ /order-history                       3.33 kB         162 kB
+#25 44.20 ├ ○ /order-management                    9.87 kB         187 kB
+#25 44.20 ├ ○ /order-search                        3.95 kB         157 kB
+#25 44.20 ├ ƒ /order-search/[id]                     393 B         177 kB
+#25 44.20 ├ ○ /orders                              7.63 kB         168 kB
+#25 44.20 ├ ƒ /orders/[id]                           377 B         149 kB
+#25 44.20 ├ ○ /overview                            6.97 kB         169 kB
+#25 44.20 ├ ○ /password-requests                   2.81 kB         158 kB
+#25 44.20 ├ ○ /payments                            5.25 kB         164 kB
+#25 44.20 ├ ○ /privacy                               136 B         103 kB
+#25 44.20 ├ ○ /product-requests                    3.73 kB         154 kB
+#25 44.20 ├ ○ /products                            9.88 kB         166 kB
+#25 44.20 ├ ○ /promotions                          6.11 kB         162 kB
+#25 44.20 ├ ○ /refunds                             2.25 kB         161 kB
+#25 44.20 ├ ○ /reports                             2.26 kB         161 kB
+#25 44.20 ├ ƒ /reports/[id]                        4.42 kB         163 kB
+#25 44.20 ├ ○ /reviews                             2.53 kB         158 kB
+#25 44.20 ├ ○ /sectors                             9.65 kB         170 kB
+#25 44.20 ├ ○ /security                            2.88 kB         153 kB
+#25 44.20 ├ ○ /service-areas                       3.65 kB         154 kB
+#25 44.20 ├ ○ /settings                            14.9 kB         165 kB
+#25 44.20 ├ ○ /settlement                          10.5 kB         170 kB
+#25 44.20 ├ ○ /settlement-statements               7.75 kB         167 kB
+#25 44.20 ├ ○ /settlements                          5.3 kB         164 kB
+#25 44.20 ├ ƒ /settlements/[party]/[id]            9.56 kB         169 kB
+#25 44.20 ├ ○ /stock                               3.11 kB         153 kB
+#25 44.20 ├ ○ /stock-history                        7.1 kB         157 kB
+#25 44.20 ├ ○ /stores-now                           6.6 kB         166 kB
+#25 44.20 ├ ○ /system                              3.25 kB         162 kB
+#25 44.20 ├ ○ /system/jobs                          2.7 kB         162 kB
+#25 44.20 ├ ○ /system/metrics                      3.01 kB         159 kB
+#25 44.20 ├ ○ /team                                 6.3 kB         162 kB
+#25 44.20 ├ ○ /users                               6.36 kB         156 kB
+#25 44.20 ├ ○ /vehicle-types                        4.3 kB         154 kB
+#25 44.20 ├ ○ /vendor-staff                        7.44 kB         157 kB
+#25 44.20 ├ ○ /vendors                             5.49 kB         164 kB
+#25 44.20 ├ ƒ /vendors/[id]                        13.1 kB         167 kB
+#25 44.20 └ ○ /wallet-adjustments                  3.29 kB         162 kB
+#25 44.20 + First Load JS shared by all             102 kB
+#25 44.20   ├ chunks/1255-8dc91b756d944555.js      46.2 kB
+#25 44.20   ├ chunks/4bd1b696-100b9d70ed4e49c1.js  54.2 kB
+#25 44.20   └ other shared chunks (total)          1.99 kB
+#25 44.20 
+#25 44.20 
+#25 44.20 ○  (Static)   prerendered as static content
+#25 44.20 ƒ  (Dynamic)  server-rendered on demand
+#25 44.20 
+#25 DONE 44.9s
+
+#36 [prod-dashboard runtime 4/5] COPY --from=build /repo /repo
+#36 DONE 3.7s
+
+#37 [prod-dashboard runtime 5/5] WORKDIR /repo/apps/dashboard
+#37 DONE 0.2s
+
+#38 [prod-dashboard] exporting to image
+#38 exporting layers
+#38 exporting layers 27.9s done
+#38 exporting manifest sha256:9dff6e7e5966fbe94e87d82081454bf9177db56b7f47ed48c83782d291ca6b52 done
+#38 exporting config sha256:a0d1dbd2860a2be35e2b4744e191e0f393031eac05b5ed11312003c5d0bd1b20 done
+#38 exporting attestation manifest sha256:0e6e3ede8dbc8f2d8b4b80ba1ca25ab220ec19f3a33cb8c2e59f959d33350d81 done
+#38 exporting manifest list sha256:32f21750adfedfecb9f1b5bb3e1d608e5b153a1644e14fb086ad14a138df3b6e done
+#38 naming to docker.io/library/hatly-prod-dashboard:20261128T214612Z-d92db446bc4c done
+#38 unpacking to docker.io/library/hatly-prod-dashboard:20261128T214612Z-d92db446bc4c
+#38 unpacking to docker.io/library/hatly-prod-dashboard:20261128T214612Z-d92db446bc4c 5.4s done
+#38 DONE 33.3s
+
+#39 [prod-dashboard] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-prod-backend:20261128T214612Z-d92db446bc4c Built 
+ Image hatly-prod-dashboard:20261128T214612Z-d92db446bc4c Built 
+
+==== 3. env check with the new image  (21:47:52 UTC)
+ Container hatly-prod-prod-backend-run-18bfec11b5b7 Creating 
+ Container hatly-prod-prod-backend-run-18bfec11b5b7 Created 
+WARN   REDIS_URL is not TLS (redis://): acceptable only on a private network (e.g. the staging compose network); use rediss:// for a managed/remote Redis.
+WARN   MAPS_PROVIDER=none: Google Maps is disabled — delivery fees and serviceability come from the selected Delivery Zone only, address search/suggestions are off, and dispatch ranks drivers by straight-line distance (bicycle drivers are not auto-ranked).
+WARN   SMS provider (Unifonic) is not configured (ALLOW_MISSING_SMS_PROVIDER=true): OTP/phone-verification messages cannot be sent.
+WARN   Firebase push (FCM) is not configured (ALLOW_MISSING_PUSH_PROVIDER=true): push notifications are disabled.
+ENV CHECK PASSED (4 warnings)
+
+==== 4. migration plan  (21:47:53 UTC)
+ Container hatly-prod-prod-backend-run-b55daef9667a Creating 
+ Container hatly-prod-prod-backend-run-b55daef9667a Created 
+ Container hatly-prod-prod-backend-run-86a850b8d239 Creating 
+ Container hatly-prod-prod-backend-run-86a850b8d239 Created 
+[X] 101 DriverShiftAssignments1700010000000
+[X] 102 Promotions1700010100000
+[X] 103 VoiceNotesAndDriverNote1700010200000
+[X] 104 AttachmentRetention1700010300000
+[X] 105 ArabicSearchNormalization1700010400000
+[X] 106 DispatchDriverIndex1700010500000
+[ ] RefundCustomerNotified1700010600000
+[ ] PriceConfirmation1700010700000
+pending migrations: 2
+
+==== 5. backup + restore drill  (21:47:55 UTC)
+backup OK: hatly-prod-20261128T214755Z.dump 2403665 bytes, 113 table-data sections, sha256 6e7ccc995270…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261128T214756Z.tar.gz 17515549 bytes, 195 files, sha256 b9036d5d6888…, off-site: NOT CONFIGURED
+newest dump: hatly-prod-20261128T214755Z.dump
+drill database hatly_drill_20261128214757 restored from hatly-prod-20261128T214755Z.dump: 113 tables, 106 migrations recorded, 23 users
+restore drill OK
+
+==== 6. migrate (guarded; additive migrations — the old release stays compatible while it runs)  (21:48:00 UTC)
+ Container hatly-prod-prod-backend-run-e610aee526ec Creating 
+ Container hatly-prod-prod-backend-run-e610aee526ec Created 
+database target: postgres/hatly_prod | NODE_ENV=production | OK (production)
+before: 106 migrations applied, 113 public tables
+backup OK: hatly-prod-20261128T214801Z.dump 2403665 bytes, 113 table-data sections, sha256 993de24bc74e…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261128T214802Z.tar.gz 17515549 bytes, 195 files, sha256 b9036d5d6888…, off-site: NOT CONFIGURED
+ Container hatly-prod-prod-backend-run-00b901e99ec3 Creating 
+ Container hatly-prod-prod-backend-run-00b901e99ec3 Created 
+query: SELECT version()
+query: SELECT * FROM current_schema()
+query: CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
+query: SELECT * FROM "information_schema"."tables" WHERE "table_schema" = 'public' AND "table_name" = 'migrations'
+query: SELECT * FROM "migrations" "migrations" ORDER BY "id" DESC
+106 migrations are already loaded in the database.
+108 migrations were found in the source code.
+DispatchDriverIndex1700010500000 is the last executed migration. It was executed on Wed Nov 15 2023 01:08:20 GMT+0000 (Coordinated Universal Time).
+2 migrations are new migrations must be executed.
+query: START TRANSACTION
+query: ALTER TABLE "refund_payouts" ADD COLUMN IF NOT EXISTS "customer_notified_at" timestamptz NULL
+query: ALTER TABLE "refund_payouts" ADD COLUMN IF NOT EXISTS "customer_notified_by_user_id" uuid NULL
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1700010600000,"RefundCustomerNotified1700010600000"]
+Migration RefundCustomerNotified1700010600000 has been executed successfully.
+query: ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "requires_price_confirmation" boolean NOT NULL DEFAULT false
+query: ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_confirmation_due_at" timestamptz NULL
+query: ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_confirmed_at" timestamptz NULL
+query: CREATE INDEX IF NOT EXISTS "idx_orders_price_confirmation_due" ON "orders" ("price_confirmation_due_at")
+        WHERE "requires_price_confirmation" = true AND "price_confirmed_at" IS NULL AND "price_confirmation_due_at" IS NOT NULL
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1700010700000,"PriceConfirmation1700010700000"]
+Migration PriceConfirmation1700010700000 has been executed successfully.
+query: COMMIT
+after: 108 migrations applied
+ Container hatly-prod-prod-backend-run-6e66b1bb6056 Creating 
+ Container hatly-prod-prod-backend-run-6e66b1bb6056 Created 
+OK    no pending migrations
+
+==== 7. switch release + start the new apps  (21:48:05 UTC)
+ Container hatly-prod-postgres-1 Running 
+ Container hatly-prod-redis-1 Running 
+ Container hatly-prod-backend-1 Recreate 
+ Container hatly-prod-backend-1 Recreated 
+ Container hatly-prod-dashboard-1 Recreate 
+ Container hatly-prod-dashboard-1 Recreated 
+ Container hatly-prod-postgres-1 Waiting 
+ Container hatly-prod-redis-1 Waiting 
+ Container hatly-prod-redis-1 Healthy 
+ Container hatly-prod-postgres-1 Healthy 
+ Container hatly-prod-backend-1 Starting 
+ Container hatly-prod-backend-1 Started 
+ Container hatly-prod-backend-1 Waiting 
+ Container hatly-prod-backend-1 Healthy 
+ Container hatly-prod-dashboard-1 Starting 
+ Container hatly-prod-dashboard-1 Started 
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED         STATUS                                     PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261128T214612Z-d92db446bc4c     "docker-entrypoint.s…"   prod-backend     8 seconds ago   Up 5 seconds (healthy)                     3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261128T214612Z-d92db446bc4c   "docker-entrypoint.s…"   prod-dashboard   7 seconds ago   Up Less than a second (health: starting)   3001/tcp
+
+==== 8. health  (21:48:13 UTC)
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261128T214612Z-d92db446bc4c     "docker-entrypoint.s…"   prod-backend     13 seconds ago   Up 11 seconds (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261128T214612Z-d92db446bc4c   "docker-entrypoint.s…"   prod-dashboard   12 seconds ago   Up 5 seconds (healthy)    3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         5 weeks ago      Up 2 weeks (healthy)      5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            5 weeks ago      Up 2 weeks (healthy)      6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+
+==== 9. recent backend errors  (21:48:19 UTC)
+0
+
+==== 10. tidy disk (keeps the 3 newest releases + their images; build cache capped at 5 GB)  (21:48:19 UTC)
+/dev/sda1        96G   21G   76G  21% /
+DEPLOYED 20261128T214612Z-d92db446bc4c (previous: 20261128T184457Z-9ab037840155 — rollback: request ACTION=rollback RELEASE=20261128T184457Z-9ab037840155)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
