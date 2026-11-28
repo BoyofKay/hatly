@@ -15,6 +15,7 @@ import {
   updateVendor,
   uploadVendorCover,
   removeVendorCover,
+  removeVendorLogo,
   uploadVendorLogo,
 } from '../../../../lib/api/admin-vendors';
 import { apiErrorMessage } from '../../../../lib/api/errors';
@@ -53,6 +54,8 @@ export default function VendorDetailPage() {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
   const logoInput = useRef<HTMLInputElement>(null);
+  const [fileNames, setFileNames] = useState<{ logo?: string; cover?: string }>({});
+  const fileLabel = (url: string | null | undefined, local?: string) => local ?? (url ? decodeURIComponent(url.split('/').pop() ?? '') : '');
   const coverInput = useRef<HTMLInputElement>(null);
   const [coverBusy, setCoverBusy] = useState(false);
   const [coverError, setCoverError] = useState<string | null>(null);
@@ -122,6 +125,8 @@ export default function VendorDetailPage() {
       const updated = await uploadVendorLogo(id, file);
       setVendor(updated);
       setLogoUrl(updated.logoUrl ?? '');
+      setFileNames((n) => ({ ...n, logo: file.name }));
+      toast.push('success', t('Logo saved.', 'تم حفظ الشعار.'));
     } catch (err: any) {
       setLogoError(apiErrorMessage(err, t('Failed to upload the logo.', 'تعذّر رفع الشعار.')));
     } finally {
@@ -139,10 +144,28 @@ export default function VendorDetailPage() {
     setCoverError(null);
     try {
       setVendor(await uploadVendorCover(id, file));
+      setFileNames((n) => ({ ...n, cover: file.name }));
+      toast.push('success', t('Banner saved.', 'تم حفظ البانر.'));
     } catch (err: any) {
       setCoverError(apiErrorMessage(err, t('Failed to upload the banner.', 'تعذّر رفع البانر.')));
     } finally {
       setCoverBusy(false);
+    }
+  }
+
+  // Owner UAT 2026-11-28 (BP-04): the logo can be removed too.
+  async function handleLogoRemove() {
+    setIsUploadingLogo(true);
+    setLogoError(null);
+    try {
+      const updated = await removeVendorLogo(id);
+      setVendor(updated);
+      setLogoUrl('');
+      toast.push('success', t('Logo removed.', 'تم حذف الشعار.'));
+    } catch (err: any) {
+      setLogoError(apiErrorMessage(err, t('Failed to remove the logo.', 'تعذّر حذف الشعار.')));
+    } finally {
+      setIsUploadingLogo(false);
     }
   }
 
@@ -151,6 +174,7 @@ export default function VendorDetailPage() {
     setCoverError(null);
     try {
       setVendor(await removeVendorCover(id));
+      toast.push('success', t('Banner removed.', 'تم حذف البانر.'));
     } catch (err: any) {
       setCoverError(apiErrorMessage(err, t('Failed to remove the banner.', 'تعذّر حذف البانر.')));
     } finally {
@@ -264,8 +288,18 @@ export default function VendorDetailPage() {
             <LabeledInput label={t('Name (Arabic)', 'الاسم (بالعربية)')} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
             <div>
               <span className="mb-1 block text-xs font-medium text-gray-700">{t('Logo', 'الشعار')}</span>
+              {vendor.logoUrl && (
+                <div className="mb-2 flex items-center gap-3 rounded-lg border border-gray-200 p-2" data-testid="vendor-logo-card">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={resolveMediaUrl(vendor.logoUrl)} alt="" className="h-14 w-14 shrink-0 rounded-full border object-cover" />
+                  <span className="min-w-0 flex-1 truncate text-xs text-gray-600" dir="ltr" title={fileLabel(vendor.logoUrl, fileNames.logo)}>{fileLabel(vendor.logoUrl, fileNames.logo)}</span>
+                </div>
+              )}
               <input ref={logoInput} data-testid="vendor-logo-file" type="file" accept={LOGO_TYPES.join(',')} onChange={handleLogoChosen} className="hidden" />
-              <Button type="button" onClick={() => logoInput.current?.click()} loading={isUploadingLogo}>{isUploadingLogo ? t('Uploading...', 'جارٍ الرفع...') : vendor.logoUrl ? t('Change logo', 'تغيير الشعار') : t('Upload logo', 'رفع شعار')}</Button>
+              <div className="flex flex-wrap gap-2">
+                <Button type="button" onClick={() => logoInput.current?.click()} loading={isUploadingLogo}>{isUploadingLogo ? t('Uploading...', 'جارٍ الرفع...') : vendor.logoUrl ? t('Change logo', 'تغيير الشعار') : t('Upload logo', 'رفع شعار')}</Button>
+                {vendor.logoUrl && <Button type="button" variant="ghost" disabled={isUploadingLogo} onClick={() => void handleLogoRemove()} data-testid="vendor-logo-remove">{t('Remove', 'إزالة')}</Button>}
+              </div>
               <p className="mt-1 text-xs text-gray-500">{t('Recommended: 512 × 512 px (1:1), centered with padding for circular crop. JPEG, PNG or WebP, up to 5 MB. It is saved immediately.', 'المقاس المقترح 512 × 512 بكسل (1:1)، الشعار في المنتصف مع مساحة حوله للقص الدائري. JPEG أو PNG أو WebP حتى 5 ميجابايت. يُحفظ فورًا.')}</p>
               {logoError && <p role="alert" className="mt-1 text-sm text-red-600">{logoError}</p>}
             </div>
@@ -273,8 +307,9 @@ export default function VendorDetailPage() {
               <span className="mb-1 block text-xs font-medium text-gray-700">{t('Banner (top of the store page in the app)', 'البانر (أعلى صفحة المتجر في التطبيق)')}</span>
               {vendor.coverImageUrl && (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img data-testid="vendor-cover" src={resolveMediaUrl(vendor.coverImageUrl)} alt="" className="mb-2 aspect-[16/9] w-full rounded-lg border object-cover" />
+                <img data-testid="vendor-cover" src={resolveMediaUrl(vendor.coverImageUrl)} alt="" className="mb-1 aspect-[16/9] w-full rounded-lg border object-cover" />
               )}
+              {vendor.coverImageUrl && <p className="mb-2 truncate text-xs text-gray-600" dir="ltr">{fileLabel(vendor.coverImageUrl, fileNames.cover)}</p>}
               <input ref={coverInput} data-testid="vendor-cover-file" type="file" accept={LOGO_TYPES.join(',')} onChange={handleCoverChosen} className="hidden" />
               <div className="flex flex-wrap gap-2">
                 <Button type="button" onClick={() => coverInput.current?.click()} loading={coverBusy}>{vendor.coverImageUrl ? t('Change banner', 'تغيير البانر') : t('Upload banner', 'رفع بانر')}</Button>

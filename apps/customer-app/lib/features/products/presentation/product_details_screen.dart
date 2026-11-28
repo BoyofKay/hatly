@@ -116,9 +116,10 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                 borderRadius: const BorderRadius.vertical(bottom: Radius.circular(HatlyRadius.promoBanner + 8)),
                 child: AspectRatio(
                   aspectRatio: 1.9,
-                  child: HatlySoftImage(url: product.imageUrl, width: double.infinity,
-                    height: double.infinity, radius: 0, placeholderIcon: Icons.shopping_basket_outlined,
-                    placeholderIconSize: 64, semanticLabel: name),
+                  child: ProductPhotoCarousel(
+                    urls: product.images.isNotEmpty ? product.images : [if (product.imageUrl != null) product.imageUrl!],
+                    semanticLabel: name,
+                  ),
                 ),
               )),
               PositionedDirectional(start: 12, top: 8,
@@ -483,5 +484,53 @@ class _QuantityRow extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+
+/// Owner UAT 2026-11-28 (BP-02): every photo of the item, swipeable, with page dots (one photo = no dots, no swiping).
+class ProductPhotoCarousel extends StatefulWidget {
+  const ProductPhotoCarousel({super.key, required this.urls, required this.semanticLabel});
+  final List<String> urls;
+  final String semanticLabel;
+
+  @override
+  State<ProductPhotoCarousel> createState() => _ProductPhotoCarouselState();
+}
+
+class _ProductPhotoCarouselState extends State<ProductPhotoCarousel> {
+  int _page = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final urls = widget.urls;
+    if (urls.length <= 1) {
+      return HatlySoftImage(url: urls.isEmpty ? null : urls.first, width: double.infinity, height: double.infinity, radius: 0,
+          placeholderIcon: Icons.shopping_basket_outlined, placeholderIconSize: 64, semanticLabel: widget.semanticLabel);
+    }
+    return Stack(children: [
+      PageView.builder(
+        key: const Key('product-photo-carousel'),
+        itemCount: urls.length,
+        onPageChanged: (i) => setState(() => _page = i),
+        itemBuilder: (_, i) => HatlySoftImage(url: urls[i], width: double.infinity, height: double.infinity, radius: 0,
+            placeholderIcon: Icons.shopping_basket_outlined, placeholderIconSize: 64, semanticLabel: '${widget.semanticLabel} ${i + 1}/${urls.length}'),
+      ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: 10,
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          for (var i = 0; i < urls.length; i++)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
+              margin: const EdgeInsets.symmetric(horizontal: 3),
+              width: i == _page ? 18 : 7,
+              height: 7,
+              decoration: BoxDecoration(color: i == _page ? Colors.white : Colors.white70, borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)]),
+            ),
+        ]),
+      ),
+    ]);
   }
 }

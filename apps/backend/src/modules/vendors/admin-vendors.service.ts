@@ -62,7 +62,9 @@ export class AdminVendorsService {
     const vendor = await this.getVendor(id);
     if (dto.name !== undefined) vendor.name = dto.name;
     if (dto.nameAr !== undefined) vendor.nameAr = dto.nameAr;
-    if (dto.logoUrl !== undefined) vendor.logoUrl = dto.logoUrl;
+    if (dto.logoUrl !== undefined) {
+      vendor.logoUrl = dto.logoUrl || null;
+    }
     // An empty string removes the banner.
     if (dto.coverImageUrl !== undefined) vendor.coverImageUrl = dto.coverImageUrl || null;
     return this.vendorsRepository.save(vendor);

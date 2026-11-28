@@ -184,6 +184,11 @@ class _OrderDetailsContent extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
+        // Owner UAT 2026-11-28 (MT-03): an unconfirmed manual transfer is the FIRST thing on the order — what to do next.
+        if (order.paymentMethod == 'MANUAL_TRANSFER' && order.status != 'CANCELLED' && _transferCard(context, l10n).isNotEmpty) ...[
+          ..._transferCard(context, l10n).skip(1),
+          const SizedBox(height: HatlySpacing.ms),
+        ],
         // 1. Status + ETA
         OrderStatusEtaCard(
           status: order.status,
@@ -196,8 +201,6 @@ class _OrderDetailsContent extends ConsumerWidget {
           '${l10n.orderNumberLabel} ${orderNumberTag(order.orderNumber)} · ${DateFormat.yMMMd(locale).add_jm().format(order.createdAt.toLocal())}',
           style: context.type.caption,
         ),
-        // Owner UAT 2026-11-27 (MT-01): a manual transfer that is not confirmed yet is never lost — the order shows what to do next.
-        if (order.paymentMethod == 'MANUAL_TRANSFER' && order.status != 'CANCELLED') ..._transferCard(context, l10n),
         if (order.status == 'CANCELLED' &&
             order.cancellationReason != null) ...[
           const SizedBox(height: HatlySpacing.ms),

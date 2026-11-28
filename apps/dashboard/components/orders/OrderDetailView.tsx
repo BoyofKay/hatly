@@ -22,6 +22,7 @@ import { SegmentOperations } from '../../components/operations/SegmentOperations
 import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
 import { DispatchAttemptsList, RefundSummaryCard } from '../../components/operations/OrderRefundsAndAttempts';
 import { MessageKey } from '../../lib/i18n/messages';
+import { resolveMediaUrl } from '../../lib/media-url';
 
 /**
  * M3b (Launch-Readiness Gap Audit, G-04). Reuses the EXISTING
@@ -174,9 +175,28 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                   ) : (
                     <ul className="mt-1 divide-y divide-gray-50">
                       {segment.items.map((item) => (
-                        <li key={item.id} className="flex items-baseline justify-between gap-3 py-1.5">
-                          <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
-                          {item.unitPriceMinor != null && <span className="shrink-0 tabular-nums text-gray-600">{money(item.unitPriceMinor)}</span>}
+                        <li key={item.id} className="py-1.5">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
+                            {item.unitPriceMinor != null && <span className="shrink-0 tabular-nums text-gray-600">{money(item.unitPriceMinor)}</span>}
+                          </div>
+                          {/* UAT 2026-11-28 (VN-02/VN-10): a store's custom request shows its photos and voice note to Operations too. */}
+                          {item.productId === null && (item.voiceNoteUrl || (item.imageUrls?.length ?? 0) > 0) && (
+                            <div className="mt-1 space-y-1 rounded bg-blue-50 p-2" data-testid={`custom-request-${item.id}`}>
+                              <p className="text-xs font-medium text-blue-800">{tl('Custom request', 'طلب مخصّص')}</p>
+                              {item.voiceNoteUrl && <audio controls preload="none" src={resolveMediaUrl(item.voiceNoteUrl)} className="w-full max-w-sm" aria-label={tl('Voice note', 'رسالة صوتية')} />}
+                              {(item.imageUrls?.length ?? 0) > 0 && (
+                                <div className="flex flex-wrap gap-2">
+                                  {item.imageUrls!.map((url) => (
+                                    <a key={url} href={resolveMediaUrl(url)} target="_blank" rel="noreferrer">
+                                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                                      <img src={resolveMediaUrl(url)} alt={tl('Request photo', 'صورة الطلب')} className="h-16 w-16 rounded object-cover" />
+                                    </a>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </li>
                       ))}
                     </ul>

@@ -100,6 +100,7 @@ class ApiProductRepository implements ProductRepository {
       description: json['description'] as String?,
       descriptionAr: json['descriptionAr'] as String?,
       imageUrl: json['imageUrl'] as String?,
+      images: ((json['images'] as List?) ?? const []).whereType<String>().toList(),
       priceMinor: json['priceMinor'] as int,
       isAvailable: json['isAvailable'] as bool,
       pricingUnit: json['pricingUnit'] as String? ?? 'PIECE',

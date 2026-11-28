@@ -154,6 +154,12 @@ export async function uploadVendorCover(id: string, file: File): Promise<Vendor>
   return res.data.data;
 }
 
+/** Owner UAT 2026-11-28 (BP-04): remove the store logo. */
+export async function removeVendorLogo(id: string): Promise<Vendor> {
+  const res = await apiClient.patch(`/admin/vendors/${id}`, { logoUrl: '' });
+  return res.data.data;
+}
+
 export async function removeVendorCover(id: string): Promise<Vendor> {
   const res = await apiClient.patch(`/admin/vendors/${id}`, { coverImageUrl: '' });
   return res.data.data;

@@ -21,6 +21,7 @@ class Product {
     this.description,
     this.descriptionAr,
     this.imageUrl,
+    this.images = const [],
     required this.priceMinor,
     required this.isAvailable,
     this.pricingUnit = 'PIECE',
@@ -43,6 +44,9 @@ class Product {
   final String? description;
   final String? descriptionAr;
   final String? imageUrl;
+
+  /// All photos in order, main first (product details only; owner UAT 2026-11-28, BP-02). Empty = use [imageUrl].
+  final List<String> images;
   final int priceMinor;
   final bool isAvailable;
 

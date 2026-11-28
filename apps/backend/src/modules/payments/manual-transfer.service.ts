@@ -1,4 +1,10 @@
-import { ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { Order } from '../orders/entities/order.entity';
+import { notifyVendorsOfNewOrder } from '../orders/vendor-new-order-alerts';
+import { reanchorPreparationTiming } from '../orders/order-preparation-timing';
+import { OpsAlertsService } from '../notifications/ops-alerts.service';
+import { ElectronicPaymentMethod } from './electronic-payment-method.enum';
 import { StaffAlertsService } from '../notifications/staff-alerts.service';
 import { Permission } from '../permissions/permission.enum';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -24,7 +30,49 @@ export class ManualTransferService {
     private readonly businessConfigService: BusinessConfigService,
     // Staff inbox (Operations notification centre). Optional so unit tests that build this service by hand keep working unchanged.
     @Optional() private readonly staffAlerts?: StaffAlertsService,
+    @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly opsAlerts?: OpsAlertsService,
   ) {}
+
+  /**
+   * Owner UAT 2026-11-28 (MT-01): before sending the transfer, the customer may pay with another transfer app, or switch to cash on
+   * delivery. Only while the transfer has NOT been sent (payment PENDING) and the order is still open. Switching to cash removes the
+   * transfer payment and releases the order exactly as a cash order placed at checkout: the store and Operations are told now, and
+   * preparation timing starts now.
+   */
+  async changePaymentMethod(customerId: string, orderId: string, input: { paymentMethod: 'MANUAL_TRANSFER' | 'COD'; electronicPaymentMethod?: string }): Promise<{ paymentMethod: string; electronicPaymentMethod: string | null }> {
+    if (!this.dataSource) throw new Error('DataSource unavailable');
+    return this.dataSource.transaction(async (m) => {
+      const order = await m.findOne(Order, { where: { id: orderId, customerId }, lock: { mode: 'pessimistic_write' } });
+      if (!order) throw new NotFoundException('Order not found.');
+      if (order.paymentMethod !== 'MANUAL_TRANSFER' || ['CANCELLED', 'DELIVERED', 'COLLECTED', 'FAILED_DELIVERY'].includes(String(order.status))) {
+        throw new ConflictException({ message: 'The payment method of this order can no longer be changed.', details: { code: 'PAYMENT_METHOD_LOCKED' } });
+      }
+      const payment = await m.findOne(Payment, { where: { orderId }, lock: { mode: 'pessimistic_write' } });
+      if (!payment || payment.status !== PaymentStatus.PENDING) {
+        throw new ConflictException({ message: 'The transfer was already sent for review; the payment method cannot be changed.', details: { code: 'PAYMENT_ALREADY_SENT' } });
+      }
+      if (input.paymentMethod === 'MANUAL_TRANSFER') {
+        const method = input.electronicPaymentMethod as ElectronicPaymentMethod;
+        const enabled = await this.businessConfigService.getEnabledElectronicPaymentMethods(m);
+        if (!method || !enabled.includes(method)) {
+          throw new BadRequestException({ message: 'Choose one of the transfer apps offered.', details: { code: 'ELECTRONIC_METHOD_NOT_AVAILABLE' } });
+        }
+        payment.electronicMethod = method;
+        await m.save(payment);
+        await m.update(Order, { id: orderId }, { electronicPaymentMethod: method });
+        return { paymentMethod: 'MANUAL_TRANSFER', electronicPaymentMethod: method };
+      }
+      // Cash on delivery.
+      await m.delete(Payment, { id: payment.id });
+      await m.update(Order, { id: orderId }, { paymentMethod: 'COD' as Order['paymentMethod'], electronicPaymentMethod: null });
+      await reanchorPreparationTiming(m, orderId);
+      const updated = await m.findOne(Order, { where: { id: orderId } });
+      if (updated && this.staffAlerts) await notifyVendorsOfNewOrder(m, this.staffAlerts, updated);
+      if (updated && this.opsAlerts) await this.opsAlerts.raiseNewOrder(m, updated);
+      return { paymentMethod: 'COD', electronicPaymentMethod: null };
+    });
+  }
 
   /**
    * Fails closed (throws) if either config value is unset — matches

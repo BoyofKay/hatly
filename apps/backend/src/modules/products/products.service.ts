@@ -288,6 +288,8 @@ export class ProductsService {
    */
   async getPublicExtras(product: Product): Promise<{
     catalogProductId: string | null;
+    /** All of the product's photos in order, the main one first (owner UAT 2026-11-28, BP-02: the app shows them as a carousel). */
+    images: string[];
     vendor: {
       id: string;
       vendorBranchId: string;
@@ -301,8 +303,15 @@ export class ProductsService {
     } | null;
   }> {
     const manager = this.productsRepository.manager;
-    const [catalogIds, rows] = await Promise.all([
+    const [catalogIds, media, rows] = await Promise.all([
       resolvePublicCatalogIds(manager, [product.id]),
+      manager.query(
+        `SELECT (SELECT v.url FROM media_variants v WHERE v.asset_id = pm.media_asset_id AND v.name IN ('DISPLAY','ORIGINAL')
+                  ORDER BY CASE v.name WHEN 'DISPLAY' THEN 0 ELSE 1 END LIMIT 1) AS url
+           FROM product_media pm JOIN media_assets a ON a.id = pm.media_asset_id AND a.status = 'ACTIVE'
+          WHERE pm.product_id = $1 ORDER BY pm.is_primary DESC, pm.sort_order`,
+        [product.id],
+      ) as Promise<Array<{ url: string | null }>>,
       manager.query(
         `SELECT b.id AS branch_id, b.name AS branch_name, ${effectiveOpenSql('b')} AS is_open, b.rating_count, b.rating_sum_stars,
                 v.id AS vendor_id, v.name AS vendor_name, v.name_ar AS vendor_name_ar, v.logo_url AS vendor_logo_url
@@ -312,8 +321,11 @@ export class ProductsService {
       ),
     ]);
     const r = rows[0];
+    const images = media.map((m) => m.url).filter((u): u is string => Boolean(u));
+    if (images.length === 0 && product.imageUrl) images.push(product.imageUrl);
     return {
       catalogProductId: catalogIds.get(product.id) ?? null,
+      images,
       vendor: r
         ? {
             id: r.vendor_id,

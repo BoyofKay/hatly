@@ -1,4 +1,4 @@
-import { IsIn, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUrl, ValidateIf, MaxLength } from 'class-validator';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 1): mirrors CreateVendorDto's own scope
@@ -18,7 +18,9 @@ export class UpdateVendorDto {
   @MaxLength(150)
   nameAr?: string;
 
+  /** An absolute https address, or '' to remove the logo (owner UAT 2026-11-28, BP-04). */
   @IsOptional()
+  @ValidateIf((o: { logoUrl?: string }) => o.logoUrl !== '')
   @IsUrl()
   logoUrl?: string;
 
