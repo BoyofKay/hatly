@@ -66,14 +66,14 @@ describe('E2E — runtime security hardening (M5 Batch 1)', () => {
       const res = await upload(PNG_1X1_BASE64, 'anything.jpg'); // client name/extension is ignored — the bytes decide
       expect(res.status).toBe(201);
       const url: string = res.body.data.url;
-      expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.png$/);
+      expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.webp$/);
 
       const served = await raw(world, { method: 'GET', path: url });
       expect(served.status).toBe(200);
-      expect(served.headers['content-type']).toBe('image/png');
+      expect(served.headers['content-type']).toBe('image/webp'); // owner decision 2026-11-28: stored compressed as WebP
       expect(served.headers['x-content-type-options']).toBe('nosniff');
       expect(String(served.headers['content-security-policy'])).toContain('sandbox');
-      expect(served.body.toString('base64')).toBe(PNG_1X1_BASE64);
+      expect(served.body.subarray(0, 4).toString('ascii')).toBe('RIFF');
     });
 
     it('a realistic photo-sized upload (~1 MB) works — the previous 100 kb body ceiling would have refused any photo above ~75 KB', async () => {
@@ -105,7 +105,7 @@ describe('E2E — runtime security hardening (M5 Batch 1)', () => {
     it('a hostile filename cannot choose where or how the file is stored', async () => {
       const res = await upload(PNG_1X1_BASE64, '../../../../etc/cron.d/evil.html');
       expect(res.status).toBe(201);
-      expect(res.body.data.url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.png$/);
+      expect(res.body.data.url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.webp$/);
     });
 
     it('requires authentication, and the stored file cannot be reached through path traversal', async () => {
@@ -122,7 +122,7 @@ describe('E2E — runtime security hardening (M5 Batch 1)', () => {
   describe('existing Hatly image workflows keep working', () => {
     it('the Proof-of-Delivery / custom-item flow still gets a real, owned upload URL back from POST /uploads', async () => {
       const url = await s.uploadFakePhoto(customer.accessToken);
-      expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.png$/);
+      expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.webp$/);
     });
   });
 });

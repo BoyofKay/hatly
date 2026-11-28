@@ -167,6 +167,6 @@ import { AdminOrdersService } from './admin-orders.service';
   // — Admin plays no role in weight/weighted-price entry or correction.
   // M3c (Launch-Readiness Gap Audit, G-10): AdminOrdersService exported so AdminCustomersModule can
   // reuse its `search()` for a customer's "recent orders" summary without duplicating that query.
-  exports: [AdHocFulfilmentService, OrderStateMachineService, AdHocPurchaseRecordService, OrderItemWeightRecordService, AdminOrdersService, OrderExceptionsService],
+  exports: [OrderVendorSegmentStateMachineService, AdHocFulfilmentService, OrderStateMachineService, AdHocPurchaseRecordService, OrderItemWeightRecordService, AdminOrdersService, OrderExceptionsService],
 })
 export class OrdersModule {}

@@ -32,6 +32,9 @@ class DeliverySegmentItem {
     this.pricingUnitSnapshot,
     this.requestedWeightGrams,
     this.actualWeightGrams,
+    this.actualAmountMinor,
+    this.estimatedAmountMinor,
+    this.finalAmountMinor,
   });
 
   final String id;
@@ -50,6 +53,11 @@ class DeliverySegmentItem {
   final String? pricingUnitSnapshot;
   final int? requestedWeightGrams;
   final int? actualWeightGrams;
+
+  /// VN-09 (owner 2026-11-28): the price Hatly Operations entered for a custom request (null = not priced yet). Drivers never enter it.
+  final int? actualAmountMinor;
+  final int? estimatedAmountMinor;
+  final int? finalAmountMinor;
 
   bool get isWeighted => pricingUnitSnapshot == 'WEIGHT';
   bool get isAdHoc => productId == null;
@@ -70,6 +78,9 @@ class DeliverySegmentItem {
       pricingUnitSnapshot: json['pricingUnitSnapshot'] as String?,
       requestedWeightGrams: json['requestedWeightGrams'] as int?,
       actualWeightGrams: json['actualWeightGrams'] as int?,
+      actualAmountMinor: (json['actualAmountMinor'] as num?)?.toInt(),
+      estimatedAmountMinor: (json['estimatedAmountMinor'] as num?)?.toInt(),
+      finalAmountMinor: (json['finalAmountMinor'] as num?)?.toInt(),
     );
   }
 }

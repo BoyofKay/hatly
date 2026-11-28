@@ -561,11 +561,29 @@ class _ItemTile extends StatelessWidget {
           if (item.notes != null && item.notes!.isNotEmpty) Text(item.notes!, style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B))),
           if (item.isWeighted)
             item.actualWeightGrams != null
-                ? Text('${context.t('Weight recorded', 'الوزن المسجّل')}: ${formatGrams(item.actualWeightGrams!, arabic: ar)}', style: const TextStyle(color: Colors.green))
+                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${context.t('Weight recorded', 'الوزن المسجّل')}: ${formatGrams(item.actualWeightGrams!, arabic: ar)}', style: const TextStyle(color: Colors.green)),
+                    if (item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor != item.estimatedAmountMinor)
+                      Text(
+                        '${context.t('Adjustment of weight', 'تعديل الوزن')}: ${item.finalAmountMinor! > item.estimatedAmountMinor! ? '+' : '−'}${formatMinor((item.finalAmountMinor! - item.estimatedAmountMinor!).abs(), arabic: ar)}',
+                        key: Key('driver-weight-adjustment-${item.id}'),
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                  ])
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('${context.t('Requested', 'المطلوب')}: ${item.requestedWeightGrams != null ? formatGrams(item.requestedWeightGrams!, arabic: ar) : '—'}'),
+                      // VN-09: the final weight must be within 0.5 kg of the order (the server refuses anything else).
+                      if (item.requestedWeightGrams != null)
+                        Text(
+                          context.t(
+                            'Allowed: ${formatGrams((item.requestedWeightGrams! - 500).clamp(1, 1 << 30), arabic: ar)} – ${formatGrams(item.requestedWeightGrams! + 500, arabic: ar)}. Outside this, the store adjusts the weight.',
+                            'المسموح: ${formatGrams((item.requestedWeightGrams! - 500).clamp(1, 1 << 30), arabic: ar)} – ${formatGrams(item.requestedWeightGrams! + 500, arabic: ar)}. خارج ذلك يعدّل المتجر الوزن.',
+                          ),
+                          key: Key('driver-weight-margin-${item.id}'),
+                          style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B)),
+                        ),
                       Row(
                         children: [
                           SizedBox(
@@ -584,25 +602,14 @@ class _ItemTile extends StatelessWidget {
                       ),
                     ],
                   ),
+          // VN-09 (owner 2026-11-28): prices are entered by Hatly Operations only; the driver sees the price, never edits it.
           if (item.isAdHoc)
-            // A Wrap, not a Row: on a 360–400 px phone the label, the field and Save do not fit on one line.
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('${context.t('Purchase amount', 'مبلغ الشراء')}:  '),
-                SizedBox(
-                  width: 110,
-                  child: TextField(
-                    decoration: InputDecoration(hintText: context.t('amount', 'المبلغ'), isDense: true),
-                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                    onChanged: (v) {
-                      purchaseInputs[item.id] = v;
-                      onChanged();
-                    },
-                  ),
-                ),
-                TextButton(onPressed: onRecordPurchase, child: Text(context.t('Save', 'حفظ'))),
-              ],
+            Text(
+              item.actualAmountMinor != null
+                  ? '${context.t('Price (set by Hatly)', 'السعر (حددته هاتلي)')}: ${formatMinor(item.actualAmountMinor, arabic: ar)}'
+                  : context.t('Price is set by Hatly Operations. If the shop price is different, call Operations.', 'تحدد هاتلي السعر. إذا كان سعر المحل مختلفًا اتصل بفريق العمليات.'),
+              key: Key('driver-item-price-${item.id}'),
+              style: TextStyle(color: item.actualAmountMinor != null ? Colors.green.shade800 : const Color(0xFF6B6B6B), fontWeight: FontWeight.w600),
             ),
         ],
       ),

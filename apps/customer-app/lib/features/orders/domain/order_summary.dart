@@ -20,6 +20,7 @@ class OrderSummary {
     required this.totalMinor,
     required this.paymentMethod,
     required this.vendorBranchNames,
+    this.vendorBranchNamesAr = const [],
     this.electronicPaymentMethod,
     this.awaitingPaymentApproval = false,
     this.fulfillmentType = 'DELIVERY',
@@ -53,6 +54,17 @@ class OrderSummary {
   /// follows Flutter's own localization conventions.
   final List<String> vendorBranchNames;
 
+  /// Owner UAT 2026-11-28: the Arabic store names, same order as [vendorBranchNames] (null = none).
+  final List<String?> vendorBranchNamesAr;
+
+  /// The store names in the app's language (Arabic when there is one).
+  List<String> vendorNamesFor(String languageCode) => [
+        for (var i = 0; i < vendorBranchNames.length; i++)
+          (languageCode == 'ar' && i < vendorBranchNamesAr.length && (vendorBranchNamesAr[i] ?? '').isNotEmpty)
+              ? vendorBranchNamesAr[i]!
+              : vendorBranchNames[i],
+      ];
+
   factory OrderSummary.fromJson(Map<String, dynamic> json) {
     return OrderSummary(
       id: json['id'] as String,
@@ -63,6 +75,7 @@ class OrderSummary {
       paymentMethod: json['paymentMethod'] as String,
       vendorBranchNames:
           (json['vendorBranchNames'] as List).map((e) => e as String).toList(),
+      vendorBranchNamesAr: ((json['vendorBranchNamesAr'] as List?) ?? const []).map((e) => e is String ? e : null).toList(),
       electronicPaymentMethod: json['electronicPaymentMethod'] as String?,
       awaitingPaymentApproval:
           json['awaitingPaymentApproval'] as bool? ?? false,

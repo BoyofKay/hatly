@@ -297,6 +297,11 @@ export class OrderCreationService {
     const method = payment.method!;
 
     const orderNumber = await nextOrderNumber(manager);
+    // VN-09 (owner 2026-11-28): a Hatly request (unpriced) or a store's custom request (no product, priced later) needs the customer to
+    // accept the price Operations enter. A Wasally delivery-only request is priced already and does not.
+    const needsPriceConfirmation =
+      plan.hasPendingAdHocPricing ||
+      cart.groups.some((g) => g.groupType !== CartGroupType.AD_HOC_SERVICE && (g.items ?? []).some((i) => !i.productId));
     const order = await manager.save(
       Order,
       manager.create(Order, {
@@ -316,6 +321,7 @@ export class OrderCreationService {
         promotionSnapshot: plan.promotions && plan.promotions.applied.length > 0 ? { applied: plan.promotions.applied } : null,
         totalMinor: plan.totalMinor,
         hasPendingAdHocPricing: plan.hasPendingAdHocPricing,
+        requiresPriceConfirmation: needsPriceConfirmation, // VN-09: Operations price it, the customer accepts
         deliveryFeeBreakdownSnapshot: plan.delivery.breakdown,
         paymentMethod: method,
         electronicPaymentMethod: payment.electronicMethod,
@@ -349,7 +355,8 @@ export class OrderCreationService {
     for (const seg of plan.segments) {
       const { group, groupView, branch, groupIndex: i } = seg;
       // R12: AUTO accepts on placement (every checkout check has already passed); VENDOR and HATLY start PENDING.
-      const autoAcceptEnabled = branch ? (branch.acceptanceMode ? branch.acceptanceMode === 'AUTO' : branch.autoAcceptEnabled === true) : false;
+      // VN-09: an order with an unpriced request waits for the customer to accept the price — an AUTO branch accepts it then instead.
+      const autoAcceptEnabled = !needsPriceConfirmation && (branch ? (branch.acceptanceMode ? branch.acceptanceMode === 'AUTO' : branch.autoAcceptEnabled === true) : false);
       const subtotalPlan = plan.subtotalPlansByGroupIndex.get(i);
       const adHocLocations = plan.delivery.adHocLocations ?? {
         pickupLatitude: null,

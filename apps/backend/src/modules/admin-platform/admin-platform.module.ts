@@ -25,6 +25,8 @@ import { AdminOrderExtrasController } from './orders/admin-order-extras.controll
 import { AdminOrderExceptionsController } from './orders/admin-order-exceptions.controller';
 import { AdminOrderExtrasService } from './orders/admin-order-extras.service';
 import { ManualTransferExpiryService } from './orders/manual-transfer-expiry.service';
+import { PriceConfirmationService } from './orders/price-confirmation.service';
+import { CustomerPriceConfirmationController } from './orders/customer-price-confirmation.controller';
 import { UploadsModule } from '../uploads/uploads.module';
 import { APP_INTERCEPTOR } from '@nestjs/core';
 import { HomeProductsModule } from '../home-products/home-products.module';
@@ -46,7 +48,7 @@ import { ReportsService } from './reports/reports.service';
  */
 @Module({
   imports: [TypeOrmModule.forFeature([User]), PermissionsModule, UsersModule, OrdersModule, WalletModule, AuthModule, UploadsModule, HomeProductsModule, BusinessConfigModule],
-  controllers: [PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController],
-  providers: [PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
+  controllers: [PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController, CustomerPriceConfirmationController],
+  providers: [PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, PriceConfirmationService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
 })
 export class AdminPlatformModule {}

@@ -65,11 +65,12 @@ describe('E2E — S3-compatible media storage (M5 Batch 2)', () => {
     const res = await upload(PNG_1X1_BASE64, '../../evil.html');
     expect(res.status).toBe(201);
     const url: string = res.body.data.url;
-    expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.png$/);
+    // Owner decision 2026-11-28: customer photos are stored compressed as WebP (metadata removed).
+    expect(url).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.webp$/);
 
     const key = url.split('/').pop()!;
-    expect(fake.objects.get(key)?.body.toString('base64')).toBe(PNG_1X1_BASE64);
-    expect(fake.objects.get(key)?.contentType).toBe('image/png');
+    expect(fake.objects.get(key)?.body.subarray(0, 4).toString('ascii')).toBe('RIFF');
+    expect(fake.objects.get(key)?.contentType).toBe('image/webp');
     expect(fs.readdirSync(emptyLocalDir)).toEqual([]);
   });
 
@@ -85,7 +86,7 @@ describe('E2E — S3-compatible media storage (M5 Batch 2)', () => {
 
     const object = await raw(location);
     expect(object.status).toBe(200);
-    expect(object.body.toString('base64')).toBe(PNG_1X1_BASE64);
+    expect(object.body.subarray(0, 4).toString('ascii')).toBe('RIFF'); // the stored (WebP) picture
   });
 
   it('only exact stored names resolve: traversal, subpaths and unknown names are 404 (no redirect)', async () => {

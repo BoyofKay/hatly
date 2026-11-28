@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { DataSource } from 'typeorm';
+import { AdHocPurchaseRecordService } from '../orders/ad-hoc-purchase-record.service';
 import { OrderStateMachineService } from '../orders/order-state-machine.service';
 import { OrderStatus } from '../orders/order-status.enum';
 import { Order } from '../orders/entities/order.entity';
@@ -26,6 +27,7 @@ export class DriverOrderActionsService {
     private readonly proofOfDeliveryService: ProofOfDeliveryService,
     private readonly automaticDispatchService: AutomaticDispatchService,
     @Optional() private readonly dataSource?: DataSource,
+    @Optional() private readonly adHocPurchaseRecordService?: AdHocPurchaseRecordService,
   ) {}
 
   async updateStatus(params: {
@@ -89,6 +91,10 @@ export class DriverOrderActionsService {
       cancellationReason: params.cancellationReason,
       failureReason: params.failureReason,
     });
+    // VN-09: the driver paid the shop for a Hatly request priced by Operations — "Hatly owes the driver" is recorded at pickup.
+    if (params.to === OrderStatus.PICKED_UP && this.adHocPurchaseRecordService) {
+      await this.adHocPurchaseRecordService.recordServiceReimbursementsAtPickup(delivery.orderId, driver.id);
+    }
     return order;
   }
 }

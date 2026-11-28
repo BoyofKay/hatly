@@ -4,6 +4,7 @@ class TrackingSegment {
   const TrackingSegment({
     required this.id,
     this.vendorName,
+    this.vendorNameAr,
     required this.status,
     this.expectedReadyAt,
     this.preparationEstimateMinutes,
@@ -11,7 +12,10 @@ class TrackingSegment {
 
   final String id;
   final String? vendorName;
+  final String? vendorNameAr;
   final String status;
+
+  String? vendorNameFor(String languageCode) => languageCode == 'ar' && (vendorNameAr ?? '').isNotEmpty ? vendorNameAr : vendorName;
 
   /// When this vendor expects to have the order ready — an operational estimate, never financial.
   final DateTime? expectedReadyAt;
@@ -21,6 +25,7 @@ class TrackingSegment {
       TrackingSegment(
         id: json['id'] as String,
         vendorName: json['vendorName'] as String?,
+        vendorNameAr: json['vendorNameAr'] as String?,
         status: json['status'] as String,
         expectedReadyAt: json['expectedReadyAt'] != null
             ? DateTime.tryParse(json['expectedReadyAt'] as String)

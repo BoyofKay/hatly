@@ -20,4 +20,11 @@ export class RefundPayout {
 
   @Column({ name: 'sent_at', type: 'timestamptz', default: () => 'now()' })
   sentAt: Date;
+
+  /** Owner UAT 2026-11-28: Operations confirmed the customer was told about the refund (after it was sent). */
+  @Column({ name: 'customer_notified_at', type: 'timestamptz', nullable: true })
+  customerNotifiedAt?: Date | null;
+
+  @Column({ name: 'customer_notified_by_user_id', type: 'uuid', nullable: true })
+  customerNotifiedByUserId?: string | null;
 }

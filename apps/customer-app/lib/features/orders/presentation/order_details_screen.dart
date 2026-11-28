@@ -26,6 +26,7 @@ import '../../../shared_widgets/hatly_surface.dart';
 import 'order_status_label.dart';
 import 'order_widgets.dart';
 import 'item_unavailability_card.dart';
+import 'price_confirmation_card.dart';
 import '../../../shared_widgets/voice_note/voice_note_field.dart';
 
 /// Real customer Order Details (this phase). Every product name/price
@@ -184,6 +185,11 @@ class _OrderDetailsContent extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
+        // VN-09: the price to accept (or "Hatly is pricing") comes first: nothing moves until the customer accepts.
+        if (order.priceConfirmation != null && order.priceConfirmation!.status != 'ACCEPTED' && order.status != 'CANCELLED') ...[
+          PriceConfirmationCard(order: order),
+          const SizedBox(height: HatlySpacing.ms),
+        ],
         // Owner UAT 2026-11-28 (MT-03): an unconfirmed manual transfer is the FIRST thing on the order — what to do next.
         if (order.paymentMethod == 'MANUAL_TRANSFER' && order.status != 'CANCELLED' && _transferCard(context, l10n).isNotEmpty) ...[
           ..._transferCard(context, l10n).skip(1),
@@ -208,7 +214,11 @@ class _OrderDetailsContent extends ConsumerWidget {
             icon: Icons.info_outline,
             iconColor: context.palette.urgent,
             title: l10n.orderCancellationReasonLabel,
-            subtitle: order.cancellationReason!,
+            subtitle: order.cancellationReason!.startsWith('PRICE_NOT_CONFIRMED')
+                ? l10n.orderCancelledPriceNotAccepted
+                : order.cancellationReason!.startsWith('PRICE_DECLINED')
+                    ? l10n.orderCancelledPriceDeclined
+                    : order.cancellationReason!,
           ),
         ],
         if (order.status == 'FAILED_DELIVERY' &&
@@ -489,7 +499,7 @@ class _SegmentCard extends ConsumerWidget {
                 // the cart's own `vendorName ?? adHocPlaceName` fallback (see
                 // cart_vendor_section.dart) so the same request "title"
                 // appears throughout cart, checkout and order history.
-                segment.vendorBranchName ??
+                segment.vendorNameFor(Localizations.localeOf(context).languageCode) ??
                     segment.adHocPlaceNameSnapshot ??
                     l10n.orderItemsTitle,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -756,6 +766,13 @@ class _OrderItemRow extends ConsumerWidget {
                         Text(
                           '${l10n.orderActualWeightLabel}: ${item.actualWeightGrams}g',
                           style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      // VN-09: the weight difference as its own line, + or −; the total already includes it.
+                      if (item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor != item.estimatedAmountMinor)
+                        Text(
+                          '${l10n.orderWeightAdjustment}: ${item.finalAmountMinor! > item.estimatedAmountMinor! ? '+' : '−'}${formatMinorUnits((item.finalAmountMinor! - item.estimatedAmountMinor!).abs(), context)}',
+                          key: Key('order-weight-adjustment-${item.id}'),
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: item.finalAmountMinor! > item.estimatedAmountMinor! ? context.palette.urgent : context.palette.success),
                         ),
                     ] else
                       Text('x${item.quantity}',

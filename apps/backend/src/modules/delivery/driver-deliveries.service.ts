@@ -49,6 +49,10 @@ export interface DriverDeliverySegmentItemView {
   pricingUnitSnapshot: string | null;
   requestedWeightGrams: number | null;
   actualWeightGrams: number | null;
+  /** VN-09: the price Operations entered (custom items), and the weight adjustment amounts. Read-only for the driver. */
+  actualAmountMinor: number | null;
+  estimatedAmountMinor: number | null;
+  finalAmountMinor: number | null;
 }
 
 export interface DriverDeliverySegmentView {
@@ -261,6 +265,9 @@ export class DriverDeliveriesService {
             pricingUnitSnapshot: item.pricingUnitSnapshot ?? null,
             requestedWeightGrams: item.requestedWeightGrams ?? null,
             actualWeightGrams: item.actualWeightGrams ?? null,
+            actualAmountMinor: item.actualAmountMinor ?? null,
+            estimatedAmountMinor: item.estimatedAmountMinor ?? null,
+            finalAmountMinor: item.finalAmountMinor ?? null,
           })),
         };
       }),

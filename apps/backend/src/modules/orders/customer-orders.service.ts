@@ -55,6 +55,8 @@ export interface CustomerOrderSummaryView {
   awaitingPaymentApproval: boolean;
   fulfillmentType: string;
   vendorBranchNames: string[];
+  /** Owner UAT 2026-11-28: the Arabic store names, same order as `vendorBranchNames` (null = no Arabic name). */
+  vendorBranchNamesAr: Array<string | null>;
   /** Up to 3 product images from the order's own snapshots, for the visual card. */
   itemImageUrls: string[];
   itemCount: number;
@@ -118,6 +120,7 @@ export interface CustomerOrderSegmentView {
   vendorBranchId: string | null;
   /** Frozen at order time; the current name only for rows that pre-date snapshots. */
   vendorBranchName: string | null;
+  vendorBranchNameAr: string | null;
   branchAddress: string | null;
   status: string;
   subtotalMinor: number | null;
@@ -198,6 +201,8 @@ export interface CustomerOrderDetailsView {
   customerCanCancel: boolean;
   payment: CustomerOrderPaymentView | null;
   cancellationReason: string | null;
+  /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
   cancelledByRole: string | null;
   failureReason: string | null;
   failedAt: string | null;
@@ -221,6 +226,7 @@ export interface CustomerOrderTrackingView {
   segments: Array<{
     id: string;
     vendorName: string | null;
+    vendorNameAr: string | null;
     status: string;
     expectedReadyAt: Date | null;
     preparationEstimateMinutes: number | null;
@@ -228,6 +234,8 @@ export interface CustomerOrderTrackingView {
   payment: { method: string; electronicMethod: string | null; status: string | null; awaitingApproval: boolean };
   customerCanCancel: boolean;
   cancellationReason: string | null;
+  /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
 }
 
 export interface CustomerOrderListResult {
@@ -287,6 +295,7 @@ export class CustomerOrdersService {
       orders.flatMap((o) => o.segments.filter((s) => s.vendorBranchId && !s.vendorNameSnapshot).map((s) => s.vendorBranchId!)),
     );
 
+    const arByBranchId = await this.loadArabicNames(orders.flatMap((o) => o.segments.filter((s) => s.vendorBranchId).map((s) => s.vendorBranchId!)));
     const data: CustomerOrderSummaryView[] = [];
     for (const order of orders) {
       const items = order.segments.flatMap((s) => (s.items ?? []).filter((i) => !i.removedAt));
@@ -304,6 +313,7 @@ export class CustomerOrdersService {
         vendorBranchNames: order.segments
           .filter((s) => s.vendorBranchId)
           .map((s) => s.vendorNameSnapshot ?? nameByBranchId.get(s.vendorBranchId!) ?? 'Vendor'),
+        vendorBranchNamesAr: order.segments.filter((s) => s.vendorBranchId).map((s) => arByBranchId.get(s.vendorBranchId!) ?? null),
         itemImageUrls: items.map((i) => i.productImageUrlSnapshot).filter((u): u is string => !!u).slice(0, 3),
         itemCount: items.length,
         eta: await this.orderEtaService.compute({
@@ -325,6 +335,7 @@ export class CustomerOrdersService {
     const nameByBranchId = await this.loadBranchNames(
       order.segments.filter((s) => s.vendorBranchId && !s.vendorNameSnapshot).map((s) => s.vendorBranchId!),
     );
+    const arByBranchId = await this.loadArabicNames(order.segments.filter((s) => s.vendorBranchId).map((s) => s.vendorBranchId!));
 
     // Only MANUAL_TRANSFER ever creates a Payment row (see OrderCreationService).
     const payment = order.paymentMethod === 'MANUAL_TRANSFER' ? await this.paymentsRepository.findOne({ where: { orderId } }) : null;
@@ -372,6 +383,7 @@ export class CustomerOrdersService {
       customerCanCancel: customerCancellationBlock(order.status, order.segments, (await servicePurchaseRecordedFor((q, v) => this.ordersRepository.query(q, v), [order.id])).has(order.id)) === null,
       payment: this.paymentView(order, payment),
       cancellationReason: order.cancellationReason ?? null,
+      priceConfirmation: priceConfirmationView(order),
       cancelledByRole: order.cancelledByRole ?? null,
       failureReason: order.failureReason ?? null,
       failedAt: order.failedAt?.toISOString() ?? null,
@@ -380,6 +392,7 @@ export class CustomerOrdersService {
         groupType: segment.groupType,
         vendorBranchId: segment.vendorBranchId ?? null,
         vendorBranchName: segment.vendorNameSnapshot ?? (segment.vendorBranchId ? nameByBranchId.get(segment.vendorBranchId) ?? null : null),
+        vendorBranchNameAr: segment.vendorBranchId ? arByBranchId.get(segment.vendorBranchId) ?? null : null,
         branchAddress: segment.branchAddressSnapshot ?? null,
         status: segment.status,
         subtotalMinor: segment.subtotalMinor ?? null,
@@ -432,6 +445,7 @@ export class CustomerOrdersService {
     const nameByBranchId = await this.loadBranchNames(
       order.segments.filter((s) => s.vendorBranchId && !s.vendorNameSnapshot).map((s) => s.vendorBranchId!),
     );
+    const arByBranchId = await this.loadArabicNames(order.segments.filter((s) => s.vendorBranchId).map((s) => s.vendorBranchId!));
     const payment = order.paymentMethod === 'MANUAL_TRANSFER' ? await this.paymentsRepository.findOne({ where: { orderId } }) : null;
     const delivery = await this.deliveriesRepository.findOne({ where: { orderId } });
     const paymentView = this.paymentView(order, payment);
@@ -455,6 +469,7 @@ export class CustomerOrdersService {
         // Standalone Hatly Service milestone: an AD_HOC_SERVICE segment has neither a vendorNameSnapshot nor a
         // vendorBranchId — without this fallback, tracking would show a blank vendor name for it (matches the
         // exact `vendorName ?? adHocPlaceName` fallback the Flutter cart/checkout UI already uses).
+        vendorNameAr: s.vendorBranchId ? arByBranchId.get(s.vendorBranchId) ?? null : null,
         vendorName:
           s.vendorNameSnapshot ?? (s.vendorBranchId ? nameByBranchId.get(s.vendorBranchId) ?? null : null) ?? s.adHocPlaceNameSnapshot ?? null,
         status: s.status,
@@ -469,6 +484,7 @@ export class CustomerOrdersService {
       },
       customerCanCancel: customerCancellationBlock(order.status, order.segments, (await servicePurchaseRecordedFor((q, v) => this.ordersRepository.query(q, v), [order.id])).has(order.id)) === null,
       cancellationReason: order.cancellationReason ?? null,
+      priceConfirmation: priceConfirmationView(order),
     };
   }
 
@@ -538,6 +554,19 @@ export class CustomerOrdersService {
     };
   }
 
+  /** The store's Arabic name (vendor, else branch) per branch; branches without one are absent. */
+  private async loadArabicNames(vendorBranchIds: string[]): Promise<Map<string, string>> {
+    const ids = [...new Set(vendorBranchIds)];
+    if (ids.length === 0) return new Map();
+    const branches = await this.vendorBranchesRepository.find({ where: ids.map((id) => ({ id })), relations: { vendor: true } });
+    const out = new Map<string, string>();
+    for (const b of branches) {
+      const ar = (b.vendor?.nameAr ?? b.nameAr ?? '').trim();
+      if (ar) out.set(b.id, ar);
+    }
+    return out;
+  }
+
   private async loadBranchNames(vendorBranchIds: string[]): Promise<Map<string, string>> {
     const ids = [...new Set(vendorBranchIds)];
     if (ids.length === 0) return new Map();
@@ -561,4 +590,11 @@ export class CustomerOrdersService {
 
     return { name: driver.user.fullName, phone: driver.user.phone };
   }
+}
+
+/** VN-09: where the customer's price acceptance stands. */
+export function priceConfirmationView(order: { requiresPriceConfirmation?: boolean; priceConfirmationDueAt?: Date | null; priceConfirmedAt?: Date | null }) {
+  if (!order.requiresPriceConfirmation) return null;
+  const status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED' = order.priceConfirmedAt ? 'ACCEPTED' : order.priceConfirmationDueAt ? 'AWAITING_CUSTOMER' : 'PRICING';
+  return { status, dueAt: order.priceConfirmationDueAt?.toISOString() ?? null, confirmedAt: order.priceConfirmedAt?.toISOString() ?? null };
 }

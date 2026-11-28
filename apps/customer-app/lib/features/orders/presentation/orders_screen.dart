@@ -184,13 +184,14 @@ class OrderSummaryCard extends StatelessWidget {
     final p = context.palette;
     final locale = Localizations.localeOf(context).languageCode;
 
-    final vendorSummary = order.vendorBranchNames.isEmpty
+    final names = order.vendorNamesFor(locale);
+    final vendorSummary = names.isEmpty
         ? l10n.orderItemsTitle
-        : order.vendorBranchNames.length == 1
-            ? order.vendorBranchNames.first
+        : names.length == 1
+            ? names.first
             : l10n.orderVendorSummaryWithOthers(
-                order.vendorBranchNames.first,
-                order.vendorBranchNames.length - 1,
+                names.first,
+                names.length - 1,
               );
     final eta = showEta
         ? (orderEtaWindow(context, order.eta,

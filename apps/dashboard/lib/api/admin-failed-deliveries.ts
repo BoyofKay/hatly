@@ -76,6 +76,10 @@ export interface AdminOrderDetail {
   walletAmountMinor?: number;
   amountDueMinor?: number | null;
   hasPendingAdHocPricing: boolean;
+  /** VN-09: the transfer app the customer chose, when any. */
+  electronicPaymentMethod?: string | null;
+  /** VN-09: Operations price an unpriced request, the customer accepts it in time (null = not required for this order). */
+  priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
   /** Hatly Service pricing Admin UI: at least one Hatly Service request is still PENDING. */
   hasPendingHatlyServicePricing?: boolean;
   deliveryAddress?: DeliveryAddressView | null;
@@ -136,6 +140,8 @@ export interface AdminOrderDetail {
       priceStatus?: 'PENDING' | 'CONFIRMED' | null;
       requestedWeightGrams: number | null;
       actualWeightGrams: number | null;
+      estimatedAmountMinor?: number | null;
+      finalAmountMinor?: number | null;
       offerDiscountAmountMinor: number | null;
       orderVendorSegmentId: string;
     }>;

@@ -383,21 +383,13 @@ void main() {
       expect(find.textContaining(RegExp('accept|reject|decline', caseSensitive: false)), findsNothing);
     });
 
-    testWidgets('purchase amounts are exact integer money: 19.99 is recorded as 1999, junk is refused', (tester) async {
+    testWidgets('owner decision 2026-11-28 (VN-09): the driver never enters a price — a custom request says Hatly sets it', (tester) async {
       final api = _Api();
       await tester.pumpWidget(_app(api, const DeliveryDetailScreen(deliveryId: 'd1')));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byType(TextField).first);
-      await tester.enterText(find.byType(TextField).first, '19.99');
-      await tester.ensureVisible(find.text('Save').first);
-      await tester.tap(find.text('Save').first);
-      await tester.pumpAndSettle();
-      expect(api.purchaseCalls, [1999]);
-      await tester.enterText(find.byType(TextField).first, '1.999');
-      await tester.tap(find.text('Save').first);
-      await tester.pumpAndSettle();
-      expect(api.purchaseCalls, [1999]);
-      expect(find.text('Enter a valid amount.', skipOffstage: false), findsOneWidget);
+      expect(find.textContaining('Price is set by Hatly Operations', skipOffstage: false), findsWidgets);
+      expect(find.text('Purchase amount:  ', skipOffstage: false), findsNothing);
+      expect(api.purchaseCalls, isEmpty);
     });
 
     testWidgets('the pickup note and the branch are shown, in Arabic too', (tester) async {

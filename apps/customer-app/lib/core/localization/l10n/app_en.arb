@@ -1387,5 +1387,38 @@
   "transferStep4Body": "Hatly's team checks your transfer only after you tap this button. Your order is prepared once the transfer is confirmed.",
   "transferIveSent": "I've sent the transfer",
   "transferSentForReview": "Sent to Hatly for confirmation",
-  "transferViewOrder": "View my order"
+  "transferViewOrder": "View my order",
+  "orderPriceReadyTitle": "Accept the price of your order",
+  "orderPriceReadyBody": "Hatly priced your request. Total: {amount}. Accept it to continue; if you don't accept by {time}, the order is cancelled.",
+  "@orderPriceReadyBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPriceAccept": "Accept the price",
+  "orderPriceDecline": "Decline and cancel",
+  "orderPriceDeclineConfirmTitle": "Cancel this order?",
+  "orderPriceDeclineConfirmBody": "If you decline the price, the order is cancelled.",
+  "orderPriceAccepted": "Price accepted. Your order continues.",
+  "orderPriceActionFailed": "Could not save your answer. Try again.",
+  "orderPricingBody": "You will get a notification to accept the price before the order continues.",
+  "orderPriceTimeLeft": "Time left: {time}",
+  "@orderPriceTimeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "orderWeightAdjustment": "Adjustment of weight",
+  "orderCancelledPriceNotAccepted": "Cancelled: the price was not accepted in time.",
+  "orderCancelledPriceDeclined": "Cancelled: you declined the price.",
+  "notificationPriceReadyTitle": "Your order price is ready",
+  "notificationPriceReadyBody": "Open your order to accept the price before the time runs out.",
+  "orderBeingPricedTitle": "Hatly is pricing your request"
 }

@@ -93,7 +93,7 @@ describe('E2E — menu import', () => {
     const [burger] = await world.ds.query(`SELECT id, price_minor, image_url, pricing_unit, name_ar FROM products WHERE vendor_branch_id = $1 AND name = 'Classic Burger'`, [vendor.branchId]);
     expect(burger).toEqual(expect.objectContaining({ pricing_unit: 'PIECE', name_ar: 'برجر كلاسيك' }));
     expect(Number(burger.price_minor)).toBe(9500);
-    expect(burger.image_url).toMatch(/^\/uploads\/files\/.+\.png$/);
+    expect(burger.image_url).toMatch(/^\/uploads\/files\/.+\.webp$/);
     const [kofta] = await world.ds.query(`SELECT pricing_unit, price_minor FROM products WHERE vendor_branch_id = $1 AND name = 'Kofta (per kg)'`, [vendor.branchId]);
     expect(kofta.pricing_unit).toBe('WEIGHT');
     const groups = await world.ds.query(

@@ -150,6 +150,11 @@ describe('E2E — voice notes on Hatly / Wasaly requests', () => {
     const noted = expectData<any>(await world.api('patch', `/admin/orders/${orderId}/driver-note`, { token: ops.accessToken, body: { note: '  Ask for the large pack  ' } }));
     expect(noted.operationsNoteForDriver).toBe('Ask for the large pack');
 
+    // VN-09 (owner 2026-11-28): Operations price the request and the customer accepts before a driver is sent.
+    const pricer = await s.superAdmin();
+    expectData(await world.api('post', `/admin/orders/items/${adminItem.id}/confirm-price`, { token: pricer.accessToken, body: { amountMinor: 3000 } }), 201);
+    expectData(await world.api('post', `/orders/${orderId}/price/accept`, { token: c.accessToken, body: {} }), 201);
+
     const driver = await s.driverAssignedTo(orderId);
     const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
     expect(delivery.operationsNote).toBe('Ask for the large pack');

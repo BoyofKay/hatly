@@ -322,6 +322,7 @@ class OrderSegmentDetails {
     required this.groupType,
     this.vendorBranchId,
     this.vendorBranchName,
+    this.vendorBranchNameAr,
     required this.status,
     this.subtotalMinor,
     required this.items,
@@ -347,6 +348,12 @@ class OrderSegmentDetails {
   final String groupType;
   final String? vendorBranchId;
   final String? vendorBranchName;
+
+  /// Owner UAT 2026-11-28: the store's Arabic name, when it has one.
+  final String? vendorBranchNameAr;
+
+  String? vendorNameFor(String languageCode) =>
+      languageCode == 'ar' && (vendorBranchNameAr ?? '').isNotEmpty ? vendorBranchNameAr : vendorBranchName;
   final String status;
   final int? subtotalMinor;
   final List<OrderItemDetails> items;
@@ -401,6 +408,7 @@ class OrderSegmentDetails {
       groupType: json['groupType'] as String,
       vendorBranchId: json['vendorBranchId'] as String?,
       vendorBranchName: json['vendorBranchName'] as String?,
+      vendorBranchNameAr: json['vendorBranchNameAr'] as String?,
       status: json['status'] as String,
       subtotalMinor: json['subtotalMinor'] as int?,
       items: (json['items'] as List)
@@ -503,6 +511,7 @@ class OrderDetails {
     this.payment,
     this.cancellationReason,
     this.cancelledByRole,
+    this.priceConfirmation,
     this.failureReason,
     this.failedAt,
     required this.segments,
@@ -540,6 +549,9 @@ class OrderDetails {
   final OrderPaymentDetails? payment;
   final String? cancellationReason;
   final String? cancelledByRole;
+
+  /// VN-09 (owner 2026-11-28): Hatly prices the request, the customer accepts it in time. Null = nothing to accept on this order.
+  final OrderPriceConfirmation? priceConfirmation;
 
   /// FAILED_DELIVERY customer presentation. Both real, backend-
   /// sourced — never fabricated. Null on any non-failed order, and
@@ -593,6 +605,7 @@ class OrderDetails {
           : null,
       cancellationReason: json['cancellationReason'] as String?,
       cancelledByRole: json['cancelledByRole'] as String?,
+      priceConfirmation: json['priceConfirmation'] is Map<String, dynamic> ? OrderPriceConfirmation.fromJson(json['priceConfirmation'] as Map<String, dynamic>) : null,
       failureReason: json['failureReason'] as String?,
       failedAt: json['failedAt'] != null
           ? DateTime.parse(json['failedAt'] as String)
@@ -628,4 +641,22 @@ class OrderDetails {
       partialRejection: OrderPartialRejection.tryParse(json['partialRejection']),
     );
   }
+}
+
+/// VN-09: `PRICING` (Hatly is pricing the request), `AWAITING_CUSTOMER` (accept before [dueAt]) or `ACCEPTED`.
+class OrderPriceConfirmation {
+  const OrderPriceConfirmation({required this.status, this.dueAt, this.confirmedAt});
+
+  final String status;
+  final DateTime? dueAt;
+  final DateTime? confirmedAt;
+
+  bool get awaitingCustomer => status == 'AWAITING_CUSTOMER';
+  bool get pricing => status == 'PRICING';
+
+  factory OrderPriceConfirmation.fromJson(Map<String, dynamic> json) => OrderPriceConfirmation(
+        status: json['status'] as String? ?? 'PRICING',
+        dueAt: json['dueAt'] is String ? DateTime.tryParse(json['dueAt'] as String) : null,
+        confirmedAt: json['confirmedAt'] is String ? DateTime.tryParse(json['confirmedAt'] as String) : null,
+      );
 }

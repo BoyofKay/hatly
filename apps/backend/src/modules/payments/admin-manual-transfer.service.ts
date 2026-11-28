@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, Repository, IsNull } from 'typeorm';
 import { RefundPayout } from './entities/refund-payout.entity';
 import { Payment } from './entities/payment.entity';
 import { PaymentStatus } from './payment-status.enum';
@@ -27,17 +27,18 @@ export class AdminManualTransferService {
    * Transfers waiting for a decision, oldest claim first. Each one also carries what the reviewer needs to match it against the customer's
    * message without opening the order: the order number and status, the order total, and who the customer is.
    */
-  async listUnderReview(): Promise<Array<Payment & { orderNumber: string | null; orderStatus: string | null; orderTotalMinor: number | null; customerName: string | null; customerPhone: string | null }>> {
+  async listUnderReview(): Promise<Array<Payment & { orderNumber: string | null; orderStatus: string | null; orderTotalMinor: number | null; customerName: string | null; customerPhone: string | null; electronicPaymentMethod: string | null; hatlyNumber: string | null }>> {
     const payments = await this.paymentsRepository.find({
       where: { status: PaymentStatus.UNDER_REVIEW },
       order: { claimedAt: 'ASC' },
     });
     if (payments.length === 0) return [];
-    const rows: Array<{ id: string; order_number: string; status: string; total_minor: string | null; full_name: string | null; phone: string | null }> = await this.dataSource.query(
-      `SELECT o.id, o.order_number, o.status, o.total_minor, u.full_name, u.phone
+    const rows: Array<{ id: string; order_number: string; status: string; total_minor: string | null; full_name: string | null; phone: string | null; electronic_payment_method: string | null }> = await this.dataSource.query(
+      `SELECT o.id, o.order_number, o.status, o.total_minor, u.full_name, u.phone, o.electronic_payment_method
          FROM orders o LEFT JOIN users u ON u.id = o.customer_id WHERE o.id = ANY($1::uuid[])`,
       [payments.map((p) => p.orderId)],
     );
+    const numbers = await this.hatlyNumbers();
     const byOrder = new Map(rows.map((r) => [r.id, r]));
     return payments.map((p) => {
       const o = byOrder.get(p.orderId);
@@ -47,8 +48,21 @@ export class AdminManualTransferService {
         orderTotalMinor: o?.total_minor != null ? Number(o.total_minor) : null,
         customerName: o?.full_name ?? null,
         customerPhone: o?.phone ?? null,
+        // Owner UAT 2026-11-28: the app the customer chose and Hatly's number on it, so the transfer can be checked on that wallet.
+        electronicPaymentMethod: o?.electronic_payment_method ?? null,
+        hatlyNumber: numbers(o?.electronic_payment_method ?? null),
       });
     });
+  }
+
+  /** Hatly's receiving number for an app: the per-app number, else the general transfer number. */
+  private async hatlyNumbers(): Promise<(method: string | null) => string | null> {
+    const rows: Array<{ key: string; value: any }> = await this.dataSource.query(
+      `SELECT key, value FROM business_config WHERE key IN ('MANUAL_TRANSFER_METHOD_NUMBERS', 'MANUAL_TRANSFER_DESTINATION')`,
+    );
+    const per = rows.find((r) => r.key === 'MANUAL_TRANSFER_METHOD_NUMBERS')?.value ?? null;
+    const general = rows.find((r) => r.key === 'MANUAL_TRANSFER_DESTINATION')?.value?.phoneOrAccountNumber ?? null;
+    return (method) => (method && per && typeof per[method] === 'string' && per[method].trim() ? per[method].trim() : general);
   }
 
   /**
@@ -113,19 +127,22 @@ export class AdminManualTransferService {
    * Manual Transfer refund obligations (the REFUND ledger events) and whether operations have really SENT the money. A recorded refund is
    * "owed back"; only the payout marker says it was returned. Newest first; `sent=false` lists what operations still have to send.
    */
-  async listRefunds(filter: { sent?: boolean }): Promise<
-    Array<{ eventId: string; orderId: string | null; orderNumber: string | null; paymentId: string | null; amountMinor: number; recordedAt: string; sentAt: string | null; sentByUserId: string | null; note: string | null }>
+  async listRefunds(filter: { sent?: boolean; open?: boolean }): Promise<
+    Array<{ eventId: string; orderId: string | null; orderNumber: string | null; paymentId: string | null; amountMinor: number; recordedAt: string; sentAt: string | null; sentByUserId: string | null; note: string | null; customerNotifiedAt: string | null; customerName: string | null; customerPhone: string | null; electronicPaymentMethod: string | null }>
   > {
     const rows = await this.dataSource.query(
-      `SELECT e.id, e.order_id, o.order_number, e.payment_id, e.amount_minor, e.created_at, p.sent_at, p.sent_by_user_id, p.note
+      `SELECT e.id, e.order_id, o.order_number, e.payment_id, e.amount_minor, e.created_at, p.sent_at, p.sent_by_user_id, p.note,
+              p.customer_notified_at, u.full_name, u.phone, o.electronic_payment_method
          FROM financial_events e
          LEFT JOIN orders o ON o.id = e.order_id
+         LEFT JOIN users u ON u.id = o.customer_id
          LEFT JOIN refund_payouts p ON p.financial_event_id = e.id
         WHERE e.type = 'MANUAL_TRANSFER_REFUND_RECORDED'
           AND ($1::boolean IS NULL OR (p.id IS NOT NULL) = $1::boolean)
+          AND ($2::boolean IS NOT TRUE OR p.id IS NULL OR p.customer_notified_at IS NULL)
         ORDER BY e.created_at DESC
         LIMIT 200`,
-      [filter.sent ?? null],
+      [filter.sent ?? null, filter.open ?? null],
     );
     return rows.map((r: any) => ({
       eventId: r.id,
@@ -137,7 +154,29 @@ export class AdminManualTransferService {
       sentAt: r.sent_at ? new Date(r.sent_at).toISOString() : null,
       sentByUserId: r.sent_by_user_id ?? null,
       note: r.note ?? null,
+      customerNotifiedAt: r.customer_notified_at ? new Date(r.customer_notified_at).toISOString() : null,
+      customerName: r.full_name ?? null,
+      customerPhone: r.phone ?? null,
+      electronicPaymentMethod: r.electronic_payment_method ?? null,
     }));
+  }
+
+  /** Owner UAT 2026-11-28: after the refund is SENT, Operations confirm the customer was told. Once only. */
+  async markRefundCustomerNotified(eventId: string, adminUserId: string): Promise<{ eventId: string; customerNotifiedAt: string }> {
+    const repo = this.dataSource.getRepository(RefundPayout);
+    const payout = await repo.findOne({ where: { financialEventId: eventId } });
+    if (!payout) {
+      throw new ConflictException({ message: 'Confirm the refund was sent first.', details: { code: 'REFUND_NOT_SENT' } });
+    }
+    if (payout.customerNotifiedAt) {
+      throw new ConflictException({ message: 'The customer is already marked as notified.', details: { code: 'REFUND_ALREADY_NOTIFIED' } });
+    }
+    const at = new Date();
+    const result = await repo.update({ id: payout.id, customerNotifiedAt: IsNull() }, { customerNotifiedAt: at, customerNotifiedByUserId: adminUserId });
+    if (!result.affected) {
+      throw new ConflictException({ message: 'The customer is already marked as notified.', details: { code: 'REFUND_ALREADY_NOTIFIED' } });
+    }
+    return { eventId, customerNotifiedAt: at.toISOString() };
   }
 
   /** Marks a recorded refund as actually sent. Once only: a second mark is a conflict, never a second record. */

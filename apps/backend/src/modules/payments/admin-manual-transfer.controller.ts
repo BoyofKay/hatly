@@ -38,8 +38,8 @@ export class AdminManualTransferController {
   /** Recorded refund obligations; `?sent=false` = still to be sent, `?sent=true` = already sent. */
   @Get('refunds')
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
-  async listRefunds(@Query('sent') sent?: string) {
-    const filter = sent === 'true' ? { sent: true } : sent === 'false' ? { sent: false } : {};
+  async listRefunds(@Query('sent') sent?: string, @Query('open') open?: string) {
+    const filter = { ...(sent === 'true' ? { sent: true } : sent === 'false' ? { sent: false } : {}), ...(open === 'true' ? { open: true } : {}) };
     return { data: await this.adminManualTransferService.listRefunds(filter) };
   }
 
@@ -48,6 +48,13 @@ export class AdminManualTransferController {
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
   async markRefundSent(@CurrentUser() user: AuthenticatedUser, @Param('eventId') eventId: string, @Body() dto: MarkRefundSentDto) {
     return { data: await this.adminManualTransferService.markRefundSent(eventId, user.id, dto.note) };
+  }
+
+  /** Owner UAT 2026-11-28: the customer was told about the sent refund. Only after "mark sent"; once. */
+  @Post('refunds/:eventId/customer-notified')
+  @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
+  async markRefundCustomerNotified(@CurrentUser() user: AuthenticatedUser, @Param('eventId') eventId: string) {
+    return { data: await this.adminManualTransferService.markRefundCustomerNotified(eventId, user.id) };
   }
 
   @Post(':paymentId/approve')

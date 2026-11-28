@@ -61,7 +61,9 @@ export async function servicePurchaseRecordedFor(
     `SELECT DISTINCT g.order_id FROM ad_hoc_purchase_records r
        JOIN order_items oi ON oi.id = r.order_item_id
        JOIN order_vendor_segments g ON g.id = oi.order_vendor_segment_id
-      WHERE g.order_id = ANY($1)`,
+      WHERE g.order_id = ANY($1) AND r.recorded_by_role = 'DRIVER'`,
+    // VN-09: a price entered by Operations (before the order even starts) is not a purchase — the driver buys at pickup, after which the
+    // order status itself closes the customer's cancel window. Only a driver's own purchase record (older orders) blocks it here.
     [orderIds],
   );
   return new Set(rows.map((r) => r.order_id));

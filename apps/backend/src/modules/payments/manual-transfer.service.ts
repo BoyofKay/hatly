@@ -84,13 +84,18 @@ export class ManualTransferService {
     whatsappNumber: string;
     /** The transfer apps currently offered (owner UAT 2026-11-28: the customer may switch app before sending). */
     electronicMethods: string[];
+    /** Hatly's number for each offered app (owner UAT 2026-11-28); an app missing here uses `destination`. */
+    methodNumbers: Record<string, string>;
   }> {
-    const [destination, whatsappNumber, electronicMethods] = await Promise.all([
+    const [destination, whatsappNumber, electronicMethods, numbers] = await Promise.all([
       this.businessConfigService.getManualTransferDestination(),
       this.businessConfigService.getCustomerServiceWhatsappNumber(),
       this.businessConfigService.getEnabledElectronicPaymentMethods(),
+      this.businessConfigService.getManualTransferMethodNumbers(),
     ]);
-    return { destination, whatsappNumber, electronicMethods };
+    const methodNumbers: Record<string, string> = {};
+    for (const m of electronicMethods) methodNumbers[m] = (numbers?.[m as keyof typeof numbers] as string | undefined) ?? destination.phoneOrAccountNumber;
+    return { destination, whatsappNumber, electronicMethods, methodNumbers };
   }
 
   /**

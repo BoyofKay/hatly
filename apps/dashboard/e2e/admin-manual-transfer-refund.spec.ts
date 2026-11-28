@@ -23,6 +23,7 @@ test.describe('Admin Manual Transfer — record refund', () => {
     });
 
     await page.goto('/manual-transfer');
+    await page.getByRole('tab', { name: 'Refund requests' }).click(); // owner UAT 2026-11-28: the refund form is in its own tab
     await page.getByPlaceholder('HT-100234').fill('HT-000000001');
     await page.getByTestId('refund-find').click();
     await expect(page.getByText(/No Manual Transfer payment was found/i).first()).toBeVisible();

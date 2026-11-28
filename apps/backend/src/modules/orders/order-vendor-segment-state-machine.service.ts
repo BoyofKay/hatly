@@ -16,7 +16,7 @@ import { OrderReadinessService } from './order-readiness.service';
 import { AutomaticDispatchService } from '../delivery/automatic-dispatch.service';
 import { OrderStateMachineService } from './order-state-machine.service';
 import { OrderSegmentCancellationService } from './order-segment-cancellation.service';
-import { OrderPaymentGateService } from './order-payment-gate.service';
+import { OrderPaymentGateService, assertNoPriceHold } from './order-payment-gate.service';
 import { recordSegmentEvent } from './segment-events.util';
 import { RequestContextService } from '../../common/request-context/request-context.service';
 
@@ -193,6 +193,13 @@ export class OrderVendorSegmentStateMachineService {
       // PREPARING it until a MANUAL_TRANSFER payment is approved.
       if (params.to === OrderVendorSegmentStatus.PREPARING && parentOrder) {
         await this.orderPaymentGateService.assertFulfilmentMayProceed(manager, parentOrder);
+      }
+      // VN-09: nothing moves forward until the customer accepted the price.
+      if (
+        parentOrder &&
+        [OrderVendorSegmentStatus.CONFIRMED, OrderVendorSegmentStatus.PREPARING, OrderVendorSegmentStatus.READY_FOR_PICKUP].includes(params.to)
+      ) {
+        assertNoPriceHold(parentOrder);
       }
 
       // (only a vendor's segment carries vendor custom items; a Hatly/Wasally service segment is priced by the driver's purchase record)

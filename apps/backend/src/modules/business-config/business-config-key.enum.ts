@@ -246,4 +246,17 @@ export enum BusinessConfigKey {
    * Unset = no range is invented: the estimate is shown as a single time.
    */
   ETA_RANGE_BUFFER_MINUTES = 'ETA_RANGE_BUFFER_MINUTES',
+
+  /**
+   * Owner UAT 2026-11-28 (MT-01): Hatly's own receiving number for EACH transfer app, as { INSTAPAY: '01…', VODAFONE_CASH: '01…', … }.
+   * Once set, an app without a number is not offered at checkout (owner decision). Unset = the single MANUAL_TRANSFER_DESTINATION
+   * number serves every app (the behaviour before this setting existed).
+   */
+  MANUAL_TRANSFER_METHOD_NUMBERS = 'MANUAL_TRANSFER_METHOD_NUMBERS',
+
+  /**
+   * Owner UAT 2026-11-28 (VN-09): minutes the customer has to accept the price Operations entered for an unpriced request (Hatly, or a
+   * store's custom request). Not accepted in time = the order is cancelled. Unset = 10 minutes; allowed 2–120.
+   */
+  PRICE_CONFIRMATION_WINDOW_MINUTES = 'PRICE_CONFIRMATION_WINDOW_MINUTES',
 }

@@ -6,7 +6,7 @@ import { OrderVendorSegment } from './entities/order-vendor-segment.entity';
 import { OrderStatus } from './order-status.enum';
 import { OrderVendorSegmentStatus } from './order-vendor-segment-status.enum';
 import { OrderVendorSegmentStateMachineService } from './order-vendor-segment-state-machine.service';
-import { paymentBlocksFulfilment } from './order-payment-gate.service';
+import { paymentBlocksFulfilment, priceHoldBlocks } from './order-payment-gate.service';
 import { Payment } from '../payments/entities/payment.entity';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { Role } from '../../common/enums/role.enum';
@@ -64,6 +64,7 @@ export class AdHocFulfilmentService implements OnModuleInit, OnModuleDestroy {
   async advanceOrder(orderId: string): Promise<number> {
     const order = await this.dataSource.getRepository(Order).findOne({ where: { id: orderId } });
     if (!order || FINISHED_ORDER_STATUSES.includes(order.status)) return 0;
+    if (priceHoldBlocks(order)) return 0; // VN-09: waits for the customer to accept the price
     const payment = await this.dataSource.getRepository(Payment).findOne({ where: { orderId } });
     if (paymentBlocksFulfilment(order.paymentMethod, payment)) return 0; // Manual Transfer not approved yet: wait, never bypass
 

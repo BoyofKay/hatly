@@ -42,6 +42,8 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   // Optional settings whose absence has a defined meaning: default 5 min (R16), fallback number (R17), automatic cancellation off (R21).
   BusinessConfigKey.DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES,
   BusinessConfigKey.VOICE_NOTE_MAX_SECONDS,
+  BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS, // unset = one number for every app
+  BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES, // unset = 10 min
   BusinessConfigKey.OPERATIONS_CONTACT_PHONE,
   BusinessConfigKey.MANUAL_TRANSFER_VERIFICATION_WINDOW_MINUTES,
   BusinessConfigKey.DRIVER_PRESENCE_STALE_MINUTES, // unset = the "app silent" driver alert is off
@@ -72,7 +74,33 @@ export function resolveVoiceNoteMaxSeconds(value: unknown): number {
   return typeof value === 'number' && Number.isInteger(value) && value >= VOICE_NOTE_MIN_SECONDS && value <= VOICE_NOTE_MAX_ALLOWED_SECONDS ? value : VOICE_NOTE_DEFAULT_SECONDS;
 }
 
+export const PRICE_CONFIRMATION_DEFAULT_MINUTES = 10;
+export function resolvePriceConfirmationMinutes(value: unknown): number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 2 && value <= 120 ? value : PRICE_CONFIRMATION_DEFAULT_MINUTES;
+}
+
+/** { METHOD: number } with known methods only; blank numbers are dropped. Null when the setting is unset or not an object. */
+export function resolveMethodNumbers(value: unknown): Partial<Record<ElectronicPaymentMethod, string>> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Partial<Record<ElectronicPaymentMethod, string>> = {};
+  for (const m of ELECTRONIC_PAYMENT_METHODS) {
+    const n = (value as Record<string, unknown>)[m];
+    if (typeof n === 'string' && n.trim().length > 0) out[m] = n.trim();
+  }
+  return out;
+}
+
 const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean; message: string }>> = {
+  [BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS]: {
+    valid: (v) =>
+      !!v && typeof v === 'object' && !Array.isArray(v) &&
+      Object.entries(v as Record<string, unknown>).every(([k, n]) => (ELECTRONIC_PAYMENT_METHODS as string[]).includes(k) && typeof n === 'string' && /^[0-9+ ]{0,20}$/.test(n.trim())),
+    message: 'Each transfer app number must be digits only (up to 20), for a known app.',
+  },
+  [BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES]: {
+    valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 2 && v <= 120,
+    message: 'The price confirmation time must be a whole number of minutes from 2 to 120.',
+  },
   [BusinessConfigKey.VOICE_NOTE_MAX_SECONDS]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= VOICE_NOTE_MIN_SECONDS && v <= VOICE_NOTE_MAX_ALLOWED_SECONDS,
     message: `The voice note limit must be a whole number of seconds from ${VOICE_NOTE_MIN_SECONDS} to ${VOICE_NOTE_MAX_ALLOWED_SECONDS}.`,
@@ -315,9 +343,23 @@ export class BusinessConfigService {
 
   /** Electronic payment methods currently offered at checkout (PD-006). Unset → all supported; unknown values are dropped. */
   async getEnabledElectronicPaymentMethods(manager?: EntityManager): Promise<ElectronicPaymentMethod[]> {
-    const configured = await this.get<unknown>(BusinessConfigKey.CHECKOUT_ENABLED_ELECTRONIC_METHODS, null, manager);
-    if (!Array.isArray(configured)) return [...ELECTRONIC_PAYMENT_METHODS];
-    return ELECTRONIC_PAYMENT_METHODS.filter((m) => configured.includes(m));
+    const [configured, numbers] = await Promise.all([
+      this.get<unknown>(BusinessConfigKey.CHECKOUT_ENABLED_ELECTRONIC_METHODS, null, manager),
+      this.getManualTransferMethodNumbers(manager),
+    ]);
+    const enabled = Array.isArray(configured) ? ELECTRONIC_PAYMENT_METHODS.filter((m) => configured.includes(m)) : [...ELECTRONIC_PAYMENT_METHODS];
+    // Owner UAT 2026-11-28: once per-app numbers are set, an app without its own number is not offered.
+    return numbers ? enabled.filter((m) => !!numbers[m]) : enabled;
+  }
+
+  /** Hatly's receiving number per transfer app; null = not set (one number for every app). */
+  async getManualTransferMethodNumbers(manager?: EntityManager): Promise<Partial<Record<ElectronicPaymentMethod, string>> | null> {
+    return resolveMethodNumbers(await this.get<unknown>(BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS, null, manager));
+  }
+
+  /** VN-09: minutes the customer has to accept an Operations price (default 10). */
+  async getPriceConfirmationWindowMinutes(manager?: EntityManager): Promise<number> {
+    return resolvePriceConfirmationMinutes(await this.get<unknown>(BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES, null, manager));
   }
 
   /** R17: the number a driver calls to reach Operations — OPERATIONS_CONTACT_PHONE, else the customer-service number, else null. */

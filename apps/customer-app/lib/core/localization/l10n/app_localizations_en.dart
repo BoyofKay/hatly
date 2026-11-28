@@ -2898,4 +2898,61 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get transferViewOrder => 'View my order';
+
+  @override
+  String get orderPriceReadyTitle => 'Accept the price of your order';
+
+  @override
+  String orderPriceReadyBody(String amount, String time) {
+    return 'Hatly priced your request. Total: $amount. Accept it to continue; if you don\'t accept by $time, the order is cancelled.';
+  }
+
+  @override
+  String get orderPriceAccept => 'Accept the price';
+
+  @override
+  String get orderPriceDecline => 'Decline and cancel';
+
+  @override
+  String get orderPriceDeclineConfirmTitle => 'Cancel this order?';
+
+  @override
+  String get orderPriceDeclineConfirmBody =>
+      'If you decline the price, the order is cancelled.';
+
+  @override
+  String get orderPriceAccepted => 'Price accepted. Your order continues.';
+
+  @override
+  String get orderPriceActionFailed => 'Could not save your answer. Try again.';
+
+  @override
+  String get orderPricingBody =>
+      'You will get a notification to accept the price before the order continues.';
+
+  @override
+  String orderPriceTimeLeft(String time) {
+    return 'Time left: $time';
+  }
+
+  @override
+  String get orderWeightAdjustment => 'Adjustment of weight';
+
+  @override
+  String get orderCancelledPriceNotAccepted =>
+      'Cancelled: the price was not accepted in time.';
+
+  @override
+  String get orderCancelledPriceDeclined =>
+      'Cancelled: you declined the price.';
+
+  @override
+  String get notificationPriceReadyTitle => 'Your order price is ready';
+
+  @override
+  String get notificationPriceReadyBody =>
+      'Open your order to accept the price before the time runs out.';
+
+  @override
+  String get orderBeingPricedTitle => 'Hatly is pricing your request';
 }

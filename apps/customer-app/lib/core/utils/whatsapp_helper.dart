@@ -45,9 +45,12 @@ String buildTransferProofMessage({
   required String orderNumber,
   required String paymentMethodLabel,
   required String formattedAmount,
+  /// Hatly's number the money is sent to (owner UAT 2026-11-28: so Operations check the right wallet).
+  String? hatlyNumber,
 }) {
   return 'Hatly Order #$orderNumber\n'
       'Payment method: $paymentMethodLabel\n'
+      '${hatlyNumber != null && hatlyNumber.isNotEmpty ? 'Sent to Hatly number: $hatlyNumber\n' : ''}'
       'Amount: $formattedAmount\n\n'
       'Hi, I\'ve sent the payment for this order. Attaching my transfer proof below.';
 }

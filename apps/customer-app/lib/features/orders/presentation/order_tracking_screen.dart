@@ -120,7 +120,7 @@ class _Content extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           HatlyTrailingRow(
-                            leading: Text(segment.vendorName ?? '',
+                            leading: Text(segment.vendorNameFor(Localizations.localeOf(context).languageCode) ?? '',
                                 style: context.type.title),
                             trailing: OrderStatusBadge(status: segment.status),
                           ),

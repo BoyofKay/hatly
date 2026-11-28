@@ -16,6 +16,7 @@ import { Badge, Card, ErrorState, Skeleton, StatusPill } from '../../components/
 import { FINANCIAL_DIRECTION, FINANCIAL_EVENT_TYPE, FULFILLMENT, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../lib/admin/labels';
 import { useLang } from '../../lib/ui/lang';
 import { HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
+import { walletWords } from './PaymentPill';
 import { OrderTotals } from '../../components/orders/OrderTotals';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { SegmentOperations } from '../../components/operations/SegmentOperations';
@@ -150,6 +151,20 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
 
           <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />
 
+          {detail.priceConfirmation && (
+            <div
+              className={`rounded-xl border p-3 text-sm ${detail.priceConfirmation.status === 'ACCEPTED' ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
+              data-testid="order-price-confirmation"
+              data-status={detail.priceConfirmation.status}
+            >
+              {detail.priceConfirmation.status === 'PRICING'
+                ? tl('Enter the price of each custom request below. The customer is then asked to accept it; nothing moves (store, preparation, driver) until they do.', 'أدخل سعر كل طلب مخصص أدناه. بعدها يُطلب من العميل الموافقة عليه؛ لا يتحرك الطلب (المتجر، التحضير، السائق) قبل موافقته.')
+                : detail.priceConfirmation.status === 'AWAITING_CUSTOMER'
+                  ? tl(`Waiting for the customer to accept the price, until ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. Not accepted in time = the order is cancelled.`, `بانتظار موافقة العميل على السعر حتى ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. إذا لم يوافق في الوقت يُلغى الطلب.`)
+                  : tl(`The customer accepted the price${detail.priceConfirmation.confirmedAt ? ` at ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`, `وافق العميل على السعر${detail.priceConfirmation.confirmedAt ? ` في ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`)}
+            </div>
+          )}
+
           <Card title={t('detailItems')}>
             {hasHatlyService && (
               <p className={`mb-2 text-xs ${pendingHatlyCount > 0 ? 'font-medium text-amber-800' : 'text-gray-500'}`} data-testid="hatly-pending-summary">
@@ -175,29 +190,30 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                   ) : (
                     <ul className="mt-1 divide-y divide-gray-50">
                       {segment.items.map((item) => (
+                        item.productId === null ? (
+                          // VN-09 (owner 2026-11-28): a store's custom request is priced by Operations on behalf of the store.
+                          <li key={item.id} className="py-1.5" data-testid={`custom-request-${item.id}`}>
+                            <p className="text-xs font-medium text-blue-800">{tl('Custom request', 'طلب مخصّص')}</p>
+                            <HatlyServiceItem item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
+                          </li>
+                        ) : (
                         <li key={item.id} className="py-1.5">
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
                             {item.unitPriceMinor != null && <span className="shrink-0 tabular-nums text-gray-600">{money(item.unitPriceMinor)}</span>}
                           </div>
-                          {/* UAT 2026-11-28 (VN-02/VN-10): a store's custom request shows its photos and voice note to Operations too. */}
-                          {item.productId === null && (item.voiceNoteUrl || (item.imageUrls?.length ?? 0) > 0) && (
-                            <div className="mt-1 space-y-1 rounded bg-blue-50 p-2" data-testid={`custom-request-${item.id}`}>
-                              <p className="text-xs font-medium text-blue-800">{tl('Custom request', 'طلب مخصّص')}</p>
-                              {item.voiceNoteUrl && <audio controls preload="none" src={resolveMediaUrl(item.voiceNoteUrl)} className="w-full max-w-sm" aria-label={tl('Voice note', 'رسالة صوتية')} />}
-                              {(item.imageUrls?.length ?? 0) > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                  {item.imageUrls!.map((url) => (
-                                    <a key={url} href={resolveMediaUrl(url)} target="_blank" rel="noreferrer">
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img src={resolveMediaUrl(url)} alt={tl('Request photo', 'صورة الطلب')} className="h-16 w-16 rounded object-cover" />
-                                    </a>
-                                  ))}
-                                </div>
-                              )}
+                          {item.requestedWeightGrams != null && (
+                            <p className="text-xs text-gray-500">{tl('Ordered', 'المطلوب')} {(item.requestedWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}{item.actualWeightGrams != null && <> · {tl('Final', 'الفعلي')} {(item.actualWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}</>}</p>
+                          )}
+                          {/* VN-09: the weight difference as its own line, with its sign; the totals already include it. */}
+                          {item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor !== item.estimatedAmountMinor && (
+                            <div className={`mt-0.5 flex items-baseline justify-between gap-3 text-xs ${item.finalAmountMinor > item.estimatedAmountMinor ? 'text-red-700' : 'text-green-700'}`} data-testid={`weight-adjustment-${item.id}`}>
+                              <span>{tl('Adjustment of weight', 'تعديل الوزن')}</span>
+                              <span className="tabular-nums" dir="ltr">{item.finalAmountMinor > item.estimatedAmountMinor ? '+' : '-'} {money(Math.abs(item.finalAmountMinor - item.estimatedAmountMinor))}</span>
                             </div>
                           )}
                         </li>
+                        )
                       ))}
                     </ul>
                   )}
@@ -240,6 +256,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               <Fact label={t('detailPayment')}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                   {label(PAYMENT_METHOD, detail.paymentMethod, tl)}
+                  {detail.electronicPaymentMethod && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-hatly-orangeDark" data-testid="order-wallet">{walletWords(detail.electronicPaymentMethod, tl)}</span>}
                   {detail.payment && <><StatusPill status={detail.payment.status} label={label(PAYMENT_STATUS, detail.payment.status, tl)} /><span className="tabular-nums text-gray-600">{money(detail.payment.amountMinor ?? 0)}</span></>}
                   {/* Jump to the transfer of THIS order (verify it, or record a refund) — the page opens on this order number. */}
                   {detail.paymentMethod === 'MANUAL_TRANSFER' && (

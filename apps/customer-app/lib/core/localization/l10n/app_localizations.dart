@@ -5137,6 +5137,102 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'عرض طلبي'**
   String get transferViewOrder;
+
+  /// No description provided for @orderPriceReadyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'وافق على سعر طلبك'**
+  String get orderPriceReadyTitle;
+
+  /// No description provided for @orderPriceReadyBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. وافق للمتابعة؛ إذا لم توافق قبل {time} يُلغى الطلب.'**
+  String orderPriceReadyBody(String amount, String time);
+
+  /// No description provided for @orderPriceAccept.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموافقة على السعر'**
+  String get orderPriceAccept;
+
+  /// No description provided for @orderPriceDecline.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفض وإلغاء الطلب'**
+  String get orderPriceDecline;
+
+  /// No description provided for @orderPriceDeclineConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء هذا الطلب؟'**
+  String get orderPriceDeclineConfirmTitle;
+
+  /// No description provided for @orderPriceDeclineConfirmBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذا رفضت السعر يُلغى الطلب.'**
+  String get orderPriceDeclineConfirmBody;
+
+  /// No description provided for @orderPriceAccepted.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت الموافقة على السعر. طلبك مستمر.'**
+  String get orderPriceAccepted;
+
+  /// No description provided for @orderPriceActionFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر حفظ ردك. حاول مرة أخرى.'**
+  String get orderPriceActionFailed;
+
+  /// No description provided for @orderPricingBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيصلك إشعار للموافقة على السعر قبل أن يستمر الطلب.'**
+  String get orderPricingBody;
+
+  /// No description provided for @orderPriceTimeLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوقت المتبقي: {time}'**
+  String orderPriceTimeLeft(String time);
+
+  /// No description provided for @orderWeightAdjustment.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعديل الوزن'**
+  String get orderWeightAdjustment;
+
+  /// No description provided for @orderCancelledPriceNotAccepted.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي: لم تتم الموافقة على السعر في الوقت المحدد.'**
+  String get orderCancelledPriceNotAccepted;
+
+  /// No description provided for @orderCancelledPriceDeclined.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي: رفضت السعر.'**
+  String get orderCancelledPriceDeclined;
+
+  /// No description provided for @notificationPriceReadyTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر طلبك جاهز'**
+  String get notificationPriceReadyTitle;
+
+  /// No description provided for @notificationPriceReadyBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح طلبك للموافقة على السعر قبل انتهاء الوقت.'**
+  String get notificationPriceReadyBody;
+
+  /// No description provided for @orderBeingPricedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتلي تقوم بتسعير طلبك'**
+  String get orderBeingPricedTitle;
 }
 
 class _AppLocalizationsDelegate

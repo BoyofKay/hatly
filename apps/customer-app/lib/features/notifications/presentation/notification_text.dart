@@ -51,6 +51,8 @@ NotificationText notificationText(
           l10n.notificationItemUnavailableTitle,
           l10n.notificationItemUnavailableBody(no),
           Icons.remove_shopping_cart_outlined);
+    case 'ORDER_PRICE_READY':
+      return NotificationText(l10n.notificationPriceReadyTitle, l10n.notificationPriceReadyBody, Icons.price_check);
     case 'ORDER_FAILED_DELIVERY':
       return NotificationText(
           l10n.notificationOrderFailedDeliveryTitle,

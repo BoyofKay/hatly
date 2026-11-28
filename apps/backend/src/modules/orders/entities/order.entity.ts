@@ -142,6 +142,20 @@ export class Order extends BaseEntity {
   hasPendingAdHocPricing: boolean;
 
   /**
+   * Owner UAT 2026-11-28 (VN-09): placed with an unpriced request, so Operations price it and the customer must accept the price
+   * (until `priceConfirmationDueAt`) before the store accepts, preparation starts or a driver is sent. See `priceHoldBlocks`.
+   */
+  @Column({ name: 'requires_price_confirmation', type: 'boolean', default: false })
+  requiresPriceConfirmation: boolean;
+
+  /** Set when the last unpriced item gets its price: the customer must accept before this time, or the order is cancelled. */
+  @Column({ name: 'price_confirmation_due_at', type: 'timestamptz', nullable: true })
+  priceConfirmationDueAt?: Date | null;
+
+  @Column({ name: 'price_confirmed_at', type: 'timestamptz', nullable: true })
+  priceConfirmedAt?: Date | null;
+
+  /**
    * PHASE 3 DELIVERY-FEE addition. Frozen copy of exactly how
    * `deliveryFeeMinor` was computed (vendor sequence, leg distances,
    * the BusinessConfig values used at that moment) — see

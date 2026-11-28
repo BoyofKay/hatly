@@ -1401,5 +1401,38 @@
   "transferStep4Body": "لا يراجع فريق هاتلي تحويلك إلا بعد الضغط على هذا الزر. يُجهَّز طلبك بعد تأكيد التحويل.",
   "transferIveSent": "لقد أرسلت التحويل",
   "transferSentForReview": "أُرسل إلى هاتلي للتأكيد",
-  "transferViewOrder": "عرض طلبي"
+  "transferViewOrder": "عرض طلبي",
+  "orderPriceReadyTitle": "وافق على سعر طلبك",
+  "orderPriceReadyBody": "قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. وافق للمتابعة؛ إذا لم توافق قبل {time} يُلغى الطلب.",
+  "orderPriceAccept": "الموافقة على السعر",
+  "orderPriceDecline": "رفض وإلغاء الطلب",
+  "orderPriceDeclineConfirmTitle": "إلغاء هذا الطلب؟",
+  "orderPriceDeclineConfirmBody": "إذا رفضت السعر يُلغى الطلب.",
+  "orderPriceAccepted": "تمت الموافقة على السعر. طلبك مستمر.",
+  "orderPriceActionFailed": "تعذّر حفظ ردك. حاول مرة أخرى.",
+  "orderPricingBody": "سيصلك إشعار للموافقة على السعر قبل أن يستمر الطلب.",
+  "orderPriceTimeLeft": "الوقت المتبقي: {time}",
+  "orderWeightAdjustment": "تعديل الوزن",
+  "orderCancelledPriceNotAccepted": "أُلغي: لم تتم الموافقة على السعر في الوقت المحدد.",
+  "orderCancelledPriceDeclined": "أُلغي: رفضت السعر.",
+  "notificationPriceReadyTitle": "سعر طلبك جاهز",
+  "notificationPriceReadyBody": "افتح طلبك للموافقة على السعر قبل انتهاء الوقت.",
+  "@orderPriceReadyBody": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "@orderPriceTimeLeft": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "orderBeingPricedTitle": "هاتلي تقوم بتسعير طلبك"
 }

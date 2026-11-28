@@ -184,4 +184,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.changes, ['VODAFONE_CASH']);
   });
+
+  testWidgets('owner UAT 2026-11-28 (MT-01 point 2): the number shown is the chosen app\'s own Hatly number', (tester) async {
+    final api = _FakeManualTransferApi(getConfigImpl: () async => const ManualTransferConfig(
+          destination: ManualTransferDestination(label: 'Hatly', phoneOrAccountNumber: '01000000000'),
+          whatsappNumber: '+201000000000',
+          electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
+          methodNumbers: {'INSTAPAY': '01111111111', 'VODAFONE_CASH': '01022222222'},
+        ));
+    tester.view.physicalSize = const Size(400, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(hatlyTestApp(
+      const TransferInstructionsScreen(orderId: 'o-1', totalMinor: 10000, paymentMethodLabel: 'Vodafone Cash', orderNumber: 'HT-100001', paymentMethodCode: 'VODAFONE_CASH'),
+      locale: const Locale('en'),
+      overrides: [manualTransferApiProvider.overrideWithValue(api)],
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('01022222222'), findsOneWidget);
+    expect(find.text('01000000000'), findsNothing);
+    // the big app icon sits in step 2, below the number (not at the top of the page)
+    expect(tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy, greaterThan(tester.getTopLeft(find.byKey(const Key('transfer-number'))).dy));
+    expect(tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy, greaterThan(tester.getTopLeft(find.byKey(const Key('transfer-step1-whatsapp'))).dy));
+  });
 }

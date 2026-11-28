@@ -21,6 +21,23 @@ export function paymentBlocksFulfilment(paymentMethod: string, payment: Pick<Pay
   return !payment || payment.status !== PaymentStatus.PAID;
 }
 
+/**
+ * Owner UAT 2026-11-28 (VN-09): an order placed with an unpriced request is ON HOLD until the customer accepted the price Operations
+ * entered — the store cannot accept it, it is not prepared and no driver is sent. Orders placed before the rule never require it.
+ */
+export function priceHoldBlocks(order: Pick<Order, 'requiresPriceConfirmation' | 'priceConfirmedAt'>): boolean {
+  return order.requiresPriceConfirmation === true && !order.priceConfirmedAt;
+}
+
+export function assertNoPriceHold(order: Pick<Order, 'requiresPriceConfirmation' | 'priceConfirmedAt'>): void {
+  if (priceHoldBlocks(order)) {
+    throw new ConflictException({
+      message: 'This order waits for the customer to accept its price. It continues once the customer accepts.',
+      details: { code: 'PRICE_NOT_CONFIRMED' },
+    });
+  }
+}
+
 @Injectable()
 export class OrderPaymentGateService {
   async assertFulfilmentMayProceed(manager: EntityManager, order: Pick<Order, 'id' | 'paymentMethod'>): Promise<void> {

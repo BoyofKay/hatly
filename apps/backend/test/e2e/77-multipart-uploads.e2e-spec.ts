@@ -123,7 +123,8 @@ describe('E2E — multipart uploads (Excel import, product image)', () => {
       const res = await post(`/vendor/products/${product.id}/image`).attach('image', png, { filename: 'photo.png', contentType: 'image/png' });
       expect(res.status).toBe(201);
       // R7: a new image of a live product is a detail change Hatly approves first
-      expect(res.body.data.pendingChange.payload.imageUrl).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.png$/);
+      // Owner decision 2026-11-28: photos are stored compressed as WebP.
+      expect(res.body.data.pendingChange.payload.imageUrl).toMatch(/^\/uploads\/files\/[0-9a-f-]{36}\.webp$/);
     });
 
     it('a file that merely CLAIMS to be an image (spoofed Content-Type) is rejected by byte inspection', async () => {

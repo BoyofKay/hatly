@@ -41,6 +41,7 @@ const approvedOrderNotificationTypes = {
   'ORDER_FAILED_DELIVERY',
   'ORDER_COLLECTED',
   'ORDER_ITEM_UNAVAILABLE',
+  'ORDER_PRICE_READY',
 };
 
 /// Backend order ids are Postgres `uuid` primary keys (see

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:android_intent_plus/android_intent.dart';
 import 'payment_labels.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -104,6 +103,7 @@ class _TransferInstructionsScreenState
         orderNumber: number,
         paymentMethodLabel: _method == null ? widget.paymentMethodLabel : electronicMethodLabel(context, _method!),
         formattedAmount: widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—',
+        hatlyNumber: config.numberFor(_method),
       );
       await openWhatsAppWithMessage(phoneNumber: config.whatsappNumber, message: message);
     } finally {
@@ -200,30 +200,6 @@ class _TransferInstructionsScreenState
           return ListView(
             padding: const EdgeInsets.all(HatlySpacing.md),
             children: [
-              // Owner UAT 2026-11-28 (MT-01): the chosen app, big; tapping it opens the app itself.
-              if (app != null)
-                Center(
-                  child: Column(children: [
-                    InkWell(
-                      key: const Key('transfer-open-app'),
-                      borderRadius: BorderRadius.circular(24),
-                      onTap: () => _openApp(app),
-                      child: _AppBadge(app: app, size: 96),
-                    ),
-                    const SizedBox(height: HatlySpacing.xs),
-                    Text(electronicMethodLabel(context, app.code), style: context.type.title),
-                    Text(l10n.transferTapToOpenApp, style: context.type.caption),
-                  ]),
-                ),
-              Center(
-                child: TextButton.icon(
-                  key: const Key('transfer-change-method'),
-                  onPressed: _changing || _claimed ? null : () => _changeMethod(config),
-                  icon: const Icon(Icons.swap_horiz),
-                  label: Text(l10n.transferChangeMethod),
-                ),
-              ),
-              const SizedBox(height: HatlySpacing.sm),
               _Step(
                 number: 1,
                 title: l10n.transferStep1Title,
@@ -239,24 +215,50 @@ class _TransferInstructionsScreenState
                 number: 2,
                 title: l10n.transferStep2Title(amount),
                 body: l10n.transferStep2Body,
-                child: Card(
-                  margin: EdgeInsets.zero,
-                  child: Padding(
-                    padding: const EdgeInsets.all(HatlySpacing.ms),
-                    child: Row(children: [
-                      Expanded(child: LtrText(config.destination.phoneOrAccountNumber, key: const Key('transfer-number'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
-                      IconButton(
-                        key: const Key('transfer-copy-number'),
-                        tooltip: l10n.transferCopyNumber,
-                        icon: const Icon(Icons.copy),
-                        onPressed: () async {
-                          await Clipboard.setData(ClipboardData(text: config.destination.phoneOrAccountNumber));
-                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.transferNumberCopied)));
-                        },
-                      ),
-                    ]),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Card(
+                    margin: EdgeInsets.zero,
+                    child: Padding(
+                      padding: const EdgeInsets.all(HatlySpacing.ms),
+                      child: Row(children: [
+                        // Owner UAT 2026-11-28 (MT-01 point 2): the number of the chosen app.
+                        Expanded(child: LtrText(config.numberFor(_method), key: const Key('transfer-number'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
+                        IconButton(
+                          key: const Key('transfer-copy-number'),
+                          tooltip: l10n.transferCopyNumber,
+                          icon: const Icon(Icons.copy),
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: config.numberFor(_method)));
+                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.transferNumberCopied)));
+                          },
+                        ),
+                      ]),
+                    ),
                   ),
-                ),
+                  // Owner UAT 2026-11-28 (MT-01 point 1): the chosen app, big, in this step; tapping it opens the app itself.
+                  if (app != null) ...[
+                    const SizedBox(height: HatlySpacing.md),
+                    Center(
+                      child: InkWell(
+                        key: const Key('transfer-open-app'),
+                        borderRadius: BorderRadius.circular(24),
+                        onTap: () => _openApp(app),
+                        child: _AppBadge(app: app, size: 96),
+                      ),
+                    ),
+                    const SizedBox(height: HatlySpacing.xs),
+                    Text(electronicMethodLabel(context, app.code), textAlign: TextAlign.center, style: context.type.title),
+                    Text(l10n.transferTapToOpenApp, textAlign: TextAlign.center, style: context.type.caption),
+                  ],
+                  Center(
+                    child: TextButton.icon(
+                      key: const Key('transfer-change-method'),
+                      onPressed: _changing || _claimed ? null : () => _changeMethod(config),
+                      icon: const Icon(Icons.swap_horiz),
+                      label: Text(l10n.transferChangeMethod),
+                    ),
+                  ),
+                ]),
               ),
               _Step(
                 number: 3,
@@ -333,15 +335,15 @@ const _transferApps = [
 _TransferApp _appFor(String code) =>
     _transferApps.firstWhere((a) => a.code == code, orElse: () => _TransferApp(code, code, const Color(0xFF6B6B6B)));
 
-/// Owner UAT 2026-11-28 (MT-04): open the transfer app itself; only when it is not installed, its store page.
+/// Native side: MainActivity ("hatly/apps" → launchApp), Android's own launch intent for the package.
+const _appsChannel = MethodChannel('hatly/apps');
+
+/// Owner UAT 2026-11-28 (MT-04): open the transfer app itself; only when it is not installed, its store page. (The earlier plugin check
+/// only matched "default" activities, which launcher screens are not, so it always fell back to the store.)
 Future<void> _openApp(_TransferApp app) async {
   if (defaultTargetPlatform == TargetPlatform.android && app.androidId != null) {
     try {
-      final intent = AndroidIntent(action: 'android.intent.action.MAIN', category: 'android.intent.category.LAUNCHER', package: app.androidId);
-      if (await intent.canResolveActivity() ?? false) {
-        await intent.launch();
-        return;
-      }
+      if (await _appsChannel.invokeMethod<bool>('launchApp', {'package': app.androidId}) == true) return;
     } catch (_) {/* fall back to the store page */}
   }
   await launchUrl(app.storeUri, mode: LaunchMode.externalApplication);

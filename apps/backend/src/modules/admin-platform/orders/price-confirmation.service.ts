@@ -1,0 +1,134 @@
+import { ConflictException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { DataSource } from 'typeorm';
+import { Order } from '../../orders/entities/order.entity';
+import { AdHocFulfilmentService } from '../../orders/ad-hoc-fulfilment.service';
+import { OrderVendorSegmentStateMachineService } from '../../orders/order-vendor-segment-state-machine.service';
+import { OrderVendorSegmentStatus } from '../../orders/order-vendor-segment-status.enum';
+import { AdminOrderExtrasService, ADMIN_CANCELLABLE_STATUSES } from './admin-order-extras.service';
+import { Role } from '../../../common/enums/role.enum';
+
+/**
+ * Owner UAT 2026-11-28 (VN-09). An order placed with an unpriced request (Hatly, or a store's custom request) is priced by Operations;
+ * the customer then ACCEPTS the total (the order continues: store accept → preparation → driver) or DECLINES it (the order is cancelled).
+ * Not accepted before `price_confirmation_due_at` (Admin setting, default 10 minutes) = cancelled automatically, through the ordinary
+ * Operations cancellation (same state machine, same money handling). A cash-on-delivery order — unpriced orders are COD-only (C5).
+ */
+@Injectable()
+export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
+  static readonly INTERVAL_MS = 30_000;
+  private static readonly LOCK_KEY = 760031;
+  private readonly logger = new Logger(PriceConfirmationService.name);
+  private timer?: NodeJS.Timeout;
+  private running?: Promise<unknown>;
+
+  constructor(
+    private readonly ds: DataSource,
+    private readonly orders: AdminOrderExtrasService,
+    private readonly adHocFulfilment: AdHocFulfilmentService,
+    private readonly segments: OrderVendorSegmentStateMachineService,
+    private readonly config: ConfigService,
+  ) {}
+
+  onModuleInit(): void {
+    if (this.config.get<string>('env') === 'test') return;
+    this.timer = setInterval(() => {
+      if (this.running) return;
+      this.running = this.cancelExpired()
+        .catch((e) => this.logger.error(`Price confirmation sweep failed: ${(e as Error).message}`))
+        .finally(() => (this.running = undefined));
+    }, PriceConfirmationService.INTERVAL_MS);
+    this.timer.unref?.();
+  }
+
+  async onModuleDestroy(): Promise<void> {
+    if (this.timer) clearInterval(this.timer);
+    await this.running;
+  }
+
+  async accept(customerId: string, orderId: string): Promise<{ orderId: string; priceConfirmedAt: string }> {
+    const at = await this.ds.transaction(async (m) => {
+      const order = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+      if (!order || order.customerId !== customerId) throw new NotFoundException('Order not found.');
+      if (order.priceConfirmedAt) return order.priceConfirmedAt; // a repeated tap: already accepted
+      this.assertOpen(order);
+      const now = new Date();
+      if (order.priceConfirmationDueAt!.getTime() < now.getTime()) {
+        throw new ConflictException({ message: 'The time to accept this price has passed; the order is being cancelled.', details: { code: 'PRICE_CONFIRMATION_EXPIRED' } });
+      }
+      await m.update(Order, { id: orderId }, { priceConfirmedAt: now });
+      return now;
+    });
+    // The order continues: a Hatly / Wasally part becomes ready for a driver (after the usual payment gate); a store part can be accepted.
+    await this.adHocFulfilment.advanceOrder(orderId).catch((e) => this.logger.warn(`advance after price acceptance failed for ${orderId}: ${(e as Error).message}`));
+    // A store on automatic acceptance (R12) accepts now — it was held at placement only because the price was not known.
+    const auto: Array<{ id: string }> = await this.ds.query(
+      `SELECT g.id FROM order_vendor_segments g JOIN vendor_branches b ON b.id = g.vendor_branch_id
+        WHERE g.order_id = $1 AND g.status = 'PENDING' AND (b.acceptance_mode = 'AUTO' OR (b.acceptance_mode IS NULL AND b.auto_accept_enabled = true))`,
+      [orderId],
+    );
+    for (const { id } of auto) {
+      await this.segments
+        .transition({ segmentId: id, to: OrderVendorSegmentStatus.CONFIRMED, actorUserId: null, actorRole: Role.ADMIN, system: true, reason: 'Automatic acceptance (branch setting) after the customer accepted the price' })
+        .catch((e) => this.logger.warn(`auto-accept after price acceptance failed for segment ${id}: ${(e as Error).message}`));
+    }
+    return { orderId, priceConfirmedAt: at.toISOString() };
+  }
+
+  async decline(customerId: string, orderId: string): Promise<{ orderId: string }> {
+    const order = await this.ds.getRepository(Order).findOne({ where: { id: orderId } });
+    if (!order || order.customerId !== customerId) throw new NotFoundException('Order not found.');
+    if (order.priceConfirmedAt) {
+      throw new ConflictException({ message: 'You already accepted this price.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
+    }
+    this.assertOpen(order);
+    await this.orders.cancel(orderId, { id: null, role: Role.ADMIN }, 'PRICE_DECLINED', 'the customer declined the price');
+    return { orderId };
+  }
+
+  private assertOpen(order: Order): void {
+    if (!order.requiresPriceConfirmation) {
+      throw new ConflictException({ message: 'This order has no price to accept.', details: { code: 'NO_PRICE_TO_CONFIRM' } });
+    }
+    if (!order.priceConfirmationDueAt) {
+      throw new ConflictException({ message: 'Hatly is still pricing your order.', details: { code: 'PRICE_NOT_READY' } });
+    }
+    if (!ADMIN_CANCELLABLE_STATUSES.includes(order.status)) {
+      throw new ConflictException({ message: `This order is ${order.status}.`, details: { code: 'STATE_CONFLICT', status: order.status } });
+    }
+  }
+
+  /** Cancels the orders whose price was not accepted in time. Small batches; an advisory lock keeps two instances apart. */
+  async cancelExpired(): Promise<{ cancelled: string[]; skipped: number }> {
+    const result = { cancelled: [] as string[], skipped: 0 };
+    const runner = this.ds.createQueryRunner();
+    await runner.connect();
+    try {
+      const [{ locked }] = await runner.query(`SELECT pg_try_advisory_lock($1) AS locked`, [PriceConfirmationService.LOCK_KEY]);
+      if (!locked) return result;
+      try {
+        const due: Array<{ id: string }> = await runner.query(
+          `SELECT id FROM orders
+            WHERE requires_price_confirmation = true AND price_confirmed_at IS NULL AND price_confirmation_due_at IS NOT NULL
+              AND price_confirmation_due_at < now() AND status::text = ANY($1)
+            ORDER BY price_confirmation_due_at ASC LIMIT 25`,
+          [ADMIN_CANCELLABLE_STATUSES],
+        );
+        for (const { id } of due) {
+          try {
+            await this.orders.cancel(id, { id: null, role: Role.ADMIN }, 'PRICE_NOT_CONFIRMED', 'the customer did not accept the price in time');
+            result.cancelled.push(id);
+          } catch (e) {
+            result.skipped++;
+            this.logger.warn(`Price confirmation expiry skipped order ${id}: ${(e as Error).message}`);
+          }
+        }
+      } finally {
+        await runner.query(`SELECT pg_advisory_unlock($1)`, [PriceConfirmationService.LOCK_KEY]);
+      }
+    } finally {
+      await runner.release();
+    }
+    return result;
+  }
+}

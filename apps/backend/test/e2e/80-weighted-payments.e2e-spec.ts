@@ -249,7 +249,10 @@ describe('E2E — weighted products & payments', () => {
 
     it('MANUAL_TRANSFER: payment starts PENDING with the amount snapshotted; config endpoint serves the destination', async () => {
       const cfg = expectData(await world.api('get', '/payments/manual-transfer/config', { token: (await cartWith()).accessToken }));
-      expect(cfg).toEqual({ destination: { label: 'Hatly Wallet', phoneOrAccountNumber: '01000000000', accountName: 'Hatly' }, whatsappNumber: '+201000000000' });
+      expect(cfg).toMatchObject({ destination: { label: 'Hatly Wallet', phoneOrAccountNumber: '01000000000', accountName: 'Hatly' }, whatsappNumber: '+201000000000' });
+      // Owner UAT 2026-11-28: the apps offered and Hatly's number for each (no per-app numbers set = the destination for every app).
+      expect(cfg.electronicMethods.length).toBeGreaterThan(0);
+      for (const m of cfg.electronicMethods) expect(cfg.methodNumbers[m]).toBe('01000000000');
       const c = await cartWith(2);
       const res = await place(c, 'MANUAL_TRANSFER');
       expect(res.status).toBe(201);

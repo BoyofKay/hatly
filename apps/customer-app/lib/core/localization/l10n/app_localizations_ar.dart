@@ -2867,4 +2867,59 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get transferViewOrder => 'عرض طلبي';
+
+  @override
+  String get orderPriceReadyTitle => 'وافق على سعر طلبك';
+
+  @override
+  String orderPriceReadyBody(String amount, String time) {
+    return 'قامت هاتلي بتسعير طلبك. الإجمالي: $amount. وافق للمتابعة؛ إذا لم توافق قبل $time يُلغى الطلب.';
+  }
+
+  @override
+  String get orderPriceAccept => 'الموافقة على السعر';
+
+  @override
+  String get orderPriceDecline => 'رفض وإلغاء الطلب';
+
+  @override
+  String get orderPriceDeclineConfirmTitle => 'إلغاء هذا الطلب؟';
+
+  @override
+  String get orderPriceDeclineConfirmBody => 'إذا رفضت السعر يُلغى الطلب.';
+
+  @override
+  String get orderPriceAccepted => 'تمت الموافقة على السعر. طلبك مستمر.';
+
+  @override
+  String get orderPriceActionFailed => 'تعذّر حفظ ردك. حاول مرة أخرى.';
+
+  @override
+  String get orderPricingBody =>
+      'سيصلك إشعار للموافقة على السعر قبل أن يستمر الطلب.';
+
+  @override
+  String orderPriceTimeLeft(String time) {
+    return 'الوقت المتبقي: $time';
+  }
+
+  @override
+  String get orderWeightAdjustment => 'تعديل الوزن';
+
+  @override
+  String get orderCancelledPriceNotAccepted =>
+      'أُلغي: لم تتم الموافقة على السعر في الوقت المحدد.';
+
+  @override
+  String get orderCancelledPriceDeclined => 'أُلغي: رفضت السعر.';
+
+  @override
+  String get notificationPriceReadyTitle => 'سعر طلبك جاهز';
+
+  @override
+  String get notificationPriceReadyBody =>
+      'افتح طلبك للموافقة على السعر قبل انتهاء الوقت.';
+
+  @override
+  String get orderBeingPricedTitle => 'هاتلي تقوم بتسعير طلبك';
 }

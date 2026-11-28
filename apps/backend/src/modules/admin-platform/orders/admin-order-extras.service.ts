@@ -8,7 +8,7 @@ import { OrderStateMachineService } from '../../orders/order-state-machine.servi
 import { Role } from '../../../common/enums/role.enum';
 import { assertUuid, num } from '../common/platform-sql';
 
-export const ADMIN_CANCEL_REASONS = ['CUSTOMER_REQUEST', 'VENDOR_UNAVAILABLE', 'OUT_OF_STOCK', 'PAYMENT_ISSUE', 'FRAUD_SUSPECTED', 'OPERATIONAL_ISSUE', 'OTHER', 'PAYMENT_NOT_VERIFIED'] as const;
+export const ADMIN_CANCEL_REASONS = ['CUSTOMER_REQUEST', 'VENDOR_UNAVAILABLE', 'OUT_OF_STOCK', 'PAYMENT_ISSUE', 'FRAUD_SUSPECTED', 'OPERATIONAL_ISSUE', 'OTHER', 'PAYMENT_NOT_VERIFIED', 'PRICE_NOT_CONFIRMED', 'PRICE_DECLINED'] as const;
 export type AdminCancelReason = (typeof ADMIN_CANCEL_REASONS)[number];
 
 /**

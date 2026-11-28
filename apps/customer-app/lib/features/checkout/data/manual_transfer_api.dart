@@ -27,7 +27,7 @@ class ManualTransferDestination {
 
 class ManualTransferConfig {
   const ManualTransferConfig(
-      {required this.destination, required this.whatsappNumber, this.electronicMethods = const []});
+      {required this.destination, required this.whatsappNumber, this.electronicMethods = const [], this.methodNumbers = const {}});
 
   final ManualTransferDestination destination;
   final String whatsappNumber;
@@ -35,12 +35,22 @@ class ManualTransferConfig {
   /// The transfer apps currently offered (to switch app before sending).
   final List<String> electronicMethods;
 
+  /// Hatly's receiving number for each app (owner UAT 2026-11-28); an app missing here uses [destination].
+  final Map<String, String> methodNumbers;
+
+  /// The number to transfer to with [method] (the app's own number, else the general destination).
+  String numberFor(String? method) => (method != null ? methodNumbers[method] : null) ?? destination.phoneOrAccountNumber;
+
   factory ManualTransferConfig.fromJson(Map<String, dynamic> json) {
     return ManualTransferConfig(
       destination: ManualTransferDestination.fromJson(
           json['destination'] as Map<String, dynamic>),
       whatsappNumber: json['whatsappNumber'] as String,
       electronicMethods: ((json['electronicMethods'] as List?) ?? const []).whereType<String>().toList(),
+      methodNumbers: {
+        for (final e in ((json['methodNumbers'] as Map?) ?? const {}).entries)
+          if (e.key is String && e.value is String) e.key as String: e.value as String,
+      },
     );
   }
 }

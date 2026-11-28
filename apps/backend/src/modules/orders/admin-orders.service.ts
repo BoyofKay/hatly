@@ -20,6 +20,7 @@ import { OrderStatus } from './order-status.enum';
 import { PaymentStatus } from '../payments/payment-status.enum';
 import { OrderPaymentMethod } from './order-payment-method';
 import { CustomItemPriceStatus, customItemPriceStatus } from './custom-item-price-status';
+import { priceConfirmationView } from './customer-orders.service';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { FulfillmentType } from '../cart/fulfillment-type.enum';
 import { DeliveryAddressSnapshot } from './entities/order.entity';
@@ -106,6 +107,8 @@ export interface AdminOrderItemView {
   priceStatus: CustomItemPriceStatus | null;
   requestedWeightGrams: number | null;
   actualWeightGrams: number | null;
+  estimatedAmountMinor: number | null;
+  finalAmountMinor: number | null;
   offerDiscountAmountMinor: number | null;
   orderVendorSegmentId: string;
 }
@@ -191,6 +194,8 @@ export interface AdminOrderDetailView {
   customerId: string;
   fulfillmentType: string;
   paymentMethod: string;
+  /** The transfer app the customer chose (INSTAPAY, VODAFONE_CASH, …), when any. */
+  electronicPaymentMethod: string | null;
   subtotalMinor: number;
   deliveryFeeMinor: number | null;
   discountMinor: number;
@@ -198,6 +203,8 @@ export interface AdminOrderDetailView {
   walletAmountMinor: number;
   amountDueMinor: number | null;
   hasPendingAdHocPricing: boolean;
+  /** VN-09: the customer's acceptance of the Operations price. */
+  priceConfirmation: ReturnType<typeof priceConfirmationView>;
   /** At least one Hatly Service request is still PENDING (narrower than `hasPendingAdHocPricing`, which also counts vendor custom items). */
   hasPendingHatlyServicePricing: boolean;
   deliveryAddress: DeliveryAddressSnapshot | null;
@@ -339,6 +346,7 @@ export class AdminOrdersService {
       customerId: order.customerId,
       fulfillmentType: order.fulfillmentType,
       paymentMethod: order.paymentMethod,
+      electronicPaymentMethod: order.electronicPaymentMethod ?? null,
       subtotalMinor: order.subtotalMinor,
       deliveryFeeMinor: order.deliveryFeeMinor ?? null,
       discountMinor: order.discountMinor,
@@ -346,6 +354,7 @@ export class AdminOrdersService {
       walletAmountMinor: Number(order.walletAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       hasPendingAdHocPricing: order.hasPendingAdHocPricing,
+      priceConfirmation: priceConfirmationView(order),
       hasPendingHatlyServicePricing: segments.some(
         (segment) =>
           segment.groupType === CartGroupType.AD_HOC_SERVICE &&
@@ -422,6 +431,9 @@ export class AdminOrdersService {
             priceStatus: customItemPriceStatus(item),
             requestedWeightGrams: item.requestedWeightGrams ?? null,
             actualWeightGrams: item.actualWeightGrams ?? null,
+            // VN-09: the weight adjustment line (final − estimated) is shown from these two.
+            estimatedAmountMinor: item.estimatedAmountMinor ?? null,
+            finalAmountMinor: item.finalAmountMinor ?? null,
             offerDiscountAmountMinor: item.offerDiscountAmountMinor ?? null,
             orderVendorSegmentId: item.orderVendorSegmentId,
           })),

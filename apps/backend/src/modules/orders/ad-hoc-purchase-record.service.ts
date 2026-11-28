@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import { AdHocPurchaseRecord } from './entities/ad-hoc-purchase-record.entity';
 import { OrderItem } from './entities/order-item.entity';
@@ -12,6 +12,9 @@ import { DriverAuthorizationService } from '../delivery/driver-authorization.ser
 import { applyOrderItemAmountDelta } from './apply-order-item-amount-delta.util';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { OrderStatus } from './order-status.enum';
+import { BusinessConfigService } from '../business-config/business-config.service';
+import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service';
+import { CUSTOMER_NOTIFICATION_FALLBACK_TEXT, CustomerNotificationType, recordOrderNotification } from '../notifications/customer-notification-events';
 
 /**
  * Vendor/Driver Deferred Pricing for Custom CATALOG Items. Extends the
@@ -48,7 +51,11 @@ export class AdHocPurchaseRecordService {
     private readonly financialEventService: FinancialEventService,
     private readonly vendorStaffAuthorizationService: VendorStaffAuthorizationService,
     private readonly driverAuthorizationService: DriverAuthorizationService,
+    @Optional() private readonly businessConfigService?: BusinessConfigService,
+    @Optional() private readonly outbox?: NotificationOutboxService,
   ) {}
+
+  private readonly logger = new Logger(AdHocPurchaseRecordService.name);
 
   /**
    * Vendor/Pharmacy pricing. Authorization: the item's own segment's
@@ -97,6 +104,13 @@ export class AdHocPurchaseRecordService {
    */
   async recordDriverPurchase(orderItemId: string, amountMinor: number, driverUserId: string): Promise<AdHocPurchaseRecord> {
     const driver = await this.driverAuthorizationService.getDriverForUser(driverUserId);
+    // Owner decision 2026-11-28 (VN-09): prices are entered by Operations only (on behalf of the store until the vendor app exists).
+    // The driver no longer enters or changes a price; a different price at the shop is reported to Operations by phone.
+    throw new ForbiddenException({
+      message: 'Prices are entered by Hatly Operations. If the price at the shop is different, call Operations.',
+      details: { code: 'PRICE_SET_BY_OPERATIONS', driverId: driver.id },
+    });
+    // eslint-disable-next-line no-unreachable
 
     const { record, orderId } = await this.dataSource.transaction(async (manager) => {
       const item = await this.lockEligibleItem(manager, orderItemId);
@@ -164,12 +178,7 @@ export class AdHocPurchaseRecordService {
       if (!segment) {
         throw new NotFoundException('Order segment not found.');
       }
-      if (segment.groupType !== CartGroupType.AD_HOC_SERVICE) {
-        throw new BadRequestException({
-          message: 'Operations can only confirm the price of a Hatly Service request.',
-          details: { code: 'NOT_A_HATLY_SERVICE_ITEM' },
-        });
-      }
+      // VN-09 (owner 2026-11-28): Operations also price a store's custom request, on behalf of the store.
       const order = await manager.findOne(Order, { where: { id: segment.orderId } });
       if (!order) {
         throw new NotFoundException('Order not found.');
@@ -299,6 +308,7 @@ export class AdHocPurchaseRecordService {
 
     await this.refreshPendingPricingFlag(manager, item.orderVendorSegmentId);
     await this.finalizeTotalsIfComplete(manager, segment.orderId);
+    await this.startPriceConfirmationIfReady(manager, segment.orderId);
 
     return newRecord;
   }
@@ -311,6 +321,54 @@ export class AdHocPurchaseRecordService {
    * (a Hatly Service order is COD-only, so the wallet part is 0). Never touches an order whose total is already known, and
    * never invents one while anything is still pending or the fee is unknown.
    */
+  /**
+   * VN-09: once every unpriced item of an order that requires it has its price, the customer is asked to accept the total within the
+   * configured time (default 10 minutes). Inbox + push in the same transaction. Runs once per order (only while no deadline is set).
+   */
+  private async startPriceConfirmationIfReady(manager: DataSource['manager'], orderId: string): Promise<void> {
+    const order = await manager.findOne(Order, { where: { id: orderId } });
+    if (!order || !order.requiresPriceConfirmation || order.priceConfirmedAt || order.priceConfirmationDueAt || order.hasPendingAdHocPricing) return;
+    const minutes = (await this.businessConfigService?.getPriceConfirmationWindowMinutes(manager)) ?? 10;
+    const due = new Date(Date.now() + minutes * 60_000);
+    await manager.update(Order, { id: orderId }, { priceConfirmationDueAt: due });
+    const type = CustomerNotificationType.ORDER_PRICE_READY;
+    const inserted = await recordOrderNotification(manager, { id: order.id, customerId: order.customerId, orderNumber: order.orderNumber }, type, `price:${order.id}`);
+    if (inserted && this.outbox) {
+      const text = CUSTOMER_NOTIFICATION_FALLBACK_TEXT[type];
+      await this.outbox.enqueue(manager, {
+        eventKey: `customer:price-ready:${order.id}`, recipientUserId: order.customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: type, severity: 'INFO',
+        title: text.title, body: text.body, data: { type, orderId: order.id },
+      });
+    }
+  }
+
+  /**
+   * The driver still pays the shop for a Hatly request out of their own money. Before VN-09 that was recorded when the driver entered the
+   * price; now Operations enter it, so the same "Hatly owes the driver" entry is recorded when the driver picks the order up — same amount,
+   * same idempotency key, so it is never recorded twice. Only Hatly (AD_HOC_SERVICE) items priced by Operations.
+   */
+  async recordServiceReimbursementsAtPickup(orderId: string, driverId: string): Promise<number> {
+    const rows: Array<{ order_item_id: string; amount_minor: string }> = await this.dataSource.query(
+      `SELECT r.order_item_id, r.amount_minor FROM ad_hoc_purchase_records r
+         JOIN order_items i ON i.id = r.order_item_id
+         JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
+        WHERE g.order_id = $1 AND g.group_type = 'AD_HOC_SERVICE' AND r.recorded_by_role = 'ADMIN' AND i.removed_at IS NULL`,
+      [orderId],
+    );
+    for (const r of rows) {
+      await this.financialEventService.record({
+        type: FinancialEventType.DRIVER_REIMBURSEMENT_OWED,
+        direction: FinancialEventDirection.PAYABLE,
+        idempotencyKey: `hatly-service-reimbursement:${r.order_item_id}`,
+        amountMinor: Number(r.amount_minor),
+        orderId,
+        driverId,
+        reason: 'Driver bought the Hatly request with their own money (price entered by Operations) — Hatly owes this amount back.',
+      });
+    }
+    return rows.length;
+  }
+
   private async finalizeTotalsIfComplete(manager: DataSource['manager'], orderId: string): Promise<void> {
     const order = await manager.findOne(Order, { where: { id: orderId } });
     if (!order || order.totalMinor != null || order.hasPendingAdHocPricing) return;

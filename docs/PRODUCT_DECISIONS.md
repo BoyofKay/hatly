@@ -655,6 +655,19 @@ Status: **IMPLEMENTED**. No migration.
 
 ---
 
+### PD-017 — Owner decisions of 2026-11-28 (UAT round 4): Operations price unpriced requests, the customer accepts; weight margin; per-app transfer numbers (APPROVED; implemented on `feature/uat-fixes-20261127`)
+
+**A. Prices of unpriced requests (VN-09).** Applies to a Hatly request (هاتلي من مكان) and to a store's custom request (the bubble).
+1. Operations enter the price, on behalf of the store until the vendor app exists (the store may still enter it from its own side). The **driver no longer enters or changes a price** (`PRICE_SET_BY_OPERATIONS`); a different price at the shop is reported to Operations by phone.
+2. When the last unpriced item has its price, the customer is notified (`ORDER_PRICE_READY`) and must **accept** the total within `PRICE_CONFIRMATION_WINDOW_MINUTES` (Admin setting, default 10, allowed 2–120). **Decline** = the order is cancelled (`PRICE_DECLINED`). **No answer in time** = cancelled automatically (`PRICE_NOT_CONFIRMED`), through the ordinary Operations cancellation.
+3. Until the customer accepts, nothing moves: the store cannot accept it, it is not prepared, and no driver is sent. After acceptance the normal cycle runs (store accept → preparing → ready → driver).
+4. Orders placed before this rule (`requires_price_confirmation = false`) keep their old flow.
+5. Kept so settlements stay right (engineering, flagged to the owner): the driver still pays the shop for a Hatly request, so "Hatly owes the driver" (`DRIVER_REIMBURSEMENT_OWED`, same amount and idempotency key as before) is recorded when the driver picks the order up. An Operations price is not a "purchase" for R40: the customer may cancel a Hatly order until pickup.
+
+**B. Weighed items.** The driver (or the store) confirms the final weight as before, but it must be **within ±0.5 kg** of the ordered weight, for everyone, Operations included (`WEIGHT_OUTSIDE_MARGIN`); outside it the store adjusts the actual weight to the customer's order. The price difference is shown as an **"Adjustment of weight"** line (+/−) in the customer app, driver app and Admin; the totals already include it. PD-016 A / C4 (no customer approval of a weight difference) is unchanged.
+
+**C. Manual transfer.** Each transfer app has its own Hatly receiving number (`MANUAL_TRANSFER_METHOD_NUMBERS`). Once that setting is saved, an app without a number is **not offered at checkout**; while it was never saved, the single destination number serves every app.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

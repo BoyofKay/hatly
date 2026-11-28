@@ -52,14 +52,14 @@ describe('E2E — Vendor logo upload', () => {
   it('a valid image becomes the vendor logo: stable upload reference, returned by the vendor API, served by the API host', async () => {
     const res = expectData<any>(await upload(vendor.vendorId, vendorAdmin.accessToken).attach('image', png, { filename: 'whatever-the-client-calls-it.exe', contentType: 'image/png' }), 201);
     expect(res.id).toBe(vendor.vendorId);
-    expect(res.logoUrl).toMatch(/^\/uploads\/files\/[0-9a-f-]+\.png$/);
+    expect(res.logoUrl).toMatch(/^\/uploads\/files\/[0-9a-f-]+\.webp$/);
     expect(res.logoUrl).not.toMatch(/https?:|X-Amz|Signature|token/i);
     expect(await logoInDb()).toBe(res.logoUrl);
     const fetched = expectData<any>(await world.api('get', `/admin/vendors/${vendor.vendorId}`, { token: superAdmin.accessToken }));
     expect(fetched.logoUrl).toBe(res.logoUrl);
     const served = await request(world.baseUrl).get(res.logoUrl);
     expect(served.status).toBe(200);
-    expect(served.headers['content-type']).toMatch(/image\/png/);
+    expect(served.headers['content-type']).toMatch(/image\/webp/);
   });
 
   it('a refused file changes nothing: wrong type, fake image bytes, oversize, no file, unknown vendor', async () => {

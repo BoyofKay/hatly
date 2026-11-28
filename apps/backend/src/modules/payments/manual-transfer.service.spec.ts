@@ -21,6 +21,7 @@ function buildHarness(payment: any) {
     })),
     getCustomerServiceWhatsappNumber: jest.fn(async () => '01000000001'),
     getEnabledElectronicPaymentMethods: jest.fn(async () => ['INSTAPAY', 'VODAFONE_CASH']),
+    getManualTransferMethodNumbers: jest.fn(async () => null),
   };
   const service = new ManualTransferService(
     paymentsRepository as any,

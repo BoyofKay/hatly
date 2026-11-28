@@ -15,9 +15,9 @@ import { apiErrorMessage } from '../../../lib/api/errors';
 import { parseEgpToMinor } from '../../../lib/money';
 import { useLang } from '../../../lib/ui/lang';
 import { ago } from '../../../lib/ui/time';
-import { methodWords } from '../../../components/orders/PaymentPill';
-import { RefundsToSend } from '../../../components/operations/RefundsToSend';
-import { Button, Card, ConfirmDialog, EmptyState, ErrorState, KpiCard, LabeledInput, PageHeader, Skeleton, StatusPill, useToast } from '../../../components/ui';
+import { methodWords, walletWords } from '../../../components/orders/PaymentPill';
+import { RefundRequests } from '../../../components/operations/RefundRequests';
+import { Button, Card, ConfirmDialog, EmptyState, ErrorState, KpiCard, LabeledInput, PageHeader, Skeleton, StatusPill, Tabs, useToast } from '../../../components/ui';
 
 /**
  * Manual Transfer verification — consumes the existing `admin/manual-transfer-payments` exactly. The system never reads the customer's screenshot: the
@@ -43,6 +43,14 @@ export default function ManualTransferPage() {
   const [refundError, setRefundError] = useState<string | null>(null);
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [isRefunding, setIsRefunding] = useState(false);
+  // Owner UAT 2026-11-28 (MT-01 points 7–8): two tabs, each with its count and a search.
+  const [tab, setTab] = useState<'verify' | 'refunds'>('verify');
+  const [q, setQ] = useState('');
+  const matches = (p: ManualTransferPayment) => {
+    const s = q.trim().toLowerCase();
+    if (!s) return true;
+    return [p.orderNumber, p.customerPhone, p.customerName, p.electronicPaymentMethod, walletWords(p.electronicPaymentMethod, t), p.hatlyNumber].some((v) => (v ?? '').toLowerCase().includes(s));
+  };
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -73,7 +81,7 @@ export default function ManualTransferPage() {
     if (!o) return;
     setFocusOrder(o);
     findTransferByOrderNumber(o)
-      .then((r) => { setFocusInfo(r); if (r.status === 'PAID') setRefundOrder(o); })
+      .then((r) => { setFocusInfo(r); if (r.status === 'PAID') { setRefundOrder(o); setTab('refunds'); } })
       .catch(() => setFocusInfo('none'));
   }, []);
   useEffect(() => {
@@ -171,45 +179,19 @@ export default function ManualTransferPage() {
         </div>
       )}
 
-      {payments && payments.length > 0 && <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4"><KpiCard label={t('Awaiting review', 'بانتظار المراجعة')} value={payments.length} tone="bad" /></div>}
+      <Tabs
+        tabs={[
+          { id: 'verify', label: t('Transfer verification', 'التحقق من التحويلات') },
+          { id: 'refunds', label: t('Refund requests', 'طلبات الاسترداد') },
+        ]}
+        value={tab}
+        onChange={(id) => setTab(id as 'verify' | 'refunds')}
+      />
 
-      {error && !payments ? (
-        <ErrorState message={error} onRetry={refresh} />
-      ) : !payments ? (
-        <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <Skeleton key={i} className="h-32" />)}</div>
-      ) : payments.length === 0 ? (
-        <Card><EmptyState title={t('No transfers awaiting review.', 'لا توجد تحويلات بانتظار المراجعة.')} hint={t('Claims from customers appear here.', 'تظهر هنا مطالبات العملاء.')} /></Card>
-      ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {payments.map((p) => (
-            <li key={p.id} className={`rounded-xl border bg-white p-4 shadow-sm ${focusOrder && p.orderNumber === focusOrder ? 'border-hatly-orange ring-2 ring-hatly-orange/40' : 'border-gray-200'}`} data-testid={`transfer-${p.orderNumber ?? p.orderId}`}>
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-2xl font-semibold tabular-nums text-gray-900">{p.amountMinor != null ? money(p.amountMinor) : t('Amount not yet available', 'المبلغ غير متاح بعد')}</p>
-                  {p.claimedAt && <p className="mt-0.5 text-xs text-gray-500">{t('Customer says sent', 'يقول العميل إنه أرسل')} {ago(p.claimedAt, locale)} · {dateTime(p.claimedAt)}</p>}
-                </div>
-                <StatusPill status={p.status} label={p.status === 'UNDER_REVIEW' ? t('Under review', 'قيد المراجعة') : undefined} />
-              </div>
-              <dl className="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm">
-                <dt className="text-gray-500">{t('Order', 'الطلب')}</dt>
-                <dd><Link href={`/order-management?order=${p.orderId}`} className="font-mono text-xs font-semibold text-hatly-orangeDark hover:underline" dir="ltr">{p.orderNumber ?? `#${p.orderId.slice(0, 8)}`}</Link></dd>
-                {p.customerName !== undefined && <><dt className="text-gray-500">{t('Customer', 'العميل')}</dt><dd className="min-w-0 truncate"><bdi>{p.customerName ?? '—'}</bdi>{p.customerPhone && <> · <a href={`tel:${p.customerPhone}`} dir="ltr" className="text-hatly-orangeDark hover:underline">{p.customerPhone}</a></>}</dd></>}
-                <dt className="text-gray-500">{t('Method', 'الطريقة')}</dt>
-                <dd>{methodWords(p.method, t)}</dd>
-                {p.orderTotalMinor != null && <><dt className="text-gray-500">{t('Order total', 'إجمالي الطلب')}</dt><dd className="tabular-nums">{money(p.orderTotalMinor)}</dd></>}
-              </dl>
-              <p className="mt-2 text-xs text-gray-500">{t('InstaPay/Wallet choice is not recorded — check the customer’s WhatsApp message for which one they used.', 'لا يُسجَّل اختيار إنستاباي أو المحفظة — راجع رسالة العميل على واتساب.')}</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <Button variant="primary" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => { setActionError(null); setAction({ kind: 'approve', payment: p }); }}>{t('Approve', 'موافقة')}</Button>
-                <Button className="min-h-[44px] flex-1 sm:flex-none" onClick={() => { setActionError(null); setAction({ kind: 'reject', payment: p }); }}>{t('Reject', 'رفض')}</Button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {/* A refund applies to an already-PAID transfer, which has left the review list: the admin finds it by the order number they read (HT-…). */}
-      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+      {tab === 'refunds' ? (
+        <>
+          <RefundRequests />
+          <div className="mt-8 grid gap-4 lg:grid-cols-2">
         <Card title={t('Record a Manual Transfer Refund', 'تسجيل استرداد لتحويل يدوي')}>
           <p className="mb-3 text-xs text-gray-500">{t('For an already-approved (paid) transfer that needs money sent back to the customer outside the system.', 'لتحويل تمت الموافقة عليه (مدفوع) ويحتاج إعادة المبلغ للعميل خارج النظام.')}</p>
           <form onSubmit={askRefund} className="space-y-3">
@@ -229,8 +211,55 @@ export default function ManualTransferPage() {
             <Button type="submit" variant="primary" loading={isRefunding} disabled={!found || found.status !== 'PAID'} className="min-h-[44px] w-full sm:w-auto">{isRefunding ? t('Recording...', 'جارٍ التسجيل...') : t('Record Refund', 'تسجيل الاسترداد')}</Button>
           </form>
         </Card>
-        <div><RefundsToSend /></div>
+          </div>
+        </>
+      ) : (
+      <>
+      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem),1fr] sm:items-end">
+        <KpiCard label={t('Awaiting review', 'بانتظار المراجعة')} value={payments ? payments.length : '—'} tone={payments && payments.length > 0 ? 'bad' : 'neutral'} testId="transfer-count" />
+        <LabeledInput label={t('Search', 'بحث')} placeholder={t('Order number, wallet or customer phone', 'رقم الطلب أو المحفظة أو هاتف العميل')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="transfer-search" />
       </div>
+
+      {error && !payments ? (
+        <ErrorState message={error} onRetry={refresh} />
+      ) : !payments ? (
+        <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <Skeleton key={i} className="h-32" />)}</div>
+      ) : payments.filter(matches).length === 0 ? (
+        <Card><EmptyState title={q ? t('No transfer matches.', 'لا يوجد تحويل مطابق.') : t('No transfers awaiting review.', 'لا توجد تحويلات بانتظار المراجعة.')} hint={t('Claims from customers appear here.', 'تظهر هنا مطالبات العملاء.')} /></Card>
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {payments.filter(matches).map((p) => (
+            <li key={p.id} className={`rounded-xl border bg-white p-4 shadow-sm ${focusOrder && p.orderNumber === focusOrder ? 'border-hatly-orange ring-2 ring-hatly-orange/40' : 'border-gray-200'}`} data-testid={`transfer-${p.orderNumber ?? p.orderId}`}>
+              <p className="text-xs font-semibold uppercase tracking-wide text-hatly-orangeDark" data-testid="transfer-wallet-header">
+                {t('Wallet Transfer', 'تحويل محفظة')}{p.electronicPaymentMethod ? ` - ${walletWords(p.electronicPaymentMethod, t)}` : ''}
+              </p>
+              <div className="mt-1 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-2xl font-semibold tabular-nums text-gray-900">{p.amountMinor != null ? money(p.amountMinor) : t('Amount not yet available', 'المبلغ غير متاح بعد')}</p>
+                  {p.claimedAt && <p className="mt-0.5 text-xs text-gray-500">{t('Customer says sent', 'يقول العميل إنه أرسل')} {ago(p.claimedAt, locale)} · {dateTime(p.claimedAt)}</p>}
+                </div>
+                <StatusPill status={p.status} label={p.status === 'UNDER_REVIEW' ? t('Under review', 'قيد المراجعة') : undefined} />
+              </div>
+              <dl className="mt-3 grid grid-cols-[auto,1fr] gap-x-3 gap-y-1 text-sm">
+                <dt className="text-gray-500">{t('Order', 'الطلب')}</dt>
+                <dd><Link href={`/order-management?order=${p.orderId}`} className="font-mono text-xs font-semibold text-hatly-orangeDark hover:underline" dir="ltr">{p.orderNumber ?? `#${p.orderId.slice(0, 8)}`}</Link></dd>
+                {p.customerName !== undefined && <><dt className="text-gray-500">{t('Customer', 'العميل')}</dt><dd className="min-w-0 truncate"><bdi>{p.customerName ?? '—'}</bdi>{p.customerPhone && <> · <a href={`tel:${p.customerPhone}`} dir="ltr" className="text-hatly-orangeDark hover:underline">{p.customerPhone}</a></>}</dd></>}
+                <dt className="text-gray-500">{t('Method', 'الطريقة')}</dt>
+                <dd>{p.electronicPaymentMethod ? walletWords(p.electronicPaymentMethod, t) : methodWords(p.method, t)}</dd>
+                {p.hatlyNumber && <><dt className="text-gray-500">{t('Sent to Hatly number', 'إلى رقم هاتلي')}</dt><dd dir="ltr" className="text-start font-mono text-xs">{p.hatlyNumber}</dd></>}
+                {p.orderTotalMinor != null && <><dt className="text-gray-500">{t('Order total', 'إجمالي الطلب')}</dt><dd className="tabular-nums">{money(p.orderTotalMinor)}</dd></>}
+              </dl>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button variant="primary" className="min-h-[44px] flex-1 sm:flex-none" onClick={() => { setActionError(null); setAction({ kind: 'approve', payment: p }); }}>{t('Approve', 'موافقة')}</Button>
+                <Button className="min-h-[44px] flex-1 sm:flex-none" onClick={() => { setActionError(null); setAction({ kind: 'reject', payment: p }); }}>{t('Reject', 'رفض')}</Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      </>
+      )}
 
       <ConfirmDialog
         open={!!action}

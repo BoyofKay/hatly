@@ -24,6 +24,9 @@ export interface ManualTransferPayment {
   orderTotalMinor?: number | null;
   customerName?: string | null;
   customerPhone?: string | null;
+  /** Owner UAT 2026-11-28: the app the customer chose and Hatly's number on it. */
+  electronicPaymentMethod?: string | null;
+  hatlyNumber?: string | null;
 }
 
 /** The Manual Transfer payment of an order, found by its number (HT-…). */

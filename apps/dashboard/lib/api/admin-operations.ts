@@ -47,11 +47,24 @@ export interface RefundToSend {
   sentAt: string | null;
   sentByUserId: string | null;
   note: string | null;
+  /** Owner UAT 2026-11-28 (optional for older backends). */
+  customerNotifiedAt?: string | null;
+  customerName?: string | null;
+  customerPhone?: string | null;
+  electronicPaymentMethod?: string | null;
 }
 
-export async function listManualTransferRefunds(sent?: boolean): Promise<RefundToSend[]> {
-  const res = await apiClient.get('/admin/manual-transfer-payments/refunds', { params: sent === undefined ? {} : { sent } });
+export async function listManualTransferRefunds(sent?: boolean, open?: boolean): Promise<RefundToSend[]> {
+  const params: Record<string, string> = {};
+  if (sent !== undefined) params.sent = String(sent);
+  if (open) params.open = 'true';
+  const res = await apiClient.get('/admin/manual-transfer-payments/refunds', { params });
   return res.data.data;
+}
+
+/** After the refund was sent: Operations confirm the customer was told. Once only (409 REFUND_ALREADY_NOTIFIED). */
+export async function markRefundCustomerNotified(eventId: string): Promise<void> {
+  await apiClient.post(`/admin/manual-transfer-payments/refunds/${eventId}/customer-notified`);
 }
 
 /** Operations confirm the refund money was really sent. Once only (a repeat is a 409 REFUND_ALREADY_SENT). */

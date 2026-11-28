@@ -15,6 +15,7 @@ import {
 } from '../../../lib/service-routes/route-defaults';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
+import { WALLET_CODES, walletWords } from '../../../components/orders/PaymentPill';
 
 const CUSTOMER_OTP_ENABLED_KEY = 'CUSTOMER_OTP_ENABLED';
 
@@ -118,6 +119,17 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "unitAr": "ج.م",
     "help": "Required EGP surcharge for each additional registered-vendor group after the first, on both fixed-area and GPS orders. Zero permits additional groups without a surcharge.",
     "helpAr": "رسوم إلزامية بالجنيه المصري لكل مجموعة متجر مسجل إضافية بعد الأولى، سواء بالتسعير الثابت للمنطقة أو حسب المسافة. الصفر يعني عدم إضافة رسوم."
+  },
+  {
+    "key": "PRICE_CONFIRMATION_WINDOW_MINUTES",
+    "label": "Time for the customer to accept a price",
+    "labelAr": "مهلة موافقة العميل على السعر",
+    "type": "integer",
+    "unit": "minutes",
+    "unitAr": "دقيقة",
+    "help": "For a Hatly request or a store's custom request, Operations enter the price and the customer must accept it within this time, or the order is cancelled. Blank = 10 minutes; allowed 2–120.",
+    "helpAr": "في طلب هاتلي أو الطلب المخصص من متجر، يُدخل فريق العمليات السعر ويجب أن يوافق العميل عليه خلال هذه المدة، وإلا يُلغى الطلب. الافتراضي 10 دقائق؛ المسموح 2–120.",
+    "clearable": true
   },
   {
     "key": "VOICE_NOTE_MAX_SECONDS",
@@ -702,6 +714,103 @@ function ManualTransferDestinationForm() {
 }
 
 /**
+ * Owner UAT 2026-11-28 (MT-01 point 2): Hatly's own receiving number for each transfer app. Once saved, an app left blank is NOT offered at
+ * checkout. Clearing the whole setting goes back to one number (the destination above) for every app.
+ */
+function TransferAppNumbersForm() {
+  const { t } = useLang();
+  const KEY = 'MANUAL_TRANSFER_METHOD_NUMBERS';
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [isSet, setIsSet] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+
+  async function load() {
+    setError(null);
+    try {
+      const raw = await getBusinessConfigValue<Record<string, string>>(KEY);
+      setIsSet(!!raw && typeof raw === 'object');
+      setValues(raw && typeof raw === 'object' ? raw : {});
+    } catch (err: any) {
+      setError(apiErrorMessage(err, t('Failed to load.', 'تعذّر التحميل.')));
+    } finally {
+      setLoaded(true);
+    }
+  }
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const clean: Record<string, string> = {};
+    for (const code of WALLET_CODES) {
+      const v = (values[code] ?? '').trim();
+      if (v && !/^[0-9+ ]{6,20}$/.test(v)) return setError(t(`${walletWords(code, t)}: digits only.`, `${walletWords(code, t)}: أرقام فقط.`));
+      if (v) clean[code] = v;
+    }
+    setBusy(true); setError(null); setSaved(null);
+    try {
+      await setBusinessConfigValue(KEY, clean, 'Hatly receiving number per transfer app; an app without a number is not offered at checkout.');
+      setIsSet(true);
+      setSaved(t('Saved. Apps without a number are hidden at checkout.', 'تم الحفظ. التطبيقات بدون رقم لا تظهر عند الدفع.'));
+    } catch (err: any) {
+      setError(apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearAll() {
+    if (busy || !window.confirm(t('Use one number (the destination above) for every app again?', 'العودة لاستخدام رقم واحد (الوجهة أعلاه) لكل التطبيقات؟'))) return;
+    setBusy(true); setError(null); setSaved(null);
+    try {
+      await clearBusinessConfigValue(KEY);
+      setIsSet(false); setValues({});
+      setSaved(t('Cleared: every app uses the destination number.', 'تم المسح: كل التطبيقات تستخدم رقم الوجهة.'));
+    } catch (err: any) {
+      setError(apiErrorMessage(err, t('Failed to clear.', 'تعذّر المسح.')));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!loaded) return <p className="text-sm text-gray-500">{t('Loading...', 'جارٍ التحميل...')}</p>;
+  return (
+    <form onSubmit={save} className="space-y-2" data-testid="transfer-app-numbers">
+      <p className="text-xs text-gray-500">
+        {isSet
+          ? t('Each app shows its own number to the customer. An app left blank is not offered at checkout.', 'يرى العميل رقم كل تطبيق. التطبيق المتروك فارغًا لا يظهر عند الدفع.')
+          : t('Not set yet: every app shows the destination number above. Once you save here, an app left blank is hidden at checkout.', 'غير محدد بعد: كل التطبيقات تعرض رقم الوجهة أعلاه. بعد الحفظ هنا، التطبيق المتروك فارغًا لا يظهر عند الدفع.')}
+      </p>
+      {WALLET_CODES.map((code) => (
+        <label key={code} className="flex items-center gap-2 text-sm">
+          <span className="w-32 shrink-0 font-medium">{walletWords(code, t)}</span>
+          <input
+            value={values[code] ?? ''}
+            onChange={(e) => { setValues((v) => ({ ...v, [code]: e.target.value })); setSaved(null); }}
+            dir="ltr"
+            inputMode="tel"
+            placeholder="01xxxxxxxxx"
+            data-testid={`transfer-number-${code}`}
+            className="w-full max-w-xs rounded-lg border px-2 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30"
+          />
+        </label>
+      ))}
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {saved && <p className="text-sm text-green-700">{saved}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy} className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white disabled:opacity-50 shadow-sm hover:bg-hatly-orangeDark">{busy ? t('Saving...', 'جارٍ الحفظ...') : t('Save numbers', 'حفظ الأرقام')}</button>
+        {isSet && <button type="button" onClick={clearAll} disabled={busy} className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">{t('Use one number for all', 'رقم واحد للجميع')}</button>}
+      </div>
+    </form>
+  );
+}
+
+/**
  * Customer Authentication Modes (master implementation) + M3a
  * (Launch-Readiness Gap Audit, G-28) Operational Configuration section.
  * Reuses the existing generic GET/PUT admin/business-config/:key
@@ -821,6 +930,10 @@ export default function SettingsPage() {
         <p className="mt-1 text-xs text-gray-500">{tl('Manual transfer requires a configured destination and customer support number.', 'يتطلب التحويل اليدوي تحديد وجهة التحويل ورقم خدمة العملاء.')}</p>
         <div className="mt-2">
           <ManualTransferDestinationForm />
+        </div>
+        <h3 className="mt-6 font-semibold">{tl('Hatly number per transfer app', 'رقم هاتلي لكل تطبيق تحويل')}</h3>
+        <div className="mt-2">
+          <TransferAppNumbersForm />
         </div>
       </div>
     </div>

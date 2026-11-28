@@ -45,6 +45,9 @@ const WEIGHT_RECORDING_CLOSED_STATUSES: OrderStatus[] = [
  * update/correct method exists anywhere in this file; that absence
  * IS the decision, not an oversight.
  */
+/** VN-09: the largest difference allowed between the ordered and the final weight of an item (0.5 kg, either way). */
+export const WEIGHT_ADJUSTMENT_MARGIN_GRAMS = 500;
+
 @Injectable()
 export class OrderItemWeightRecordService {
   constructor(private readonly dataSource: DataSource) {}
@@ -98,6 +101,15 @@ export class OrderItemWeightRecordService {
         throw new BadRequestException({
           message: 'Only WEIGHT items can have an actual weight recorded.',
           details: { code: 'NOT_A_WEIGHT_ITEM' },
+        });
+      }
+
+      // Owner decision 2026-11-28 (VN-09): the final weight must be within ±0.5 kg of what the customer ordered — for everyone (store,
+      // driver and Operations). Outside it the store adjusts the actual weight to the customer's request.
+      if (item.requestedWeightGrams != null && Math.abs(params.weightGrams - item.requestedWeightGrams) > WEIGHT_ADJUSTMENT_MARGIN_GRAMS) {
+        throw new BadRequestException({
+          message: `The weight must be within 0.5 kg of the ordered ${(item.requestedWeightGrams / 1000).toFixed(3)} kg. Adjust the actual weight to the customer's order.`,
+          details: { code: 'WEIGHT_OUTSIDE_MARGIN', requestedWeightGrams: item.requestedWeightGrams, marginGrams: WEIGHT_ADJUSTMENT_MARGIN_GRAMS },
         });
       }
 

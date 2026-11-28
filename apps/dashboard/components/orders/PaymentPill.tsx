@@ -25,6 +25,17 @@ export const METHOD_WORDS: Record<string, [string, string]> = {
   ELECTRONIC: ['Online payment', 'دفع إلكتروني'],
   ONLINE: ['Online payment', 'دفع إلكتروني'],
 };
+/** The transfer apps (owner UAT 2026-11-28: shown on the transfer card and the order). */
+export const WALLET_WORDS: Record<string, [string, string]> = {
+  INSTAPAY: ['InstaPay', 'إنستاباي'],
+  VODAFONE_CASH: ['Vodafone Cash', 'فودافون كاش'],
+  ORANGE_CASH: ['Orange Cash', 'أورنج كاش'],
+  WE_PAY: ['WE Pay', 'وي باي'],
+  ETISALAT_CASH: ['e& money', 'إي آند موني'],
+};
+export const WALLET_CODES = Object.keys(WALLET_WORDS);
+export const walletWords = (code: string | null | undefined, t: T) => (code ? (WALLET_WORDS[code] ? t(...WALLET_WORDS[code]) : code.replace(/_/g, ' ')) : '');
+
 export const methodWords = (method: string, t: T) => (METHOD_WORDS[method] ? t(...METHOD_WORDS[method]) : method.replace(/_/g, ' '));
 
 export function PaymentPill({ method, status, t }: { method: string; status: string | null; t: T }) {

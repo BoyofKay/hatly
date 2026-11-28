@@ -126,60 +126,18 @@ describe('AdHocPurchaseRecordService.recordVendorPrice', () => {
   });
 });
 
-describe('AdHocPurchaseRecordService.recordDriverPurchase', () => {
-  it('a Driver can record a final price for an eligible custom item', async () => {
-    const { service, records } = buildHarness({
+describe('AdHocPurchaseRecordService.recordDriverPurchase (owner decision 2026-11-28, VN-09: Operations price, never the driver)', () => {
+  it.each([[null], ['branch-1']])('a driver can no longer record any price (segment branch %s) and nothing is written', async (branch) => {
+    const { service, records, financialEventService, orders } = buildHarness({
       items: [customItem()],
-      segments: [segment()],
+      segments: [segment({ vendorBranchId: branch })],
       orders: [order()],
       deliveries: [{ id: 'delivery-1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
     });
-    const record = await service.recordDriverPurchase('item-1', 4500, 'driver-user-1');
-    expect(record.amountMinor).toBe(4500);
-    expect(record.recordedByRole).toBe('DRIVER');
-    expect(records.size).toBe(1);
-  });
-
-  it('CRITICAL: Driver pricing preserves the existing DRIVER_REIMBURSEMENT_OWED behavior', async () => {
-    const { service, financialEventService } = buildHarness({
-      items: [customItem()],
-      segments: [segment()],
-      orders: [order()],
-      deliveries: [{ id: 'delivery-1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
-    });
-    await service.recordDriverPurchase('item-1', 4500, 'driver-user-1');
-    expect(financialEventService.record).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'DRIVER_REIMBURSEMENT_OWED',
-        amountMinor: 4500,
-        orderId: 'order-1',
-        driverId: 'driver-of-driver-user-1',
-        idempotencyKey: 'hatly-service-reimbursement:item-1',
-      }),
-    );
-  });
-
-  it('rejects a Driver not assigned to the item\u2019s Order', async () => {
-    const { service } = buildHarness({
-      items: [customItem()],
-      segments: [segment()],
-      orders: [order()],
-      deliveries: [{ id: 'delivery-1', orderId: 'order-1', driverId: 'driver-of-someone-else' }],
-    });
-    await expect(service.recordDriverPurchase('item-1', 4500, 'driver-user-1')).rejects.toThrow(NotFoundException);
-  });
-
-  it('CRITICAL: existing External Hatly Service Driver purchase behavior remains unchanged (AD_HOC_SERVICE item, no vendorBranchId)', async () => {
-    const { service, records, financialEventService } = buildHarness({
-      items: [customItem()],
-      segments: [segment({ vendorBranchId: null })],
-      orders: [order()],
-      deliveries: [{ id: 'delivery-1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
-    });
-    const record = await service.recordDriverPurchase('item-1', 3000, 'driver-user-1');
-    expect(record.amountMinor).toBe(3000);
-    expect(financialEventService.record).toHaveBeenCalledTimes(1);
-    expect(records.size).toBe(1);
+    await expect(service.recordDriverPurchase('item-1', 4500, 'driver-user-1')).rejects.toMatchObject({ response: { details: { code: 'PRICE_SET_BY_OPERATIONS' } } });
+    expect(records.size).toBe(0);
+    expect(financialEventService.record).not.toHaveBeenCalled();
+    expect(orders.get('order-1').subtotalMinor).toBe(100);
   });
 });
 
@@ -316,16 +274,15 @@ describe('AdHocPurchaseRecordService — shared eligibility/financial rules', ()
     expect(orders.get('order-1').totalMinor).toBe(18000);
   });
 
-  it('CRITICAL: a Driver cannot re-price an item the Vendor already priced (cross-actor protection)', async () => {
+  it('CRITICAL: Operations cannot re-price an item the Vendor already priced (cross-actor protection)', async () => {
     const { service } = buildHarness({
       items: [customItem()],
       segments: [segment()],
-      orders: [order()],
+      orders: [order({ status: 'PENDING' })],
       ownedBranchIds: ['branch-1'],
-      deliveries: [{ id: 'delivery-1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
     });
     await service.recordVendorPrice('item-1', 5000, 'vendor-user-1');
-    await expect(service.recordDriverPurchase('item-1', 6000, 'driver-user-1')).rejects.toThrow(ConflictException);
+    await expect(service.confirmHatlyServicePrice('item-1', 6000, 'admin-1')).rejects.toThrow(ConflictException);
   });
 });
 
@@ -382,12 +339,9 @@ describe('AdHocPurchaseRecordService.confirmHatlyServicePrice (operations confir
     expect(orders.get('order-1').subtotalMinor).toBe(25000);
   });
 
-  it('an item already priced by the DRIVER is not silently re-priced by operations, even at the same amount', async () => {
-    const { service } = buildHarness({
-      items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()],
-      deliveries: [{ id: 'd1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
-    });
-    await service.recordDriverPurchase('item-1', 25000, 'driver-user-1');
+  it('an item already priced by the STORE is not silently re-priced by operations, even at the same amount', async () => {
+    const { service } = buildHarness({ items: [hatlyItem()], segments: [segment({ status: 'PENDING' })], orders: [pendingOrder()], ownedBranchIds: ['branch-1'] });
+    await service.recordVendorPrice('item-1', 25000, 'vendor-user-1');
     await expect(service.confirmHatlyServicePrice('item-1', 25000, 'admin-1')).rejects.toBeInstanceOf(ConflictException);
   });
 
@@ -397,11 +351,28 @@ describe('AdHocPurchaseRecordService.confirmHatlyServicePrice (operations confir
     expect(records.size).toBe(0);
   });
 
-  it('only a Hatly Service (AD_HOC_SERVICE) request can be confirmed by operations — never a vendor custom item or a catalog product', async () => {
+  it('VN-09: operations also price a store custom request (on behalf of the store) — but never a catalog product', async () => {
     const vendorScoped = buildHarness({ items: [hatlyItem()], segments: [segment({ groupType: 'CATALOG' })], orders: [pendingOrder()] });
-    await expect(vendorScoped.service.confirmHatlyServicePrice('item-1', 100, 'admin-1')).rejects.toMatchObject({ response: { details: { code: 'NOT_A_HATLY_SERVICE_ITEM' } } });
+    const { record } = await vendorScoped.service.confirmHatlyServicePrice('item-1', 100, 'admin-1');
+    expect(record).toMatchObject({ recordedByRole: 'ADMIN', amountMinor: 100 });
     const catalogItem = buildHarness({ items: [hatlyItem({ productId: 'product-1' })], segments: [hatlySegment()], orders: [pendingOrder()] });
     await expect(catalogItem.service.confirmHatlyServicePrice('item-1', 100, 'admin-1')).rejects.toMatchObject({ response: { details: { code: 'NOT_A_CUSTOM_ITEM' } } });
+  });
+
+  it('VN-09: when the last price is in, an order that requires it asks the customer to accept within the window', async () => {
+    const { service, orders } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder({ requiresPriceConfirmation: true, customerId: 'c1', orderNumber: 'HT-1' })] });
+    const before = Date.now();
+    await service.confirmHatlyServicePrice('item-1', 25000, 'admin-1');
+    const due = orders.get('order-1').priceConfirmationDueAt as Date;
+    expect(due).toBeInstanceOf(Date);
+    expect(due.getTime() - before).toBeGreaterThanOrEqual(10 * 60_000 - 1000);
+    expect(due.getTime() - before).toBeLessThanOrEqual(10 * 60_000 + 1000);
+  });
+
+  it('VN-09: an order placed before the rule (no confirmation required) gets no deadline', async () => {
+    const { service, orders } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
+    await service.confirmHatlyServicePrice('item-1', 25000, 'admin-1');
+    expect(orders.get('order-1').priceConfirmationDueAt).toBeUndefined();
   });
 
   it.each(['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY'])('refuses to price an order that is already %s', async (status) => {
@@ -419,20 +390,19 @@ describe('AdHocPurchaseRecordService.confirmHatlyServicePrice (operations confir
     const admin = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
     await admin.service.confirmHatlyServicePrice('item-1', 100, 'admin-1');
     expect(admin.locks.slice(0, 2)).toEqual(['Order', 'OrderItem']);
-    const driver = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()], deliveries: [{ id: 'd1', orderId: 'order-1', driverId: 'driver-of-u' }] });
-    await driver.service.recordDriverPurchase('item-1', 100, 'u');
-    expect(driver.locks.slice(0, 2)).toEqual(['Order', 'OrderItem']);
+    const vendor = buildHarness({ items: [hatlyItem()], segments: [segment()], orders: [pendingOrder()], ownedBranchIds: ['branch-1'] });
+    await vendor.service.recordVendorPrice('item-1', 100, 'vendor-user-1');
+    expect(vendor.locks.slice(0, 2)).toEqual(['Order', 'OrderItem']);
   });
 });
 
 describe('totals finalization for the existing Driver/Vendor pricing paths', () => {
-  it('a Driver recording the last pending Hatly Service amount now also makes the total and amount due known (they stayed null forever before)', async () => {
+  it('Operations recording the last pending Hatly Service amount also makes the total and amount due known', async () => {
     const { service, orders } = buildHarness({
       items: [customItem()], segments: [segment({ vendorBranchId: null, groupType: 'AD_HOC_SERVICE', subtotalMinor: 0 })],
-      orders: [order({ subtotalMinor: 0, deliveryFeeMinor: 5000, discountMinor: 0, totalMinor: null, amountDueMinor: null, walletAmountMinor: 0, hasPendingAdHocPricing: true })],
-      deliveries: [{ id: 'd1', orderId: 'order-1', driverId: 'driver-of-driver-user-1' }],
+      orders: [order({ status: 'PENDING', subtotalMinor: 0, deliveryFeeMinor: 5000, discountMinor: 0, totalMinor: null, amountDueMinor: null, walletAmountMinor: 0, hasPendingAdHocPricing: true })],
     });
-    await service.recordDriverPurchase('item-1', 4500, 'driver-user-1');
+    await service.confirmHatlyServicePrice('item-1', 4500, 'admin-1');
     expect(orders.get('order-1')).toMatchObject({ subtotalMinor: 4500, totalMinor: 9500, amountDueMinor: 9500, hasPendingAdHocPricing: false });
   });
 

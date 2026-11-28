@@ -79,6 +79,15 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
     expect(res.status).toBe(201);
     return { c, order: res.body.data };
   };
+  /** VN-09: an unpriced Hatly request waits until Operations price it and the customer accepts; Wasally (priced) is not held. */
+  const priceAndAccept = async (c: Actor, orderId: string) => {
+    const d = await details(c, orderId);
+    if (!d.priceConfirmation) return;
+    for (const item of d.segments.flatMap((g: any) => g.items).filter((i: any) => i.productId === null && i.actualAmountMinor == null)) {
+      expectData(await world.api('post', `/admin/orders/items/${item.id}/confirm-price`, { token: superAdmin.accessToken, body: { amountMinor: 5000 } }), 201);
+    }
+    expectData(await world.api('post', `/orders/${orderId}/price/accept`, { token: c.accessToken, body: {} }), 201);
+  };
   const assign = (orderId: string, driverId: string) =>
     world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: dispatcher.accessToken, body: { driverId } });
   const openAlerts = (orderId: string) => world.ds.query('SELECT id FROM dispatch_alerts WHERE order_id = $1 AND resolved_at IS NULL AND deleted_at IS NULL', [orderId]);
@@ -118,6 +127,7 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
       ['Wasally', wasallyItem],
     ])('%s (COD): cancellable after the payment gate and before a driver — recorded as the customer\'s, alert resolved, nothing owed, history kept', async (_name, item) => {
       const { c, order } = await serviceOrder(item as Record<string, unknown>, 'COD');
+      await priceAndAccept(c, order.id);
       expect((await orderRow(order.id)).status).toBe('READY_FOR_PICKUP');
       expect((await details(c, order.id)).customerCanCancel).toBe(true);
       expect((await openAlerts(order.id)).length).toBe(1); // waiting for a manual assignment
