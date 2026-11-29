@@ -1,0 +1,192 @@
+action=inspect arg= commit=67ff2641b4b27cc1f9cb12c4b554f54ba787e9e5 run=46312390661 started=2026-11-29T21:29:19Z
+
+==== host  (21:29:21 UTC)
+Linux 6.8.0-147-generic x86_64
+Ubuntu 24.04.5 LTS
+ 21:29:21 up 19 days,  7:36,  1 user,  load average: 0.07, 0.09, 0.16
+
+==== cpu / memory / swap  (21:29:21 UTC)
+6
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       1.7Gi       2.2Gi       128Mi       8.0Gi       9.7Gi
+Swap:             0B          0B          0B
+
+==== disk space and inodes  (21:29:21 UTC)
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        96G   19G   78G  20% /
+/dev/sda16      881M  117M  703M  15% /boot
+/dev/sda15      105M  6.2M   99M   6% /boot/efi
+/dev/sda1      12976128 599977 12376151    5% /
+
+==== load / memory pressure history (if sysstat is installed)  (21:29:21 UTC)
+20:50:00            0       502      0.12      0.11      0.13         0
+21:00:01            0       516      0.34      0.54      0.39         0
+21:10:00            0       524      0.08      0.39      0.38         0
+21:20:00            0       506      0.03      0.13      0.24         0
+Average:            0       502      0.13      0.13      0.11         0
+
+==== docker compose projects  (21:29:21 UTC)
+NAME                STATUS              CONFIG FILES
+hatly-prod          running(4)          /opt/hatly-prod/releases/20261129T210424Z-f0020e702508/deploy/production/docker-compose.production.yml,/opt/hatly-prod/releases/20261024T010009Z-926df2d14ca9/deploy/production/docker-compose.production.yml
+hatly-staging       running(5)          /opt/hatly-staging/hatly/deploy/staging/docker-compose.staging.yml
+
+==== containers (name, image, status, published ports)  (21:29:21 UTC)
+hatly-prod-dashboard-1	hatly-prod-dashboard:20261129T210424Z-f0020e702508	Up 23 minutes (healthy)	3001/tcp
+hatly-prod-backend-1	hatly-prod-backend:20261129T210424Z-f0020e702508	Up 23 minutes (healthy)	3000/tcp
+hatly-prod-postgres-1	postgres:16-alpine	Up 2 weeks (healthy)	5432/tcp
+hatly-prod-redis-1	redis:7-alpine	Up 2 weeks (healthy)	6379/tcp
+hatly-staging-dashboard-1	hatly-staging-dashboard:local	Up 2 weeks (healthy)	127.0.x.x:13001->3001/tcp
+hatly-staging-backend-1	hatly-staging-backend:local	Up 2 weeks (healthy)	127.0.x.x:13000->3000/tcp
+hatly-staging-caddy-1	caddy:2-alpine	Up 2 weeks	0.0.x.x:80->80/tcp, [::]:80->80/tcp, 0.0.x.x:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+hatly-staging-postgres-1	postgres:16-alpine	Up 2 weeks (healthy)	5432/tcp
+hatly-staging-redis-1	redis:7-alpine	Up 2 weeks (healthy)	6379/tcp
+
+==== container resource use (one sample)  (21:29:21 UTC)
+hatly-prod-dashboard-1	0.00%	131.2MiB / 1GiB
+hatly-prod-backend-1	0.00%	112.6MiB / 1GiB
+hatly-prod-postgres-1	0.00%	145.7MiB / 1GiB
+hatly-prod-redis-1	0.75%	8.352MiB / 256MiB
+hatly-staging-dashboard-1	0.00%	174.9MiB / 11.4GiB
+hatly-staging-backend-1	0.00%	115.4MiB / 11.4GiB
+hatly-staging-caddy-1	0.00%	34.16MiB / 11.4GiB
+hatly-staging-postgres-1	0.00%	27.69MiB / 11.4GiB
+hatly-staging-redis-1	0.62%	4.195MiB / 11.4GiB
+
+==== volumes and their sizes  (21:29:23 UTC)
+Local Volumes space usage:
+
+VOLUME NAME                  LINKS     SIZE
+hatly-staging_caddy_config   1         2.273kB
+hatly-staging_caddy_data     1         27.09kB
+hatly-staging_pgdata         1         69.64MB
+hatly-staging_redisdata      1         7.581MB
+hatly-staging_uploads        1         7.653MB
+hatly-prod_pgdata            1         149.7MB
+hatly-prod_redisdata         1         883.5kB
+hatly-prod_uploads           1         17.85MB
+
+Build cache usage: 4.784GB
+
+==== container mounts (source -> destination)  (21:29:24 UTC)
+hatly-prod-dashboard-1:
+hatly-prod-backend-1:
+  volume hatly-prod_uploads -> /data/uploads
+hatly-prod-postgres-1:
+  volume hatly-prod_pgdata -> /var/lib/postgresql/data
+hatly-prod-redis-1:
+  volume hatly-prod_redisdata -> /data
+hatly-staging-dashboard-1:
+hatly-staging-backend-1:
+  volume hatly-staging_uploads -> /data/uploads
+hatly-staging-caddy-1:
+  volume hatly-staging_caddy_config -> /config
+  volume hatly-staging_caddy_data -> /data
+  bind /opt/hatly-staging/hatly/deploy/staging/Caddyfile.staging -> /etc/caddy/Caddyfile
+hatly-staging-postgres-1:
+  volume hatly-staging_pgdata -> /var/lib/postgresql/data
+hatly-staging-redis-1:
+  volume hatly-staging_redisdata -> /data
+
+==== networks  (21:29:24 UTC)
+bridge	bridge
+hatly-edge	bridge
+hatly-prod_internal	bridge
+hatly-staging_internal	bridge
+host	host
+none	null
+
+==== who listens on 80 / 443  (21:29:24 UTC)
+LISTEN 0      4096         0.0.x.x:80         0.0.x.x:*    users:(("docker-proxy",pid=1821,fd=8))                    
+LISTEN 0      4096         0.0.x.x:443        0.0.x.x:*    users:(("docker-proxy",pid=1847,fd=8))                    
+LISTEN 0      4096            [::]:80            [::]:*    users:(("docker-proxy",pid=1833,fd=8))                    
+LISTEN 0      4096            [::]:443           [::]:*    users:(("docker-proxy",pid=1855,fd=8))                    
+
+==== Caddy site blocks and upstreams (no secrets in Caddyfiles)  (21:29:24 UTC)
+-- hatly-staging-caddy-1
+2:api-sales.hatly.dev {
+4:	reverse_proxy backend:3000
+7:sales.hatly.dev {
+9:	reverse_proxy dashboard:3001
+16:hatly.dev, www.hatly.dev, admin.hatly.dev, api.hatly.dev {
+25:		reverse_proxy @api hatly-prod-backend:3000 {
+28:		reverse_proxy hatly-prod-dashboard:3001 {
+-- host file /opt/hatly-git/Caddyfile
+1:hatly.dev, www.hatly.dev, admin.hatly.dev {
+3:    reverse_proxy dashboard:3001
+6:api.hatly.dev {
+8:    reverse_proxy backend:3000
+
+==== databases per PostgreSQL container (names, sizes, order/user counts)  (21:29:24 UTC)
+-- hatly-prod-postgres-1
+hatly_prod|56 MB
+93|23|2026-11-29 20:50:56.634608+00
+-- hatly-staging-postgres-1
+hatly_staging|12 MB
+13|14|2026-10-25 21:09:56.873937+00
+
+==== Redis containers (key counts only)  (21:29:25 UTC)
+-- hatly-prod-redis-1: 46
+-- hatly-staging-redis-1: 4
+
+==== scheduled jobs (cron and systemd timers)  (21:29:25 UTC)
+cron.d: e2scrub_all
+cron.d: sysstat
+NEXT                            LEFT LAST                              PASSED UNIT                           ACTIVATES
+Sun 2026-11-29 21:30:00 UTC      34s Sun 2026-11-29 21:20:00 UTC     9min ago sysstat-collect.timer          sysstat-collect.service
+Sun 2026-11-29 22:59:20 UTC 1h 29min Sun 2026-11-29 21:04:32 UTC    24min ago fwupd-refresh.timer            fwupd-refresh.service
+Mon 2026-11-30 00:00:00 UTC 2h 30min Sun 2026-11-29 00:00:09 UTC      21h ago dpkg-db-backup.timer           dpkg-db-backup.service
+Mon 2026-11-30 00:00:00 UTC 2h 30min Sun 2026-11-29 00:00:09 UTC      21h ago logrotate.timer                logrotate.service
+Mon 2026-11-30 00:07:00 UTC 2h 37min Sun 2026-11-29 00:07:34 UTC      21h ago sysstat-summary.timer          sysstat-summary.service
+Mon 2026-11-30 00:36:08 UTC  3h 6min Mon 2026-11-23 00:49:48 UTC   6 days ago fstrim.timer                   fstrim.service
+Mon 2026-11-30 01:28:36 UTC 3h 59min Sun 2026-11-29 10:04:18 UTC      11h ago apt-daily.timer                apt-daily.service
+Mon 2026-11-30 02:18:48 UTC 4h 49min Sun 2026-11-29 19:56:58 UTC 1h 32min ago motd-news.timer                motd-news.service
+Mon 2026-11-30 04:52:29 UTC       7h Sun 2026-11-29 00:55:12 UTC      20h ago man-db.timer                   man-db.service
+Mon 2026-11-30 06:33:01 UTC       9h Sun 2026-11-29 06:46:28 UTC      14h ago apt-daily-upgrade.timer        apt-daily-upgrade.service
+Mon 2026-11-30 14:03:07 UTC      16h Sun 2026-11-29 14:03:07 UTC       7h ago update-notifier-download.timer update-notifier-download.service
+Mon 2026-11-30 14:10:38 UTC      16h Sun 2026-11-29 14:10:38 UTC       7h ago systemd-tmpfiles-clean.timer   systemd-tmpfiles-clean.service
+Wed 2026-12-02 13:21:05 UTC   2 days Wed 2026-11-25 15:32:18 UTC   4 days ago update-notifier-motd.timer     update-notifier-motd.service
+Sun 2026-12-06 03:10:31 UTC   6 days Sun 2026-11-29 03:10:36 UTC      18h ago e2scrub_all.timer              e2scrub_all.service
+
+==== backups (local)  (21:29:25 UTC)
+-rw------- 1 ubuntu ubuntu  222 2026-11-29T19:15:58 hatly-prod-uploads-20261129T191557Z.tar.gz.manifest.json
+-rw------- 1 ubuntu ubuntu  17M 2026-11-29T20:21:05 hatly-prod-uploads-20261129T202104Z.tar.gz
+-rw------- 1 ubuntu ubuntu  222 2026-11-29T20:21:05 hatly-prod-uploads-20261129T202104Z.tar.gz.manifest.json
+-rw------- 1 ubuntu ubuntu  17M 2026-11-29T20:55:05 hatly-prod-uploads-20261129T205504Z.tar.gz
+-rw------- 1 ubuntu ubuntu  222 2026-11-29T20:55:05 hatly-prod-uploads-20261129T205504Z.tar.gz.manifest.json
+-rw------- 1 ubuntu ubuntu  17M 2026-11-29T21:05:20 hatly-prod-uploads-20261129T210519Z.tar.gz
+-rw------- 1 ubuntu ubuntu  222 2026-11-29T21:05:20 hatly-prod-uploads-20261129T210519Z.tar.gz.manifest.json
+drwx------ 2 root   root   4.0K 2026-11-07T21:01:30 reset-20261107-proof-photos
+
+==== off-host backup tooling present?  (21:29:25 UTC)
+rclone: not installed
+restic: not installed
+aws: not installed
+s3cmd: not installed
+borg: not installed
+
+==== staging / sales project  (21:29:25 UTC)
+/opt/hatly-staging
+backups
+build-20261017.log
+build.log
+hatly
+hatly-sales-src.tar.gz
+hatly-sales-src.tar.gz.sha256
+hatly.pre-20261017
+incoming-20261017
+
+==== which backend answers each public hostname (release label of the answering container)  (21:29:25 UTC)
+api.hatly.dev  HTTP 404  {"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+api-sales.hatly.dev  HTTP 404  {"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+admin.hatly.dev  HTTP 307  <!DOCTYPE html><!--gOPLerGjiL_JJxz5W4n7j--><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><li
+sales.hatly.dev  HTTP 307  <!DOCTYPE html><!--V6bBVTq8nOnx5ZiXnnDSw--><html lang="en"><head><meta charSet="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><li
+
+==== container image release labels  (21:29:27 UTC)
+hatly-prod-dashboard-1	hatly-prod-dashboard:20261129T210424Z-f0020e702508
+hatly-prod-backend-1	hatly-prod-backend:20261129T210424Z-f0020e702508
+hatly-staging-dashboard-1	hatly-staging-dashboard:local
+hatly-staging-backend-1	hatly-staging-backend:local
+
+==== current production release  (21:29:27 UTC)
+20261129T210424Z-f0020e702508
+job status: success
