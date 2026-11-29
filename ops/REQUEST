@@ -1,5 +1,4 @@
-ACTION=reset-apply
-ARG=2026-11-30 01:00:00+02
-KEEP=SUPER_ADMIN:9903,DRIVER:1444,DRIVER:3694,CUSTOMER:1101,CUSTOMER:7634,CUSTOMER:0619,CUSTOMER:3918,CUSTOMER:4383,CUSTOMER:5559,CUSTOMER:2444,CUSTOMER:5624,CUSTOMER:9007,CUSTOMER:9252,CUSTOMER:5071,CUSTOMER:1444,CUSTOMER:2424
-REMOVE_UNLISTED_CUSTOMERS=yes
-# 2026-11-30: owner approved the Production cleanup + removing the 6 unlisted customers. Step 2: APPLY (backup first). Dry run 46319787951 matched the rehearsal exactly (no drift).
+ACTION=qa-refresh
+ARG=
+# 2026-11-30: launch brief §2 — refresh QA (former Sales staging) from main 3fe6a2a838a63df24e45dfa9ac1b48841b9181a2: Sales snapshot, Production backup restored + isolated, QA migrations, /health environment=qa.
+# (re-sent: the first request commit carried a skip-ci tag, which GitHub applies to every workflow)
