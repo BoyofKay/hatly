@@ -179,6 +179,10 @@ export class CheckoutPlannerService {
       (g) => g.groupType === CartGroupType.AD_HOC_SERVICE && g.adHocServiceType !== AdHocServiceType.DELIVER_TO_PLACE,
     );
     const hasWeightedItem = cart.groups.some((g) => g.items.some((i) => i.product?.pricingUnit === PricingUnit.WEIGHT));
+    // UAT 2026-11-29 (PC-02): a store's custom request (the bubble) has no price at checkout either — cash on delivery only, like a Hatly
+    // request (C5). Its store products still count in the total, so `hasPendingAdHocPricing` (which nulls the total) stays Hatly-only.
+    const hasUnpricedItem =
+      hasPendingAdHocPricing || cart.groups.some((g) => g.groupType !== CartGroupType.AD_HOC_SERVICE && g.items.some((i) => !i.productId));
 
     // ---- 4. payment-method rules that do not depend on the total --------------------------------------------------
     const requestedMethod = input.paymentMethod;
@@ -208,8 +212,8 @@ export class CheckoutPlannerService {
         'Manual Transfer is not available for an order containing a weighed item — the final amount is only known once the actual weight is recorded.',
       );
     }
-    if (hasPendingAdHocPricing && requestedMethod !== undefined && requestedMethod !== 'COD') {
-      fail('ELECTRONIC_PAYMENT_NOT_ALLOWED_FOR_UNPRICED_ORDER', 'Orders containing an unpriced Hatly Service item must be paid on delivery.');
+    if (hasUnpricedItem && requestedMethod !== undefined && requestedMethod !== 'COD') {
+      fail('ELECTRONIC_PAYMENT_NOT_ALLOWED_FOR_UNPRICED_ORDER', 'Orders containing an item without a price yet must be paid on delivery.');
     }
     if (isOrder && requestedMethod === undefined) {
       fail('PAYMENT_METHOD_REQUIRED', 'Choose how you will pay.');
@@ -516,7 +520,7 @@ export class CheckoutPlannerService {
     if (walletRequested) {
       // The wallet is an independent payment source (PD-001): it may be combined with COD, Pay at Delivery AND Manual Transfer.
       // With a transfer, the wallet part needs no approval and the Payment row holds only the remainder.
-      if (hasPendingAdHocPricing) {
+      if (hasUnpricedItem) {
         fail('WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER', 'The wallet cannot be used while the price of the order is still unknown.');
       } else if (pickupCashOnly) {
         // already reported as PICKUP_CASH_ONLY above — never applied to a pickup order
@@ -551,6 +555,7 @@ export class CheckoutPlannerService {
       branchById,
       fulfillmentType,
       hasPendingAdHocPricing,
+      hasUnpricedItem,
       hasWeightedItem,
       address,
       eligibility,

@@ -325,6 +325,26 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   }
 ];
 
+
+type SettingsGroup = 'customers' | 'orders' | 'fees' | 'dispatch' | 'driverMoney' | 'payments';
+const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string; helpAr: string }> = [
+  { id: 'customers', en: 'Customers & contact', ar: 'العملاء والتواصل', helpEn: 'Sign-up verification, support numbers and loyalty points.', helpAr: 'التحقق عند التسجيل وأرقام التواصل ونقاط الولاء.' },
+  { id: 'orders', en: 'Orders & checkout', ar: 'الطلبات والدفع', helpEn: 'What a customer can order and how checkout behaves.', helpAr: 'ما يمكن للعميل طلبه وطريقة عمل صفحة الدفع.' },
+  { id: 'fees', en: 'Delivery fees & routes', ar: 'رسوم التوصيل والمسارات', helpEn: 'How delivery is priced, for stores and for Hatly / Wasally.', helpAr: 'طريقة تسعير التوصيل للمتاجر ولهاتلي ووصّلي.' },
+  { id: 'dispatch', en: 'Dispatch & drivers', ar: 'التوزيع والمندوبون', helpEn: 'How orders reach drivers and how quickly drivers must respond.', helpAr: 'كيف تصل الطلبات للمندوبين ومدة استجابتهم.' },
+  { id: 'driverMoney', en: 'Driver money', ar: 'أموال المندوبين', helpEn: 'Cash limits, allowances, loans and driver settlements.', helpAr: 'حدود النقدية والبدلات والسلف وتسويات المندوبين.' },
+  { id: 'payments', en: 'Payments & settlements', ar: 'المدفوعات والتسويات', helpEn: 'Manual transfer details and store settlements.', helpAr: 'بيانات التحويل اليدوي وتسويات المتاجر.' },
+];
+const GROUP_OF: Record<string, SettingsGroup> = {
+  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
+  MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
+  REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
+  AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
+  DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
+  DRIVER_CASH_WARNING_MINOR: 'driverMoney', DRIVER_CASH_CAP_MINOR: 'driverMoney', DRIVER_ALLOWANCE_CAP_MINOR: 'driverMoney', EMPLOYEE_LOAN_MAX_OUTSTANDING_MINOR: 'driverMoney', DRIVER_SETTLEMENT_FREQUENCY: 'driverMoney',
+  MANUAL_TRANSFER_VERIFICATION_WINDOW_MINUTES: 'payments', VENDOR_SETTLEMENT_FREQUENCY: 'payments',
+};
+
 function ConfigRow({ field }: { field: ConfigFieldDef }) {
   const { t } = useLang();
   const [value, setValue] = useState<string>('');
@@ -862,17 +882,38 @@ export default function SettingsPage() {
     }
   }
 
+  // UAT 2026-11-29: the settings grouped by topic, one card per group, each with a short explanation and a link in the bar on top.
+  const fieldsOf = (group: SettingsGroup) => CONFIG_FIELDS.filter((f) => GROUP_OF[f.key] === group);
+  const groupCard = (group: SettingsGroup, children?: React.ReactNode) => {
+    const g = GROUPS.find((x) => x.id === group)!;
+    return (
+      <div id={`sec-${group}`} className="mt-6 scroll-mt-16 rounded-xl border bg-white p-4 border-gray-200 shadow-sm" data-testid={`settings-group-${group}`}>
+        <h2 className="text-lg font-semibold">{tl(g.en, g.ar)}</h2>
+        <p className="mt-1 text-xs text-gray-500">{tl(g.helpEn, g.helpAr)}</p>
+        {children}
+        {fieldsOf(group).length > 0 && (
+          <div className="mt-2">
+            {fieldsOf(group).map((field) => (
+              <ConfigRow key={field.key} field={field} />
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="max-w-6xl">
-      <div className="min-w-0"><h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{tl('Settings', 'الإعدادات')}</h1><p className="mt-1 max-w-3xl text-sm text-gray-500">{tl('Platform-wide settings. A change applies immediately to every customer and vendor.', 'إعدادات على مستوى المنصة. يسري أي تغيير فورًا على كل العملاء والمتاجر.')}</p></div>
+      <div className="min-w-0"><h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{tl('Settings', 'الإعدادات')}</h1><p className="mt-1 max-w-3xl text-sm text-gray-500">{tl('Platform-wide settings, grouped by topic. A change applies immediately to every customer, store and driver. Blank means no stored value; each setting says its default.', 'إعدادات على مستوى المنصة مقسّمة حسب الموضوع. يسري أي تغيير فورًا على كل العملاء والمتاجر والمندوبين. الحقل الفارغ يعني عدم وجود قيمة محفوظة، وكل إعداد يوضح قيمته الافتراضية.')}</p></div>
 
-      <nav aria-label={tl('Settings sections', 'أقسام الإعدادات')} className="-mx-1 mt-4 flex flex-wrap gap-2 bg-gray-50/95 px-1 py-2 backdrop-blur" data-testid="settings-nav">
-        {([['sec-auth', tl('Authentication', 'تسجيل الدخول')], ['sec-config', tl('Operational configuration', 'الإعدادات التشغيلية')], ['sec-routes', tl('Hatly & Wasally routes', 'مسارات هاتلي ووصّلي')], ['sec-payments', tl('Manual transfer', 'التحويل اليدوي')]] as const).map(([id, label]) => (
-          <a key={id} href={`#${id}`} className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">{label}</a>
+      <nav aria-label={tl('Settings sections', 'أقسام الإعدادات')} className="sticky top-0 z-10 -mx-1 mt-4 flex flex-wrap gap-2 bg-gray-50/95 px-1 py-2 backdrop-blur" data-testid="settings-nav">
+        {GROUPS.map((g) => (
+          <a key={g.id} href={`#sec-${g.id}`} className="inline-flex min-h-[40px] shrink-0 items-center rounded-full border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 hover:bg-gray-50">{tl(g.en, g.ar)}</a>
         ))}
       </nav>
 
-      <div id="sec-auth" className="mt-4 scroll-mt-16 rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
+      {groupCard('customers', <div className="mt-3">
+      <div className="rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="font-medium">{tl('Customer Authentication — OTP', 'التحقق من هاتف العميل برمز لمرة واحدة')}</p>
@@ -910,32 +951,23 @@ export default function SettingsPage() {
         )}
         {otpEnabled === null && !error && <p className="mt-3 text-sm text-gray-500">{tl("Loading...", "جارٍ التحميل...")}</p>}
       </div>
-
-      <div id="sec-config" className="mt-6 scroll-mt-16 rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
-        <h2 className="font-semibold">{tl('Operational Configuration', 'الإعدادات التشغيلية')}</h2>
-        <p className="mt-1 text-xs text-gray-500">
-          {tl('Each setting is saved independently. Blank means no stored value. The instructions below explain the actual default or restriction for each setting.', 'يُحفظ كل إعداد بشكل مستقل. عدم التحديد يعني عدم وجود قيمة محفوظة. توضح التعليمات أدناه القيمة الافتراضية الفعلية أو القيد الخاص بكل إعداد.')}
-        </p>
-        <div className="mt-2">
-          {CONFIG_FIELDS.map((field) => (
-            <ConfigRow key={field.key} field={field} />
-          ))}
+      </div>)}
+      {groupCard('orders')}
+      {groupCard('fees')}
+      <div className="scroll-mt-16"><RouteDefaultsCard /></div>
+      {groupCard('dispatch')}
+      {groupCard('driverMoney')}
+      {groupCard('payments', <div className="mt-3 space-y-6">
+        <div>
+          <h3 className="font-semibold">{tl('Manual Transfer Destination', 'وجهة التحويل اليدوي')}</h3>
+          <p className="mt-1 text-xs text-gray-500">{tl('Manual transfer requires a configured destination and customer support number.', 'يتطلب التحويل اليدوي تحديد وجهة التحويل ورقم خدمة العملاء.')}</p>
+          <div className="mt-2"><ManualTransferDestinationForm /></div>
         </div>
-      </div>
-
-      <div id="sec-routes" className="scroll-mt-16"><RouteDefaultsCard /></div>
-
-      <div id="sec-payments" className="mt-6 scroll-mt-16 rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
-        <h2 className="font-semibold">{tl('Manual Transfer Destination', 'وجهة التحويل اليدوي')}</h2>
-        <p className="mt-1 text-xs text-gray-500">{tl('Manual transfer requires a configured destination and customer support number.', 'يتطلب التحويل اليدوي تحديد وجهة التحويل ورقم خدمة العملاء.')}</p>
-        <div className="mt-2">
-          <ManualTransferDestinationForm />
+        <div>
+          <h3 className="font-semibold">{tl('Hatly number per transfer app', 'رقم هاتلي لكل تطبيق تحويل')}</h3>
+          <div className="mt-2"><TransferAppNumbersForm /></div>
         </div>
-        <h3 className="mt-6 font-semibold">{tl('Hatly number per transfer app', 'رقم هاتلي لكل تطبيق تحويل')}</h3>
-        <div className="mt-2">
-          <TransferAppNumbersForm />
-        </div>
-      </div>
+      </div>)}
     </div>
   );
 }

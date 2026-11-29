@@ -5287,6 +5287,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'أرسلت هاتلي المبلغ المسترد بنجاح.'**
   String get notificationRefundSentBody;
+
+  /// No description provided for @cancelReasonPaymentNotVerified.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي: لم يتم تأكيد التحويل في الوقت المحدد.'**
+  String get cancelReasonPaymentNotVerified;
+
+  /// No description provided for @cancelReasonCustomerRequest.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي بناءً على طلبك.'**
+  String get cancelReasonCustomerRequest;
+
+  /// No description provided for @cancelReasonStoreUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي: لم يتمكن المتجر من تجهيز طلبك.'**
+  String get cancelReasonStoreUnavailable;
+
+  /// No description provided for @cancelReasonPaymentIssue.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُلغي بسبب مشكلة في الدفع.'**
+  String get cancelReasonPaymentIssue;
+
+  /// No description provided for @cancelReasonByHatly.
+  ///
+  /// In ar, this message translates to:
+  /// **'ألغته هاتلي. تواصل معنا إذا كان لديك سؤال.'**
+  String get cancelReasonByHatly;
 }
 
 class _AppLocalizationsDelegate

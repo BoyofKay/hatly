@@ -43,6 +43,7 @@ export class OperationsBoardService {
   async board(opts: { withSuggestions?: boolean } = {}) {
     const rows: any[] = await this.ds.query(
       `SELECT o.id, o.order_number, o.status, o.fulfillment_type, o.payment_method, o.total_minor, o.amount_due_minor, o.created_at,
+              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at,
               o.delivery_address_snapshot ->> 'areaLabel' AS area, o.delivery_address_snapshot ->> 'line1' AS line1,
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status,
               d.id AS delivery_id, d.driver_id, d.assigned_at, d.acknowledged_at, d.accept_deadline_at, u.full_name AS driver_name, u.phone AS driver_phone,
@@ -90,6 +91,9 @@ export class OperationsBoardService {
         id: r.id, orderNumber: r.order_number, status: r.status, fulfillmentType: r.fulfillment_type, paymentMethod: r.payment_method,
         paymentStatus: r.payment_status ?? null, unverifiedTransfer, totalMinor: num(r.total_minor), amountDueMinor: num(r.amount_due_minor),
         createdAt: iso(r.created_at), area: r.area ?? r.line1 ?? null,
+        // UAT 2026-11-29 (PC-02): an order waiting for its price (Operations) or for the customer's acceptance cannot be accepted yet.
+        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING') : null,
+        priceDueAt: iso(r.price_confirmation_due_at),
         reason, score: SCORE[reason],
         segments: segments.map((s) => ({ ...s, createdAt: iso(s.createdAt), expectedReadyAt: iso(s.expectedReadyAt), subtotalMinor: num(s.subtotalMinor) })),
         driver: r.driver_id && !assignedButReleased
@@ -120,6 +124,7 @@ export class OperationsBoardService {
       `SELECT b.id AS branch_id, b.name AS branch_name, b.is_open, b.acceptance_mode, v.name AS vendor_name, v.name_ar AS vendor_name_ar,
               s.id AS segment_id, s.status AS segment_status, s.created_at AS segment_created_at, s.expected_ready_at, s.subtotal_minor,
               o.id AS order_id, o.order_number, o.status AS order_status, o.fulfillment_type, o.payment_method,
+              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at,
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status
          FROM order_vendor_segments s
          JOIN orders o ON o.id = s.order_id AND o.deleted_at IS NULL
@@ -179,6 +184,7 @@ export class OperationsBoardService {
         orderId: r.order_id, orderNumber: r.order_number, orderStatus: r.order_status, fulfillmentType: r.fulfillment_type,
         // R2: no store action before a manual transfer is verified — the page shows "verify the transfer" instead
         unverifiedTransfer: r.payment_method === 'MANUAL_TRANSFER' && r.payment_status !== 'PAID',
+        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING') : null,
         lateAccept, latePreparation,
       });
     }

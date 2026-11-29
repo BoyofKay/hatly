@@ -97,6 +97,8 @@ export interface CheckoutPlan {
   branchById: Map<string, VendorBranch>;
   fulfillmentType: FulfillmentType;
   hasPendingAdHocPricing: boolean;
+  /** A Hatly request or a store custom request without a price yet: cash on delivery only (C5, UAT 2026-11-29). */
+  hasUnpricedItem: boolean;
   hasWeightedItem: boolean;
   address: DeliveryAddressSnapshot | null;
   eligibility: AddressEligibility | null;

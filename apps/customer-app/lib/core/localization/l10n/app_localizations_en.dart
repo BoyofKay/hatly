@@ -2983,4 +2983,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get notificationRefundSentBody =>
       'Hatly sent your refund successfully.';
+
+  @override
+  String get cancelReasonPaymentNotVerified =>
+      'Cancelled: the transfer was not confirmed in time.';
+
+  @override
+  String get cancelReasonCustomerRequest => 'Cancelled at your request.';
+
+  @override
+  String get cancelReasonStoreUnavailable =>
+      'Cancelled: the store could not prepare your order.';
+
+  @override
+  String get cancelReasonPaymentIssue =>
+      'Cancelled because of a payment issue.';
+
+  @override
+  String get cancelReasonByHatly =>
+      'Cancelled by Hatly. Contact us if you have a question.';
 }

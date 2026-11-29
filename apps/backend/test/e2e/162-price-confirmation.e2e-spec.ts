@@ -136,8 +136,14 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     await world.ds.query(`UPDATE vendor_branches SET acceptance_mode = 'AUTO' WHERE id = $1`, [vendor.branchId]);
     const c = await s.customer();
     expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Panadol Extra' } }), 201);
+    // UAT 2026-11-29: a bubble request has no price yet — cash on delivery only (no wallet, no transfer)
+    const q = expectData<any>(await world.api('post', '/checkout/quote', { token: c.accessToken, body: { deliveryAddress: { line1: 'Checkout Street 1', latitude: home.lat, longitude: home.lng } } }), 201);
+    expect(q.payment.options.manualTransfer.available).toBe(false);
+    expect(q.payment.wallet.available).toBe(false);
     const order = await s.checkout(c, home);
     const segment = (await world.ds.query('SELECT id, status FROM order_vendor_segments WHERE order_id = $1', [order.id]))[0];
+    const board = expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken }));
+    expect((board.items ?? board).find((o: any) => o.id === order.id)?.priceHold).toBe('PRICING');
     expect(segment.status).toBe('PENDING');
     const tooEarly = await world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status: 'CONFIRMED' } });
     expect(tooEarly.body.error?.details?.code).toBe('PRICE_NOT_CONFIRMED');

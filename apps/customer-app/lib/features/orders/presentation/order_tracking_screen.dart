@@ -1,3 +1,4 @@
+import 'cancellation_reason_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
@@ -83,7 +84,7 @@ class _Content extends StatelessWidget {
                     children: [
                       Text(l10n.orderCancellationReasonLabel,
                           style: context.type.small),
-                      Text(tracking.cancellationReason!,
+                      Text(cancellationReasonText(context, tracking.cancellationReason!),
                           style: context.type.body),
                     ],
                   ),

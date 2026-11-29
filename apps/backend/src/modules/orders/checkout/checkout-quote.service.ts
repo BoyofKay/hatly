@@ -164,7 +164,7 @@ export class CheckoutQuoteService {
           ? 'BRANCH_PICKUP_DISABLED'
           : null;
 
-    const weightedOrUnpriced = plan.hasWeightedItem || plan.hasPendingAdHocPricing;
+    const weightedOrUnpriced = plan.hasWeightedItem || plan.hasUnpricedItem;
     // U2 (approved): a pickup order is paid in cash at the counter — no wallet, no transfer, no Pay at Delivery.
     const pickupCashOnly = plan.fulfillmentType === FulfillmentType.PICKUP;
     const canPlaceOrder =
@@ -288,14 +288,14 @@ export class CheckoutQuoteService {
             cod: true,
             payAtDelivery: false, // R20: never offered for a new order (the app hides the option)
             manualTransfer: {
-              available: transferConfigured && !plan.hasWeightedItem && !plan.hasPendingAdHocPricing && !pickupCashOnly,
+              available: transferConfigured && !plan.hasWeightedItem && !plan.hasUnpricedItem && !pickupCashOnly,
               reason: pickupCashOnly
                 ? 'PICKUP_CASH_ONLY'
                 : !transferConfigured
                   ? 'NOT_CONFIGURED'
                   : plan.hasWeightedItem
                     ? 'WEIGHED_ITEMS'
-                    : plan.hasPendingAdHocPricing
+                    : plan.hasUnpricedItem
                       ? 'UNPRICED_ORDER'
                       : null,
             },

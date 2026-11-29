@@ -235,7 +235,25 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           _float(context.t('No connection — the weight may not have been saved. Please try again.', 'لا يوجد اتصال — ربما لم يُحفظ الوزن. حاول مرة أخرى.'), ok: false);
         }
       } else {
-        _float(_serverMessage(error, context.t('Could not record weight — it may already be recorded.', 'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')), ok: false);
+        final data = error.response?.data;
+        final details = data is Map ? ((data['error'] is Map ? (data['error'] as Map)['details'] : null) ?? data['details']) : null;
+        if (details is Map && details['code'] == 'WEIGHT_OUTSIDE_MARGIN' && details['requestedWeightGrams'] is num) {
+          // UAT 2026-11-29 (WT-01): say exactly which weights are allowed.
+          final req = (details['requestedWeightGrams'] as num).toInt();
+          final low = formatGrams((req - 500).clamp(1, 1 << 30));
+          final high = formatGrams(req + 500);
+          final lowAr = formatGrams((req - 500).clamp(1, 1 << 30), arabic: true);
+          final highAr = formatGrams(req + 500, arabic: true);
+          _float(
+            context.t(
+              'Not saved: ${formatGrams(grams)} is too far from the ordered ${formatGrams(req)}. Enter a weight between $low and $high — or ask the store to adjust the amount.',
+              'لم يُحفظ: ${formatGrams(grams, arabic: true)} بعيد عن الوزن المطلوب ${formatGrams(req, arabic: true)}. أدخل وزنًا بين $lowAr و$highAr — أو اطلب من المتجر تعديل الكمية.',
+            ),
+            ok: false,
+          );
+        } else {
+          _float(_serverMessage(error, context.t('Could not record weight — it may already be recorded.', 'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')), ok: false);
+        }
       }
     }
   }
@@ -442,6 +460,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   ),
                 ],
               ),
+            // UAT 2026-11-29: a Hatly / Wasally order goes by its own from/to places (the route below) — the customer's saved address is not shown.
+            if (delivery.serviceRoute == null) ...[
             if (address.areaLabel != null)
               Text(address.areaLabel!, key: const Key('delivery-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(address.line1),
@@ -455,6 +475,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
               )
             else
               Text(context.t('No map pin — use the area and the written address above.', 'لا توجد علامة على الخريطة — استخدم المنطقة والعنوان المكتوب أعلاه.'), key: const Key('delivery-no-pin')),
+            ],
           ],
         ),
         if (delivery.serviceRoute != null)
@@ -465,8 +486,6 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
               _routePoint('route-origin', context.t('From (go here first)', 'من (اذهب إلى هنا أولًا)'), delivery.serviceRoute!.origin),
               const SizedBox(height: 8),
               _routePoint('route-destination', context.t('To (deliver here)', 'إلى (سلّم هنا)'), delivery.serviceRoute!.destination),
-              const SizedBox(height: 4),
-              Text(context.t('The customer\'s address above is who to contact — the route above is where to go.', 'عنوان العميل أعلاه هو جهة الاتصال — المسار أعلاه هو وجهتك.'), key: const Key('route-note')),
             ],
           ),
         for (final segment in delivery.segments)

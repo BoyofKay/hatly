@@ -17,7 +17,11 @@ class RatingAction extends StatefulWidget {
     required this.alreadyRated,
     required this.existingRating,
     required this.onSubmit,
+    this.compact = false,
   });
+
+  /// UAT 2026-11-29 (OD-05): a small "☆ Rate" pill (or the stars once rated), for a card's corner or under an item photo.
+  final bool compact;
 
   final String label;
   final bool alreadyRated;
@@ -36,6 +40,25 @@ class _RatingActionState extends State<RatingAction> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    if (widget.compact) {
+      if (widget.alreadyRated && widget.existingRating != null) {
+        return StarRatingDisplay(value: widget.existingRating!.stars);
+      }
+      return OutlinedButton.icon(
+        key: const Key('rating-rate-compact'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: context.palette.accent,
+          side: BorderSide(color: context.palette.accent),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          minimumSize: const Size(0, 34),
+          visualDensity: VisualDensity.compact,
+          shape: const StadiumBorder(),
+        ),
+        icon: const Icon(Icons.star_border, size: 16),
+        label: Text(l10n.ratingRateAction, style: const TextStyle(fontSize: 13)),
+        onPressed: () => _openRatingSheet(context),
+      );
+    }
     if (widget.alreadyRated && widget.existingRating != null) {
       // READ-ONLY — CONFIRMED, no edit/delete/second-submit affordance
       // anywhere here, matching the backend's immutable design.

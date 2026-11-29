@@ -251,7 +251,8 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           <Card title={t('detailCustomer')}>
             <dl className="space-y-2 text-sm">
               <Fact label={t('detailCustomer')}>{detail.customer?.fullName ?? detail.customerId}{detail.customer?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.customer.phone}</span>}</Fact>
-              {detail.deliveryAddress && <Fact label={t('detailDeliveryAddress')}><span data-testid="order-delivery-address">{deliveryAddressText(detail.deliveryAddress, locale)}</span></Fact>}
+              {/* UAT 2026-11-29: a Hatly / Wasally order goes by its route (shown with the request), not the customer's saved address. */}
+              {detail.deliveryAddress && !detail.segments.some((g) => g.hatlyService?.route) && <Fact label={t('detailDeliveryAddress')}><span data-testid="order-delivery-address">{deliveryAddressText(detail.deliveryAddress, locale)}</span></Fact>}
               <Fact label={t('detailDriver')}>{detail.driver?.fullName ?? t('dash')}{detail.driver?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.driver.phone}</span>}</Fact>
               <Fact label={t('detailPayment')}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">

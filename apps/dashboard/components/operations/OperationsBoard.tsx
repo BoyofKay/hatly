@@ -273,10 +273,16 @@ function Board() {
                 </div>
 
                 <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[22rem]">
-                  {o.unverifiedTransfer && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(o.status) ? (
+                  {o.priceHold ? (
+                    // UAT 2026-11-29 (PC-02): nothing can be accepted until the price is entered and the customer accepts it.
+                    <Link href={`/order-management?order=${o.id}`} data-testid="board-price-hold"
+                      className={`inline-flex min-h-[40px] items-center justify-center rounded-lg px-3 text-sm font-semibold ${o.priceHold === 'PRICING' ? 'bg-hatly-orange text-white hover:bg-hatly-orangeDark' : 'border border-amber-300 bg-amber-50 text-amber-900'}`}>
+                      {o.priceHold === 'PRICING' ? t('Enter the price', 'أدخل السعر') : t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
+                    </Link>
+                  ) : o.unverifiedTransfer && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(o.status) ? (
                     <Link href={`/manual-transfer?order=${encodeURIComponent(o.orderNumber)}`} className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark" data-testid="board-verify-transfer">{t('Verify the transfer', 'تحقق من التحويل')}</Link>
                   ) : (
-                    live.filter((g: any) => ['PENDING', 'CONFIRMED', 'PREPARING'].includes(g.status)).map((g: any) => (
+                    live.filter((g: any) => g.groupType !== 'AD_HOC_SERVICE' && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(g.status)).map((g: any) => (
                       <div key={g.id} className="flex flex-wrap items-center gap-2" data-testid={`board-seg-${g.id}`}>
                         <span className="min-w-0 flex-1 truncate text-sm"><bdi className="font-medium">{storeName(g)}</bdi> <span className="text-xs text-gray-500">· {t(...(SEG_STATUS[g.status] ?? [g.status, g.status]))}</span></span>
                         {canStore && g.status === 'PENDING' && (

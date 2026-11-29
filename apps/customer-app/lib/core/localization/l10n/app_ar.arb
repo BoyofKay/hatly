@@ -1443,5 +1443,10 @@
   "timelineRefundSent": "تم إرسال الاسترداد",
   "timelineRefundProofSent": "أُرسل لك إثبات الاسترداد",
   "notificationRefundSentTitle": "تم إرسال المبلغ المسترد",
-  "notificationRefundSentBody": "أرسلت هاتلي المبلغ المسترد بنجاح."
+  "notificationRefundSentBody": "أرسلت هاتلي المبلغ المسترد بنجاح.",
+  "cancelReasonPaymentNotVerified": "أُلغي: لم يتم تأكيد التحويل في الوقت المحدد.",
+  "cancelReasonCustomerRequest": "أُلغي بناءً على طلبك.",
+  "cancelReasonStoreUnavailable": "أُلغي: لم يتمكن المتجر من تجهيز طلبك.",
+  "cancelReasonPaymentIssue": "أُلغي بسبب مشكلة في الدفع.",
+  "cancelReasonByHatly": "ألغته هاتلي. تواصل معنا إذا كان لديك سؤال."
 }

@@ -33,7 +33,16 @@ export function RefundRequests() {
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   /** The result of the last action, shown ON the card it belongs to (UAT 2026-11-28: a toast alone was easy to miss). */
-  const [cardMsg, setCardMsg] = useState<Record<string, { ok: boolean; text: string }>>({});
+  // Kept as a kind (or the server's error text), translated when shown — so switching language translates it too.
+  const [cardMsg, setCardMsg] = useState<Record<string, { ok: boolean; kind: 'confirmed' | 'saving' | 'closed' | 'error'; error?: string }>>({});
+  const msgText = (m: { kind: string; error?: string }) =>
+    m.kind === 'confirmed'
+      ? t('Refund confirmed. The customer got a notification. Send the refund proof on WhatsApp, then press "Refund proof sent".', 'تم تأكيد الاسترداد ووصل العميل إشعار. أرسل إثبات الاسترداد على واتساب ثم اضغط "تم إرسال إثبات الاسترداد".')
+      : m.kind === 'saving'
+        ? t('Saving…', 'جارٍ الحفظ…')
+        : m.kind === 'closed'
+          ? t('Done — the request is closed.', 'تم — أُغلق الطلب.')
+          : m.error ?? t('Failed to save.', 'تعذّر الحفظ.');
 
   const load = useCallback(async () => {
     setError(null);
@@ -60,7 +69,7 @@ export function RefundRequests() {
     setBusyId(confirming.eventId);
     try {
       await markRefundSent(confirming.eventId);
-      setCardMsg((m) => ({ ...m, [confirming.eventId]: { ok: true, text: t('Refund confirmed. The customer got a notification. Send the refund proof on WhatsApp, then press "Refund proof sent".', 'تم تأكيد الاسترداد ووصل العميل إشعار. أرسل إثبات الاسترداد على واتساب ثم اضغط "تم إرسال إثبات الاسترداد".') } }));
+      setCardMsg((m) => ({ ...m, [confirming.eventId]: { ok: true, kind: 'confirmed' } }));
       toast.push('success', t('Refund confirmed; the customer was notified.', 'تم تأكيد الاسترداد وإشعار العميل.'));
       setConfirming(null);
       await load();
@@ -75,15 +84,15 @@ export function RefundRequests() {
   async function notified(r: RefundToSend) {
     if (busyId) return;
     setBusyId(r.eventId);
-    setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, text: t('Saving…', 'جارٍ الحفظ…') } }));
+    setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, kind: 'saving' } }));
     try {
       await markRefundCustomerNotified(r.eventId);
       toast.push('success', t('Done: the refund proof was sent to the customer. The request is closed.', 'تم: أُرسل إثبات الاسترداد للعميل وأُغلق الطلب.'));
       // Keep the card on screen a moment with its result, then refresh (a closed request leaves the list).
-      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, text: t('Done — the request is closed.', 'تم — أُغلق الطلب.') } }));
+      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: true, kind: 'closed' } }));
       setTimeout(() => void load(), 1500);
     } catch (err) {
-      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: false, text: apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')) } }));
+      setCardMsg((m) => ({ ...m, [r.eventId]: { ok: false, kind: 'error', error: apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')) } }));
       await load();
     } finally {
       setBusyId(null);
@@ -120,7 +129,7 @@ export function RefundRequests() {
               </dl>
               {cardMsg[r.eventId] && (
                 <p role={cardMsg[r.eventId].ok ? 'status' : 'alert'} className={`mt-2 rounded-lg px-3 py-2 text-sm ${cardMsg[r.eventId].ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-700'}`} data-testid={`refund-msg-${r.eventId}`}>
-                  {cardMsg[r.eventId].text}
+                  {msgText(cardMsg[r.eventId])}
                 </p>
               )}
               {canMark === false && <p className="mt-2 text-xs text-gray-500">{t('You do not have permission to confirm refunds.', 'ليست لديك صلاحية تأكيد الاسترداد.')}</p>}

@@ -66,7 +66,7 @@ void main() {
     expect(d.serviceRoute, isNull);
   });
 
-  testWidgets('shows From then To with their labels and a Maps button each, and says the address is the contact', (tester) async {
+  testWidgets('shows From then To with their labels and a Maps button each, and no saved customer address', (tester) async {
     await _pump(
       tester,
       _delivery(
@@ -84,7 +84,9 @@ void main() {
     expect(find.byKey(const Key('route-origin-maps')), findsOneWidget);
     expect(find.byKey(const Key('route-destination-maps')), findsOneWidget);
     expect(tester.getTopLeft(find.byKey(const Key('route-origin-label'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('route-destination-label'))).dy));
-    expect(find.byKey(const Key('route-note')), findsOneWidget);
+    // UAT 2026-11-29: a route order shows only its from/to places — not the customer's saved address.
+    expect(find.byKey(const Key('route-note')), findsNothing);
+    expect(find.byKey(const Key('delivery-area')), findsNothing);
   });
 
   testWidgets('an ordinary delivery shows no route card', (tester) async {

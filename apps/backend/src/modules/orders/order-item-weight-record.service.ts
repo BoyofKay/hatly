@@ -113,7 +113,7 @@ export class OrderItemWeightRecordService {
       // driver and Operations). Outside it the store adjusts the actual weight to the customer's request.
       if (item.requestedWeightGrams != null && Math.abs(params.weightGrams - item.requestedWeightGrams) > WEIGHT_ADJUSTMENT_MARGIN_GRAMS) {
         throw new BadRequestException({
-          message: `The weight must be within 0.5 kg of the ordered ${(item.requestedWeightGrams / 1000).toFixed(3)} kg. Adjust the actual weight to the customer's order.`,
+          message: `Not saved: ${(params.weightGrams / 1000).toFixed(3)} kg is too far from the ordered ${(item.requestedWeightGrams / 1000).toFixed(3)} kg. Enter a weight between ${(Math.max(0, item.requestedWeightGrams - WEIGHT_ADJUSTMENT_MARGIN_GRAMS) / 1000).toFixed(3)} and ${((item.requestedWeightGrams + WEIGHT_ADJUSTMENT_MARGIN_GRAMS) / 1000).toFixed(3)} kg, or adjust the amount to the customer's order.`,
           details: { code: 'WEIGHT_OUTSIDE_MARGIN', requestedWeightGrams: item.requestedWeightGrams, marginGrams: WEIGHT_ADJUSTMENT_MARGIN_GRAMS },
         });
       }

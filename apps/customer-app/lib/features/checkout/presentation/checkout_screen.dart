@@ -160,6 +160,10 @@ class _Content extends ConsumerWidget {
           message,
     };
 
+    // UAT 2026-11-29: a Hatly / Wasally request goes by its own from/to places (the route below): no pickup choice and no saved-address
+    // card — unless there is no usable address yet (the price still comes from the customer's delivery zone, so it must be picked).
+    final isServiceRoute = quote.delivery?.route != null;
+    final addressNeeded = quote.address?.snapshot == null || quote.eligibility?.serviceable == false;
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
@@ -174,7 +178,7 @@ class _Content extends ConsumerWidget {
           ),
           const SizedBox(height: HatlySpacing.md),
         ],
-        if (quote.fulfillment != null) ...[
+        if (quote.fulfillment != null && !isServiceRoute) ...[
           CheckoutFulfillmentSection(
             fulfillment: quote.fulfillment!,
             enabled: !checkout.isSubmitting,
@@ -182,8 +186,10 @@ class _Content extends ConsumerWidget {
           ),
           const SizedBox(height: HatlySpacing.lg),
         ],
-        CheckoutAddressSection(quote: quote, onPickAddress: onPickAddress),
-        const SizedBox(height: HatlySpacing.lg),
+        if (!isServiceRoute || addressNeeded) ...[
+          CheckoutAddressSection(quote: quote, onPickAddress: onPickAddress),
+          const SizedBox(height: HatlySpacing.lg),
+        ],
         // Hatly / Wasally: the route exactly as the server resolved it, before the customer confirms (PD-012).
         if (quote.delivery?.route != null) ...[
           HatlySection(

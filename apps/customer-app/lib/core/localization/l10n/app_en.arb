@@ -1429,5 +1429,10 @@
   "timelineRefundSent": "Refund sent",
   "timelineRefundProofSent": "Refund proof sent to you",
   "notificationRefundSentTitle": "Your refund was sent",
-  "notificationRefundSentBody": "Hatly sent your refund successfully."
+  "notificationRefundSentBody": "Hatly sent your refund successfully.",
+  "cancelReasonPaymentNotVerified": "Cancelled: the transfer was not confirmed in time.",
+  "cancelReasonCustomerRequest": "Cancelled at your request.",
+  "cancelReasonStoreUnavailable": "Cancelled: the store could not prepare your order.",
+  "cancelReasonPaymentIssue": "Cancelled because of a payment issue.",
+  "cancelReasonByHatly": "Cancelled by Hatly. Contact us if you have a question."
 }

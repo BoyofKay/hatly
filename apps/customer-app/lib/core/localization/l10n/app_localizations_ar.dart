@@ -2949,4 +2949,22 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get notificationRefundSentBody => 'أرسلت هاتلي المبلغ المسترد بنجاح.';
+
+  @override
+  String get cancelReasonPaymentNotVerified =>
+      'أُلغي: لم يتم تأكيد التحويل في الوقت المحدد.';
+
+  @override
+  String get cancelReasonCustomerRequest => 'أُلغي بناءً على طلبك.';
+
+  @override
+  String get cancelReasonStoreUnavailable =>
+      'أُلغي: لم يتمكن المتجر من تجهيز طلبك.';
+
+  @override
+  String get cancelReasonPaymentIssue => 'أُلغي بسبب مشكلة في الدفع.';
+
+  @override
+  String get cancelReasonByHatly =>
+      'ألغته هاتلي. تواصل معنا إذا كان لديك سؤال.';
 }

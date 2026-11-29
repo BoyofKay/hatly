@@ -28,6 +28,8 @@ import 'order_status_label.dart';
 import 'order_widgets.dart';
 import 'item_unavailability_card.dart';
 import 'price_confirmation_card.dart';
+import '../../../shared_widgets/weight_selector.dart';
+import 'cancellation_reason_text.dart';
 import '../../../shared_widgets/voice_note/voice_note_field.dart';
 
 /// Real customer Order Details (this phase). Every product name/price
@@ -215,11 +217,7 @@ class _OrderDetailsContent extends ConsumerWidget {
             icon: Icons.info_outline,
             iconColor: context.palette.urgent,
             title: l10n.orderCancellationReasonLabel,
-            subtitle: order.cancellationReason!.startsWith('PRICE_NOT_CONFIRMED')
-                ? l10n.orderCancelledPriceNotAccepted
-                : order.cancellationReason!.startsWith('PRICE_DECLINED')
-                    ? l10n.orderCancelledPriceDeclined
-                    : order.cancellationReason!,
+            subtitle: cancellationReasonText(context, order.cancellationReason!),
           ),
         ],
         if (order.status == 'FAILED_DELIVERY' &&
@@ -297,7 +295,8 @@ class _OrderDetailsContent extends ConsumerWidget {
         const SizedBox(height: HatlySpacing.md),
         _PaymentCard(order: order),
         // 8. The address as it was when the order was placed (a frozen snapshot, never the live saved address)
-        if (order.deliveryAddress != null) ...[
+        // UAT 2026-11-29: a Hatly / Wasally order shows its route (above), not the customer's saved address.
+        if (order.deliveryAddress != null && order.deliveryRoute == null) ...[
           const SizedBox(height: HatlySpacing.md),
           _AddressCard(address: order.deliveryAddress!),
         ],
@@ -505,9 +504,26 @@ class _SegmentCard extends ConsumerWidget {
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               // UAT 2026-11-28: the store status shows only until the driver picks the order up; after delivery the rating takes its place.
-              trailing: const ['PICKED_UP', 'ON_THE_WAY', 'DELIVERED', 'COLLECTED', 'FAILED_DELIVERY'].contains(orderStatus) && !segment.isRejected
-                  ? const SizedBox.shrink()
-                  : OrderStatusBadge(status: segment.status),
+              // UAT 2026-11-29 (OD-05): once delivered, the store's rating sits where its status was (top corner of the card).
+              trailing: ratingState != null
+                  ? RatingAction(
+                      key: Key('segment-rating-${segment.id}'),
+                      compact: true,
+                      label: segment.vendorNameFor(Localizations.localeOf(context).languageCode) ?? l10n.orderItemsTitle,
+                      alreadyRated: ratingState!.alreadyRated,
+                      existingRating: ratingState!.rating,
+                      onSubmit: (stars, comment) async {
+                        await ref.read(ratingApiProvider).rateVendor(
+                              orderVendorSegmentId: ratingState!.orderVendorSegmentId,
+                              stars: stars,
+                              comment: comment,
+                            );
+                        ref.invalidate(orderRatingStateProvider(orderId));
+                      },
+                    )
+                  : const ['PICKED_UP', 'ON_THE_WAY', 'DELIVERED', 'COLLECTED', 'FAILED_DELIVERY'].contains(orderStatus) && !segment.isRejected
+                      ? const SizedBox.shrink()
+                      : OrderStatusBadge(status: segment.status),
             ),
             if (segment.isAdHocService) ...[
               const SizedBox(height: HatlySpacing.xs),
@@ -534,33 +550,6 @@ class _SegmentCard extends ConsumerWidget {
                     .textTheme
                     .labelLarge
                     ?.copyWith(color: context.palette.success),
-              ),
-            ],
-            if (ratingState != null) ...[
-              // UAT 2026-11-28: after delivery the rating takes the place of the store status, as a clear call to action.
-              const SizedBox(height: HatlySpacing.xs),
-              Container(
-                key: Key('segment-rating-${segment.id}'),
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.sm, vertical: HatlySpacing.xs),
-                decoration: BoxDecoration(
-                  color: context.palette.accent.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(HatlyRadius.card),
-                  border: Border.all(color: context.palette.accent.withValues(alpha: 0.4)),
-                ),
-                child: RatingAction(
-                label: segment.vendorNameFor(Localizations.localeOf(context).languageCode) ?? l10n.orderItemsTitle,
-                alreadyRated: ratingState!.alreadyRated,
-                existingRating: ratingState!.rating,
-                onSubmit: (stars, comment) async {
-                  await ref.read(ratingApiProvider).rateVendor(
-                        orderVendorSegmentId: ratingState!.orderVendorSegmentId,
-                        stars: stars,
-                        comment: comment,
-                      );
-                  ref.invalidate(orderRatingStateProvider(orderId));
-                },
-              ),
               ),
             ],
             const Divider(height: HatlySpacing.lg),
@@ -713,6 +702,8 @@ class _OrderItemRow extends ConsumerWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // UAT 2026-11-29 (OD-05): the item's rating sits under its photo.
+              Column(children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(HatlyRadius.imageContainer),
                 child: productImageUrl != null
@@ -739,6 +730,25 @@ class _OrderItemRow extends ConsumerWidget {
                             color: context.palette.textMuted),
                       ),
               ),
+              if (ratingState != null) ...[
+                const SizedBox(height: HatlySpacing.xs),
+                RatingAction(
+                  key: Key('item-rating-${item.id}'),
+                  compact: true,
+                  label: name,
+                  alreadyRated: ratingState!.alreadyRated,
+                  existingRating: ratingState!.rating,
+                  onSubmit: (stars, comment) async {
+                    await ref.read(ratingApiProvider).rateProduct(
+                          orderItemId: ratingState!.orderItemId,
+                          stars: stars,
+                          comment: comment,
+                        );
+                    ref.invalidate(orderRatingStateProvider(orderId));
+                  },
+                ),
+              ],
+              ]),
               const SizedBox(width: HatlySpacing.ms),
               Expanded(
                 child: Column(
@@ -820,12 +830,12 @@ class _OrderItemRow extends ConsumerWidget {
                     ],
                     if (item.isWeighted) ...[
                       Text(
-                        '${l10n.orderRequestedWeightLabel}: ${item.requestedWeightGrams ?? 0}g',
+                        '${l10n.orderRequestedWeightLabel}: ${weightShortLabel(item.requestedWeightGrams ?? 0, l10n)}',
                         style: Theme.of(context).textTheme.bodyLarge,
                       ),
                       if (item.actualWeightGrams != null)
                         Text(
-                          '${l10n.orderActualWeightLabel}: ${item.actualWeightGrams}g',
+                          '${l10n.orderActualWeightLabel}: ${weightShortLabel(item.actualWeightGrams!, l10n)}',
                           style: Theme.of(context).textTheme.bodyLarge,
                         ),
                       // VN-09: the weight difference as its own line, + or −; the total already includes it.
@@ -857,25 +867,6 @@ class _OrderItemRow extends ConsumerWidget {
               ],
             ),
           ),
-          if (ratingState != null)
-            Container(
-              margin: const EdgeInsetsDirectional.only(start: 60, top: HatlySpacing.sm),
-              padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.sm, vertical: HatlySpacing.xs),
-              decoration: BoxDecoration(color: context.palette.accent.withValues(alpha: 0.06), borderRadius: BorderRadius.circular(HatlyRadius.card)),
-              child: RatingAction(
-                label: name,
-                alreadyRated: ratingState!.alreadyRated,
-                existingRating: ratingState!.rating,
-                onSubmit: (stars, comment) async {
-                  await ref.read(ratingApiProvider).rateProduct(
-                        orderItemId: ratingState!.orderItemId,
-                        stars: stars,
-                        comment: comment,
-                      );
-                  ref.invalidate(orderRatingStateProvider(orderId));
-                },
-              ),
-            ),
         ],
       ),
     );
