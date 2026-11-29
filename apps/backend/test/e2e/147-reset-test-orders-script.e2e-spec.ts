@@ -97,16 +97,20 @@ describe('E2E — production test-data reset script', () => {
     const keptDriverUser = `SELECT user_id FROM drivers WHERE id = '${keptDriverId}'`;
     const keptPhoneBefore = String((await world.ds.query(`SELECT phone FROM users WHERE id = (${keptDriverUser})`))[0].phone);
     const keep = `DRIVER:${await last4(keptDriverUser)},CUSTOMER:${await last4(`SELECT id FROM users WHERE full_name = 'Kept Customer A'`)},SUPER_ADMIN:${await last4(`SELECT id FROM users WHERE role = 'SUPER_ADMIN' LIMIT 1`)}`;
-    const r = runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep, apply: 'yes' });
+    expect(runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep: `DRIVER:${await last4(keptDriverUser)}`, remove_unlisted_customers: 'yes', apply: 'yes' }).out)
+      .toContain('needs a keep list that names the customers'); // never "remove every customer" by accident
+    const r = runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep, remove_unlisted_customers: 'yes', apply: 'yes' });
     expect(r.out).toContain('COMMIT');
     expect(r.ok).toBe(true);
     expect(r.out).toContain('Protected records and kept accounts: unchanged');
-    expect(r.out).toContain('NEEDS DECISION'); // Kept Customer B is not on the list: reported, not removed
+    expect(r.out).toContain('REMOVING customers not on the keep list'); // owner decision 2026-11-30: Kept Customer B is not on the list
+    expect(await count(`SELECT count(*) AS n FROM users WHERE full_name = 'Kept Customer B' AND (is_active OR deleted_at IS NULL OR phone NOT LIKE 'del-%')`)).toBe(0);
+    expect(await count(`SELECT count(*) AS n FROM users WHERE full_name = 'Kept Customer A' AND is_active AND deleted_at IS NULL`)).toBe(1);
     for (const table of ['orders', 'order_vendor_segments', 'order_items', 'deliveries', 'payments', 'proof_of_deliveries', 'dispatch_attempts', 'vendor_settlement_periods', 'driver_settlement_periods', 'driver_shifts', 'driver_allowances']) {
       expect([table, await count(`SELECT count(*) AS n FROM ${table}`)]).toEqual([table, 0]);
     }
     expect(await count(`SELECT count(*) AS n FROM financial_events WHERE order_id IS NOT NULL`)).toBe(0);
-    expect(await count(`SELECT count(*) AS n FROM users WHERE role = 'CUSTOMER' AND deleted_at IS NULL`)).toBe(customersBefore);
+    expect(await count(`SELECT count(*) AS n FROM users WHERE role = 'CUSTOMER' AND deleted_at IS NULL`)).toBe(customersBefore - 1);
     expect(await count(`SELECT count(*) AS n FROM products WHERE deleted_at IS NULL`)).toBe(productsBefore);
     // the kept driver stays (same sign-in phone, active, off duty); the other driver is removed and its phone freed
     expect(await count(`SELECT count(*) AS n FROM drivers WHERE id = '${keptDriverId}' AND is_online = false`)).toBe(1);

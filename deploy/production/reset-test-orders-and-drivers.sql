@@ -15,7 +15,9 @@
 -- 2026-11-30 (launch brief §3, owner keep list): optional -v keep='ROLE:last4,…' (ROLE = CUSTOMER | DRIVER | ADMIN | SUPER_ADMIN). Each entry must
 --   match EXACTLY ONE active account by role + the last 4 digits of its phone (phone numbers never travel in full). KEPT DRIVERS keep their
 --   sign-in, profile and driver record; only their test activity goes (deliveries, shifts, allowances, settlements tied to test orders).
---   Without keep, every driver is removed as before. Customers not on the keep list are only REPORTED (needs decision) — never removed here.
+--   Without keep, every driver is removed as before. Customers not on the keep list are REPORTED (needs decision); only with
+--   -v remove_unlisted_customers=yes (owner decision 2026-11-30) are they removed the same way as drivers: sign-in off, phone freed,
+--   notification registrations and addresses switched off, rows kept as deleted. Refused unless the keep list names at least one customer.
 --   Also handles the tables added after 2026-11-21 (shift assignments / reconciliations / allowances, promotion redemptions) and
 --   FINGERPRINTS the protected catalog, banners, zones, settings, offers and promotions before and after: any unexpected difference
 --   aborts the whole transaction.
@@ -44,6 +46,10 @@
 \if :{?keep}
 \else
   \set keep ''
+\endif
+\if :{?remove_unlisted_customers}
+\else
+  \set remove_unlisted_customers no
 \endif
 
 BEGIN;
@@ -195,6 +201,24 @@ DELETE FROM drivers WHERE id IN (SELECT id FROM t_drivers);
 DELETE FROM device_tokens WHERE user_id IN (SELECT user_id FROM t_drivers);
 UPDATE users SET is_active = false, deleted_at = coalesce(deleted_at, now()), phone = 'del-' || left(replace(id::text, '-', ''), 16), updated_at = now()
  WHERE id IN (SELECT user_id FROM t_drivers) AND role = 'DRIVER';
+
+-- ---------------------------------------------------------------------------------------------------------------- customers NOT on the keep list (owner decision)
+\if :remove_unlisted_customers
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM t_keep WHERE role = 'CUSTOMER') = 0 THEN
+    RAISE EXCEPTION 'STOP: remove_unlisted_customers needs a keep list that names the customers to keep. Nothing was changed.';
+  END IF;
+END $$;
+CREATE TEMP TABLE t_removed_customers ON COMMIT DROP AS
+  SELECT id FROM users WHERE role = 'CUSTOMER' AND deleted_at IS NULL AND id NOT IN (SELECT user_id FROM t_keep);
+\echo '== REMOVING customers not on the keep list (last 4 digits) =='
+SELECT '…' || right(phone, 4) AS phone FROM users WHERE id IN (SELECT id FROM t_removed_customers) ORDER BY 1;
+DELETE FROM device_tokens WHERE user_id IN (SELECT id FROM t_removed_customers);
+UPDATE addresses SET is_active = false, is_default = false, updated_at = now() WHERE customer_id IN (SELECT id FROM t_removed_customers);
+UPDATE users SET is_active = false, deleted_at = coalesce(deleted_at, now()), phone = 'del-' || left(replace(id::text, '-', ''), 16), updated_at = now()
+ WHERE id IN (SELECT id FROM t_removed_customers);
+\endif
 
 -- ---------------------------------------------------------------------------------------------------------------- counters that only counted test orders
 UPDATE products SET delivered_quantity_count = 0, delivered_weight_grams_count = 0, rating_count = 0, rating_sum_stars = 0
