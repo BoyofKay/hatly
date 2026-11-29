@@ -6,6 +6,7 @@
 #   remote-ops.sh reset-dry-run "<cutoff>"       (test-data reset: prints what would be removed, changes nothing)
 #   remote-ops.sh reset-apply "<cutoff>"         (test-data reset: really deletes; a fresh backup is taken first)
 #   remote-ops.sh disk-report                    (read-only: where the disk space goes)
+#   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
 # guarded migrate (only when the plan shows pending migrations; prod.sh migrate takes its own backup again) → switch → status → health.
@@ -308,6 +309,53 @@ SQL
     fi
     echo "PASS live backend MAPS_PROVIDER=$actual_mode"
     "$PD/current/deploy/production/prod.sh" status
+    ;;
+  inspect)
+    # Launch readiness (2026-11-29): READ-ONLY inventory of the host for the launch brief. Changes nothing, prints no secret values:
+    # no env values, no passwords, no keys; IPv4 addresses are masked. Database / Redis output is names and counts only.
+    mask() { sed -E 's/([0-9]{1,3}\.[0-9]{1,3}\.)[0-9]{1,3}\.[0-9]{1,3}/\1x.x/g'; }
+    step "host"; uname -srm; . /etc/os-release 2>/dev/null && echo "$PRETTY_NAME"; uptime
+    step "cpu / memory / swap"; nproc; free -h; $SUDO swapon --show 2>/dev/null || true
+    step "disk space and inodes"; df -h -x tmpfs -x overlay -x devtmpfs 2>/dev/null; df -i / | tail -1
+    step "load / memory pressure history (if sysstat is installed)"; command -v sar >/dev/null && sar -q 2>/dev/null | tail -5 || echo "sar not installed (no history)"
+    step "docker compose projects"; $SUDO docker compose ls -a 2>/dev/null || true
+    step "containers (name, image, status, published ports)"; $SUDO docker ps -a --format '{{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}' | mask
+    step "container resource use (one sample)"; $SUDO docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}' 2>/dev/null
+    step "volumes and their sizes"; $SUDO docker system df -v 2>/dev/null | sed -n '/^Local Volumes/,/^Build cache/p' | head -40
+    step "container mounts (source -> destination)"
+    for c in $($SUDO docker ps --format '{{.Names}}'); do
+      echo "$c:"; $SUDO docker inspect -f '{{range .Mounts}}  {{.Type}} {{if .Name}}{{.Name}}{{else}}{{.Source}}{{end}} -> {{.Destination}}{{"\n"}}{{end}}' "$c" | grep -v '^$'
+    done
+    step "networks"; $SUDO docker network ls --format '{{.Name}}\t{{.Driver}}'
+    step "who listens on 80 / 443"; $SUDO ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | mask || echo "unavailable"
+    step "Caddy site blocks and upstreams (no secrets in Caddyfiles)"
+    for c in $($SUDO docker ps --format '{{.Names}}' | grep -i caddy); do
+      echo "-- $c"; $SUDO docker exec "$c" sh -c 'cat /etc/caddy/Caddyfile 2>/dev/null' | grep -nE '^[^#[:space:]].*\{|reverse_proxy|import|handle' | mask
+    done
+    for f in /etc/caddy/Caddyfile /opt/*/Caddyfile*; do [ -f "$f" ] && { echo "-- host file $f"; $SUDO grep -nE '^[^#[:space:]].*\{|reverse_proxy|import' "$f" | mask; }; done
+    step "databases per PostgreSQL container (names, sizes, order/user counts)"
+    for c in $($SUDO docker ps --format '{{.Names}}' | grep -i postgres); do
+      echo "-- $c"
+      $SUDO docker exec "$c" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select current_database(), pg_size_pretty(pg_database_size(current_database()))"' 2>/dev/null
+      $SUDO docker exec "$c" sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Atc "select (select count(*) from orders) as orders, (select count(*) from users) as users, (select max(created_at) from orders) as last_order"' 2>/dev/null || echo "   (no Hatly tables)"
+    done
+    step "Redis containers (key counts only)"
+    for c in $($SUDO docker ps --format '{{.Names}}' | grep -i redis); do echo "-- $c: $($SUDO docker exec "$c" sh -c 'redis-cli -a "${REDIS_PASSWORD:-}" --no-auth-warning dbsize 2>/dev/null || redis-cli dbsize' 2>/dev/null)"; done
+    step "scheduled jobs (cron and systemd timers)"
+    $SUDO crontab -l 2>/dev/null | grep -v '^#' | sed 's/^/root: /' || true
+    crontab -l 2>/dev/null | grep -v '^#' | sed 's/^/ubuntu: /' || true
+    ls /etc/cron.d 2>/dev/null | sed 's/^/cron.d: /'
+    systemctl list-timers --all --no-pager 2>/dev/null | head -15
+    step "backups (local)"; $SUDO ls -lh --time-style=+%FT%T "$PD/backups" 2>/dev/null | tail -8
+    step "off-host backup tooling present?"; for t in rclone restic aws s3cmd borg; do command -v $t >/dev/null && echo "$t: installed" || echo "$t: not installed"; done
+    step "staging / sales project"; ls -d /opt/hatly-staging 2>/dev/null && $SUDO ls /opt/hatly-staging | head -20 || echo "no /opt/hatly-staging"
+    step "which backend answers each public hostname (release label of the answering container)"
+    for h in api.hatly.dev api-sales.hatly.dev admin.hatly.dev sales.hatly.dev; do
+      printf '%s  ' "$h"; curl -s -o /dev/null -w 'HTTP %{http_code}  ' -m 10 "https://$h/" || true
+      curl -s -m 10 "https://$h/api/v1/health/ready" | head -c 160 | tr -d '\n'; echo
+    done
+    step "container image release labels"; $SUDO docker ps --format '{{.Names}}\t{{.Image}}' | grep -E 'backend|dashboard'
+    step "current production release"; current
     ;;
   *) echo "unknown action $action"; exit 2;;
 esac
