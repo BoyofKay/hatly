@@ -28,6 +28,10 @@ val hasReleaseKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPa
     .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
 
 android {
+    // resValue (the app name: "… QA" for QA builds) needs this switched on since Android Gradle Plugin 8.
+    buildFeatures {
+        resValues = true
+    }
     namespace = "com.hatly.driver"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
