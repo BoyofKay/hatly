@@ -1,0 +1,258 @@
+action=deploy arg= commit=92524e832aa2ee5933e335ef865e353d764d927e run=46310039652 started=2026-11-29T21:04:25Z
+bundle OK: /home/runner/work/_temp/rel/hatly-prod-src.tar.gz  (30766294 bytes, 2022 entries, 110 migrations)
+release id: 20261129T210424Z-f0020e702508
+uploaded 20261129T210424Z-f0020e702508
+current release (rollback target): 20261129T205321Z-f889ad4f6d97
+
+==== 1. verify + extract  (21:04:34 UTC)
+incoming/20261129T210424Z-f0020e702508.tar.gz: OK
+
+==== 2. build images (the live release keeps serving)  (21:04:35 UTC)
+ Image hatly-prod-backend:20261129T210424Z-f0020e702508 Building 
+ Image hatly-prod-dashboard:20261129T210424Z-f0020e702508 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.29kB done
+#1 DONE 0.0s
+
+#2 [prod-dashboard internal] load build definition from dashboard.Dockerfile
+#2 transferring dockerfile: 2.02kB done
+#2 DONE 0.0s
+
+#3 [prod-backend internal] load build definition from backend.Dockerfile
+#3 transferring dockerfile: 2.58kB done
+#3 DONE 0.0s
+
+#4 [prod-backend internal] load metadata for docker.io/library/node:22-bookworm-slim
+#4 DONE 0.6s
+
+#5 [prod-backend build 1/9] FROM docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+#5 resolve docker.io/library/node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb 0.0s done
+#5 DONE 0.0s
+
+#6 [prod-dashboard internal] load build context
+#6 transferring context: 3.32MB 0.1s done
+#6 DONE 0.1s
+
+#7 [prod-dashboard build  3/10] COPY package.json package-lock.json ./
+#7 CACHED
+
+#8 [prod-dashboard build  5/10] COPY apps/dashboard/package.json apps/dashboard/package.json
+#8 CACHED
+
+#9 [prod-dashboard build  4/10] COPY apps/backend/package.json apps/backend/package.json
+#9 CACHED
+
+#10 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#10 CACHED
+
+#11 [prod-dashboard build  7/10] RUN npm ci --workspace=apps/dashboard --include-workspace-root
+#11 CACHED
+
+#12 [prod-dashboard runtime 4/5] COPY --from=build /repo /repo
+#12 CACHED
+
+#13 [prod-dashboard build  9/10] RUN test -f apps/dashboard/postcss.config.js
+#13 CACHED
+
+#14 [prod-dashboard build  8/10] COPY apps/dashboard apps/dashboard
+#14 CACHED
+
+#15 [prod-dashboard runtime 3/5] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#15 CACHED
+
+#16 [prod-dashboard runtime 5/5] WORKDIR /repo/apps/dashboard
+#16 CACHED
+
+#17 [prod-dashboard] exporting to image
+#17 exporting layers done
+#17 exporting manifest sha256:59dbc628a6256f548ccafd60c748500f5a4b808da9be03d40211ae9293a8aaf3 done
+#17 exporting config sha256:aafa351a873ee92849a3cd59c6a8599672e4448505a6dd3e3e84d31f3d009a5e done
+#17 exporting attestation manifest sha256:a9887fb78d0e8ca5f2e09cf00ebf9c1347d42c44689ea67c8d19330c5707a496 done
+#17 exporting manifest list sha256:b6e71ce0b79ecf14f830fcb4663b54e9d361a1de1bfc42e63e491e7d1738bc2e done
+#17 naming to docker.io/library/hatly-prod-dashboard:20261129T210424Z-f0020e702508 done
+#17 unpacking to docker.io/library/hatly-prod-dashboard:20261129T210424Z-f0020e702508 done
+#17 DONE 0.1s
+
+#18 [prod-backend internal] load build context
+#18 transferring context: 9.89MB 0.2s done
+#18 DONE 0.2s
+
+#19 [prod-backend build  6/10] COPY packages packages
+#19 CACHED
+
+#20 [prod-backend build 5/9] COPY apps/dashboard/package.json apps/dashboard/package.json
+#20 CACHED
+
+#21 [prod-backend build 3/9] COPY package.json package-lock.json ./
+#21 CACHED
+
+#22 [prod-backend build 4/9] COPY apps/backend/package.json apps/backend/package.json
+#22 CACHED
+
+#23 [prod-backend build 6/9] COPY packages packages
+#23 CACHED
+
+#24 [prod-backend build 2/9] WORKDIR /repo
+#24 CACHED
+
+#25 [prod-dashboard] resolving provenance for metadata file
+#25 DONE 0.0s
+
+#26 [prod-backend build 7/9] RUN npm ci --workspace=apps/backend --include-workspace-root
+#26 2.983 npm warn deprecated inflight@1.0.6: This module is not supported, and leaks memory. Do not use it. Check out lru-cache if you want a good and tested way to coalesce async requests by a key value, which is much more comprehensive and powerful.
+#26 4.348 npm warn deprecated jpeg-exif@1.1.4: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.
+#26 4.354 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 4.434 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 4.438 npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead
+#26 4.443 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 4.484 npm warn deprecated glob@7.2.3: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 4.610 npm warn deprecated crypto-js@4.2.0: Active development of CryptoJS has been discontinued. This library is no longer maintained.
+#26 5.568 npm warn deprecated glob@10.4.5: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 5.638 npm warn deprecated uuid@10.0.0: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#26 5.731 npm warn deprecated uuid@9.0.1: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).
+#26 5.809 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 5.855 npm warn deprecated glob@10.5.0: Old versions of glob are not supported, and contain widely publicized security vulnerabilities, which have been fixed in the current version. Please update. Support for old versions may be purchased (at exorbitant rates) by contacting i@izs.me
+#26 12.56 
+#26 12.56 added 888 packages, and audited 890 packages in 12s
+#26 12.56 
+#26 12.56 169 packages are looking for funding
+#26 12.56   run `npm fund` for details
+#26 12.65 
+#26 12.65 34 vulnerabilities (4 low, 21 moderate, 8 high, 1 critical)
+#26 12.65 
+#26 12.65 To address issues that do not require attention, run:
+#26 12.65   npm audit fix
+#26 12.65 
+#26 12.65 To address all issues (including breaking changes), run:
+#26 12.65   npm audit fix --force
+#26 12.65 
+#26 12.65 Run `npm audit` for details.
+#26 12.65 npm notice
+#26 12.65 npm notice New major version of npm available! 10.9.9 -> 12.2.3
+#26 12.65 npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+#26 12.65 npm notice To update run: npm install -g npm@12.2.3
+#26 12.65 npm notice
+#26 DONE 13.5s
+
+#27 [prod-backend build 8/9] COPY apps/backend apps/backend
+#27 DONE 0.5s
+
+#28 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#28 DONE 17.2s
+
+#29 [prod-backend runtime 2/9] WORKDIR /repo/apps/backend
+#29 CACHED
+
+#30 [prod-backend runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#30 CACHED
+
+#31 [prod-backend runtime 4/9] COPY --from=prod-deps /repo/node_modules /repo/node_modules
+#31 CACHED
+
+#32 [prod-backend prod-deps 7/7] RUN npm ci --omit=dev --workspace=apps/backend --include-workspace-root
+#32 CACHED
+
+#33 [prod-backend runtime 5/9] COPY --from=prod-deps /repo/apps/backend/node_modules ./node_modules
+#33 CACHED
+
+#34 [prod-backend runtime 6/9] COPY --from=build /repo/apps/backend/dist ./dist
+#34 DONE 0.4s
+
+#35 [prod-backend runtime 7/9] COPY apps/backend/assets ./assets
+#35 DONE 0.0s
+
+#36 [prod-backend runtime 8/9] COPY apps/backend/package.json ./package.json
+#36 DONE 0.0s
+
+#37 [prod-backend runtime 9/9] RUN mkdir -p /data/uploads && chown -R node:node /data /repo/apps/backend
+#37 DONE 3.6s
+
+#38 [prod-backend] exporting to image
+#38 exporting layers
+#38 exporting layers 3.3s done
+#38 exporting manifest sha256:7897691b641139fc394c181fead6ac769322763536d137906f3d3c077223fd15 done
+#38 exporting config sha256:38f9fb399539d9940fea882d728a84b4700b8f11c5be7d6fd3dafc8c44fad0f3 done
+#38 exporting attestation manifest sha256:e3d23cb23705272f64925a1f40250a013c13d7dc5ecd470540e1d098a50012e5 done
+#38 exporting manifest list sha256:f7a2eb6f1277fc31b075ca7c40486a07125ea1702e3ae8d5c48273bdf8d185e3 done
+#38 naming to docker.io/library/hatly-prod-backend:20261129T210424Z-f0020e702508 done
+#38 unpacking to docker.io/library/hatly-prod-backend:20261129T210424Z-f0020e702508
+#38 unpacking to docker.io/library/hatly-prod-backend:20261129T210424Z-f0020e702508 1.3s done
+#38 DONE 4.7s
+
+#39 [prod-backend] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-prod-backend:20261129T210424Z-f0020e702508 Built 
+ Image hatly-prod-dashboard:20261129T210424Z-f0020e702508 Built 
+
+==== 3. env check with the new image  (21:05:16 UTC)
+ Container hatly-prod-prod-backend-run-2e468cc67779 Creating 
+ Container hatly-prod-prod-backend-run-2e468cc67779 Created 
+WARN   REDIS_URL is not TLS (redis://): acceptable only on a private network (e.g. the staging compose network); use rediss:// for a managed/remote Redis.
+WARN   MAPS_PROVIDER=none: Google Maps is disabled — delivery fees and serviceability come from the selected Delivery Zone only, address search/suggestions are off, and dispatch ranks drivers by straight-line distance (bicycle drivers are not auto-ranked).
+WARN   SMS provider (Unifonic) is not configured (ALLOW_MISSING_SMS_PROVIDER=true): OTP/phone-verification messages cannot be sent.
+WARN   Firebase push (FCM) is not configured (ALLOW_MISSING_PUSH_PROVIDER=true): push notifications are disabled.
+ENV CHECK PASSED (4 warnings)
+
+==== 4. migration plan  (21:05:17 UTC)
+ Container hatly-prod-prod-backend-run-5086cc3eea9f Creating 
+ Container hatly-prod-prod-backend-run-5086cc3eea9f Created 
+ Container hatly-prod-prod-backend-run-735b49849d6f Creating 
+ Container hatly-prod-prod-backend-run-735b49849d6f Created 
+[X] 103 VoiceNotesAndDriverNote1700010200000
+[X] 104 AttachmentRetention1700010300000
+[X] 105 ArabicSearchNormalization1700010400000
+[X] 106 DispatchDriverIndex1700010500000
+[X] 107 RefundCustomerNotified1700010600000
+[X] 108 PriceConfirmation1700010700000
+[X] 109 RefundNotifiedByFk1700010800000
+[X] 110 ManualAddressOptionalPin1700010900000
+pending migrations: 0
+
+==== 5. backup + restore drill  (21:05:18 UTC)
+backup OK: hatly-prod-20261129T210518Z.dump 2706065 bytes, 113 table-data sections, sha256 57f32b118c4e…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261129T210519Z.tar.gz 17622194 bytes, 198 files, sha256 7c94d6652f20…, off-site: NOT CONFIGURED
+newest dump: hatly-prod-20261129T210518Z.dump
+drill database hatly_drill_20261129210520 restored from hatly-prod-20261129T210518Z.dump: 113 tables, 110 migrations recorded, 23 users
+restore drill OK
+
+==== 6. no migrations to run  (21:05:23 UTC)
+
+==== 7. switch release + start the new apps  (21:05:23 UTC)
+ Container hatly-prod-redis-1 Running 
+ Container hatly-prod-postgres-1 Running 
+ Container hatly-prod-backend-1 Recreate 
+ Container hatly-prod-backend-1 Recreated 
+ Container hatly-prod-dashboard-1 Recreate 
+ Container hatly-prod-dashboard-1 Recreated 
+ Container hatly-prod-redis-1 Waiting 
+ Container hatly-prod-postgres-1 Waiting 
+ Container hatly-prod-postgres-1 Healthy 
+ Container hatly-prod-redis-1 Healthy 
+ Container hatly-prod-backend-1 Starting 
+ Container hatly-prod-backend-1 Started 
+ Container hatly-prod-backend-1 Waiting 
+ Container hatly-prod-backend-1 Healthy 
+ Container hatly-prod-dashboard-1 Starting 
+ Container hatly-prod-dashboard-1 Started 
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED         STATUS                                     PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261129T210424Z-f0020e702508     "docker-entrypoint.s…"   prod-backend     7 seconds ago   Up 5 seconds (healthy)                     3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261129T210424Z-f0020e702508   "docker-entrypoint.s…"   prod-dashboard   7 seconds ago   Up Less than a second (health: starting)   3001/tcp
+
+==== 8. health  (21:05:31 UTC)
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261129T210424Z-f0020e702508     "docker-entrypoint.s…"   prod-backend     13 seconds ago   Up 11 seconds (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261129T210424Z-f0020e702508   "docker-entrypoint.s…"   prod-dashboard   13 seconds ago   Up 5 seconds (healthy)    3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         5 weeks ago      Up 2 weeks (healthy)      5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            5 weeks ago      Up 2 weeks (healthy)      6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+
+==== 9. recent backend errors  (21:05:37 UTC)
+0
+
+==== 10. tidy disk (keeps the 3 newest releases + their images; build cache capped at 5 GB)  (21:05:37 UTC)
+/dev/sda1        96G   19G   78G  20% /
+DEPLOYED 20261129T210424Z-f0020e702508 (previous: 20261129T205321Z-f889ad4f6d97 — rollback: request ACTION=rollback RELEASE=20261129T205321Z-f889ad4f6d97)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
