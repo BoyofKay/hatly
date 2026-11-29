@@ -1,0 +1,165 @@
+action=rehearsal arg=2100-01-01 00:00:00+00 commit=e44b80a4a539f10fd6399ed44d02f06a749bb786 run=46319226233 started=2026-11-29T22:42:02Z
+uploaded the reviewed cleanup script
+
+==== 1. fresh verified production backup (production is only read)  (22:42:06 UTC)
+backup OK: hatly-prod-20261129T224206Z.dump 2718397 bytes, 113 table-data sections, sha256 0bf14d04a860…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261129T224207Z.tar.gz 17622194 bytes, 198 files, sha256 7c94d6652f20…, off-site: NOT CONFIGURED
+restore source: hatly-prod-20261129T224206Z.dump  sha256 0bf14d04a8604ed1…  2.6M
+
+==== 2. disposable restore into hatly_rehearsal on the staging database server  (22:42:08 UTC)
+NOTICE:  database "hatly_rehearsal" does not exist, skipping
+restored: 93 orders, 23 users, 669 products
+
+==== 3. the cleanup, APPLIED to the disposable copy (cutoff 2100-01-01 00:00:00+00, keep list by role + last 4 digits)  (22:42:10 UTC)
+      cutoff_used       
+------------------------
+ 2100-01-01 00:00:00+00
+(1 row)
+
+psql:<stdin>:62: NOTICE:  Orders in database: 93, newer than the cutoff: 0
+== KEEP LIST (resolved; role + last 4 digits) ==
+    role     | phone | active 
+-------------+-------+--------
+ CUSTOMER    | …0619 | t
+ CUSTOMER    | …1101 | t
+ CUSTOMER    | …1444 | t
+ CUSTOMER    | …2424 | t
+ CUSTOMER    | …2444 | t
+ CUSTOMER    | …3918 | t
+ CUSTOMER    | …4383 | t
+ CUSTOMER    | …5071 | t
+ CUSTOMER    | …5559 | t
+ CUSTOMER    | …5624 | t
+ CUSTOMER    | …7634 | t
+ CUSTOMER    | …9007 | t
+ CUSTOMER    | …9252 | t
+ DRIVER      | …1444 | t
+ DRIVER      | …3694 | t
+ SUPER_ADMIN | …9903 | t
+(16 rows)
+
+== BEFORE ==
+                what                 | count 
+-------------------------------------+-------
+ orders                              |    93
+ drivers                             |     1
+ customers (kept)                    |    19
+ financial events (to remove)        |   154
+ financial events (all)              |   154
+ vendor settlement periods           |     2
+ driver settlement periods           |     4
+ wallet movements from orders        |     0
+ loyalty movements from orders       |    35
+ drivers kept (keep list)            |     2
+ driver shifts (all — test activity) |    14
+ driver allowances (all — test cash) |     0
+ promotion redemptions from orders   |     0
+(13 rows)
+
+== LEDGER BEFORE (minor units) ==
+            ledger            | total  | count 
+------------------------------+--------+-------
+ financial events: receivable | 126674 |   154
+ financial events: payable    | 343750 |    25
+ customer wallets             |      0 |     0
+(3 rows)
+
+== NEEDS DECISION: customers NOT on the keep list (kept by this script; last 4 digits, test orders, joined) ==
+ phone | orders |   joined   
+-------+--------+------------
+ …1249 |      0 | 2026-10-27
+ …3390 |      1 | 2026-10-28
+ …2505 |      0 | 2026-11-01
+ …8401 |      0 | 2026-11-16
+ …2688 |      0 | 2026-11-17
+ …4170 |      0 | 2026-11-18
+(6 rows)
+
+== AFTER ==
+                            what                            | count 
+------------------------------------------------------------+-------
+ orders                                                     |     0
+ drivers                                                    |     2
+ customers (kept)                                           |    19
+ stores (kept)                                              |     8
+ products (kept)                                            |   365
+ financial events left (not order/driver related)           |     0
+ wallet movements left (not from orders — decide yourself)  |     0
+ loyalty movements left (not from orders — decide yourself) |     0
+ employee loans (kept)                                      |     0
+(9 rows)
+
+== LEDGER AFTER (minor units) ==
+            ledger            | total | count 
+------------------------------+-------+-------
+ financial events: receivable |     0 |     0
+ financial events: payable    |     0 |     0
+ customer wallets             |     0 |     0
+(3 rows)
+
+== PROTECTED RECORDS (rows; unchanged = fingerprint equal) ==
+             tbl              | rows | unchanged 
+------------------------------+------+-----------
+ business_config              |   29 | t
+ catalog_products             |    0 | t
+ delivery_zones               |   87 | t
+ hatly_service_pricing_config |    0 | t
+ home_banners                 |    7 | t
+ marketplace_sectors          |   14 | t
+ marketplace_subcategories    |    0 | t
+ media_assets                 |   38 | t
+ media_variants               |   76 | t
+ offer_categories             |    0 | t
+ offer_products               |    2 | t
+ offers                       |    2 | t
+ product_categories           |  120 | t
+ product_media                |   16 | t
+ product_option_values        |  417 | t
+ product_options              |  168 | t
+ products                     |  669 | t
+ promotions                   |    0 | t
+ service_areas                |    2 | t
+ vendor_branch_closures       |    0 | t
+ vendor_branch_subcategories  |    0 | t
+ vendor_branches              |   42 | t
+ vendor_settlement_terms      |    1 | t
+ vendor_staff                 |    0 | t
+ vendors                      |   43 | t
+(25 rows)
+
+Protected records and kept accounts: unchanged.
+== APPLYING: COMMIT ==
+
+==== 4. safe retry: the same cleanup again must succeed and remove nothing more  (22:42:11 UTC)
+psql:<stdin>:62: NOTICE:  Orders in database: 0, newer than the cutoff: 0
+== BEFORE ==
+                what                 | count 
+-------------------------------------+-------
+ orders                              |     0
+ drivers                             |     0
+ customers (kept)                    |    19
+ financial events (to remove)        |     0
+ financial events (all)              |     0
+ vendor settlement periods           |     0
+ driver settlement periods           |     0
+ wallet movements from orders        |     0
+ loyalty movements from orders       |     0
+ drivers kept (keep list)            |     2
+ driver shifts (all — test activity) |     0
+ driver allowances (all — test cash) |     0
+ promotion redemptions from orders   |     0
+(13 rows)
+
+== LEDGER BEFORE (minor units) ==
+
+==== 5. after: kept accounts can still sign in (active, not deleted), catalog and media references intact  (22:42:11 UTC)
+DRIVER|…1444|t|t
+DRIVER|…3694|t|t
+SUPER_ADMIN|…9903|t|t
+product media rows: 16, missing asset rows: 0
+
+==== 6. drop the disposable copy  (22:42:11 UTC)
+dropped hatly_rehearsal
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
