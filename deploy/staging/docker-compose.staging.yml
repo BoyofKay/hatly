@@ -87,7 +87,10 @@ services:
 
   # HTTPS edge for the two staging hostnames ONLY (certificates are issued automatically once their DNS records point here).
   # Start it with `./staging.sh edge` AFTER the DNS records exist. It owns host ports 80/443 — see RUNBOOK 'Caddy / ports'.
+  # RETIRED 2026-11-29: ports 80/443 now belong to the standalone `hatly-edge` project (deploy/edge). Kept only for edge-rollback,
+  # behind an opt-in profile so a normal `up` of staging / QA never starts a second owner of 80/443.
   caddy:
+    profiles: [legacy-edge]
     image: caddy:2-alpine
     restart: unless-stopped
     ports:

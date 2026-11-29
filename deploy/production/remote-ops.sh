@@ -6,6 +6,7 @@
 #   remote-ops.sh reset-dry-run "<cutoff>"       (test-data reset: prints what would be removed, changes nothing)
 #   remote-ops.sh reset-apply "<cutoff>"         (test-data reset: really deletes; a fresh backup is taken first)
 #   remote-ops.sh disk-report                    (read-only: where the disk space goes)
+#   remote-ops.sh edge-move | edge-rollback        (ports 80/443 to the standalone hatly-edge project; automatic switch-back)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
@@ -353,10 +354,59 @@ SQL
     step "which backend answers each public hostname (release label of the answering container)"
     for h in api.hatly.dev api-sales.hatly.dev admin.hatly.dev sales.hatly.dev; do
       printf '%s  ' "$h"; curl -s -o /dev/null -w 'HTTP %{http_code}  ' -m 10 "https://$h/" || true
-      curl -s -m 10 "https://$h/api/v1/health/ready" | head -c 160 | tr -d '\n'; echo
+      curl -s -m 10 "https://$h/api/v1/health" | head -c 200 | tr -d '\n'; echo  # carries the answering release + environment
     done
     step "container image release labels"; $SUDO docker ps --format '{{.Names}}\t{{.Image}}' | grep -E 'backend|dashboard'
     step "current production release"; current
+    ;;
+  edge-move|edge-rollback)
+    # Launch brief 2026-11-29 (owner approved): move ports 80/443 from the staging project's Caddy to its own `hatly-edge` project, so
+    # staging / QA can be rebuilt without taking Production offline. Same sites, same certificates (existing volumes), same Cloudflare rule.
+    # The former staging Caddy is only STOPPED (kept) — any failed check switches straight back to it. edge-rollback does that on demand.
+    E="$PD/edge"; OLD=hatly-staging-caddy-1
+    back() {
+      echo "SWITCHING BACK to $OLD"
+      (cd "$E" && $SUDO docker compose -f docker-compose.edge.yml down) || true
+      $SUDO docker update --restart=unless-stopped "$OLD" >/dev/null && $SUDO docker start "$OLD"
+      sleep 5; $SUDO docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | grep -i caddy
+    }
+    code() { curl -sk -o /dev/null -w '%{http_code}' -m 10 "$@" || true; }  # never aborts the script: a failed check must reach back()
+    if [ "$action" = edge-rollback ]; then back; exit 0; fi
+    step "preflight (nothing changes yet)"
+    [ -f "$E/docker-compose.edge.yml" ] && [ -f "$E/Caddyfile.edge" ] || { echo "ABORT: edge files not uploaded"; exit 3; }
+    live=/opt/hatly-staging/hatly/deploy/staging/Caddyfile.staging
+    if ! diff <(sed -e 's#reverse_proxy backend:3000#reverse_proxy hatly-staging-backend-1:3000#' -e 's#reverse_proxy dashboard:3001#reverse_proxy hatly-staging-dashboard-1:3001#' "$live" | grep -v '^#') <(grep -v '^#' "$E/Caddyfile.edge"); then
+      echo "ABORT: the live staging Caddyfile differs from the reviewed edge config"; exit 3
+    fi
+    echo "live Caddyfile = reviewed config (apart from the container-name upstreams)"
+    $SUDO docker network inspect hatly-edge hatly-staging_internal >/dev/null && echo "networks: ok" || { echo "ABORT: networks missing"; exit 3; }
+    $SUDO docker volume inspect hatly-staging_caddy_data hatly-staging_caddy_config >/dev/null && echo "certificate volumes: ok" || { echo "ABORT: volumes missing"; exit 3; }
+    $SUDO docker run --rm -v "$E/Caddyfile.edge:/etc/caddy/Caddyfile:ro" -v hatly-staging_caddy_data:/data caddy:2-alpine \
+      caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile 2>&1 | tail -3
+    [ "${PIPESTATUS[0]}" = 0 ] || { echo "ABORT: edge config does not validate"; exit 3; }
+    (cd "$E" && $SUDO docker compose -f docker-compose.edge.yml config -q) || { echo "ABORT: compose file invalid"; exit 3; }
+    step "before: who answers"
+    printf 'prod via Cloudflare %s · sales %s\n' "$(code https://api.hatly.dev/api/v1/health/ready)" "$(code https://api-sales.hatly.dev/api/v1/health)"
+    step "switch (seconds of downtime)"
+    $SUDO docker update --restart=no "$OLD" >/dev/null
+    $SUDO docker stop "$OLD"
+    if ! (cd "$E" && $SUDO docker compose -f docker-compose.edge.yml up -d); then back; exit 1; fi
+    set +e  # from here every outcome must end in PASS or back()
+    step "checks (up to 60 s)"
+    ok=no
+    for i in $(seq 1 12); do
+      sleep 5
+      a=$(code https://api.hatly.dev/api/v1/health/ready); d=$(code https://admin.hatly.dev/)
+      sa=$(code https://api-sales.hatly.dev/api/v1/health); sd=$(code https://sales.hatly.dev/)
+      l=$(code --resolve api.hatly.dev:443:127.0.0.1 https://api.hatly.dev/api/v1/health)
+      echo "try $i: api $a · admin $d · api-sales $sa · sales $sd · direct-to-origin (must be 403, Cloudflare-only) $l"
+      if [ "$a" = 200 ] && [[ "$d" =~ ^(200|307|308)$ ]] && [ "$sa" = 200 ] && [[ "$sd" =~ ^(200|307|308)$ ]] && [ "$l" = 403 ]; then ok=yes; break; fi
+    done
+    if [ "$ok" != yes ]; then back; echo "FAILED: switched back to the former edge"; exit 1; fi
+    step "result"
+    $SUDO docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | grep -i caddy | sed -E 's/([0-9]{1,3}\.[0-9]{1,3}\.)[0-9]{1,3}\.[0-9]{1,3}/\1x.x/g'
+    $SUDO ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | wc -l | sed 's/^/listeners on 80\/443: /'
+    echo "PASS: hatly-edge owns 80/443; $OLD is stopped (kept for edge-rollback)"
     ;;
   *) echo "unknown action $action"; exit 2;;
 esac

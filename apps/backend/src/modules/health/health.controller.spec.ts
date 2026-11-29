@@ -18,7 +18,7 @@ describe('HealthController', () => {
 
       const result = controller.liveness();
 
-      expect(result).toEqual({ data: { status: 'ok' } });
+      expect(result).toEqual({ data: { status: 'ok', release: process.env.HATLY_RELEASE || null, environment: process.env.HATLY_ENVIRONMENT || null } });
       expect(healthService.checkReadiness).not.toHaveBeenCalled();
     });
   });

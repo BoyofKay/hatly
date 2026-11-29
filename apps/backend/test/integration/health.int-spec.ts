@@ -16,7 +16,7 @@ describe('Health endpoints against real PostgreSQL + Redis (GET /api/v1/health, 
     it('liveness returns 200 { data: { status: "ok" } } with no authentication', async () => {
       const res = await request(app.getHttpServer()).get('/api/v1/health');
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ data: { status: 'ok' } });
+      expect(res.body).toEqual({ data: { status: 'ok', release: process.env.HATLY_RELEASE || null, environment: process.env.HATLY_ENVIRONMENT || null } });
     });
 
     it('readiness reports database up AND redis up, with HTTP 200', async () => {

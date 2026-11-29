@@ -29,8 +29,10 @@ export class HealthController {
    * make the outage worse, not better.
    */
   @Get()
-  liveness(): { data: { status: 'ok' } } {
-    return { data: { status: 'ok' } };
+  liveness(): { data: { status: 'ok'; release: string | null; environment: string | null } } {
+    // Launch brief §1 (2026-11-29): which deployment answered — so routing (api.hatly.dev vs api-sales / QA) can be verified, not
+    // assumed from a 200. Not secret: a release id (timestamp + short commit) and the environment label set by the deploy.
+    return { data: { status: 'ok', release: process.env.HATLY_RELEASE || null, environment: process.env.HATLY_ENVIRONMENT || null } };
   }
 
   /**
