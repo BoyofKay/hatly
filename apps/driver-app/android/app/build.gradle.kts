@@ -9,7 +9,11 @@ plugins {
 // Firebase Cloud Messaging needs the Google Services plugin to turn android/app/google-services.json (git-ignored, supplied by the owner
 // from the Firebase console) into the app's Firebase options. Applied ONLY when that file exists, so a build without it — today's state,
 // and every developer build — is unchanged and push simply stays off (FcmService is wrapped defensively).
-if (file("google-services.json").exists()) {
+// Launch brief 2026-11-30: a QA build (`flutter build apk -P hatlyQa=true`) installs BESIDE the real app — its own package id and name, and it
+// talks to the QA API. Firebase stays off in QA (google-services.json only registers the production package id).
+val hatlyQa = (project.findProperty("hatlyQa") as String?) == "true"
+
+if (file("google-services.json").exists() && !hatlyQa) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -38,7 +42,8 @@ android {
         // apps/customer-app/android/app/build.gradle.kts. No package/bundle identifier
         // was defined anywhere for the Driver app before M4 (confirmed via inspection);
         // this is a fresh, non-production-committed choice, consistent with the sibling app.
-        applicationId = "com.hatly.driver"
+        applicationId = if (hatlyQa) "com.hatly.driver.qa" else "com.hatly.driver"
+        resValue("string", "app_name", if (hatlyQa) "Hatly Driver QA" else "Hatly Driver")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

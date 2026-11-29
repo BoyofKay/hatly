@@ -8,6 +8,7 @@
 #   remote-ops.sh disk-report                    (read-only: where the disk space goes)
 #   remote-ops.sh edge-move | edge-rollback        (ports 80/443 to the standalone hatly-edge project; automatic switch-back)
 #   remote-ops.sh rehearsal "<cutoff>" <KEEP>   (cleanup rehearsal on a disposable restore in the STAGING database server; production only read)
+#   remote-ops.sh qa-refresh <release-id>          (QA = former Sales staging: rebuild from this source + isolated copy of Production)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
@@ -443,6 +444,61 @@ SQL
     step "6. drop the disposable copy"
     $SUDO docker exec "$SPG" sh -c "dropdb -U \"\$POSTGRES_USER\" $RDB" && echo "dropped $RDB"
     rm -f "$SQL"
+    ;;
+  qa-refresh)
+    # Launch brief §2 / §3.2 (owner decision 2026-11-30: QA = the former Sales staging). Rebuilds QA from the pinned source of this request and
+    # loads a fresh copy of Production into it, isolated: no SMS / push keys, push registrations and pending messages deleted, real store
+    # and staff accounts masked. Production is only READ (a fresh verified backup + its uploads). The Sales data is snapshotted first.
+    REL="$arg"; is_release "$REL" || { echo "bad release id"; exit 2; }
+    S=/opt/hatly-staging; ENVF="$S/.env.staging"; QPG=hatly-staging-postgres-1; QRD=hatly-staging-redis-1
+    step "0. guards (nothing changes yet)"
+    $SUDO test -f "$ENVF" || { echo "ABORT: $ENVF missing"; exit 3; }
+    for k in UNIFONIC_APP_SID UNIFONIC_SENDER_ID FCM_PRIVATE_KEY FCM_CLIENT_EMAIL WEB_PUSH_VAPID_PRIVATE_KEY; do
+      if [ -n "$($SUDO sed -n "s/^$k=//p" "$ENVF" | head -1)" ]; then echo "ABORT: $k is set in the QA settings — QA must never reach real phones or browsers"; exit 3; fi
+    done
+    echo "QA settings carry no SMS / phone-push / browser-push keys"
+    nenv="$($SUDO sed -n 's/^NODE_ENV=//p' "$ENVF" | head -1)"; [[ "$nenv" =~ ^(staging|development)$ ]] || { echo "ABORT: QA NODE_ENV is '$nenv'"; exit 3; }
+    $SUDO sed -n 's/^DATABASE_URL=//p' "$ENVF" | grep -q '@postgres:' || { echo "ABORT: QA DATABASE_URL does not point at the QA database service"; exit 3; }
+    echo "QA database target: the private QA postgres service; NODE_ENV=$nenv"
+    [ -s "$S/incoming/$REL.tar.gz" ] || { echo "ABORT: source bundle not uploaded"; exit 3; }
+    step "1. snapshot the current Sales data (kept in $S/backups)"
+    ts="$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$S/backups"
+    $SUDO docker exec "$QPG" sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' < /dev/null > "$S/backups/sales-$ts.dump"
+    [ -s "$S/backups/sales-$ts.dump" ] || { echo "ABORT: empty Sales dump"; exit 3; }
+    HELPER="hatly-prod-backend:$(current)"
+    $SUDO docker run --rm -v hatly-staging_uploads:/u:ro --entrypoint tar "$HELPER" czf - -C /u . > "$S/backups/sales-uploads-$ts.tar.gz"
+    ls -l "$S/backups/sales-$ts.dump" "$S/backups/sales-uploads-$ts.tar.gz" | awk '{print $5, $9}'
+    step "2. QA source $REL (verify + extract)"
+    cd "$S"; mkdir -p releases
+    echo "$(cut -d' ' -f1 "incoming/$REL.tar.gz.sha256")  incoming/$REL.tar.gz" | sha256sum -c -
+    rm -rf "releases/$REL"; mkdir -m 755 "releases/$REL" && tar -xzf "incoming/$REL.tar.gz" -C "releases/$REL"
+    Q="$S/releases/$REL/deploy/staging"; chmod 755 "$Q"/*.sh
+    qdc() { $SUDO env STAGING_ENV_FILE="$ENVF" STAGING_RELEASE="$REL" docker compose -p hatly-staging --env-file "$ENVF" -f "$Q/docker-compose.staging.yml" "$@"; }
+    step "3. build the QA images"
+    qdc build backend dashboard 2>&1 | tail -4
+    step "4. stop the QA apps (the database and Redis stay up)"
+    qdc stop backend dashboard
+    step "5. fresh verified Production backup (Production is only read) restored into QA"
+    "$PD/current/deploy/production/prod.sh" backup
+    dump="$(ls -1t "$PD"/backups/hatly-prod-*.dump | head -1)"; echo "source: $(basename "$dump")"
+    $SUDO docker exec "$QPG" sh -c 'dropdb -U "$POSTGRES_USER" --if-exists "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+    $SUDO docker exec -i "$QPG" sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --no-privileges --exit-on-error' < "$dump"
+    step "6. isolate QA (mask real people, remove every way to reach them)"
+    $SUDO docker exec -i "$QPG" sh -c 'psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -f -' < "$Q/qa-isolate.sql"
+    step "7. pictures: copy the Production uploads into QA"
+    $SUDO docker run --rm -v hatly-prod_uploads:/from:ro -v hatly-staging_uploads:/to --entrypoint sh "$HELPER" -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/ && echo "files in QA uploads: $(find /to -type f | wc -l)"'
+    step "8. fresh QA queues and sessions"
+    $SUDO docker exec "$QRD" sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning FLUSHALL'
+    step "9. migrations (guarded to the QA database) and start"
+    (cd "$Q" && $SUDO env STAGING_ENV_FILE="$ENVF" STAGING_RELEASE="$REL" ./staging.sh plan | tail -3)
+    (cd "$Q" && $SUDO env STAGING_ENV_FILE="$ENVF" STAGING_RELEASE="$REL" ./staging.sh migrate | tail -3)
+    qdc up -d backend dashboard
+    step "10. verify (QA answers as QA; Production unchanged)"
+    for i in $(seq 1 24); do sleep 5; h="$(curl -s -m 8 https://api-sales.hatly.dev/api/v1/health || true)"; case "$h" in *'"environment":"qa"'*) break;; esac; done
+    echo "QA api: $h"
+    printf 'QA dashboard %s · Production api %s · Production admin %s\n' "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://sales.hatly.dev/)" "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://api.hatly.dev/api/v1/health/ready)" "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://admin.hatly.dev/)"
+    case "$h" in *"\"release\":\"$REL\""*) echo "PASS: QA runs $REL with a fresh, isolated copy of Production";; *) echo "FAIL: QA is not answering as $REL"; exit 1;; esac
+    rm -f "incoming/$REL.tar.gz" "incoming/$REL.tar.gz.sha256"
     ;;
   *) echo "unknown action $action"; exit 2;;
 esac

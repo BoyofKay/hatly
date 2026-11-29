@@ -1,14 +1,22 @@
-# Test-only Android installers for owner review. No Play signing key and no production deploy.
+# QA Android apps (launch brief 2026-11-30): install BESIDE the real apps on the same phone — their own package ids
+# (dev.hatly.customer.qa / com.hatly.driver.qa), names ("Hatly QA" / "Hatly Driver QA") and the QA API (api-sales.hatly.dev).
+# Started by hand only (Actions → Hatly QA Android APKs → Run workflow) with the app(s) to build; never by a push. No Play bundle, no
+# production deploy. Signed with the upload key when its secrets exist (a STABLE signature, so a newer QA build installs over the
+# previous one); otherwise debug-signed, and each build then has to be uninstalled before the next one is installed.
 name: Hatly QA Android APKs
 on:
-  push:
-    branches: [feature/ux-polish-current-release-20261123]
   workflow_dispatch:
+    inputs:
+      app:
+        description: 'Which QA app(s) to build'
+        type: choice
+        options: [customer, driver, both]
+        default: both
 permissions:
-  contents: read
+  contents: write # to attach the APKs to a GitHub pre-release (a plain .apk download — phones block installs from zips)
 concurrency:
-  group: hatly-qa-${{ github.ref }}
-  cancel-in-progress: true
+  group: hatly-qa-apks
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,24 +29,84 @@ jobs:
       run:
         working-directory: apps/${{ matrix.app }}-app
     steps:
+      - name: Selected?
+        id: pick
+        working-directory: .
+        run: |
+          if [ "${{ inputs.app }}" = both ] || [ "${{ inputs.app }}" = "${{ matrix.app }}" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
+        if: steps.pick.outputs.go == 'yes'
       - uses: actions/setup-java@v4
+        if: steps.pick.outputs.go == 'yes'
         with:
           distribution: temurin
           java-version: '17'
       - uses: subosito/flutter-action@v2
+        if: steps.pick.outputs.go == 'yes'
         with:
           channel: stable
           flutter-version: 3.47.3
           cache: true
+      - name: Signing setup (upload key when available — stable QA signature)
+        if: steps.pick.outputs.go == 'yes'
+        id: sign
+        env:
+          KS: ${{ matrix.app == 'driver' && (secrets.DRIVER_ANDROID_UPLOAD_KEYSTORE_BASE64 || secrets.ANDROID_UPLOAD_KEYSTORE_BASE64) || secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ matrix.app == 'driver' && (secrets.DRIVER_ANDROID_KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ matrix.app == 'driver' && (secrets.DRIVER_ANDROID_KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) || secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ matrix.app == 'driver' && (secrets.DRIVER_ANDROID_KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD) || secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$KS_PASS" ] && [ -n "$ALIAS" ] && [ -n "$KEY_PASS" ]; then
+            printf '%s' "$KS" | base64 -d > "$RUNNER_TEMP/upload-keystore.jks"
+            { echo "storeFile=$RUNNER_TEMP/upload-keystore.jks"; echo "storePassword=$KS_PASS"; echo "keyAlias=$ALIAS"; echo "keyPassword=$KEY_PASS"; } > android/key.properties
+            echo "signed=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "signed=no" >> "$GITHUB_OUTPUT"
+          fi
       - run: flutter pub get
+        if: steps.pick.outputs.go == 'yes'
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
-      # Full widget/unit suite runs in the separate CI workflow; do not duplicate 1000+ tests here.
-      - name: Build staging QA APK (debug-signed; NOT Play upload signed)
-        run: flutter build apk --release --dart-define=API_BASE_URL=https://api-sales.hatly.dev/api/v1
-      - uses: actions/upload-artifact@v4
-        with:
-          name: hatly-${{ matrix.app }}-qa-${{ github.run_number }}
-          path: apps/${{ matrix.app }}-app/build/app/outputs/flutter-apk/app-release.apk
-          if-no-files-found: error
-          retention-days: 14
+        if: steps.pick.outputs.go == 'yes'
+      # The full widget/unit suite runs in CI on every pull request; not repeated here.
+      - name: Build the QA APK (own package id + name, QA API)
+        if: steps.pick.outputs.go == 'yes'
+        id: build
+        run: |
+          V="$(sed -n 's/^version: //p' pubspec.yaml)"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          flutter build apk --release -P hatlyQa=true --dart-define=API_BASE_URL=https://api-sales.hatly.dev/api/v1 --dart-define=HATLY_ENVIRONMENT=qa
+          mkdir -p "$RUNNER_TEMP/out"
+          cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/hatly-${{ matrix.app }}-QA-$V.apk"
+          (cd "$RUNNER_TEMP/out" && sha256sum *.apk | tee SHA256SUMS)
+          FP="$(keytool -printcert -jarfile "$RUNNER_TEMP/out/hatly-${{ matrix.app }}-QA-$V.apk" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)"
+          echo "cert_sha256=${FP:-unknown}" >> "$GITHUB_OUTPUT"
+          # The package id actually inside the APK (must end in .qa).
+          AAPT="$(ls "$ANDROID_HOME"/build-tools/*/aapt2 2>/dev/null | tail -1)"
+          [ -n "$AAPT" ] && "$AAPT" dump packagename "$RUNNER_TEMP/out/hatly-${{ matrix.app }}-QA-$V.apk" | tee "$RUNNER_TEMP/pkg.txt"
+          if [ -s "$RUNNER_TEMP/pkg.txt" ] && ! grep -q '\.qa$' "$RUNNER_TEMP/pkg.txt"; then echo "::error::the QA APK does not carry a .qa package id"; exit 1; fi
+      - name: APK as a direct download (GitHub pre-release)
+        if: steps.pick.outputs.go == 'yes'
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          V: ${{ steps.build.outputs.version }}
+        run: |
+          TAG="${{ matrix.app }}-qa-v${V//+/-b}-run$GITHUB_RUN_ID"
+          gh release create "$TAG" "$RUNNER_TEMP"/out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "QA ${{ matrix.app }} app $V (installs beside the real app)" \
+            --notes "QA build for testing against the QA environment (api-sales.hatly.dev). Installs beside the real app. Source $GITHUB_SHA, run $GITHUB_RUN_ID."
+          echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
+      - name: Summary
+        if: always() && steps.pick.outputs.go == 'yes'
+        working-directory: .
+        run: |
+          {
+            echo "### QA ${{ matrix.app }} app ${{ steps.build.outputs.version }} — ${{ job.status }}"
+            if [ "${{ steps.sign.outputs.signed }}" = yes ]; then echo "Signed with the upload key (stable: newer QA builds install over this one)."; else echo "Debug-signed (no upload-key secrets): uninstall the previous QA build first."; fi
+            echo "Package: $(cat "$RUNNER_TEMP/pkg.txt" 2>/dev/null || echo unknown) · signing certificate SHA-256: ${{ steps.build.outputs.cert_sha256 }} · source $GITHUB_SHA"
+            echo "APK: ${{ steps.release.outputs.url }}"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove signing files
+        if: always()
+        working-directory: .
+        run: rm -f apps/*/android/key.properties "$RUNNER_TEMP/upload-keystore.jks"
