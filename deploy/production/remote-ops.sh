@@ -314,6 +314,7 @@ SQL
     # Launch readiness (2026-11-29): READ-ONLY inventory of the host for the launch brief. Changes nothing, prints no secret values:
     # no env values, no passwords, no keys; IPv4 addresses are masked. Database / Redis output is names and counts only.
     mask() { sed -E 's/([0-9]{1,3}\.[0-9]{1,3}\.)[0-9]{1,3}\.[0-9]{1,3}/\1x.x/g'; }
+    set +e +o pipefail  # an inventory: one empty or unavailable item must not stop the rest
     step "host"; uname -srm; . /etc/os-release 2>/dev/null && echo "$PRETTY_NAME"; uptime
     step "cpu / memory / swap"; nproc; free -h; $SUDO swapon --show 2>/dev/null || true
     step "disk space and inodes"; df -h -x tmpfs -x overlay -x devtmpfs 2>/dev/null; df -i / | tail -1

@@ -1,3 +1,3 @@
 ACTION=inspect
 ARG=
-# 2026-11-29: launch brief §1 — read-only host inventory (no deploy, no changes, no secret values; IPv4 masked).
+# 2026-11-29: launch brief §1 — read-only host inventory, re-run (tolerant of empty items; no deploy, no changes, no secret values).
