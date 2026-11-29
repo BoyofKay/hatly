@@ -7,6 +7,7 @@
 #   remote-ops.sh reset-apply "<cutoff>"         (test-data reset: really deletes; a fresh backup is taken first)
 #   remote-ops.sh disk-report                    (read-only: where the disk space goes)
 #   remote-ops.sh edge-move | edge-rollback        (ports 80/443 to the standalone hatly-edge project; automatic switch-back)
+#   remote-ops.sh rehearsal "<cutoff>" <KEEP>   (cleanup rehearsal on a disposable restore in the STAGING database server; production only read)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
@@ -407,6 +408,35 @@ SQL
     $SUDO docker ps --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' | grep -i caddy | sed -E 's/([0-9]{1,3}\.[0-9]{1,3}\.)[0-9]{1,3}\.[0-9]{1,3}/\1x.x/g'
     $SUDO ss -ltnp 2>/dev/null | grep -E ':(80|443) ' | wc -l | sed 's/^/listeners on 80\/443: /'
     echo "PASS: hatly-edge owns 80/443; $OLD is stopped (kept for edge-rollback)"
+    ;;
+  rehearsal)
+    # Launch brief §3.4: rehearse the production cleanup on a DISPOSABLE restore. Production is only READ (a fresh verified backup); the
+    # restore and the cleanup run in a throw-away database `hatly_rehearsal` on the STAGING database server, which is dropped at the end.
+    CUTOFF="$arg"; KEEP="${3:-}"
+    [[ "$CUTOFF" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}(:[0-9]{2})?(\+|-)[0-9]{2}$ ]] || { echo "cutoff must look like 2026-11-30 23:59:59+02"; exit 2; }
+    [[ -z "$KEEP" || "$KEEP" =~ ^[A-Z_]+:[0-9]{4}(,[A-Z_]+:[0-9]{4})*$ ]] || { echo "KEEP must be ROLE:last4,ROLE:last4,…"; exit 2; }
+    SQL="$PD/incoming/reset-test-orders-and-drivers.sql"
+    [ -s "$SQL" ] || { echo "the reviewed cleanup script was not uploaded"; exit 2; }
+    SPG=hatly-staging-postgres-1; RDB=hatly_rehearsal
+    rpsql() { $SUDO docker exec -i "$SPG" sh -c "psql -X -q -v ON_ERROR_STOP=1 -U \"\$POSTGRES_USER\" -d $RDB $*"; }
+    step "1. fresh verified production backup (production is only read)"
+    "$PD/current/deploy/production/prod.sh" backup
+    dump="$(ls -1t "$PD"/backups/hatly-prod-*.dump | head -1)"
+    echo "restore source: $(basename "$dump")  sha256 $(sha256sum "$dump" | cut -c1-16)…  $(du -h "$dump" | cut -f1)"
+    step "2. disposable restore into $RDB on the staging database server"
+    $SUDO docker exec "$SPG" sh -c "dropdb -U \"\$POSTGRES_USER\" --if-exists $RDB && createdb -U \"\$POSTGRES_USER\" $RDB"
+    $SUDO docker exec -i "$SPG" sh -c "pg_restore -U \"\$POSTGRES_USER\" -d $RDB --no-owner --no-privileges --exit-on-error" < "$dump"
+    echo "restored: $(rpsql -Atc "\"select (select count(*) from orders)||' orders, '||(select count(*) from users)||' users, '||(select count(*) from products)||' products'\"")"
+    step "3. the cleanup, APPLIED to the disposable copy (cutoff $CUTOFF, keep list by role + last 4 digits)"
+    $SUDO docker exec -i "$SPG" sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d $RDB -v cutoff=\"'$CUTOFF'\" -v keep='$KEEP' -v apply=yes -f -" < "$SQL"
+    step "4. safe retry: the same cleanup again must succeed and remove nothing more"
+    $SUDO docker exec -i "$SPG" sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d $RDB -v cutoff=\"'$CUTOFF'\" -v keep='$KEEP' -v apply=no -f -" < "$SQL" | sed -n '/== BEFORE ==/,/== LEDGER BEFORE/p'
+    step "5. after: kept accounts can still sign in (active, not deleted), catalog and media references intact"
+    rpsql -Atc "\"select role, '…'||right(phone,4), is_active, deleted_at is null from users where role in ('SUPER_ADMIN','DRIVER') and deleted_at is null order by 1,2\""
+    rpsql -Atc "\"select 'product media rows: '||count(*)||', missing asset rows: '||count(*) filter (where not exists (select 1 from media_assets a where a.id = pm.media_asset_id)) from product_media pm\"" 2>/dev/null || true
+    step "6. drop the disposable copy"
+    $SUDO docker exec "$SPG" sh -c "dropdb -U \"\$POSTGRES_USER\" $RDB" && echo "dropped $RDB"
+    rm -f "$SQL"
     ;;
   *) echo "unknown action $action"; exit 2;;
 esac

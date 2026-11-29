@@ -15,6 +15,9 @@ describe('E2E — production test-data reset script', () => {
   let world: World;
   let s: Scenario;
   let customers: Actor[];
+  let keptDriverId: string;
+  let otherDriverId: string;
+  const last4 = async (userIdSql: string) => String((await world.ds.query(`SELECT right(phone, 4) AS p FROM users WHERE id = (${userIdSql})`))[0].p);
   const count = async (sql: string) => Number((await world.ds.query(sql))[0].n);
   const runScript = (vars: Record<string, string>) => {
     const args = [E2E_DATABASE_URL, '-X', '-q', '-f', SCRIPT, ...Object.entries(vars).flatMap(([k, v]) => ['-v', `${k}=${v}`])];
@@ -41,6 +44,8 @@ describe('E2E — production test-data reset script', () => {
     const delivered = await s.checkout(customers[0], home, 'COD');
     await s.vendorPrepares(vendor, delivered.id);
     const d = await s.driverAssignedTo(delivered.id);
+    keptDriverId = d.driverId;
+    otherDriverId = (await s.driver({ lat: 30.43, lng: 31.57 })).driverId;
     const sa = await s.superAdmin();
     expectData(await world.api('patch', `/admin/drivers/${d.driverId}/commission-rate`, { token: sa.accessToken, body: { commissionRateBasisPoints: 2000 } }));
     const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: d.accessToken })).find((x) => x.orderId === delivered.id);
@@ -79,19 +84,35 @@ describe('E2E — production test-data reset script', () => {
     expect(await count(`SELECT count(*) AS n FROM orders`)).toBeGreaterThan(0);
   });
 
-  it('applied: orders, drivers and their history are gone; customers, stores and menus stay; driver phones are free', async () => {
+  it('launch brief 2026-11-30: a keep entry that is malformed or does not match exactly one account stops the run', async () => {
+    const orders = await count(`SELECT count(*) AS n FROM orders`);
+    expect(runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep: 'DRIVER:0000', apply: 'yes' }).out).toContain('matches 0 active accounts');
+    expect(runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep: 'BOSS:1234', apply: 'yes' }).out).toContain('is not ROLE:last4');
+    expect(await count(`SELECT count(*) AS n FROM orders`)).toBe(orders);
+  });
+
+  it('applied with the owner keep list: orders and other drivers go; kept driver, customer and admin stay usable; protected records unchanged', async () => {
     const customersBefore = await count(`SELECT count(*) AS n FROM users WHERE role = 'CUSTOMER' AND deleted_at IS NULL`);
     const productsBefore = await count(`SELECT count(*) AS n FROM products WHERE deleted_at IS NULL`);
-    const r = runScript({ cutoff: "'2100-01-01 00:00:00+00'", apply: 'yes' });
+    const keptDriverUser = `SELECT user_id FROM drivers WHERE id = '${keptDriverId}'`;
+    const keptPhoneBefore = String((await world.ds.query(`SELECT phone FROM users WHERE id = (${keptDriverUser})`))[0].phone);
+    const keep = `DRIVER:${await last4(keptDriverUser)},CUSTOMER:${await last4(`SELECT id FROM users WHERE full_name = 'Kept Customer A'`)},SUPER_ADMIN:${await last4(`SELECT id FROM users WHERE role = 'SUPER_ADMIN' LIMIT 1`)}`;
+    const r = runScript({ cutoff: "'2100-01-01 00:00:00+00'", keep, apply: 'yes' });
     expect(r.out).toContain('COMMIT');
     expect(r.ok).toBe(true);
-    for (const table of ['orders', 'order_vendor_segments', 'order_items', 'deliveries', 'payments', 'proof_of_deliveries', 'dispatch_attempts', 'drivers', 'vendor_settlement_periods', 'driver_settlement_periods']) {
+    expect(r.out).toContain('Protected records and kept accounts: unchanged');
+    expect(r.out).toContain('NEEDS DECISION'); // Kept Customer B is not on the list: reported, not removed
+    for (const table of ['orders', 'order_vendor_segments', 'order_items', 'deliveries', 'payments', 'proof_of_deliveries', 'dispatch_attempts', 'vendor_settlement_periods', 'driver_settlement_periods', 'driver_shifts', 'driver_allowances']) {
       expect([table, await count(`SELECT count(*) AS n FROM ${table}`)]).toEqual([table, 0]);
     }
-    expect(await count(`SELECT count(*) AS n FROM financial_events WHERE order_id IS NOT NULL OR driver_id IS NOT NULL`)).toBe(0);
+    expect(await count(`SELECT count(*) AS n FROM financial_events WHERE order_id IS NOT NULL`)).toBe(0);
     expect(await count(`SELECT count(*) AS n FROM users WHERE role = 'CUSTOMER' AND deleted_at IS NULL`)).toBe(customersBefore);
     expect(await count(`SELECT count(*) AS n FROM products WHERE deleted_at IS NULL`)).toBe(productsBefore);
-    expect(await count(`SELECT count(*) AS n FROM users WHERE role = 'DRIVER' AND (deleted_at IS NULL OR is_active OR phone NOT LIKE 'del-%')`)).toBe(0);
+    // the kept driver stays (same sign-in phone, active, off duty); the other driver is removed and its phone freed
+    expect(await count(`SELECT count(*) AS n FROM drivers WHERE id = '${keptDriverId}' AND is_online = false`)).toBe(1);
+    expect(String((await world.ds.query(`SELECT phone FROM users WHERE id = (${keptDriverUser}) AND is_active AND deleted_at IS NULL`))[0].phone)).toBe(keptPhoneBefore);
+    expect(await count(`SELECT count(*) AS n FROM drivers WHERE id = '${otherDriverId}'`)).toBe(0);
+    expect(await count(`SELECT count(*) AS n FROM users WHERE role = 'DRIVER' AND deleted_at IS NULL`)).toBe(1);
     // the kept customer still signs in and sees an empty order list
     const res = await world.api('get', '/orders', { token: customers[0].accessToken });
     expect(res.status).toBe(200);
