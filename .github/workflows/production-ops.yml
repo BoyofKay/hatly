@@ -62,7 +62,9 @@ jobs:
           # KEEP (rehearsal / cleanup): ROLE:last4 entries only — phone numbers never travel in full.
           KEEP="$(sed -n 's/^KEEP=//p' ops/REQUEST 2>/dev/null | head -1 | tr -d '\r ')"
           [[ -z "$KEEP" || ( "$KEEP" =~ ^[A-Z_]+:[0-9]{4}(,[A-Z_]+:[0-9]{4})*$ && ${#KEEP} -le 600 ) ]] || { echo "KEEP must be ROLE:last4,…"; exit 2; }
-          { echo "action=$ACTION"; echo "arg=$ARG"; echo "keep=$KEEP"; } >> "$GITHUB_OUTPUT"
+          REMOVE="$(sed -n 's/^REMOVE_UNLISTED_CUSTOMERS=//p' ops/REQUEST 2>/dev/null | head -1 | tr -d '\r ')"; REMOVE="${REMOVE:-no}"
+          [[ "$REMOVE" =~ ^(yes|no)$ ]] || { echo "REMOVE_UNLISTED_CUSTOMERS must be yes or no"; exit 2; }
+          { echo "action=$ACTION"; echo "arg=$ARG"; echo "keep=$KEEP"; echo "remove=$REMOVE"; } >> "$GITHUB_OUTPUT"
           echo "### $ACTION ${ARG}  (commit ${GITHUB_SHA:0:12})" >> "$GITHUB_STEP_SUMMARY"
 
       - name: SSH setup
@@ -92,6 +94,7 @@ jobs:
           ACTION: ${{ steps.req.outputs.action }}
           ARG: ${{ steps.req.outputs.arg }}
           KEEP: ${{ steps.req.outputs.keep }}
+          REMOVE: ${{ steps.req.outputs.remove }}
           REL: ${{ steps.bundle.outputs.id }}
           MAPS_KEY: ${{ secrets.PROD_GOOGLE_MAPS_API_KEY }}
         run: |
@@ -108,7 +111,7 @@ jobs:
               $S "mv /opt/hatly-prod/incoming/$REL.tar.gz.partial /opt/hatly-prod/incoming/$REL.tar.gz"
               echo "uploaded $REL"
             fi
-            if [ "$ACTION" = rehearsal ]; then
+            if [ "$ACTION" = rehearsal ] || [ "$ACTION" = reset-dry-run ] || [ "$ACTION" = reset-apply ]; then
               $S "cat > /opt/hatly-prod/incoming/reset-test-orders-and-drivers.sql" < deploy/production/reset-test-orders-and-drivers.sql
               echo "uploaded the reviewed cleanup script"
             fi
@@ -121,7 +124,7 @@ jobs:
               [ -n "$MAPS_KEY" ] || { echo "PROD_GOOGLE_MAPS_API_KEY secret is not set"; exit 2; }
               printf '%s' "$MAPS_KEY" | $S "umask 077; cat > /opt/hatly-prod/.maps-key"
             fi
-            $S "bash -s -- $ACTION '$ARG' '$KEEP'" < deploy/production/remote-ops.sh
+            $S "bash -s -- $ACTION '$ARG' '$KEEP' '$REMOVE'" < deploy/production/remote-ops.sh
           } 2>&1 | tee "$log"
 
       - name: Public checks

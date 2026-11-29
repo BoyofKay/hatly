@@ -113,16 +113,22 @@ case "$action" in
     ;;
 
   reset-dry-run|reset-apply)
-    CUTOFF="$arg"
+    CUTOFF="$arg"; KEEP="${3:-}"; REMOVE="${4:-no}"
     [[ "$CUTOFF" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2}(:[0-9]{2})?(\+|-)[0-9]{2}$ ]] || { echo "cutoff must look like 2026-11-21 23:59:59+02"; exit 2; }
-    SQL="$PD/current/deploy/production/reset-test-orders-and-drivers.sql"
-    [ -f "$SQL" ] || { echo "the live release has no reset script — deploy first"; exit 2; }
+    [[ -z "$KEEP" || "$KEEP" =~ ^[A-Z_]+:[0-9]{4}(,[A-Z_]+:[0-9]{4})*$ ]] || { echo "KEEP must be ROLE:last4,ROLE:last4,…"; exit 2; }
+    [[ "$REMOVE" =~ ^(yes|no)$ ]] || { echo "REMOVE_UNLISTED_CUSTOMERS must be yes or no"; exit 2; }
+    # 2026-11-30: the reviewed script uploaded with this request (rehearsed on a disposable restore) — not the older copy in the release.
+    SQL="$PD/incoming/reset-test-orders-and-drivers.sql"
+    [ -s "$SQL" ] || SQL="$PD/current/deploy/production/reset-test-orders-and-drivers.sql"
+    [ -f "$SQL" ] || { echo "no reset script available"; exit 2; }
+    echo "script: $SQL ($(sha256sum "$SQL" | cut -c1-16)…)"
     APPLY=no
     if [ "$action" = reset-apply ]; then APPLY=yes; step "backup first"; "$PD/current/deploy/production/prod.sh" backup; fi
-    step "test-data reset ($([ $APPLY = yes ] && echo APPLY || echo DRY RUN)), cutoff $CUTOFF"
-    $SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v cutoff=\"'$CUTOFF'\" -v apply=$APPLY -f -" < "$SQL"
+    step "test-data reset ($([ $APPLY = yes ] && echo APPLY || echo DRY RUN)), cutoff $CUTOFF, keep list by role + last 4 digits, remove unlisted customers: $REMOVE"
+    $SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v cutoff=\"'$CUTOFF'\" -v keep='$KEEP' -v remove_unlisted_customers=$REMOVE -v apply=$APPLY -f -" < "$SQL"
+    [ "$APPLY" = yes ] && rm -f "$PD/incoming/reset-test-orders-and-drivers.sql"
+    step "after: API health"; curl -s -m 10 -o /dev/null -w 'api ready %{http_code}\n' https://api.hatly.dev/api/v1/health/ready || true
     ;;
-
   recompress-dry-run|recompress-apply)
     if [ "$action" = recompress-apply ]; then step "backup first"; "$PD/current/deploy/production/prod.sh" backup; fi
     step "recompress stored photos ($([ "$action" = recompress-apply ] && echo APPLY || echo DRY RUN))"
