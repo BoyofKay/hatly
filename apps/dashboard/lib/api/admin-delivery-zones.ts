@@ -1,3 +1,4 @@
+import { apiErrorMessage } from './errors';
 import { apiClient } from './client';
 
 /** PD-009 — a Delivery Zone as the admin API returns it. Fees are integer minor units. */
@@ -71,15 +72,14 @@ export async function setDeliveryZoneActive(id: string, active: boolean): Promis
   return res.data.data;
 }
 
-/** The backend's machine-readable code / message of a failed call — shown to the admin, never swallowed. */
+/** The backend's reason for a failed call, in the screen's language (Arabic text per error code; see apiErrorMessage). */
 export function zoneErrorMessage(err: any, fallback: string): string {
-  const status = err?.response?.status;
-  const body = err?.response?.data;
-  if (status === 403) return 'You do not have permission for this action.';
-  if (status === 409) return 'A neighborhood/village with this name already exists in this delivery zone.';
-  const message = body?.error?.message ?? body?.message;
-  if (Array.isArray(message)) return message.join(', ');
-  return typeof message === 'string' ? message : fallback;
+  if (err?.response?.status === 409) {
+    return typeof document !== 'undefined' && document.documentElement.lang === 'ar'
+      ? 'يوجد حي / قرية بهذا الاسم في منطقة التوصيل هذه.'
+      : 'A neighborhood/village with this name already exists in this delivery zone.';
+  }
+  return apiErrorMessage(err, fallback);
 }
 
 /** One atomic save for a parent zone and all its independently priced children. */

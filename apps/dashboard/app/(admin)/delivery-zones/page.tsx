@@ -60,7 +60,7 @@ export default function DeliveryZonesPage() {
     try {
       const [z,a]=await Promise.all([listDeliveryZones(),listServiceAreas()]);
       setZones(z); setAreas(a);
-    } catch(e) {setError(zoneErrorMessage(e,'Unable to load delivery zones.'));}
+    } catch(e) {setError(zoneErrorMessage(e,t('Unable to load delivery zones.','تعذّر تحميل مناطق التوصيل.')));}
     finally {setLoading(false);}
   }
   useEffect(()=>{void refresh();},[]);
@@ -116,18 +116,18 @@ export default function DeliveryZonesPage() {
   const cancel=()=>{setExpanded(null);setDraft(null);setRemoveConfirm(false);setFormError(null);};
   async function save() {
     if(!draft || busy) return;
-    if(!canSave) return setFormError('Both service-area management and delivery-fee permissions are required.');
-    if(!draft.serviceAreaId || !areas.some(a=>a.id===draft.serviceAreaId)) return setFormError('Select a Service Area.');
-    if(!existingLocation) return setFormError('This Service Area has no existing governorate/city data. Configure its location before adding a zone.');
-    if(!nameIsSingle(draft.zoneName)||!nameIsSingle(draft.zoneNameAr)) return setFormError('Enter one English and one Arabic Delivery Zone name.');
+    if(!canSave) return setFormError(t('Both service-area management and delivery-fee permissions are required.','يلزم صلاحيتا إدارة مناطق الخدمة ورسوم التوصيل.'));
+    if(!draft.serviceAreaId || !areas.some(a=>a.id===draft.serviceAreaId)) return setFormError(t('Select a Service Area.','اختر منطقة الخدمة.'));
+    if(!existingLocation) return setFormError(t('This Service Area has no existing governorate/city data. Configure its location before adding a zone.','منطقة الخدمة هذه بلا بيانات محافظة/مدينة. اضبط موقعها قبل إضافة منطقة.'));
+    if(!nameIsSingle(draft.zoneName)||!nameIsSingle(draft.zoneNameAr)) return setFormError(t('Enter one English and one Arabic Delivery Zone name.','أدخل اسمًا واحدًا بالإنجليزية وآخر بالعربية لمنطقة التوصيل.'));
     const displayOrder=Number(draft.displayOrder);
-    if(!Number.isInteger(displayOrder)||displayOrder<0||displayOrder>100000) return setFormError('Display order must be an integer from 0 to 100000.');
-    if(!draft.children.length) return setFormError('At least one neighborhood/village is required.');
+    if(!Number.isInteger(displayOrder)||displayOrder<0||displayOrder>100000) return setFormError(t('Display order must be an integer from 0 to 100000.','ترتيب العرض يجب أن يكون رقمًا صحيحًا من 0 إلى 100000.'));
+    if(!draft.children.length) return setFormError(t('At least one neighborhood/village is required.','يلزم حي / قرية واحد على الأقل.'));
     const children:ZoneGroupSaveInput['neighborhoods']=[];
     for(const child of draft.children) {
-      if(!nameIsSingle(child.name)||!nameIsSingle(child.nameAr)) return setFormError('Every neighborhood/village needs one English name and one Arabic name (not a list).');
+      if(!nameIsSingle(child.name)||!nameIsSingle(child.nameAr)) return setFormError(t('Every neighborhood/village needs one English name and one Arabic name (not a list).','كل حي / قرية يحتاج اسمًا واحدًا بالإنجليزية وآخر بالعربية (وليس قائمة).'));
       const fee=parseEgpToMinorAllowZero(child.fee);
-      if(!fee.ok) return setFormError('Enter a valid delivery fee in EGP for every neighborhood/village.');
+      if(!fee.ok) return setFormError(t('Enter a valid delivery fee in EGP for every neighborhood/village.','أدخل رسوم توصيل صحيحة بالجنيه لكل حي / قرية.'));
       children.push({id:child.id,name:child.name.trim(),nameAr:child.nameAr.trim(),deliveryFeeMinor:fee.minor,isActive:child.isActive,centerLatitude:child.lat,centerLongitude:child.lng});
     }
     setBusy(true);setFormError(null);
@@ -139,7 +139,7 @@ export default function DeliveryZonesPage() {
         displayOrder,isActive:draft.isActive,neighborhoods:children
       });
       cancel();await refresh();
-    } catch(e) {setFormError(zoneErrorMessage(e,'Could not save Delivery Zone. No changes were applied.'));}
+    } catch(e) {setFormError(zoneErrorMessage(e,t('Could not save Delivery Zone. No changes were applied.','تعذّر حفظ منطقة التوصيل. لم يُطبَّق أي تغيير.')));}
     finally {setBusy(false);}
   }
   async function remove() {
@@ -148,7 +148,7 @@ export default function DeliveryZonesPage() {
     try {
       await removeDeliveryZoneGroup(draft.original);
       cancel();await refresh();
-    }catch(e){setFormError(zoneErrorMessage(e,'Could not remove Delivery Zone.'));}
+    }catch(e){setFormError(zoneErrorMessage(e,t('Could not remove Delivery Zone.','تعذّر إزالة منطقة التوصيل.')));}
     finally{setBusy(false);}
   }
   function editor() {

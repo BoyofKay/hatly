@@ -17,6 +17,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { ago } from '../../../lib/ui/time';
 import { methodWords, walletWords } from '../../../components/orders/PaymentPill';
 import { RefundRequests } from '../../../components/operations/RefundRequests';
+import { useShellFacts } from '../../../components/shell/ops-shell-context';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, KpiCard, LabeledInput, PageHeader, Skeleton, StatusPill, Tabs, useToast } from '../../../components/ui';
 
 /**
@@ -45,6 +46,7 @@ export default function ManualTransferPage() {
   const [isRefunding, setIsRefunding] = useState(false);
   // Owner UAT 2026-11-28 (MT-01 points 7–8): two tabs, each with its count and a search.
   const [tab, setTab] = useState<'verify' | 'refunds'>('verify');
+  const facts = useShellFacts(); // the same counts as the red bubbles on the tabs above (owner UAT 2026-11-29)
   const [q, setQ] = useState('');
   const matches = (p: ManualTransferPayment) => {
     const s = q.trim().toLowerCase();
@@ -181,8 +183,8 @@ export default function ManualTransferPage() {
 
       <Tabs
         tabs={[
-          { id: 'verify', label: t('Transfer verification', 'التحقق من التحويلات') },
-          { id: 'refunds', label: t('Refund requests', 'طلبات الاسترداد') },
+          { id: 'verify', label: t('Transfer verification', 'التحقق من التحويلات'), count: facts?.transfersToVerify },
+          { id: 'refunds', label: t('Refund requests', 'طلبات الاسترداد'), count: facts?.refundRequestsOpen },
         ]}
         value={tab}
         onChange={(id) => setTab(id as 'verify' | 'refunds')}

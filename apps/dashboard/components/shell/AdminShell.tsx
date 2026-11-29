@@ -190,7 +190,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const tabCounts: Record<string, number | undefined> = {
     '/operations': operations?.actionRequired,
     '/stores-now': operations?.pendingAcceptanceOverdue,
-    '/manual-transfer': operations?.transfersToVerify,
+    // Owner UAT 2026-11-29: transfers to verify + refund requests still open (the page's two sub-tabs).
+    '/manual-transfer': operations ? (operations.transfersToVerify ?? 0) + (operations.refundRequestsOpen ?? 0) : undefined,
     '/refunds': operations?.refundsToSend,
   };
 

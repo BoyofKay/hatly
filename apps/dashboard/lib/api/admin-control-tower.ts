@@ -35,6 +35,8 @@ export interface OperationsFacts {
   preparationOverdue: number;
   openDispatchAlerts: Record<DispatchAlertReason, number>;
   refundsToSend: number;
+  /** Refund requests still open on the Manual Transfer page (not sent, or sent but the proof not yet given). */
+  refundRequestsOpen?: number;
   partiallyRejectedActiveOrders: number;
   /** Manual transfers waiting for an admin to verify (optional: older backends omit it). */
   transfersToVerify?: number;

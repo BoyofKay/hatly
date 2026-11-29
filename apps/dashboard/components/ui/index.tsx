@@ -235,12 +235,15 @@ export function BarChart({ points, format, label, xLabel, tick }: { points: Arra
 
 /* ------------------------------------------------------------------ tabs */
 
-export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; label: string }>; value: string; onChange: (id: string) => void }) {
+export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; label: string; count?: number }>; value: string; onChange: (id: string) => void }) {
   return (
     <div role="tablist" className="mb-4 flex gap-1 overflow-x-auto border-b border-gray-200">
       {tabs.map((tb) => (
         <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium ${value === tb.id ? 'border-hatly-orange text-hatly-orange' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
           {tb.label}
+          {(tb.count ?? 0) > 0 && (
+            <span className="ms-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-red-600 px-1.5 text-[11px] font-bold leading-5 text-white" data-testid={`tab-count-${tb.id}`}>{tb.count}</span>
+          )}
         </button>
       ))}
     </div>

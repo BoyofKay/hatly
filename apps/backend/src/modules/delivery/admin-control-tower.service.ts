@@ -78,6 +78,7 @@ export interface ControlTowerSummary {
     openDispatchAlerts: Record<'NO_ELIGIBLE_DRIVER' | 'AUTO_ASSIGN_DISABLED' | 'ASSIGNMENT_ERROR' | 'DRIVER_NOT_RESPONDING' | 'ACKNOWLEDGEMENT_OVERDUE', number>;
     /** Manual Transfer refunds recorded but not yet marked as sent. */
     refundsToSend: number;
+    refundRequestsOpen: number;
     /** Active orders where some — not all — vendor parts were rejected. */
     partiallyRejectedActiveOrders: number;
     /** Manual transfers waiting for an admin to verify the money arrived. */
@@ -137,7 +138,7 @@ export class AdminControlTowerService {
 
   private async operationsFacts(): Promise<ControlTowerSummary['operations']> {
     const minutes = AdminControlTowerService.PENDING_ACCEPTANCE_ALERT_MINUTES;
-    const [[segments], alertRows, [refunds], [partial], [transfers]] = await Promise.all([
+    const [[segments], alertRows, [refunds], [partial], [transfers], [refundRequests]] = await Promise.all([
       this.dataSource.query(
         `SELECT
            count(*) FILTER (WHERE s.status = 'PENDING')::int AS pending,
@@ -163,6 +164,12 @@ export class AdminControlTowerService {
       ),
       // Manual transfers the customer says were sent, waiting for an admin to check the money arrived (display only; not part of actionRequired).
       this.dataSource.query(`SELECT count(*)::int AS n FROM payments WHERE status = 'UNDER_REVIEW' AND deleted_at IS NULL`),
+      // Owner UAT 2026-11-29: refund requests still open on the Manual Transfer page (not sent yet, or sent but the proof not yet given).
+      this.dataSource.query(
+        `SELECT count(*)::int AS n FROM financial_events e
+          WHERE e.type = 'MANUAL_TRANSFER_REFUND_RECORDED'
+            AND NOT EXISTS (SELECT 1 FROM refund_payouts p WHERE p.financial_event_id = e.id AND p.customer_notified_at IS NOT NULL)`,
+      ),
     ]);
     const openDispatchAlerts = { NO_ELIGIBLE_DRIVER: 0, AUTO_ASSIGN_DISABLED: 0, ASSIGNMENT_ERROR: 0, DRIVER_NOT_RESPONDING: 0, ACKNOWLEDGEMENT_OVERDUE: 0 };
     for (const row of alertRows as Array<{ reason: keyof typeof openDispatchAlerts; n: number }>) {
@@ -178,6 +185,7 @@ export class AdminControlTowerService {
       refundsToSend: Number(refunds.n),
       partiallyRejectedActiveOrders: Number(partial.n),
       transfersToVerify: Number(transfers.n),
+      refundRequestsOpen: Number(refundRequests.n),
       actionRequired: alertTotal + Number(segments.overdue) + Number(segments.prep_overdue) + Number(refunds.n),
     };
   }
