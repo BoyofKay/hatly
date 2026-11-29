@@ -1,0 +1,6 @@
+### Customer app 1.3.3+28 — success
+**Debug-signed** (no keystore secrets) → install the .apk on a phone to test; Google Play will reject it.
+Push notifications: no
+APK (direct download, no zip): https://github.com/BoyofKay/hatly/releases/tag/customer-app-v1.3.3-b28-run46291959727
+896c122b8759351c9751e0e779e1d1ea3d46ce7f90749492869561e49f55e88e  hatly-customer-1.3.3+28.aab
+5ca904c7e1bb46b41e4bdf14ee427eaec17bcb25d897a95b3d8888d5e174ce0c  hatly-customer-1.3.3+28.apk
