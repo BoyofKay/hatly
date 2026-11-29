@@ -1,4 +1,3 @@
-ACTION=qa-refresh
+ACTION=deploy
 ARG=
-# 2026-11-30: launch brief §2 — refresh QA (former Sales staging) from main 3fe6a2a838a63df24e45dfa9ac1b48841b9181a2: Sales snapshot, Production backup restored + isolated, QA migrations, /health environment=qa.
-# (re-sent: the first request commit carried a skip-ci tag, which GitHub applies to every workflow)
+# 2026-11-30: owner said "go" — deploy main 94fcfb94442800514adc7cf9d0fd06620d365e1a to Production (no pending migrations; same backend source QA runs; adds the release label on /health). Rollback target: 20261129T210424Z-f0020e702508.
