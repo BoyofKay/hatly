@@ -11,6 +11,7 @@ import '../data/addresses_providers.dart';
 import '../domain/delivery_zone.dart';
 import '../domain/saved_address.dart';
 import 'address_pin_picker.dart';
+import 'map_point_screen.dart';
 
 /// Create / edit a saved address — through ONE of two ALTERNATIVE methods, never both on one form:
 ///
@@ -65,7 +66,6 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
   // Owner 2026-11-29: a MANUAL address may carry an OPTIONAL map pin (separate from the GPS method's point).
   double? _pinLat;
   double? _pinLng;
-  bool _pinOpen = false;
   /// The address the map provider resolved for the GPS pin (assistive; null when Maps are off or nothing was found — never asked of the customer).
   String? _resolvedAddress;
   int _resolveSeq = 0;
@@ -80,6 +80,9 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
   void initState() {
     super.initState();
     final e = widget.existing;
+    // Owner UAT 2026-11-29: a NEW address opens straight on the one address form (area + details), with an optional map location —
+    // no method-choice screen.
+    if (e == null) _mode = AddressMode.manual;
     if (e != null) {
       // The saved method is preserved. A legacy address (saved before the two methods) is edited as MANUAL — the original area + text
       // form — and keeps no coordinates unless the customer explicitly changes the method to GPS.
@@ -218,7 +221,8 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
           c.clear();
         }
       }
-      _mode = null;
+      // Owner UAT 2026-11-29: there is no method-choice screen any more — leaving GPS goes straight to the one address form.
+      _mode = AddressMode.manual;
       _error = null;
       _showErrors = false;
     });
@@ -753,15 +757,57 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
 
   // ------------------------------------------------------------------------------------------------ manual journey
 
-  List<Widget> _manualJourney(AppLocalizations l10n, {required bool canChangeMethod}) {
+  /// Owner UAT 2026-11-29: ONE optional button at the top — "Select a location on the map" opens the map (OpenStreetMap) with
+  /// "Confirm this location". Once chosen it says so and can be changed or removed. Skipping it is fine.
+  Widget _mapLocationButton(AppLocalizations l10n) {
+    final p = context.palette;
+    Future<void> pick() async {
+      final point = await pickPointOnMap(context, latitude: _pinLat, longitude: _pinLng);
+      if (point == null || !mounted) return;
+      setState(() {
+        _pinLat = point.latitude;
+        _pinLng = point.longitude;
+      });
+    }
+
+    if (_pinLat == null) {
+      return OutlinedButton.icon(
+        key: const Key('address-manual-pin-add'),
+        style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
+        icon: const Icon(Icons.add_location_alt_outlined),
+        onPressed: pick,
+        label: Text(l10n.addressPinOptionalButton),
+      );
+    }
+    return HatlySurface(
+      key: const Key('address-manual-pin-set'),
+      child: Row(children: [
+        Icon(Icons.check_circle_outline, color: p.link),
+        const SizedBox(width: HatlySpacing.sm),
+        Expanded(child: Text(l10n.addressPinSelected, style: context.type.body)),
+        TextButton(key: const Key('address-manual-pin-change'), style: TextButton.styleFrom(minimumSize: const Size(0, 40)), onPressed: pick, child: Text(l10n.routeChange)),
+        IconButton(
+          key: const Key('address-manual-pin-remove'),
+          tooltip: l10n.addressPinOptionalRemove,
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(() {
+            _pinLat = null;
+            _pinLng = null;
+          }),
+        ),
+      ]),
+    );
+  }
+
+  List<Widget> _manualJourney(AppLocalizations l10n, {required bool pinAllowed}) {
     const gap = SizedBox(height: HatlySpacing.ms);
     // Saving needs a delivery area from the backend. While the list is loading, failed or EMPTY there is nothing the customer can
     // choose, so the button stays off (the zone section explains why) instead of offering a save that can only fail.
     final zonesReady = ref.watch(deliveryZonesProvider).maybeWhen(data: (z) => z.isNotEmpty, orElse: () => false);
     return [
-      if (canChangeMethod) ...[
-        _methodHeader(l10n, canChange: true),
-        const SizedBox(height: HatlySpacing.sm),
+      if (pinAllowed) ...[
+        _mapLocationButton(l10n),
+        const SizedBox(height: HatlySpacing.lg),
       ],
       _zoneSection(context, l10n),
       const SizedBox(height: HatlySpacing.lg),
@@ -793,51 +839,6 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
           ],
         ),
       ),
-      if (canChangeMethod) ...[
-        const SizedBox(height: HatlySpacing.lg),
-        HatlySection(
-          title: l10n.addressPinOptionalTitle,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.addressPinOptionalHelp, style: context.type.small.copyWith(color: context.palette.textMuted)),
-              const SizedBox(height: HatlySpacing.sm),
-              if (_pinOpen || _pinLat != null)
-                AddressPinPicker(
-                  key: const Key('address-manual-pin'),
-                  latitude: _pinLat,
-                  longitude: _pinLng,
-                  onChanged: (lat, lng) => setState(() {
-                    _pinLat = lat;
-                    _pinLng = lng;
-                  }),
-                )
-              else
-                OutlinedButton.icon(
-                  key: const Key('address-manual-pin-add'),
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
-                  icon: const Icon(Icons.add_location_alt_outlined),
-                  onPressed: () => setState(() => _pinOpen = true),
-                  label: Text(l10n.addressPinOptionalAdd),
-                ),
-              if (_pinLat != null)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: TextButton.icon(
-                    key: const Key('address-manual-pin-remove'),
-                    icon: const Icon(Icons.location_off_outlined),
-                    onPressed: () => setState(() {
-                      _pinLat = null;
-                      _pinLng = null;
-                      _pinOpen = false;
-                    }),
-                    label: Text(l10n.addressPinOptionalRemove),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ],
       _saveRow(l10n, enabled: zonesReady),
     ];
   }
@@ -858,7 +859,7 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
             ? [_methodChooser(l10n, capabilities)]
             : mode == AddressMode.gps
                 ? _gpsJourney(l10n)
-                : _manualJourney(l10n, canChangeMethod: !legacyBackend),
+                : _manualJourney(l10n, pinAllowed: !legacyBackend),
       ),
     );
   }

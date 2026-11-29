@@ -3002,4 +3002,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addressPinOptionalRemove => 'إزالة الدبوس';
+
+  @override
+  String get addressPinOptionalButton => 'حدد موقعًا على الخريطة (اختياري)';
+
+  @override
+  String get addressPinSelected => 'تم تحديد الموقع على الخريطة';
+
+  @override
+  String get routeDeliveryAddressSheetTitle => 'عنوان التوصيل';
 }

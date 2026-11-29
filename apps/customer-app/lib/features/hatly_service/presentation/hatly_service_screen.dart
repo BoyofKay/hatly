@@ -10,7 +10,11 @@ import '../../../shared_widgets/hatly_primary_button.dart';
 import '../../../shared_widgets/hatly_surface.dart';
 import '../../../shared_widgets/voice_note/voice_note_engine.dart';
 import '../../../shared_widgets/voice_note/voice_note_field.dart';
+import '../../addresses/data/addresses_providers.dart';
+import '../../addresses/domain/saved_address.dart';
+import '../../addresses/presentation/widgets/saved_address_picker.dart';
 import '../../cart/data/cart_providers.dart';
+import '../../checkout/data/checkout_controller.dart';
 import '../../cart/domain/cart.dart';
 import '../../cart/presentation/cart_error_messages.dart';
 import '../../uploads/data/uploads_providers.dart';
@@ -249,6 +253,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       savedFirst: isBuy ? !isOrigin : isOrigin,
     );
     if (choice == null || !mounted) return;
+    // Owner UAT 2026-11-29: a saved address chosen for Wasally's From IS the delivery address (with its building, floor…), not a bare point.
+    if (choice.address != null) {
+      ref.read(serviceRouteAddressIdProvider.notifier).state = choice.address!.id;
+    }
     if (existing != null) {
       // The request is already in the cart: store the new end there (each end independently; "default" clears the customer's choice).
       final error = await ref.read(cartControllerProvider.notifier).updateAdHocRoute(
@@ -270,10 +278,46 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
     });
   }
 
+  /// Owner UAT 2026-11-29: the delivery address (Hatly's To; Wasally's From unless another place is chosen) is shown here — the
+  /// default first — and changed from the saved addresses; Checkout then opens on the same address.
+  Future<void> _pickDeliveryAddress(String? selectedId) async {
+    final picked = await showModalBottomSheet<SavedAddress>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) {
+        final l10n = AppLocalizations.of(ctx);
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(HatlySpacing.md), children: [
+            Text(l10n.routeDeliveryAddressSheetTitle, key: const Key('delivery-address-sheet-title'), style: ctx.type.title),
+            const SizedBox(height: HatlySpacing.md),
+            SavedAddressPicker(key: const Key('delivery-address-picker'), selectedId: selectedId, onSelected: (a) => Navigator.of(ctx).pop(a)),
+          ]),
+        );
+      },
+    );
+    if (picked != null && mounted) ref.read(serviceRouteAddressIdProvider.notifier).state = picked.id;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final existingGroup = _existingGroup(ref);
+    final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? const <SavedAddress>[];
+    final chosenAddressId = ref.watch(serviceRouteAddressIdProvider);
+    SavedAddress? deliveryAddress;
+    for (final a in savedAddresses) {
+      if (a.id == chosenAddressId) deliveryAddress = a;
+    }
+    if (deliveryAddress == null) {
+      for (final a in savedAddresses) {
+        if (a.isDefault) deliveryAddress = a;
+      }
+    }
+    final addressLabel = deliveryAddress == null
+        ? null
+        : ((deliveryAddress.label?.trim().isNotEmpty ?? false) ? '${deliveryAddress.label!.trim()} — ${deliveryAddress.line1}' : deliveryAddress.line1);
     _existingGroupIdCache = existingGroup?.id;
     // An existing Wasaly cart group cannot be silently changed or extended by
     // a sector-only Hatly entry. The established cart remains untouched.
@@ -333,8 +377,11 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 originIsAddress: !isBuy && (existingGroup?.adHocServiceType ?? _serviceType) != null && route.origin == null,
                 destinationIsAddress: isBuy,
                 onEditOrigin: () => _editEndpoint(isOrigin: true, existing: existingGroup, defaults: defaults),
-                // Hatly's To is the delivery address — changed at checkout, not here.
-                onEditDestination: isBuy ? null : () => _editEndpoint(isOrigin: false, existing: existingGroup, defaults: defaults),
+                // Hatly's To is the delivery address: changed from the saved addresses.
+                onEditDestination: isBuy
+                    ? () => _pickDeliveryAddress(deliveryAddress?.id)
+                    : () => _editEndpoint(isOrigin: false, existing: existingGroup, defaults: defaults),
+                addressLabel: addressLabel,
                 errorMessage: _errorMessage,
                 onChanged: () => setState(() {}),
                 isValid: _isValid(defaults),
@@ -352,6 +399,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 destination: route.destination,
                 originIsAddress: !isBuy,
                 destinationIsAddress: isBuy,
+                addressLabel: addressLabel,
                 isSubmitting: _isSubmitting,
                 errorMessage: _errorMessage,
                 onEdit: _backToForm,
@@ -384,6 +432,7 @@ class _FormPhase extends StatelessWidget {
     required this.onEditDestination,
     this.originIsAddress = false,
     this.destinationIsAddress = false,
+    this.addressLabel,
     required this.errorMessage,
     required this.onChanged,
     required this.isValid,
@@ -409,6 +458,7 @@ class _FormPhase extends StatelessWidget {
   final VoidCallback? onEditDestination;
   final bool originIsAddress;
   final bool destinationIsAddress;
+  final String? addressLabel;
   final String? errorMessage;
   final VoidCallback onChanged;
   final bool isValid;
@@ -586,6 +636,7 @@ class _FormPhase extends StatelessWidget {
                   onChangeDestination: onEditDestination,
                   originIsAddress: originIsAddress,
                   destinationIsAddress: destinationIsAddress,
+                  addressLabel: addressLabel,
                 ),
                 if (errorMessage != null) ...[
                   const SizedBox(height: HatlySpacing.sm),
@@ -679,6 +730,7 @@ class _ReviewPhase extends StatelessWidget {
     required this.destination,
     this.originIsAddress = false,
     this.destinationIsAddress = false,
+    this.addressLabel,
     required this.isSubmitting,
     required this.errorMessage,
     required this.onEdit,
@@ -695,6 +747,7 @@ class _ReviewPhase extends StatelessWidget {
   final RouteEndpoint? destination;
   final bool originIsAddress;
   final bool destinationIsAddress;
+  final String? addressLabel;
   final bool isSubmitting;
   final String? errorMessage;
   final VoidCallback onEdit;
@@ -774,6 +827,7 @@ class _ReviewPhase extends StatelessWidget {
                     destination: destination,
                     originIsAddress: originIsAddress && origin == null,
                     destinationIsAddress: destinationIsAddress,
+                    addressLabel: addressLabel,
                   ),
                 ],
               ],

@@ -167,7 +167,8 @@ Future<({_FakeAddressesApi api, List<Object?> popped})> _pump(
   await tester.pumpAndSettle();
   // A NEW address starts on the method chooser: pick the manual method (this file covers the manual journey; GPS is in
   // address_methods_test.dart). `choose: null` stays on the chooser.
-  if (existing == null && choose != null) {
+  // Owner UAT 2026-11-29: a new address opens straight on the one form (no chooser); only the GPS journey is gone from here.
+  if (existing == null && choose == AddressMode.gps) {
     await tester.tap(find.byKey(Key(choose == AddressMode.gps ? 'address-method-gps' : 'address-method-manual')));
     await tester.pumpAndSettle();
   }

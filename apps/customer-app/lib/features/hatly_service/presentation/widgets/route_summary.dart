@@ -16,7 +16,11 @@ class RouteSummary extends StatelessWidget {
     this.destinationHint,
     this.originIsAddress = false,
     this.destinationIsAddress = false,
+    this.addressLabel,
   });
+
+  /// Owner UAT 2026-11-29: the delivery address in use (default, or the one picked) — shown on the address end.
+  final String? addressLabel;
 
   /// Owner 2026-11-29: a missing end that is the customer's delivery address (chosen at checkout) — shown as such, not as "not set".
   final bool originIsAddress;
@@ -49,6 +53,7 @@ class RouteSummary extends StatelessWidget {
           hint: originHint,
           onChange: onChangeOrigin,
           isAddressEnd: originIsAddress,
+          addressLabel: addressLabel,
         ),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 9),
@@ -65,6 +70,7 @@ class RouteSummary extends StatelessWidget {
           hint: destinationHint,
           onChange: onChangeDestination,
           isAddressEnd: destinationIsAddress,
+          addressLabel: addressLabel,
         ),
       ],
     );
@@ -81,9 +87,11 @@ class RouteEndpointRow extends StatelessWidget {
     this.hint,
     this.onChange,
     this.isAddressEnd = false,
+    this.addressLabel,
   });
 
   final bool isAddressEnd;
+  final String? addressLabel;
   final String rowKey;
   final String title;
   final IconData icon;
@@ -99,7 +107,7 @@ class RouteEndpointRow extends StatelessWidget {
     final addressEnd = isAddressEnd || (e?.isAddress ?? false);
     final missing = e == null && !addressEnd;
     final text = e == null
-        ? (addressEnd ? l10n.routeYourAddressEnd : (hint ?? l10n.routeNotSet))
+        ? (addressEnd ? (addressLabel ?? l10n.routeYourAddressEnd) : (hint ?? l10n.routeNotSet))
         : (e.label.isNotEmpty ? e.label : l10n.routeSelectedPointLabel);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,

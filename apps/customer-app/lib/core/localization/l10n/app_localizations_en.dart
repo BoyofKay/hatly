@@ -3038,4 +3038,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addressPinOptionalRemove => 'Remove the pin';
+
+  @override
+  String get addressPinOptionalButton =>
+      'Select a location on the map (optional)';
+
+  @override
+  String get addressPinSelected => 'Location on the map selected';
+
+  @override
+  String get routeDeliveryAddressSheetTitle => 'Delivery address';
 }

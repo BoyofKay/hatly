@@ -5377,6 +5377,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إزالة الدبوس'**
   String get addressPinOptionalRemove;
+
+  /// No description provided for @addressPinOptionalButton.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدد موقعًا على الخريطة (اختياري)'**
+  String get addressPinOptionalButton;
+
+  /// No description provided for @addressPinSelected.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديد الموقع على الخريطة'**
+  String get addressPinSelected;
+
+  /// No description provided for @routeDeliveryAddressSheetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عنوان التوصيل'**
+  String get routeDeliveryAddressSheetTitle;
 }
 
 class _AppLocalizationsDelegate

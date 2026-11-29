@@ -168,9 +168,8 @@ Future<void> _launch(WidgetTester tester, _BackendLikeApi backend, {required Str
 Future<void> _openForm(WidgetTester tester, {AddressMode method = AddressMode.manual}) async {
   await tester.tap(find.byKey(const Key('open')));
   await tester.pumpAndSettle();
-  expect(find.byKey(const Key('address-method-chooser')), findsOneWidget);
-  await tester.tap(find.byKey(Key(method == AddressMode.gps ? 'address-method-gps' : 'address-method-manual')));
-  await tester.pumpAndSettle();
+  // Owner UAT 2026-11-29: a new address opens straight on the one form — no method-choice screen.
+  expect(find.byKey(const Key('address-method-chooser')), findsNothing);
 }
 
 Future<void> _enter(WidgetTester tester, String key, String text) async {
@@ -231,40 +230,8 @@ void main() {
     });
   });
 
-  group('GPS method: the location is the whole address', () {
-    testWidgets('it shows no area dropdown and no address text, saves the device fix exactly (no zone, no text), and survives a restart as a GPS address', (tester) async {
-      final backend = _BackendLikeApi();
-      await _launch(tester, backend, start: '/');
-      await _openForm(tester, method: AddressMode.gps);
-
-      // nothing of the manual method is on this form
-      expect(find.byKey(const Key('address-line1')), findsNothing);
-      expect(find.byKey(const Key('address-zone-help')), findsNothing);
-      expect(_zoneDropdown, findsNothing);
-      expect(find.byKey(const Key('address-search-field')), findsNothing, reason: 'GPS never asks for typed address text');
-      // and nothing can be saved before a location exists
-      expect(tester.widget<ElevatedButton>(find.byKey(const Key('address-save'))).onPressed, isNull);
-
-      await tester.ensureVisible(find.byKey(const Key('address-use-current-location')));
-      await tester.tap(find.byKey(const Key('address-use-current-location')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('address-gps-detected')), findsOneWidget);
-      expect(find.byKey(const Key('address-gps-fee-note')), findsOneWidget, reason: 'the fee is calculated at checkout — and says so');
-      await _save(tester);
-
-      final sent = backend.sentInputs.single;
-      expect(sent.mode, AddressMode.gps);
-      expect(sent.latitude, 30.4207);
-      expect(sent.longitude, 31.5613);
-      expect(sent.deliveryZoneId, isNull, reason: 'a GPS address carries no zone');
-      expect(sent.line1, isNull, reason: 'and no typed text');
-
-      await _launch(tester, backend, start: '/addresses', locale: const Locale('ar'));
-      expect(find.byKey(const Key('address-pinned-addr-1')), findsOneWidget);
-      expect(find.text('موقع GPS'), findsOneWidget);
-      expect(find.byKey(const Key('address-area-addr-1')), findsNothing, reason: 'a GPS address has no delivery area');
-    });
-  });
+  // Owner UAT 2026-11-29: a NEW address is always the one form (area + details, optional map location); a GPS-only address can no
+  // longer be created — existing GPS addresses keep working (see address_methods_test.dart, editing).
 
   group('default address', () {
     testWidgets('the chosen default is the only default and is the same after a restart', (tester) async {

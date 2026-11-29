@@ -1444,5 +1444,8 @@
   "addressPinOptionalTitle": "Location on the map (optional)",
   "addressPinOptionalHelp": "Helps the driver find you and prices Hatly / Wasally trips more accurately. Without it, the centre of your area is used.",
   "addressPinOptionalAdd": "Select a location on the map",
-  "addressPinOptionalRemove": "Remove the pin"
+  "addressPinOptionalRemove": "Remove the pin",
+  "addressPinOptionalButton": "Select a location on the map (optional)",
+  "addressPinSelected": "Location on the map selected",
+  "routeDeliveryAddressSheetTitle": "Delivery address"
 }

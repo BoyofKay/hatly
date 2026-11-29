@@ -65,6 +65,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (!mounted) return;
     final order = outcome.order;
     if (order != null) {
+      ref.read(serviceRouteAddressIdProvider.notifier).state = null; // the next request starts from the default address again
       // Home stays underneath; the success screen replaces the whole checkout flow.
       context.go('/');
       context.push('/checkout/success/${order.id}');

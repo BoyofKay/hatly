@@ -15,12 +15,20 @@ import '../../../addresses/presentation/map_point_screen.dart';
 /// What the customer decided in the endpoint sheet: a point of their own, or "use the service default" (clears their choice).
 class RouteEndpointChoice {
   const RouteEndpointChoice.point(RouteEndpoint this.endpoint)
-      : useDefault = false;
+      : address = null,
+        useDefault = false;
   const RouteEndpointChoice.defaultPoint()
+      : endpoint = null,
+        address = null,
+        useDefault = true;
+
+  /// Owner UAT 2026-11-29 (Wasally's From): one of the customer's saved addresses as the DELIVERY address (not a bare point).
+  const RouteEndpointChoice.savedAddress(SavedAddress this.address)
       : endpoint = null,
         useDefault = true;
 
   final RouteEndpoint? endpoint;
+  final SavedAddress? address;
   final bool useDefault;
 }
 
@@ -157,6 +165,10 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
   }
 
   void _useSaved(SavedAddress a) {
+    if (widget.offerDeliveryAddress) {
+      Navigator.of(context).pop(RouteEndpointChoice.savedAddress(a));
+      return;
+    }
     final lat = a.routeLat;
     final lng = a.routeLng;
     if (lat == null || lng == null) return;
@@ -223,7 +235,7 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
         SavedAddressPicker(
           key: const Key('route-sheet-saved'),
           selectedId: null,
-          requirePin: true,
+          requirePin: !widget.offerDeliveryAddress,
           onSelected: _useSaved,
         ),
         if (_savedError != null)

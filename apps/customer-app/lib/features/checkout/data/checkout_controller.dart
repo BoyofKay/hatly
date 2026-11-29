@@ -9,6 +9,10 @@ import '../../orders/data/orders_providers.dart';
 import '../domain/checkout_quote.dart';
 import 'checkout_api.dart';
 
+/// Owner UAT 2026-11-29: the delivery address the customer picked on the Hatly / Wasally request screen (its address end). Kept outside
+/// the auto-disposed checkout so Checkout opens on it; null = the customer's default address.
+final serviceRouteAddressIdProvider = StateProvider<String?>((ref) => null);
+
 final checkoutApiProvider =
     Provider<CheckoutApi>((ref) => CheckoutApi(ref.watch(apiClientProvider)));
 
@@ -154,7 +158,7 @@ class PlaceOrderOutcome {
 class CheckoutController extends StateNotifier<CheckoutState> {
   CheckoutController(this._checkoutApi, this._ordersApi, this._ref,
       {bool autoLoad = true})
-      : super(const CheckoutState()) {
+      : super(CheckoutState(selection: CheckoutSelection(addressId: _ref.read(serviceRouteAddressIdProvider)))) {
     if (autoLoad) unawaited(refresh());
   }
 
@@ -263,12 +267,16 @@ class CheckoutController extends StateNotifier<CheckoutState> {
     unawaited(refresh(selectionChanged: true));
   }
 
-  void selectAddress(String addressId) =>
-      _update(state.selection.copyWith(addressId: addressId));
+  void selectAddress(String addressId) {
+    _ref.read(serviceRouteAddressIdProvider.notifier).state = addressId;
+    _update(state.selection.copyWith(addressId: addressId));
+  }
 
   /// Drops an explicit choice so the server's default address is used again (e.g. after the chosen one was deleted).
-  void useDefaultAddress() =>
-      _update(state.selection.copyWith(addressId: null));
+  void useDefaultAddress() {
+    _ref.read(serviceRouteAddressIdProvider.notifier).state = null;
+    _update(state.selection.copyWith(addressId: null));
+  }
 
   void selectPayment(String method, {String? electronicMethod}) {
     // The wallet is an independent payment source (PD-001): it stays on whichever method pays the remainder.

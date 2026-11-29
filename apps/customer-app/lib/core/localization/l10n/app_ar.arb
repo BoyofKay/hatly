@@ -1458,5 +1458,8 @@
   "addressPinOptionalTitle": "الموقع على الخريطة (اختياري)",
   "addressPinOptionalHelp": "يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.",
   "addressPinOptionalAdd": "حدد موقعًا على الخريطة",
-  "addressPinOptionalRemove": "إزالة الدبوس"
+  "addressPinOptionalRemove": "إزالة الدبوس",
+  "addressPinOptionalButton": "حدد موقعًا على الخريطة (اختياري)",
+  "addressPinSelected": "تم تحديد الموقع على الخريطة",
+  "routeDeliveryAddressSheetTitle": "عنوان التوصيل"
 }
