@@ -294,7 +294,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(heading, style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text('${point.label}${point.isDefault ? ' (${context.t('default point', 'نقطة افتراضية')})' : ''}', key: Key('$keyPrefix-label')),
+        Text('${point.label}${point.isDefault ? ' (${context.t('default point', 'نقطة افتراضية')})' : point.isAddress ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}', key: Key('$keyPrefix-label')),
         OutlinedButton.icon(
           key: Key('$keyPrefix-maps'),
           icon: const Icon(Icons.map_outlined),
@@ -460,8 +460,9 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   ),
                 ],
               ),
-            // UAT 2026-11-29: a Hatly / Wasally order goes by its own from/to places (the route below) — the customer's saved address is not shown.
-            if (delivery.serviceRoute == null) ...[
+            // A Hatly / Wasally order goes by its from/to places (the route below); the customer's address (building, floor…) is shown when it
+            // is one of those ends (owner 2026-11-29: Hatly's To, Wasally's From unless another place was chosen).
+            if (delivery.serviceRoute == null || delivery.serviceRoute!.origin.isAddress || delivery.serviceRoute!.destination.isAddress) ...[
             if (address.areaLabel != null)
               Text(address.areaLabel!, key: const Key('delivery-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(address.line1),

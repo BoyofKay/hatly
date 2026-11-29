@@ -27,7 +27,7 @@ const group = (id: string, branchId: string, items: any[]) => ({ id, groupType: 
 const cart = (groups: any[], over: any = {}) => ({ id: 'cart-1', customerId: 'c1', fulfillmentType: FulfillmentType.DELIVERY, orderNote: null, groups, ...over });
 const branch = (id: string, over: any = {}) => ({ id, name: `B ${id}`, isActive: true, isOpen: true, openingHours: {}, pickupEnabled: true, deliveryEnabled: true, serviceAreaId: 'area-1', preparationTimeMinutes: null, address: 'x', latitude: 30, longitude: 31, vendor: { name: `V ${id}`, isActive: true }, ...over });
 
-function harness(opts: { branches: any[]; balance?: number; enabled?: string[]; fee?: number; couponResult?: any; subtotalPlan?: any; area?: any; eta?: number; zones?: any[]; serviceDefaults?: Record<string, any> }) {
+function harness(opts: { branches: any[]; balance?: number; enabled?: string[]; fee?: number; couponResult?: any; subtotalPlan?: any; area?: any; eta?: number; zones?: any[]; serviceDefaults?: Record<string, any>; zoneCenter?: { lat: number; lng: number } | null }) {
   const businessConfig = {
     // PD-012: the configured Hatly / Wasally route defaults (absent = not configured).
     getServiceLocation: jest.fn(async (key: string) => opts.serviceDefaults?.[key] ?? null),
@@ -72,7 +72,7 @@ function harness(opts: { branches: any[]; balance?: number; enabled?: string[]; 
   };
   const wallet = { getBalance: jest.fn(async () => opts.balance ?? 0), lockCustomerWallet: jest.fn(async () => undefined) };
   const address = new AddressValidationService({ findOne: async () => null } as any, { findOne: async (o: any) => (opts.zones ?? []).find((z: any) => z.id === o.where.id) ?? null } as any, { resolveForPoint: async () => ('area' in opts ? opts.area : { id: 'area-1' }) } as any);
-  const manager = { find: jest.fn(async (E: any) => (E === VendorBranch ? opts.branches : [])), query: jest.fn(async () => []) }; // query: the branch-closure lookup (none active)
+  const manager = { find: jest.fn(async (E: any) => (E === VendorBranch ? opts.branches : [])), query: jest.fn(async (sql: string) => (String(sql).includes('representative_latitude') ? (opts.zoneCenter === null ? [{ lat: null, lng: null }] : [{ lat: 30.41, lng: 31.55 }]) : [])) }; // query: the branch-closure lookup (none active); a zone centre point (owner 2026-11-29)
   const hatlyPricing = { calculateCharge: jest.fn(async () => ({ chargeMinor: 900 })) };
   const planner = new CheckoutPlannerService(new CartPricingService(), businessConfig as any, deliveryFee as any, hatlyPricing as any, offers as any, address, wallet as any);
   const plan = (c: any, input: Partial<CheckoutInput> = {}) =>
@@ -368,42 +368,43 @@ describe('CheckoutPlannerService — Hatly / Wasally route endpoints (PD-012: cu
   };
   const END = (lat: number, lng: number, label: string | null, source: 'CUSTOMER' | 'DEFAULT') => ({ latitude: lat, longitude: lng, label, source });
 
-  it('Hatly with no choice: origin and destination are BOTH the configured Hatly defaults — never the customer address', async () => {
+  // Owner decision 2026-11-29: the customer's delivery address is one END of the route — Hatly's To, and Wasally's From unless a map point is
+  // chosen (an address without a pin uses its neighborhood's centre point).
+  const ADDR_END = END(30.1, 31.2, 'Street 1', 'ADDRESS' as any);
+
+  it('Hatly with no choice: From = the configured Hatly start, To = the customer\'s delivery address', async () => {
     const { plan, hatlyPricing } = hatlyHarness(ALL_DEFAULTS);
     const result = await plan(adHocCart('BUY_FROM_PLACE'));
-    expect(hatlyPricing.calculateCharge).toHaveBeenCalledWith({
+    expect(hatlyPricing.calculateCharge).toHaveBeenCalledWith(expect.objectContaining({
       serviceType: 'BUY_FROM_PLACE',
       origin: END(30.11, 31.11, 'Hatly start', 'DEFAULT'),
-      destination: END(30.22, 31.22, 'Hatly end', 'DEFAULT'),
-      deliveryZone: expect.objectContaining({ id: 'zone-h', deliveryFeeMinor: 1500 }),
-    });
-    expect(result.delivery.adHocLocations).toMatchObject({ pickupLatitude: 30.11, destinationLatitude: 30.22 });
-    expect(result.delivery.adHocLocations?.route).toEqual({ origin: END(30.11, 31.11, 'Hatly start', 'DEFAULT'), destination: END(30.22, 31.22, 'Hatly end', 'DEFAULT') });
+      destination: ADDR_END,
+    }));
+    expect(result.delivery.adHocLocations?.route).toEqual({ origin: END(30.11, 31.11, 'Hatly start', 'DEFAULT'), destination: ADDR_END });
   });
 
-  it('Hatly: each end is independent — a chosen origin keeps the default destination, a chosen destination keeps the default origin', async () => {
+  it('Hatly: a chosen From is used; To is always the delivery address (a stored map To is not used)', async () => {
     const { plan } = hatlyHarness(ALL_DEFAULTS);
-    const onlyOrigin = await plan(adHocCart('BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5, adHocPickupLabel: 'Chosen' }));
-    expect(onlyOrigin.delivery.adHocLocations?.route).toEqual({ origin: END(30.5, 31.5, 'Chosen', 'CUSTOMER'), destination: END(30.22, 31.22, 'Hatly end', 'DEFAULT') });
-    const onlyDestination = await plan(adHocCart('BUY_FROM_PLACE', { adHocDestinationLatitude: 30.6, adHocDestinationLongitude: 31.6 }));
-    expect(onlyDestination.delivery.adHocLocations?.route).toEqual({ origin: END(30.11, 31.11, 'Hatly start', 'DEFAULT'), destination: END(30.6, 31.6, null, 'CUSTOMER') });
+    const r = await plan(adHocCart('BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5, adHocPickupLabel: 'Chosen', adHocDestinationLatitude: 30.6, adHocDestinationLongitude: 31.6 }));
+    expect(r.delivery.adHocLocations?.route).toEqual({ origin: END(30.5, 31.5, 'Chosen', 'CUSTOMER'), destination: ADDR_END });
   });
 
-  it('Hatly: an unset default is refused with its own code — nothing invented, the customer address is never substituted, nothing priced', async () => {
+  it('Hatly: no chosen From and no configured start is refused with its own code — nothing invented, nothing priced', async () => {
     const none = hatlyHarness({});
     expect(CODE(await none.plan(adHocCart('BUY_FROM_PLACE')).catch((e) => e))).toBe('HATLY_DEFAULT_PICKUP_NOT_CONFIGURED');
-    const noEnd = hatlyHarness({ HATLY_SERVICE_DEFAULT_PICKUP_LOCATION: HATLY_START });
-    expect(CODE(await noEnd.plan(adHocCart('BUY_FROM_PLACE')).catch((e) => e))).toBe('HATLY_DEFAULT_DESTINATION_NOT_CONFIGURED');
     expect(none.hatlyPricing.calculateCharge).not.toHaveBeenCalled();
-    expect(noEnd.hatlyPricing.calculateCharge).not.toHaveBeenCalled();
   });
 
-  it('Wasally: the origin is ALWAYS the customer\'s (no default exists, even with every default configured) — never assumed from home', async () => {
+  it('Wasally: with no map point chosen, From is the customer\'s delivery address', async () => {
     const { plan, hatlyPricing } = hatlyHarness(ALL_DEFAULTS);
-    expect(CODE(await plan(adHocCart('DELIVER_TO_PLACE')).catch((e) => e))).toBe('DELIVER_TO_PLACE_ORIGIN_REQUIRED');
-    // A half-supplied coordinate pair counts as missing (never partially defaulted).
-    expect(CODE(await plan(adHocCart('DELIVER_TO_PLACE', { adHocPickupLatitude: 30.5 })).catch((e) => e))).toBe('DELIVER_TO_PLACE_ORIGIN_REQUIRED');
-    expect(hatlyPricing.calculateCharge).not.toHaveBeenCalled();
+    await plan(adHocCart('DELIVER_TO_PLACE'));
+    expect(hatlyPricing.calculateCharge).toHaveBeenCalledWith(expect.objectContaining({ origin: ADDR_END, destination: END(30.33, 31.33, 'Wasally end', 'DEFAULT') }));
+  });
+
+  it('From and To at the same place are refused (ROUTE_SAME_POINT)', async () => {
+    const { plan } = hatlyHarness(ALL_DEFAULTS);
+    const error = await plan(adHocCart('BUY_FROM_PLACE', { adHocPickupLatitude: 30.1001, adHocPickupLongitude: 31.2001 })).catch((e) => e);
+    expect(CODE(error)).toBe('ROUTE_SAME_POINT');
   });
 
   it('Wasally: customer origin + no destination → WASALLY\'s own default destination (not Hatly\'s); direction origin → destination', async () => {
@@ -444,16 +445,17 @@ describe('CheckoutPlannerService — Hatly / Wasally route endpoints (PD-012: cu
     expect(hatlyPricing.calculateCharge).not.toHaveBeenCalled();
   });
 
-  it('STALE QUOTES: changing either endpoint — or the default it fell back to — changes the quote fingerprint', async () => {
-    const quote = (serviceDefaults: Record<string, any>, over: any = {}) =>
-      hatlyHarness(serviceDefaults).plan(adHocCart('BUY_FROM_PLACE', over), { mode: 'QUOTE' });
-    const base = await quote(ALL_DEFAULTS);
-    const sameAgain = await quote(ALL_DEFAULTS);
-    const newOrigin = await quote(ALL_DEFAULTS, { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 });
-    const newDestination = await quote(ALL_DEFAULTS, { adHocDestinationLatitude: 30.6, adHocDestinationLongitude: 31.6 });
-    const movedDefault = await quote({ ...ALL_DEFAULTS, HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION: { ...HATLY_END, latitude: 30.99 } });
+  it('STALE QUOTES: changing an endpoint — or the default it fell back to — changes the quote fingerprint', async () => {
+    const quote = (serviceDefaults: Record<string, any>, type: 'BUY_FROM_PLACE' | 'DELIVER_TO_PLACE', over: any = {}) =>
+      hatlyHarness(serviceDefaults).plan(adHocCart(type, over), { mode: 'QUOTE' });
+    const base = await quote(ALL_DEFAULTS, 'BUY_FROM_PLACE');
+    const sameAgain = await quote(ALL_DEFAULTS, 'BUY_FROM_PLACE');
+    const newOrigin = await quote(ALL_DEFAULTS, 'BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 });
+    const movedDefault = await quote({ ...ALL_DEFAULTS, HATLY_SERVICE_DEFAULT_PICKUP_LOCATION: { ...HATLY_START, latitude: 30.99 } }, 'BUY_FROM_PLACE');
+    const wasally = await quote(ALL_DEFAULTS, 'DELIVER_TO_PLACE');
+    const wasallyNewTo = await quote(ALL_DEFAULTS, 'DELIVER_TO_PLACE', { adHocDestinationLatitude: 30.6, adHocDestinationLongitude: 31.6 });
     expect(sameAgain.inputsHash).toBe(base.inputsHash);
-    expect(new Set([base.inputsHash, newOrigin.inputsHash, newDestination.inputsHash, movedDefault.inputsHash]).size).toBe(4);
+    expect(new Set([base.inputsHash, newOrigin.inputsHash, movedDefault.inputsHash, wasally.inputsHash, wasallyNewTo.inputsHash]).size).toBe(5);
   });
 });
 
@@ -536,20 +538,24 @@ describe('CheckoutPlannerService — Delivery Zones (PD-009)', () => {
     expect(p.blockers.map((b) => b.code)).not.toContain('HATLY_SERVICE_ADDRESS_LOCATION_REQUIRED');
     expect(p.eligibility).toMatchObject({ serviceable: true, pricingSource: 'DELIVERY_ZONE' });
     expect(p.address?.deliveryZone?.nameAr).toBe('أبو نصيب');
+    // owner 2026-11-29: the pin-less address is placed at its neighborhood's centre point (the route's To)
+    expect(p.delivery.adHocLocations?.route?.destination).toMatchObject({ latitude: 30.41, longitude: 31.55, source: 'ADDRESS' });
   });
 
-  it('Hatly Service WITH a pin is priced from the ZONE exactly like without one: no distance, no radius check, same call', async () => {
-    // The pin is outside every service area: for Hatly Service it neither decides serviceability nor price.
+  it('owner 2026-11-29: a pin-less address whose neighborhood has no centre point cannot be located — ADDRESS_LOCATION_UNKNOWN', async () => {
+    const h = harness({ branches: [], zones: [zoneRow()], zoneCenter: null } as any);
+    const error = await h.plan(adHoc('BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 }), { address: zoneAddr }).catch((e) => e);
+    expect(CODE(error)).toBe('ADDRESS_LOCATION_UNKNOWN');
+  });
+
+  it('Hatly Service: serviceability comes from the ZONE; the address pin (or else the zone centre) is the route\'s To end', async () => {
     const h = harness({ branches: [], zones: [zoneRow()], area: null });
     const cartWithPlace = adHoc('BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 });
     const pinned = await h.plan(cartWithPlace, { address: { ...zoneAddr, latitude: 30.42, longitude: 31.56 } });
-    const pinless = await h.plan(cartWithPlace, { address: zoneAddr });
     expect(pinned.eligibility).toMatchObject({ serviceable: true, pricingSource: 'DELIVERY_ZONE' });
-    const [first, second] = h.hatlyPricing.calculateCharge.mock.calls.map((c: any[]) => c[0]);
-    expect(first).toEqual(second);
-    expect(first).not.toHaveProperty('customerLocation');
+    const [first] = h.hatlyPricing.calculateCharge.mock.calls.map((c: any[]) => c[0]);
+    expect(first.destination).toMatchObject({ latitude: 30.42, longitude: 31.56, source: 'ADDRESS' });
     expect(h.deliveryFee.calculate).not.toHaveBeenCalled();
-    expect(pinned.deliveryFeeMinor).toBe(pinless.deliveryFeeMinor);
   });
 
   it('Hatly Service with a pinned address but NO zone is rejected (ADDRESS_ZONE_REQUIRED) — no fallback to distance pricing', async () => {

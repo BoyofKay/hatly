@@ -33,7 +33,7 @@ export interface AdminRoutePoint {
   latitude: number;
   longitude: number;
   label: string | null;
-  source: 'CUSTOMER' | 'DEFAULT';
+  source: 'CUSTOMER' | 'DEFAULT' | 'ADDRESS';
 }
 
 export interface AdminSegmentHistoryEntry {

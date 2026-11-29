@@ -347,7 +347,8 @@ void main() {
       expect(find.byKey(const Key('address-zone-banner')), findsNothing);
       await _save(tester);
       expect(r.api.updated.single.input.deliveryZoneId, 'zone-1');
-      expect(r.api.updated.single.input.latitude, isNull, reason: 'the manual method never sends coordinates (a pin needs the explicit GPS method)');
+      // Owner 2026-11-29: a manual address may keep its optional map pin — the saved pin is kept, never invented or dropped.
+      expect(r.api.updated.single.input.latitude, 30.41);
       expect(r.api.updated.single.input.mode, AddressMode.manual);
     });
 
@@ -431,7 +432,7 @@ void main() {
       expect(find.byKey(const Key('address-save')), findsOneWidget);
     });
 
-    testWidgets('editing pre-fills every manual field and updates in place — never with coordinates', (tester) async {
+    testWidgets('editing pre-fills every manual field and updates in place — keeping its optional map pin', (tester) async {
       const existing = SavedAddress(
         id: 'a1',
         label: 'العمل',
@@ -460,7 +461,7 @@ void main() {
       await tester.pumpAndSettle();
       final u = r.api.updated.single;
       expect(u.id, 'a1');
-      expect(u.input.latitude, isNull);
+      expect(u.input.latitude, 30.41); // owner 2026-11-29: the optional pin is kept
       expect(u.input.floor, '5');
       expect(u.input.deliveryZoneId, 'zone-1');
     });

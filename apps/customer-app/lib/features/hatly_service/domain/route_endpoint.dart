@@ -18,6 +18,9 @@ class RouteEndpoint {
 
   bool get isDefault => source == RouteEndpointSource.defaultLocation;
 
+  /// Owner 2026-11-29: this end is the customer's delivery address (Hatly's To, Wasally's From unless another place is chosen).
+  bool get isAddress => source == RouteEndpointSource.address;
+
   /// Null for anything that is not a usable point — the app never invents a coordinate.
   static RouteEndpoint? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -29,9 +32,11 @@ class RouteEndpoint {
       latitude: lat.toDouble(),
       longitude: lng.toDouble(),
       label: label is String ? label.trim() : '',
-      source: json['source'] == RouteEndpointSource.defaultLocation
-          ? RouteEndpointSource.defaultLocation
-          : RouteEndpointSource.customer,
+      source: switch (json['source']) {
+        RouteEndpointSource.defaultLocation => RouteEndpointSource.defaultLocation,
+        RouteEndpointSource.address => RouteEndpointSource.address,
+        _ => RouteEndpointSource.customer,
+      },
     );
   }
 
@@ -54,6 +59,7 @@ class RouteEndpointSource {
   RouteEndpointSource._();
   static const String customer = 'CUSTOMER';
   static const String defaultLocation = 'DEFAULT';
+  static const String address = 'ADDRESS';
 }
 
 /// The resolved route of a quote or order: origin → destination, direction preserved.

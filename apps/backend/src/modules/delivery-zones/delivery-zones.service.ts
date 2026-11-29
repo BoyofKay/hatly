@@ -1,3 +1,4 @@
+import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
@@ -154,6 +155,18 @@ export class DeliveryZonesService {
           zone.isActive = entry.isActive;
           zone.parentIsActive = dto.isActive;
           zone.isSelectable = true;
+          if (entry.centerLatitude !== undefined || entry.centerLongitude !== undefined) {
+            const c = this.point(entry.centerLatitude, entry.centerLongitude);
+            if (c.latitude !== null && c.longitude !== null &&
+                haversineDistanceMeters(c.latitude, c.longitude, Number(area.centerLatitude), Number(area.centerLongitude)) > Number(area.radiusMeters)) {
+              throw new BadRequestException({
+                message: `The centre point of ${entry.nameAr} is outside the service area ${area.name}. Choose a point inside it.`,
+                details: { code: 'ZONE_CENTER_OUTSIDE_SERVICE_AREA', name: entry.name },
+              });
+            }
+            zone.representativeLatitude = c.latitude;
+            zone.representativeLongitude = c.longitude;
+          }
           results.push(await zones.save(zone));
         }
         const retainedIds = new Set(suppliedIds);

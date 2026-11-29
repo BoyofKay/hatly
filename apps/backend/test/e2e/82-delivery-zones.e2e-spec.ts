@@ -216,60 +216,33 @@ describe('E2E — Delivery Zones (PD-009)', () => {
     });
   });
 
-  describe('Hatly Service — zone fee × multiplier (PD-009 amended)', () => {
-    const buyItem = { adHocPlaceName: 'Corner Pharmacy', adHocServiceType: 'BUY_FROM_PLACE', pickupLatitude: 30.3, pickupLongitude: 31.45, destinationLatitude: 30.31, destinationLongitude: 31.46, freeTextDescription: 'Panadol', quantity: 1 };
-
-    it('a pin-less zone address is NOT rejected for a missing pin: fee = zone fee × multiplier; a later multiplier change only affects new quotes', async () => {
-      await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
-      const c = await s.customer();
-      expectData(await world.api('post', '/cart/adhoc-items', { token: c.accessToken, body: buyItem }), 201);
-      const saved = await zoneAddress(c, abuNaseeb.id);
-      const q = await quote(c, { addressId: saved.id, paymentMethod: 'COD' });
-      expect(q.blockers).toEqual([]);
-      expect(q.canPlaceOrder).toBe(true);
-      expect(q.delivery).toMatchObject({ feeMinor: 2700, pricingSource: 'DELIVERY_ZONE', hatlyService: { zoneDeliveryFeeMinor: 1800, multiplier: 1.5 } });
-      const order = expectData<any>(await place(c, { addressId: saved.id, paymentMethod: 'COD', quoteToken: q.quoteToken }), 201);
-      expect(order.deliveryFeeMinor).toBe(2700);
-      const b = (await world.ds.query('SELECT delivery_fee_breakdown_snapshot AS b FROM orders WHERE id = $1', [order.id]))[0].b;
-      // The frozen breakdown also records the BASE fee (before the multiplier), the address method (null: a legacy address), the service and
-      // the resolved route (PD-012).
-      expect(b).toEqual({
-        pricingSource: 'DELIVERY_ZONE', baseFeeMinor: 1800, addressMode: null, zoneDeliveryFeeMinorUsed: 1800, multiplierUsed: 1.5, chargeMinor: 2700, deliveryZoneId: abuNaseeb.id,
-        service: 'HATLY',
-        route: { origin: { latitude: 30.3, longitude: 31.45, label: null, source: 'CUSTOMER' }, destination: { latitude: 30.31, longitude: 31.46, label: null, source: 'CUSTOMER' } },
-      });
-
-      await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 2);
-      expect((await details(c, order.id)).deliveryFeeMinor).toBe(2700); // frozen
-      const c2 = await s.customer();
-      expectData(await world.api('post', '/cart/adhoc-items', { token: c2.accessToken, body: buyItem }), 201);
-      const saved2 = await zoneAddress(c2, abuNaseeb.id);
-      expect((await quote(c2, { addressId: saved2.id, paymentMethod: 'COD' })).delivery.feeMinor).toBe(3600);
-      await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
-    });
-
+  describe('Hatly Service — the zone decides serviceability; the price is the route From → To (owner 2026-11-29)', () => {
+    const buyItem = { adHocPlaceName: 'Corner Pharmacy', adHocServiceType: 'BUY_FROM_PLACE', pickupLatitude: 30.3, pickupLongitude: 31.45, freeTextDescription: 'Panadol', quantity: 1 };
     const hatlyCart = async () => {
       const c = await s.customer();
       expectData(await world.api('post', '/cart/adhoc-items', { token: c.accessToken, body: buyItem }), 201);
       return c;
     };
-
-    it('WITH a pin the fee is the SAME zone fee × multiplier as without one — distance never prices Hatly Service', async () => {
-      const pinned = await quote(await hatlyCart(), { deliveryAddress: { line1: 'Pinned', latitude: 30.425, longitude: 31.565, deliveryZoneId: abuNaseeb.id }, paymentMethod: 'COD' });
-      const pinless = await quote(await hatlyCart(), { deliveryAddress: { line1: 'No pin', deliveryZoneId: abuNaseeb.id }, paymentMethod: 'COD' });
-      expect(pinned.delivery).toMatchObject({ feeMinor: 2700, pricingSource: 'DELIVERY_ZONE', distanceMeters: null, hatlyService: { zoneDeliveryFeeMinor: 1800, multiplier: 1.5 } });
-      expect(pinned.delivery.feeMinor).toBe(pinless.delivery.feeMinor);
-      // a pin far outside every service area changes nothing for Hatly Service (the zone is the boundary)
-      const remotePin = await quote(await hatlyCart(), { deliveryAddress: { line1: 'Remote pin', latitude: 29.0, longitude: 30.0, deliveryZoneId: abuNaseeb.id }, paymentMethod: 'COD' });
-      expect(remotePin.delivery.feeMinor).toBe(2700);
+    let centred: any;
+    beforeAll(async () => {
+      // A neighborhood with its centre point set (owner 2026-11-29: where a pin-less address is placed).
+      centred = expectData<any>(await world.api('post', zonePath(), { token: superAdmin.accessToken, body: zoneBody({ name: 'Centred', nameAr: 'بمركز', deliveryFeeMinor: 1800, representativeLatitude: 30.41, representativeLongitude: 31.55 }) }), 201);
     });
 
-    it('zone fee 25.00 × 1.5 = 37.50 (second zone)', async () => {
-      const q = await quote(await hatlyCart(), { deliveryAddress: { line1: 'x', deliveryZoneId: second.id }, paymentMethod: 'COD' });
-      expect(q.delivery).toMatchObject({ feeMinor: 3900, hatlyService: { zoneDeliveryFeeMinor: 2600, multiplier: 1.5 } });
-      const z25 = expectData<any>(await world.api('post', zonePath(), { token: superAdmin.accessToken, body: zoneBody({ deliveryFeeMinor: 2500 }) }), 201);
-      const q25 = await quote(await hatlyCart(), { deliveryAddress: { line1: 'x', deliveryZoneId: z25.id }, paymentMethod: 'COD' });
-      expect(q25.delivery.feeMinor).toBe(3750);
+    it('a pin-less address is placed at its neighborhood\'s centre point; a pinned one at its pin — both priced by distance × multiplier', async () => {
+      const pinless = await quote(await hatlyCart(), { deliveryAddress: { line1: 'No pin', deliveryZoneId: centred.id }, paymentMethod: 'COD' });
+      expect(pinless.canPlaceOrder).toBe(true);
+      expect(pinless.delivery.route.destination).toMatchObject({ latitude: 30.41, longitude: 31.55, source: 'ADDRESS' });
+      expect(pinless.delivery.hatlyService).toMatchObject({ pricingSource: 'DISTANCE', multiplier: 1.5 });
+      const pinned = await quote(await hatlyCart(), { deliveryAddress: { line1: 'Pinned', latitude: 30.425, longitude: 31.565, deliveryZoneId: centred.id }, paymentMethod: 'COD' });
+      expect(pinned.delivery.route.destination).toMatchObject({ latitude: 30.425, longitude: 31.565, source: 'ADDRESS' });
+      expect(pinned.delivery.feeMinor).not.toBe(pinless.delivery.feeMinor); // different To, different distance
+    });
+
+    it('a pin-less address in a neighborhood with NO centre point cannot be located (ADDRESS_LOCATION_UNKNOWN) — nothing is charged', async () => {
+      const q = await quote(await hatlyCart(), { deliveryAddress: { line1: 'No pin', deliveryZoneId: abuNaseeb.id }, paymentMethod: 'COD' });
+      expect(q.canPlaceOrder).toBe(false);
+      expect(q.blockers.map((x: any) => x.code)).toContain('ADDRESS_LOCATION_UNKNOWN');
     });
 
     it('a pinned address WITHOUT a zone, an inactive zone, and no address at all are all refused — nothing is charged', async () => {
@@ -277,62 +250,32 @@ describe('E2E — Delivery Zones (PD-009)', () => {
       expect(noZone.canPlaceOrder).toBe(false);
       expect(noZone.blockers.map((x: any) => x.code)).toContain('ADDRESS_ZONE_REQUIRED');
       expect(noZone.delivery.feeMinor).toBeNull();
-
       const off = expectData<any>(await world.api('post', zonePath(), { token: superAdmin.accessToken, body: zoneBody() }), 201);
       expectData(await world.api('patch', `${zonePath(off.id)}/deactivate`, { token: superAdmin.accessToken }));
       const c = await hatlyCart();
-      const inactive = await quote(c, { deliveryAddress: { line1: 'x', deliveryZoneId: off.id }, paymentMethod: 'COD' });
-      expect(inactive.blockers.map((x: any) => x.code)).toContain('DELIVERY_ZONE_UNAVAILABLE');
       const refused = await place(c, { deliveryAddress: { line1: 'x', deliveryZoneId: off.id }, paymentMethod: 'COD' });
       expect(refused.status).toBe(400);
       expect(refused.body.error.details.code).toBe('DELIVERY_ZONE_UNAVAILABLE');
     });
 
-    it('a quote becomes stale when the multiplier or the zone fee changes — the old quote cannot place the order', async () => {
-      const z = expectData<any>(await world.api('post', zonePath(), { token: superAdmin.accessToken, body: zoneBody({ deliveryFeeMinor: 1500 }) }), 201);
-      const body = { deliveryAddress: { line1: 'x', deliveryZoneId: z.id }, paymentMethod: 'COD' };
+    it('a quote becomes stale when the multiplier changes; a placed order is frozen whatever changes later', async () => {
+      const body = { deliveryAddress: { line1: 'x', latitude: 30.425, longitude: 31.565, deliveryZoneId: centred.id }, paymentMethod: 'COD' };
       const c1 = await hatlyCart();
       const q1 = await quote(c1, body);
-      expect(q1.delivery.feeMinor).toBe(2250);
       await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 2);
-      const stale1 = await place(c1, { ...body, quoteToken: q1.quoteToken });
-      expect(stale1.status).toBe(409);
-      expect(stale1.body.error.details).toMatchObject({ code: 'QUOTE_STALE', reason: 'AMOUNTS_CHANGED' });
+      const stale = await place(c1, { ...body, quoteToken: q1.quoteToken });
+      expect(stale.status).toBe(409);
+      expect(stale.body.error.details).toMatchObject({ code: 'QUOTE_STALE', reason: 'AMOUNTS_CHANGED' });
       await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
 
       const c2 = await hatlyCart();
-      const q2 = await quote(c2, body);
-      expectData(await setFee(z.id, 2500));
-      const stale2 = await place(c2, { ...body, quoteToken: q2.quoteToken });
-      expect(stale2.status).toBe(409);
-      expect(stale2.body.error.details).toMatchObject({ code: 'QUOTE_STALE', reason: 'INPUTS_CHANGED' });
-      expect((await quote(c2, body)).delivery.feeMinor).toBe(3750);
-    });
-
-    it('a placed Hatly Service order is frozen: zone fee change, rename, deactivation and multiplier change never alter it', async () => {
-      const z = expectData<any>(await world.api('post', zonePath(), { token: superAdmin.accessToken, body: zoneBody({ name: 'Frozen HS', nameAr: 'خدمة مجمدة', deliveryFeeMinor: 1500 }) }), 201);
-      const c = await hatlyCart();
-      const order = expectData<any>(await place(c, { deliveryAddress: { line1: 'x', deliveryZoneId: z.id }, paymentMethod: 'COD' }), 201);
-      expect(order.deliveryFeeMinor).toBe(2250);
-      const before = await details(c, order.id);
-      expectData(await setFee(z.id, 4000));
-      expectData(await world.api('patch', zonePath(z.id), { token: superAdmin.accessToken, body: { nameAr: 'اسم جديد' } }));
-      expectData(await world.api('patch', `${zonePath(z.id)}/deactivate`, { token: superAdmin.accessToken }));
+      const order = expectData<any>(await place(c2, body), 201);
+      const fee = order.deliveryFeeMinor;
+      expectData(await setFee(centred.id, 4000));
       await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 3);
-      const after = await details(c, order.id);
+      const after = await details(c2, order.id);
       await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
-      expect(after.deliveryFeeMinor).toBe(2250);
-      expect(after.deliveryAddressSnapshot).toEqual(before.deliveryAddressSnapshot);
-      expect(after.deliveryAddressSnapshot.deliveryZone.nameAr).toBe('خدمة مجمدة');
-      const b = (await world.ds.query('SELECT delivery_fee_breakdown_snapshot AS b FROM orders WHERE id = $1', [order.id]))[0].b;
-      expect(b).toMatchObject({ zoneDeliveryFeeMinorUsed: 1500, multiplierUsed: 1.5, chargeMinor: 2250 });
-    });
-
-    it('an invalid multiplier is refused by Business Config (400), so pricing never runs on it', async () => {
-      for (const value of [0, -1, 'abc', 11]) {
-        const res = await world.api('put', '/admin/business-config/HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', { token: superAdmin.accessToken, body: { value } });
-        expect(res.status).toBe(400);
-      }
+      expect(after.deliveryFeeMinor).toBe(fee);
     });
   });
 

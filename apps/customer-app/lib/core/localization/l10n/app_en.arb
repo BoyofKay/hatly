@@ -1434,5 +1434,15 @@
   "cancelReasonCustomerRequest": "Cancelled at your request.",
   "cancelReasonStoreUnavailable": "Cancelled: the store could not prepare your order.",
   "cancelReasonPaymentIssue": "Cancelled because of a payment issue.",
-  "cancelReasonByHatly": "Cancelled by Hatly. Contact us if you have a question."
+  "cancelReasonByHatly": "Cancelled by Hatly. Contact us if you have a question.",
+  "routeYourAddressEnd": "Your delivery address (chosen at checkout)",
+  "routeBadgeYourAddress": "Your address",
+  "routeUseDeliveryAddress": "Use my delivery address (chosen at checkout)",
+  "errAddressLocationUnknown": "We can't locate this address. Choose an address with a map pin, or add a pin to it.",
+  "errRouteSamePoint": "The start and the end can't be the same place.",
+  "errPickupNotForService": "Hatly and Wasally requests are delivered — pickup isn't available.",
+  "addressPinOptionalTitle": "Location on the map (optional)",
+  "addressPinOptionalHelp": "Helps the driver find you and prices Hatly / Wasally trips more accurately. Without it, the centre of your area is used.",
+  "addressPinOptionalAdd": "Select a location on the map",
+  "addressPinOptionalRemove": "Remove the pin"
 }

@@ -26,6 +26,7 @@ describe('E2E — Hatly / Wasally route endpoints (PD-012)', () => {
   beforeAll(async () => {
     world = await bootWorld();
     s = new Scenario(world);
+    await s.configureDeliveryPricing();
     const area = await s.serviceArea({ radiusMeters: 50000 });
     address.deliveryZoneId = (await s.deliveryZone({ serviceAreaId: area.id, feeMinor: 1500 })).id;
     await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
@@ -102,96 +103,61 @@ describe('E2E — Hatly / Wasally route endpoints (PD-012)', () => {
     });
   });
 
+  // Owner decision 2026-11-29: the customer's delivery address is one END of the route — Hatly's To; Wasally's From unless a map point is
+  // chosen. The fee is the distance From → To (road distance here: the test world has a routing service) at the rate per 100 m × 1.5.
+  const ADDRESS_END = { latitude: 30.42, longitude: 31.56, label: 'Customer Home', source: 'ADDRESS' };
+
   describe('Hatly (BUY_FROM_PLACE)', () => {
     beforeEach(async () => setDefaults({ start: HATLY_START, end: HATLY_END, wasally: WASALLY_END }));
 
-    it('with no choice, the quote shows the configured Hatly defaults as the resolved route (origin → destination, labelled, source DEFAULT)', async () => {
+    it('with no choice: From = the configured Hatly start, To = the customer\'s delivery address; priced by distance', async () => {
       expectData(await addItem(hatly()), 201);
       const q = expectData<any>(await quote(), 201);
       expect(q.canPlaceOrder).toBe(true);
       expect(q.delivery.service).toBe('HATLY');
-      expect(q.delivery.route).toEqual({
-        origin: { ...HATLY_START, source: 'DEFAULT' },
-        destination: { ...HATLY_END, source: 'DEFAULT' },
-      });
-      expect(q.summary.deliveryFeeMinor).toBe(2250); // zone fee 1500 × 1.5 — the route never changes a manual fee
+      expect(q.delivery.route).toEqual({ origin: { ...HATLY_START, source: 'DEFAULT' }, destination: ADDRESS_END });
+      expect(q.delivery.hatlyService).toMatchObject({ pricingSource: 'DISTANCE', multiplier: 1.5 });
+      expect(q.summary.deliveryFeeMinor).toBeGreaterThan(0);
     });
 
-    it('the customer can change the origin and the destination independently', async () => {
+    it('the customer can change From; To stays the delivery address (a map To is not used for Hatly)', async () => {
       expectData(await addItem(hatly({ pickupLatitude: 30.3, pickupLongitude: 31.45, pickupLabel: 'My pharmacy' })), 201);
       let q = expectData<any>(await quote(), 201);
-      expect(q.delivery.route).toEqual({
-        origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' },
-        destination: { ...HATLY_END, source: 'DEFAULT' },
-      });
-
-      expectData(await world.api('patch', '/cart/adhoc-route', { token: customer.accessToken, body: { destination: { latitude: 30.2, longitude: 31.4, label: 'My shop' } } }));
-      q = expectData<any>(await quote(), 201);
-      expect(q.delivery.route).toEqual({
-        origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' },
-        destination: { latitude: 30.2, longitude: 31.4, label: 'My shop', source: 'CUSTOMER' },
-      });
-
-      // null clears an end back to the configured default; the other end is untouched.
+      expect(q.delivery.route).toEqual({ origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' }, destination: ADDRESS_END });
       expectData(await world.api('patch', '/cart/adhoc-route', { token: customer.accessToken, body: { origin: null } }));
       q = expectData<any>(await quote(), 201);
       expect(q.delivery.route.origin).toEqual({ ...HATLY_START, source: 'DEFAULT' });
-      expect(q.delivery.route.destination).toMatchObject({ label: 'My shop', source: 'CUSTOMER' });
     });
 
-    it('the customer\'s own address is NEVER silently used as an end — with no Hatly default it is a clear blocker, not a guess', async () => {
-      await setDefaults({ start: HATLY_START }); // destination default missing
+    it('no chosen From and no Hatly start configured is a clear blocker, not a guess', async () => {
+      await setDefaults({});
       expectData(await addItem(hatly()), 201);
       const q = expectData<any>(await quote(), 201);
-      expect(q.canPlaceOrder).toBe(false);
-      expect(q.blockers).toEqual([expect.objectContaining({ code: 'HATLY_DEFAULT_DESTINATION_NOT_CONFIGURED' })]);
-      expect(q.quoteToken).toBeNull();
-      const placed = await world.api('post', '/orders', { token: customer.accessToken, body: { deliveryAddress: address, paymentMethod: 'COD' } });
-      expect(placed.status).toBe(400);
-      expect(placed.body.error.details.code).toBe('HATLY_DEFAULT_DESTINATION_NOT_CONFIGURED');
-
-      await setDefaults({});
-      const noOrigin = expectData<any>(await quote(), 201);
-      expect(noOrigin.blockers).toEqual([expect.objectContaining({ code: 'HATLY_DEFAULT_PICKUP_NOT_CONFIGURED' })]);
+      expect(q.blockers).toEqual([expect.objectContaining({ code: 'HATLY_DEFAULT_PICKUP_NOT_CONFIGURED' })]);
     });
 
-    it('placing it freezes the resolved route (coordinates, labels, sources) on the order; changing the default later never changes it', async () => {
+    it('placing it freezes the resolved route on the order; the customer, Admin and the driver read the same route', async () => {
       expectData(await addItem(hatly({ pickupLatitude: 30.3, pickupLongitude: 31.45, pickupLabel: 'My pharmacy' })), 201);
       const placed = expectData<any>(await place(), 201);
       await setDefaults({ start: { ...HATLY_START, latitude: 30.99 }, end: { ...HATLY_END, latitude: 30.98 } });
       const [row] = await world.ds.query('SELECT delivery_fee_breakdown_snapshot AS b FROM orders WHERE id = $1', [placed.id]);
-      expect(row.b.service).toBe('HATLY');
-      expect(row.b.route).toEqual({
-        origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' },
-        destination: { ...HATLY_END, source: 'DEFAULT' },
-      });
-      const [seg] = await world.ds.query('SELECT * FROM order_vendor_segments WHERE order_id = $1', [placed.id]);
-      // The customer, the Admin Dashboard and (for the driver) the delivery view all read the SAME frozen route.
+      expect(row.b.route).toEqual({ origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' }, destination: ADDRESS_END });
       const mine = expectData<any>(await world.api('get', `/orders/${placed.id}`, { token: customer.accessToken }));
-      expect(mine.deliveryRoute).toEqual({ service: 'HATLY', origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' }, destination: { ...HATLY_END, source: 'DEFAULT' } });
+      expect(mine.deliveryRoute).toEqual({ service: 'HATLY', origin: { latitude: 30.3, longitude: 31.45, label: 'My pharmacy', source: 'CUSTOMER' }, destination: ADDRESS_END });
       const superAdmin = await s.superAdmin();
       const adminView = expectData<any>(await world.api('get', `/admin/orders/${placed.id}`, { token: superAdmin.accessToken }));
       expect(adminView.segments[0].hatlyService.route).toEqual(mine.deliveryRoute);
-      expect([Number(seg.ad_hoc_pickup_latitude_snapshot), Number(seg.ad_hoc_pickup_longitude_snapshot)]).toEqual([30.3, 31.45]);
-      expect([Number(seg.ad_hoc_destination_latitude_snapshot), Number(seg.ad_hoc_destination_longitude_snapshot)]).toEqual([HATLY_END.latitude, HATLY_END.longitude]);
     });
 
-    it('STALE QUOTE: changing an end — or the Admin default it fell back to — after quoting makes the old quote stale (409), nothing created', async () => {
+    it('STALE QUOTE: changing From — or the Admin default it fell back to — after quoting makes the old quote stale (409)', async () => {
       const countOrders = async () => (await world.ds.query('SELECT 1 FROM orders WHERE customer_id = $1', [customer.id])).length;
       const before = await countOrders();
       expectData(await addItem(hatly()), 201);
       const q = expectData<any>(await quote(), 201);
-      expectData(await world.api('patch', '/cart/adhoc-route', { token: customer.accessToken, body: { destination: { latitude: 30.2, longitude: 31.4, label: 'Elsewhere' } } }));
+      await setDefaults({ start: { ...HATLY_START, latitude: 30.4 }, end: HATLY_END, wasally: WASALLY_END });
       const stale = await world.api('post', '/orders', { token: customer.accessToken, body: { deliveryAddress: address, paymentMethod: 'COD', quoteToken: q.quoteToken } });
       expect(stale.status).toBe(409);
-      expect(stale.body.error.details).toMatchObject({ code: 'QUOTE_STALE', reason: 'INPUTS_CHANGED' });
-
-      // A fresh quote for the new route is honoured; then an Admin moving the default the OTHER end uses invalidates it again.
-      const fresh = expectData<any>(await quote(), 201);
-      await setDefaults({ start: { ...HATLY_START, latitude: 30.4 }, end: HATLY_END, wasally: WASALLY_END });
-      const stale2 = await world.api('post', '/orders', { token: customer.accessToken, body: { deliveryAddress: address, paymentMethod: 'COD', quoteToken: fresh.quoteToken } });
-      expect(stale2.status).toBe(409);
-      expect(stale2.body.error.details.code).toBe('QUOTE_STALE');
+      expect(stale.body.error.details.code).toBe('QUOTE_STALE');
       expect(await countOrders()).toBe(before);
     });
   });
@@ -199,59 +165,37 @@ describe('E2E — Hatly / Wasally route endpoints (PD-012)', () => {
   describe('Wasally (DELIVER_TO_PLACE)', () => {
     beforeEach(async () => setDefaults({ start: HATLY_START, end: HATLY_END, wasally: WASALLY_END }));
 
-    it('the ORIGIN is always the customer\'s — never defaulted, never assumed from home — even with every default configured', async () => {
+    it('with no map point chosen, From is the customer\'s delivery address; To = Wasally\'s own default', async () => {
       expectData(await addItem(wasally()), 201);
       const q = expectData<any>(await quote(), 201);
-      expect(q.canPlaceOrder).toBe(false);
-      expect(q.blockers).toEqual([expect.objectContaining({ code: 'DELIVER_TO_PLACE_ORIGIN_REQUIRED' })]);
-      const placed = await world.api('post', '/orders', { token: customer.accessToken, body: { deliveryAddress: address, paymentMethod: 'COD' } });
-      expect(placed.status).toBe(400);
-      expect(placed.body.error.details.code).toBe('DELIVER_TO_PLACE_ORIGIN_REQUIRED');
-    });
-
-    it('a customer-chosen origin + no destination uses WASALLY\'s own default destination (not Hatly\'s); direction origin → destination', async () => {
-      expectData(await addItem(wasally({ pickupLatitude: 30.35, pickupLongitude: 31.5, pickupLabel: 'Current location' })), 201);
-      const q = expectData<any>(await quote(), 201);
       expect(q.canPlaceOrder).toBe(true);
-      expect(q.delivery.service).toBe('WASALLY');
-      expect(q.delivery.route).toEqual({
-        origin: { latitude: 30.35, longitude: 31.5, label: 'Current location', source: 'CUSTOMER' },
-        destination: { ...WASALLY_END, source: 'DEFAULT' },
-      });
-      expect(q.summary.deliveryFeeMinor).toBe(2250);
+      expect(q.delivery.route).toEqual({ origin: ADDRESS_END, destination: { ...WASALLY_END, source: 'DEFAULT' } });
     });
 
-    it('the customer can override the destination; origin and destination change independently', async () => {
+    it('a chosen map From and a chosen To are used, each independently', async () => {
       expectData(await addItem(wasally({ pickupLatitude: 30.35, pickupLongitude: 31.5, pickupLabel: 'Start' })), 201);
       expectData(await world.api('patch', '/cart/adhoc-route', { token: customer.accessToken, body: { destination: { latitude: 30.55, longitude: 31.66, label: 'Mom\'s house' } } }));
-      let q = expectData<any>(await quote(), 201);
-      expect(q.delivery.route.destination).toEqual({ latitude: 30.55, longitude: 31.66, label: 'Mom\'s house', source: 'CUSTOMER' });
-      expectData(await world.api('patch', '/cart/adhoc-route', { token: customer.accessToken, body: { origin: { latitude: 30.36, longitude: 31.51, label: 'Another start' } } }));
-      q = expectData<any>(await quote(), 201);
+      const q = expectData<any>(await quote(), 201);
       expect(q.delivery.route).toEqual({
-        origin: { latitude: 30.36, longitude: 31.51, label: 'Another start', source: 'CUSTOMER' },
+        origin: { latitude: 30.35, longitude: 31.5, label: 'Start', source: 'CUSTOMER' },
         destination: { latitude: 30.55, longitude: 31.66, label: 'Mom\'s house', source: 'CUSTOMER' },
       });
     });
 
-    it('with no Wasally default destination the request is refused — the Hatly default is NOT borrowed', async () => {
-      await setDefaults({ start: HATLY_START, end: HATLY_END }); // Wasally default missing
+    it('with no Wasally default To and none chosen, the request is refused — the Hatly default is NOT borrowed', async () => {
+      await setDefaults({ start: HATLY_START, end: HATLY_END });
       expectData(await addItem(wasally({ pickupLatitude: 30.35, pickupLongitude: 31.5 })), 201);
       const q = expectData<any>(await quote(), 201);
       expect(q.blockers).toEqual([expect.objectContaining({ code: 'WASALLY_DEFAULT_DESTINATION_NOT_CONFIGURED' })]);
     });
 
-    it('placing it persists origin → destination in the segment slots and freezes the route; the order has no pending price', async () => {
-      expectData(await addItem(wasally({ pickupLatitude: 30.35, pickupLongitude: 31.5, pickupLabel: 'Current location' })), 201);
+    it('placing it freezes From → To; the order has no pending price', async () => {
+      expectData(await addItem(wasally()), 201);
       const placed = expectData<any>(await place(), 201);
-      const [seg] = await world.ds.query('SELECT * FROM order_vendor_segments WHERE order_id = $1', [placed.id]);
-      expect(seg.ad_hoc_service_type_snapshot).toBe('DELIVER_TO_PLACE');
-      expect([Number(seg.ad_hoc_pickup_latitude_snapshot), Number(seg.ad_hoc_pickup_longitude_snapshot)]).toEqual([30.35, 31.5]);
-      expect([Number(seg.ad_hoc_destination_latitude_snapshot), Number(seg.ad_hoc_destination_longitude_snapshot)]).toEqual([WASALLY_END.latitude, WASALLY_END.longitude]);
       const [row] = await world.ds.query('SELECT delivery_fee_breakdown_snapshot AS b, has_pending_ad_hoc_pricing AS p FROM orders WHERE id = $1', [placed.id]);
       expect(row.p).toBe(false);
       expect(row.b.service).toBe('WASALLY');
-      expect(row.b.route.origin).toMatchObject({ label: 'Current location', source: 'CUSTOMER' });
+      expect(row.b.route.origin).toEqual(ADDRESS_END);
       expect(row.b.route.destination).toMatchObject({ label: WASALLY_END.label, source: 'DEFAULT' });
     });
   });

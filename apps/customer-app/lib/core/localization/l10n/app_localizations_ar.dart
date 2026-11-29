@@ -2967,4 +2967,39 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get cancelReasonByHatly =>
       'ألغته هاتلي. تواصل معنا إذا كان لديك سؤال.';
+
+  @override
+  String get routeYourAddressEnd => 'عنوان التوصيل (تختاره عند إتمام الطلب)';
+
+  @override
+  String get routeBadgeYourAddress => 'عنوانك';
+
+  @override
+  String get routeUseDeliveryAddress =>
+      'استخدم عنوان التوصيل (تختاره عند إتمام الطلب)';
+
+  @override
+  String get errAddressLocationUnknown =>
+      'لا نستطيع تحديد موقع هذا العنوان. اختر عنوانًا عليه دبوس على الخريطة أو أضف له دبوسًا.';
+
+  @override
+  String get errRouteSamePoint =>
+      'لا يمكن أن تكون نقطة البداية والنهاية نفس المكان.';
+
+  @override
+  String get errPickupNotForService =>
+      'طلبات هاتلي ووصّلي تُوصَّل — الاستلام من المكان غير متاح.';
+
+  @override
+  String get addressPinOptionalTitle => 'الموقع على الخريطة (اختياري)';
+
+  @override
+  String get addressPinOptionalHelp =>
+      'يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.';
+
+  @override
+  String get addressPinOptionalAdd => 'حدد موقعًا على الخريطة';
+
+  @override
+  String get addressPinOptionalRemove => 'إزالة الدبوس';
 }

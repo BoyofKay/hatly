@@ -1,3 +1,4 @@
+import { haversineDistanceMeters } from '../../service-areas/service-area-resolver.service';
 import { PromotionsService } from '../../promotions/promotions.service';
 import { PromotionDecision } from '../../promotions/promotion-engine';
 
@@ -42,6 +43,7 @@ import { ElectronicPaymentMethod } from '../../payments/electronic-payment-metho
 import { OrderPaymentMethod } from '../order-payment-method';
 import { AddressValidationService } from './address-validation.service';
 import { CheckoutInput, CheckoutPlan, CheckoutSegmentPlan, CouponOutcome, EtaEstimate } from './checkout-plan';
+import { DeliveryAddressSnapshot } from '../entities/order.entity';
 
 /**
  * The single place where a checkout is priced and validated. The read-only QUOTE endpoint and the transactional ORDER creation
@@ -249,6 +251,8 @@ export class CheckoutPlannerService {
 
     // ---- 4b. delivery address + eligibility -----------------------------------------------------------------------
     const isPickup = fulfillmentType === FulfillmentType.PICKUP;
+    // Owner decision 2026-11-29: Hatly / Wasally are always delivered — the store bubble request is the only pickup-able custom request.
+    if (isPickup && isAdHocCart) fail('PICKUP_NOT_AVAILABLE_FOR_SERVICE', 'Hatly and Wasally requests are delivered; pickup is not available.');
     const catalogBranches = cart.groups
       .map((g) => (g.vendorBranchId ? branchById.get(g.vendorBranchId) : undefined))
       .filter((b): b is VendorBranch => b !== undefined);
@@ -277,7 +281,7 @@ export class CheckoutPlannerService {
         blockers.push({ code: eligibility.code ?? 'ADDRESS_NOT_SERVICEABLE', message: eligibility.message ?? '', details: { vendors: eligibility.vendors } });
       }
       // GPS METHOD needs the road-distance provider. When it is disabled the customer is told so — the fee is never taken from a zone.
-      if (address?.mode === AddressMode.GPS && eligibility.serviceable && this.deliveryFeeCalculationService.roadDistancePricingAvailable === false) {
+      if (!isAdHocCart && address?.mode === AddressMode.GPS && eligibility.serviceable && this.deliveryFeeCalculationService.roadDistancePricingAvailable === false) {
         const unavailable = {
           message: 'Delivery to a GPS location is not available right now. Please use a manually entered address.',
           code: 'DISTANCE_PRICING_UNAVAILABLE',
@@ -297,7 +301,7 @@ export class CheckoutPlannerService {
     // ---- 5. fingerprint of everything a quote depends on ----------------------------------------------------------
     // Hatly / Wasally (PD-012): the resolved route endpoints are part of what a quote depends on, so changing an endpoint — or the
     // Admin default it fell back to — makes an earlier quote stale. Resolved here (a missing endpoint throws its own clear code).
-    const adHocLocations = isAdHocCart && !isPickup ? await this.resolveAdHocLocations(cart.groups[0], manager) : null;
+    const adHocLocations = isAdHocCart && !isPickup ? await this.resolveAdHocLocations(cart.groups[0], manager, address ? await this.addressEnd(address, manager) : undefined) : null;
     const inputsHash = this.fingerprint(input.customerId, cart, view, address, input.couponCode, eligibility, adHocLocations?.route ?? null);
 
     // ---- 6. delivery fee ------------------------------------------------------------------------------------------
@@ -520,8 +524,9 @@ export class CheckoutPlannerService {
     if (walletRequested) {
       // The wallet is an independent payment source (PD-001): it may be combined with COD, Pay at Delivery AND Manual Transfer.
       // With a transfer, the wallet part needs no approval and the Payment row holds only the remainder.
-      if (hasUnpricedItem) {
-        fail('WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER', 'The wallet cannot be used while the price of the order is still unknown.');
+      if (hasUnpricedItem || isAdHocCart) {
+        // Owner decision 2026-11-29: no wallet for Hatly / Wasally (or a store's custom request) in any case.
+        fail('WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER', 'The wallet cannot be used for this request.');
       } else if (pickupCashOnly) {
         // already reported as PICKUP_CASH_ONLY above — never applied to a pickup order
       } else if (hasWeightedItem) {
@@ -662,13 +667,39 @@ export class CheckoutPlannerService {
    * `WASALLY_DEFAULT_DESTINATION_NOT_CONFIGURED`. A missing customer ADDRESS is rejected separately (`DELIVERY_ADDRESS_REQUIRED`) — it
    * decides the pricing method (zone fee vs road distance), not the route.
    */
-  async resolveAdHocLocations(group: CartVendorGroup, manager?: EntityManager): Promise<NonNullable<CheckoutPlan['delivery']['adHocLocations']>> {
+  /**
+   * Owner decision 2026-11-29: the customer's delivery address is one end of a Hatly / Wasally route — its own map pin, else the centre point
+   * of its neighborhood / village (set in Delivery zones). Null when neither is known.
+   */
+  async addressEnd(address: DeliveryAddressSnapshot | null, manager?: EntityManager): Promise<RouteEndpoint | null> {
+    if (!address) return null;
+    const label = (address as { label?: string | null }).label?.trim() || address.line1 || null;
+    if (address.latitude != null && address.longitude != null) {
+      return { latitude: Number(address.latitude), longitude: Number(address.longitude), label, source: 'ADDRESS' };
+    }
+    const zoneId = (address as { deliveryZoneId?: string | null }).deliveryZoneId;
+    if (!zoneId) return null;
+    if (!manager) return null;
+    const [z] = await manager.query(`SELECT representative_latitude AS lat, representative_longitude AS lng FROM delivery_zones WHERE id = $1`, [zoneId]);
+    return z && z.lat != null && z.lng != null ? { latitude: Number(z.lat), longitude: Number(z.lng), label, source: 'ADDRESS' } : null;
+  }
+
+  async resolveAdHocLocations(group: CartVendorGroup, manager?: EntityManager, addressEnd?: RouteEndpoint | null): Promise<NonNullable<CheckoutPlan['delivery']['adHocLocations']>> {
     const isBuy = group.adHocServiceType === AdHocServiceType.BUY_FROM_PLACE;
     const isDeliver = group.adHocServiceType === AdHocServiceType.DELIVER_TO_PLACE;
     if (!isBuy && !isDeliver) {
       return { pickupLatitude: null, pickupLongitude: null, destinationLatitude: null, destinationLongitude: null, route: null };
     }
 
+    // The delivery address is needed as an end (Hatly's To; Wasally's From when no map point is chosen): without a pin and without its
+    // neighborhood's centre point it cannot be placed — say so instead of guessing.
+    const needsAddressEnd = isBuy || (group.adHocPickupLatitude == null || group.adHocPickupLongitude == null);
+    if (addressEnd === null && needsAddressEnd) {
+      throw new BadRequestException({
+        message: 'We cannot locate this address yet. Set it on the map, or ask Hatly to set the centre point of its neighborhood.',
+        details: { code: 'ADDRESS_LOCATION_UNKNOWN' },
+      });
+    }
     const customerEnd = (lat: number | null | undefined, lng: number | null | undefined, label: string | null | undefined): RouteEndpoint | null =>
       lat != null && lng != null ? { latitude: lat, longitude: lng, label: label ?? null, source: 'CUSTOMER' } : null;
     const defaultEnd = async (key: BusinessConfigKey): Promise<RouteEndpoint | null> => {
@@ -676,9 +707,12 @@ export class CheckoutPlannerService {
       return loc ? { latitude: loc.latitude, longitude: loc.longitude, label: loc.label, source: 'DEFAULT' } : null;
     };
 
+    // Owner decision 2026-11-29 — the delivery address is one end:
+    //   Hatly:   From = the chosen place, else Hatly's default start;   To = the customer's delivery address.
+    //   Wasally: From = a chosen map point, else the customer's delivery address;   To = the chosen place / saved address, else the default.
     const origin =
       customerEnd(group.adHocPickupLatitude, group.adHocPickupLongitude, group.adHocPickupLabel) ??
-      (isBuy ? await defaultEnd(BusinessConfigKey.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION) : null);
+      (isBuy ? await defaultEnd(BusinessConfigKey.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION) : addressEnd ?? null);
     if (!origin) {
       throw new BadRequestException(
         isBuy
@@ -693,6 +727,7 @@ export class CheckoutPlannerService {
       );
     }
     const destination =
+      (isBuy ? addressEnd ?? null : null) ??
       customerEnd(group.adHocDestinationLatitude, group.adHocDestinationLongitude, group.adHocDestinationLabel) ??
       (await defaultEnd(
         isBuy ? BusinessConfigKey.HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION : BusinessConfigKey.WASALLY_SERVICE_DEFAULT_DESTINATION_LOCATION,
@@ -702,6 +737,9 @@ export class CheckoutPlannerService {
         message: 'The default destination has not been set up yet. Please choose a destination.',
         details: { code: isBuy ? 'HATLY_DEFAULT_DESTINATION_NOT_CONFIGURED' : 'WASALLY_DEFAULT_DESTINATION_NOT_CONFIGURED' },
       });
+    }
+    if (haversineDistanceMeters(origin.latitude, origin.longitude, destination.latitude, destination.longitude) < 50) {
+      throw new BadRequestException({ message: 'From and To are the same place. Choose a different place.', details: { code: 'ROUTE_SAME_POINT' } });
     }
     return {
       pickupLatitude: origin.latitude,

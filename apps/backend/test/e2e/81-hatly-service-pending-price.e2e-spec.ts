@@ -19,6 +19,7 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
   beforeAll(async () => {
     world = await bootWorld();
     s = new Scenario(world);
+    await s.configureDeliveryPricing(); // owner 2026-11-29: Hatly / Wasally are priced by distance (price per 100 m + minimum)
     const area = await s.serviceArea({ radiusMeters: 50000 });
     // PD-009 (amended): Hatly Service fee = the zone's fee × the multiplier. Registered-vendor distance pricing is deliberately
     // NOT configured here — Hatly Service must not depend on it.
@@ -121,7 +122,9 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
       });
       expect(q.summary.totalMinor).toBeNull();
       expect(q.summary.amountDueMinor).toBeNull();
-      expect(q.summary.deliveryFeeMinor).toBe(2250); // the Hatly Service charge IS known: zone fee 15.00 × 1.5
+      // Owner 2026-11-29: the Hatly charge IS known — From → To (the customer's address) straight line × 1.3, per 100 m, × 1.5
+      expect(q.summary.deliveryFeeMinor).toBeGreaterThan(0);
+      expect(q.delivery.hatlyService).toMatchObject({ pricingSource: 'DISTANCE', multiplier: 1.5 }); // ROAD here (the test world has a routing service); straight line is covered with Maps off (111)
       expect(q.payment.options).toMatchObject({
         cod: true,
         payAtDelivery: false,
@@ -163,7 +166,8 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
         ad_hoc_pickup_latitude_snapshot: 30.3,
         ad_hoc_pickup_longitude_snapshot: 31.45,
       });
-      expect(seg).toMatchObject({ ad_hoc_destination_latitude_snapshot: 30.31, ad_hoc_destination_longitude_snapshot: 31.46 });
+      // Hatly's To is the customer's delivery address (owner 2026-11-29)
+      expect(seg).toMatchObject({ ad_hoc_destination_latitude_snapshot: 30.42, ad_hoc_destination_longitude_snapshot: 31.56 });
 
       const c = await s.customer('Deliver Semantics');
       expectData(
@@ -551,13 +555,13 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
         placeName: 'Corner Pharmacy',
         pickupLatitude: 30.3,
         pickupLongitude: 31.45,
-        destinationLatitude: 30.31,
-        destinationLongitude: 31.46,
-        // PD-012: the route as it was frozen at checkout (both ends were chosen by the customer here).
+        destinationLatitude: 30.42,
+        destinationLongitude: 31.56,
+        // The route as frozen at checkout: From chosen by the customer; To = the customer's delivery address (owner 2026-11-29).
         route: {
           service: 'HATLY',
           origin: { latitude: 30.3, longitude: 31.45, label: null, source: 'CUSTOMER' },
-          destination: { latitude: 30.31, longitude: 31.46, label: null, source: 'CUSTOMER' },
+          destination: { latitude: 30.42, longitude: 31.56, label: 'Customer Home', source: 'ADDRESS' },
         },
       });
       expect(pending.segments[0].items[0]).toMatchObject({

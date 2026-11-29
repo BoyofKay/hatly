@@ -186,7 +186,7 @@ export class Scenario {
    * PD-009: a Delivery Zone over HTTP as SUPER_ADMIN (inside `serviceAreaId`, or a fresh default service area). Belbeis names by
    * default so snapshots read like production ("بلبيس — <nameAr>"). No representative coordinates.
    */
-  async deliveryZone(p: { serviceAreaId?: string; name?: string; nameAr?: string; feeMinor?: number } = {}): Promise<{ id: string; serviceAreaId: string; feeMinor: number }> {
+  async deliveryZone(p: { serviceAreaId?: string; name?: string; nameAr?: string; feeMinor?: number; center?: { lat: number; lng: number } } = {}): Promise<{ id: string; serviceAreaId: string; feeMinor: number }> {
     const superAdmin = await this.superAdmin();
     const serviceAreaId = p.serviceAreaId ?? (await this.serviceArea()).id;
     const suffix = nextPhone().slice(-6);
@@ -204,6 +204,7 @@ export class Scenario {
           zoneName: 'Belbeis Zone',
           zoneNameAr: 'منطقة بلبيس',
           deliveryFeeMinor: p.feeMinor ?? 1500,
+          ...(p.center ? { representativeLatitude: p.center.lat, representativeLongitude: p.center.lng } : {}),
         },
       }),
       201,

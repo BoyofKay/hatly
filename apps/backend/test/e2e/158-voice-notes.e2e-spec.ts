@@ -22,6 +22,7 @@ describe('E2E — voice notes on Hatly / Wasaly requests', () => {
   beforeAll(async () => {
     world = await bootWorld();
     s = new Scenario(world);
+    await s.configureDeliveryPricing(); // owner 2026-11-29: Hatly / Wasally are priced by distance (price per 100 m + minimum)
     const area = await s.serviceArea({ radiusMeters: 50000 });
     address.deliveryZoneId = (await s.deliveryZone({ serviceAreaId: area.id, feeMinor: 1500 })).id;
     await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);

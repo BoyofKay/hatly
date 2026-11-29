@@ -8,8 +8,10 @@ import { ServiceArea, listServiceAreas } from '../../../lib/api/admin-service-ar
 import { useAdminPermission } from '../../../lib/auth/use-admin-permission';
 import { formatMinor, parseEgpToMinorAllowZero } from '../../../lib/money';
 import { useLang } from '../../../lib/ui/lang';
+import { LocationFromLink } from '../../../components/admin/LocationFromLink';
+import { Button, Modal } from '../../../components/ui';
 
-type Child = { key: string; id?: string; name: string; nameAr: string; fee: string; isActive: boolean };
+type Child = { key: string; id?: string; name: string; nameAr: string; fee: string; isActive: boolean; lat: number | null; lng: number | null };
 type Draft = {
   original?: { serviceAreaId: string; zoneName: string; zoneNameAr: string };
   serviceAreaId: string; zoneName: string; zoneNameAr: string; displayOrder: string; isActive: boolean;
@@ -19,7 +21,7 @@ type Group = {
   key: string; serviceAreaId: string; zoneName: string; zoneNameAr: string;
   children: DeliveryZone[]; displayOrder: number; isActive: boolean;
 };
-const blankChild = (id: number): Child => ({key: 'new-'+id, name: '', nameAr: '', fee: '15.00', isActive: true});
+const blankChild = (id: number): Child => ({key: 'new-'+id, name: '', nameAr: '', fee: '15.00', isActive: true, lat: null, lng: null});
 const nameIsSingle = (s: string) => !!s.trim() && !/[,،;|\r\n]/.test(s);
 const groupKey = (a: string, b: string, c: string) => JSON.stringify([a,b,c]);
 
@@ -28,7 +30,7 @@ function toDraft(group: Group): Draft {
     original: {serviceAreaId:group.serviceAreaId,zoneName:group.zoneName,zoneNameAr:group.zoneNameAr},
     serviceAreaId: group.serviceAreaId, zoneName:group.zoneName, zoneNameAr:group.zoneNameAr,
     displayOrder:String(group.displayOrder), isActive:group.isActive,
-    children:group.children.map(c=>({key:c.id,id:c.id,name:c.name,nameAr:c.nameAr,fee:formatMinor(c.deliveryFeeMinor),isActive:c.isActive})),
+    children:group.children.map(c=>({key:c.id,id:c.id,name:c.name,nameAr:c.nameAr,fee:formatMinor(c.deliveryFeeMinor),isActive:c.isActive,lat:c.representativeLatitude,lng:c.representativeLongitude})),
   };
 }
 
@@ -49,6 +51,8 @@ export default function DeliveryZonesPage() {
   const [search,setSearch] = useState('');
   const [statusFilter,setStatusFilter] = useState('all');
   const [childCounter,setChildCounter] = useState(1);
+  /** Owner 2026-11-29: the centre-point popup — which neighborhood row, and the point being chosen (saved with the zone). */
+  const [centerFor,setCenterFor] = useState<{key:string;name:string;lat:number|null;lng:number|null}|null>(null);
 
   async function refresh() {
     setLoading(true);
@@ -84,6 +88,13 @@ export default function DeliveryZonesPage() {
     return !q || [g.zoneName,g.zoneNameAr,...g.children.flatMap(c=>[c.name,c.nameAr])].some(x=>x.toLowerCase().includes(q));
   });
   const areaMap=new Map(areas.map(a=>[a.id,a]));
+  const centerOutside=(()=>{
+    const a=draft?areaMap.get(draft.serviceAreaId):undefined;
+    if(!centerFor||centerFor.lat==null||centerFor.lng==null||!a) return false;
+    const r=(d:number)=>d*Math.PI/180;
+    const h=Math.sin(r(centerFor.lat-Number(a.centerLatitude))/2)**2+Math.cos(r(Number(a.centerLatitude)))*Math.cos(r(centerFor.lat))*Math.sin(r(centerFor.lng-Number(a.centerLongitude))/2)**2;
+    return 6371000*2*Math.atan2(Math.sqrt(h),Math.sqrt(1-h))>Number(a.radiusMeters);
+  })();
   const serviceZones=draft ? zones.filter(z=>z.serviceAreaId===draft.serviceAreaId) : [];
   const existingLocation=(draft?.original ? serviceZones.find(z=>z.zoneName===draft.original?.zoneName && z.zoneNameAr===draft.original?.zoneNameAr) : null)
     ?? serviceZones[0];
@@ -117,7 +128,7 @@ export default function DeliveryZonesPage() {
       if(!nameIsSingle(child.name)||!nameIsSingle(child.nameAr)) return setFormError('Every neighborhood/village needs one English name and one Arabic name (not a list).');
       const fee=parseEgpToMinorAllowZero(child.fee);
       if(!fee.ok) return setFormError('Enter a valid delivery fee in EGP for every neighborhood/village.');
-      children.push({id:child.id,name:child.name.trim(),nameAr:child.nameAr.trim(),deliveryFeeMinor:fee.minor,isActive:child.isActive});
+      children.push({id:child.id,name:child.name.trim(),nameAr:child.nameAr.trim(),deliveryFeeMinor:fee.minor,isActive:child.isActive,centerLatitude:child.lat,centerLongitude:child.lng});
     }
     setBusy(true);setFormError(null);
     try {
@@ -195,9 +206,17 @@ export default function DeliveryZonesPage() {
               </label>
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
               <button type="button" className="rounded-md border px-3 py-2" onClick={()=>changeChild(c.key,{isActive:!c.isActive})} disabled={!canSave||busy}>
                 {c.isActive?t('Active — Deactivate','نشط — إيقاف'):t('Inactive — Activate','غير نشط — تفعيل')}
               </button>
+              <button type="button" data-testid="child-center" title={t('Centre point on the map','نقطة المركز على الخريطة')} disabled={!canSave||busy}
+                onClick={()=>setCenterFor({key:c.key,name:c.nameAr||c.name,lat:c.lat,lng:c.lng})}
+                className={`inline-flex items-center gap-1 rounded-md border px-3 py-2 ${c.lat!=null?'border-green-300 text-green-800':'border-amber-300 text-amber-800'}`}>
+                <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                {c.lat!=null?t('Centre point set','نقطة المركز محددة'):t('Set centre point','حدد نقطة المركز')}
+              </button>
+              </div>
               {i>0?<button type="button" data-testid="remove-child" className="rounded-md px-3 py-2 text-red-700 hover:bg-red-50" disabled={!canSave||busy}
                 onClick={()=>change({children:draft.children.filter(x=>x.key!==c.key)})}>{t('Remove','حذف')}</button>
                 :<span className="text-gray-400">{t('At least one required','سجل واحد مطلوب على الأقل')}</span>}
@@ -209,6 +228,18 @@ export default function DeliveryZonesPage() {
           + {t('Add Neighborhood / Village','إضافة حي / قرية')}
         </button>
       </div>
+      <Modal open={!!centerFor} wide title={t(`Centre point — ${centerFor?.name??''}`,`نقطة المركز — ${centerFor?.name??''}`)} onClose={()=>setCenterFor(null)}
+        footer={<>
+          {centerFor?.lat!=null&&<Button onClick={()=>{changeChild(centerFor!.key,{lat:null,lng:null});setCenterFor(null);}} data-testid="center-clear">{t('Remove point','إزالة النقطة')}</Button>}
+          <Button onClick={()=>setCenterFor(null)}>{t('Cancel','إلغاء')}</Button>
+          <Button variant="primary" disabled={centerFor?.lat==null||centerOutside} onClick={()=>{changeChild(centerFor!.key,{lat:centerFor!.lat,lng:centerFor!.lng});setCenterFor(null);}} data-testid="center-save">{t('Save','حفظ')}</Button>
+        </>}>
+        {centerFor&&<div className="space-y-2">
+          <p className="text-xs text-gray-600">{t('Used as the location of a customer address in this neighborhood that has no map pin (Hatly / Wasally route fees). Click the map, paste a Google Maps link, or type "lat, lng". It must be inside the service area. The point is saved when you save the zone.','تُستخدم كموقع لعنوان العميل في هذا الحي إذا لم يكن له دبوس على الخريطة (رسوم مسار هاتلي / وصّلي). اضغط على الخريطة أو الصق رابط خرائط جوجل أو اكتب "خط العرض، خط الطول". يجب أن تكون داخل منطقة الخدمة. تُحفظ النقطة عند حفظ المنطقة.')}</p>
+          <LocationFromLink lat={centerFor.lat} lng={centerFor.lng} onChange={(lat,lng)=>setCenterFor(f=>f?{...f,lat,lng}:f)}
+            areas={areas.map(a=>({id:a.id,name:a.name,centerLatitude:Number(a.centerLatitude),centerLongitude:Number(a.centerLongitude),radiusMeters:Number(a.radiusMeters)}))} areaId={draft.serviceAreaId}/>
+        </div>}
+      </Modal>
       {formError&&<p role="alert" data-testid="group-form-error" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{formError}</p>}
       {removeConfirm&&<div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm">
         <p>{t('Remove this Delivery Zone from future selections? Existing saved addresses and order history are preserved.','إزالة منطقة التوصيل من الاختيارات الجديدة؟ العناوين المحفوظة وسجل الطلبات محفوظان.')}</p>

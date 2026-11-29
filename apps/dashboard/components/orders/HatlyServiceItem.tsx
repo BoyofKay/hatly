@@ -30,7 +30,7 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
         label: p.label ?? t('dash'),
         lat: p.latitude,
         lng: p.longitude,
-        source: p.source === 'DEFAULT' ? t('hsRouteDefault') : t('hsRouteCustomer'),
+        source: p.source === 'DEFAULT' ? t('hsRouteDefault') : p.source === 'ADDRESS' ? t('hsRouteAddress') : t('hsRouteCustomer'),
       });
     return (
       <dl className="mt-1 grid grid-cols-[auto,1fr] gap-x-3 gap-y-0.5 text-sm" data-testid="hatly-route">

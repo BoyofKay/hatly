@@ -280,14 +280,14 @@ describe('AddressesService — the two alternative methods (GPS / MANUAL)', () =
     expect(zoneError.getResponse().details).toMatchObject({ code: 'INVALID_DELIVERY_ADDRESS', field: 'deliveryZoneId' });
   });
 
-  it('MANUAL: the zone and the written address are required and NO coordinates are stored or accepted', async () => {
+  it('MANUAL: the zone and the written address are required; a map pin is OPTIONAL (owner decision 2026-11-29)', async () => {
     const { service, resolver, addresses } = buildHarness();
     const a = await service.create('customer-1', manual());
     expect(a).toMatchObject({ mode: 'MANUAL', line1: 'شارع المنشية', latitude: null, longitude: null, deliveryZoneId: 'zone-1', city: 'بلبيس' });
-    expect(resolver.resolveForPoint).not.toHaveBeenCalled(); // no coverage / location logic for the manual method
-    const withPin = await service.create('customer-1', manual({ latitude: 30.4, longitude: 31.5 })).catch((e) => e);
-    expect(withPin.getResponse().details).toMatchObject({ code: 'INVALID_DELIVERY_ADDRESS', field: 'location' });
-    expect(addresses.size).toBe(1);
+    expect(resolver.resolveForPoint).not.toHaveBeenCalled(); // the zone decides coverage for the manual method
+    const withPin = await service.create('customer-1', manual({ latitude: 30.4, longitude: 31.5 }));
+    expect(withPin).toMatchObject({ mode: 'MANUAL', latitude: 30.4, longitude: 31.5, deliveryZoneId: 'zone-1' });
+    expect(addresses.size).toBe(2);
   });
 
   it('MANUAL with an inactive or unknown zone is refused (no fallback to GPS or another zone)', async () => {
@@ -311,13 +311,13 @@ describe('AddressesService — the two alternative methods (GPS / MANUAL)', () =
     expect(switched).toMatchObject({ mode: 'MANUAL', latitude: null, longitude: null, deliveryZoneId: 'zone-1', line1: 'شارع جديد' });
   });
 
-  it('editing keeps the saved method: a GPS address cannot take a zone, a MANUAL address cannot take coordinates', async () => {
+  it('editing keeps the saved method: a GPS address cannot take a zone; a MANUAL address may add or move its optional pin', async () => {
     const { service } = buildHarness();
     const g = await service.create('customer-1', gps());
     expect((await service.update('customer-1', g.id, { deliveryZoneId: 'zone-1' }).catch((e) => e)).getResponse().details.code).toBe('INVALID_DELIVERY_ADDRESS');
     await expect(service.update('customer-1', g.id, { latitude: 30.43, longitude: 31.57, label: 'Home' })).resolves.toMatchObject({ mode: 'GPS', latitude: 30.43, label: 'Home' });
     const m = await service.create('customer-1', manual());
-    expect((await service.update('customer-1', m.id, { latitude: 30.4, longitude: 31.5 }).catch((e) => e)).getResponse().details.code).toBe('INVALID_DELIVERY_ADDRESS');
+    await expect(service.update('customer-1', m.id, { latitude: 30.4, longitude: 31.5 })).resolves.toMatchObject({ mode: 'MANUAL', latitude: 30.4 });
     await expect(service.update('customer-1', m.id, { line1: 'Edited' })).resolves.toMatchObject({ mode: 'MANUAL', line1: 'Edited' });
   });
 

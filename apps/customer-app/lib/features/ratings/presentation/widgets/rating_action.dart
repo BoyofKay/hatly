@@ -42,7 +42,7 @@ class _RatingActionState extends State<RatingAction> {
 
     if (widget.compact) {
       if (widget.alreadyRated && widget.existingRating != null) {
-        return StarRatingDisplay(value: widget.existingRating!.stars);
+        return _RatedPill(stars: widget.existingRating!.stars);
       }
       return OutlinedButton.icon(
         key: const Key('rating-rate-compact'),
@@ -74,7 +74,7 @@ class _RatingActionState extends State<RatingAction> {
                       style: const TextStyle(
                           fontSize: 12, color: HatlyColors.textMuted)),
                   const SizedBox(height: 2),
-                  StarRatingDisplay(value: widget.existingRating!.stars),
+                  _RatedPill(stars: widget.existingRating!.stars),
                   if (widget.existingRating!.comment != null &&
                       widget.existingRating!.comment!.isNotEmpty) ...[
                     const SizedBox(height: 4),
@@ -212,6 +212,37 @@ class _RatingSheetState extends State<_RatingSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Owner decision 2026-11-29: a given rating reads as one compact pill — "★ 3/5" — not a row of five stars.
+class _RatedPill extends StatelessWidget {
+  const _RatedPill({required this.stars});
+
+  final int stars;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      label: '$stars/5',
+      child: Container(
+        key: const Key('rating-rated-pill'),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        decoration: BoxDecoration(
+          color: p.accentSoft,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF5A623)),
+            const SizedBox(width: 4),
+            Text('$stars/5', textDirection: TextDirection.ltr, style: context.type.small.copyWith(fontWeight: FontWeight.w700)),
+          ],
+        ),
       ),
     );
   }

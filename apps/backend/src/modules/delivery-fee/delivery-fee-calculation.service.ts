@@ -1,3 +1,4 @@
+import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { MAP_PROVIDER, MapProvider, GeoPoint, isMapsDisabled } from '../location/map-provider.interface';
 import { BusinessConfigService } from '../business-config/business-config.service';
@@ -78,6 +79,9 @@ export function composeDeliveryFee(params: {
   const additionalVendorChargeMinor = params.additionalVendorFeeMinor * Math.max(0, params.vendorCount - 1);
   return { additionalVendorChargeMinor, deliveryFeeMinor: params.baseFeeMinor + additionalVendorChargeMinor };
 }
+
+/** Owner decision 2026-11-29: straight-line distance × 1.3 approximates the road distance until Google Routes is connected. */
+export const STRAIGHT_LINE_ROAD_FACTOR = 1.3;
 
 @Injectable()
 export class DeliveryFeeCalculationService {
@@ -262,6 +266,25 @@ export class DeliveryFeeCalculationService {
       pricePer100mMinorUsed: pricePer100mMinor,
       minimumDeliveryFeeMinorUsed: minimumDeliveryFeeMinor,
       baseFeeMinor,
+    };
+  }
+
+  /**
+   * Owner decision 2026-11-29: until a road-routing service (Google Routes) is connected, Hatly / Wasally are priced on the STRAIGHT-LINE
+   * distance × 1.3 (an allowance for real roads), with the same rate per 100 m, minimum fee and rounding as road distance.
+   */
+  async straightLineRouteBaseFee(from: GeoPoint, to: GeoPoint): Promise<RouteBaseFee & { distanceMethod: 'STRAIGHT_LINE' ; roadFactorUsed: number }> {
+    const rawDistanceMeters = Math.round(haversineDistanceMeters(from.latitude, from.longitude, to.latitude, to.longitude) * STRAIGHT_LINE_ROAD_FACTOR);
+    const roundedDistanceMeters = roundPricingDistanceMeters(rawDistanceMeters);
+    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor } = await this.distanceBaseFee(roundedDistanceMeters);
+    return {
+      rawDistanceMeters,
+      roundedDistanceMeters,
+      pricePer100mMinorUsed: pricePer100mMinor,
+      minimumDeliveryFeeMinorUsed: minimumDeliveryFeeMinor,
+      baseFeeMinor,
+      distanceMethod: 'STRAIGHT_LINE',
+      roadFactorUsed: STRAIGHT_LINE_ROAD_FACTOR,
     };
   }
 

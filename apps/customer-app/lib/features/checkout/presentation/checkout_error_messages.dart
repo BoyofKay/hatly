@@ -37,6 +37,12 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
     case 'PRODUCT_UNAVAILABLE':
     case 'BRANCH_UNAVAILABLE':
       return l10n.checkoutBlockerUnavailable;
+    case 'ADDRESS_LOCATION_UNKNOWN':
+      return l10n.errAddressLocationUnknown;
+    case 'ROUTE_SAME_POINT':
+      return l10n.errRouteSamePoint;
+    case 'PICKUP_NOT_AVAILABLE_FOR_SERVICE':
+      return l10n.errPickupNotForService;
     case 'BUY_FROM_PLACE_PICKUP_REQUIRED':
       return l10n.checkoutBlockerAdHocPickupRequired;
     case 'DELIVER_TO_PLACE_DESTINATION_REQUIRED':
@@ -154,6 +160,12 @@ String? checkoutBlockerMessage(BuildContext context, String code) {
       return l10n.checkoutTransferUnavailableUnpriced;
     // Hatly Service: the customer's own place is required (never a Hatly default) — a cart that already holds a request without
     // it is told exactly how to fix it instead of seeing the generic blocker.
+    case 'ADDRESS_LOCATION_UNKNOWN':
+      return l10n.errAddressLocationUnknown;
+    case 'ROUTE_SAME_POINT':
+      return l10n.errRouteSamePoint;
+    case 'PICKUP_NOT_AVAILABLE_FOR_SERVICE':
+      return l10n.errPickupNotForService;
     case 'BUY_FROM_PLACE_PICKUP_REQUIRED':
       return l10n.checkoutBlockerAdHocPickupRequired;
     case 'DELIVER_TO_PLACE_DESTINATION_REQUIRED':

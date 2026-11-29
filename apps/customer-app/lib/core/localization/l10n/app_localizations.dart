@@ -5317,6 +5317,66 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'ألغته هاتلي. تواصل معنا إذا كان لديك سؤال.'**
   String get cancelReasonByHatly;
+
+  /// No description provided for @routeYourAddressEnd.
+  ///
+  /// In ar, this message translates to:
+  /// **'عنوان التوصيل (تختاره عند إتمام الطلب)'**
+  String get routeYourAddressEnd;
+
+  /// No description provided for @routeBadgeYourAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'عنوانك'**
+  String get routeBadgeYourAddress;
+
+  /// No description provided for @routeUseDeliveryAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدم عنوان التوصيل (تختاره عند إتمام الطلب)'**
+  String get routeUseDeliveryAddress;
+
+  /// No description provided for @errAddressLocationUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا نستطيع تحديد موقع هذا العنوان. اختر عنوانًا عليه دبوس على الخريطة أو أضف له دبوسًا.'**
+  String get errAddressLocationUnknown;
+
+  /// No description provided for @errRouteSamePoint.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن أن تكون نقطة البداية والنهاية نفس المكان.'**
+  String get errRouteSamePoint;
+
+  /// No description provided for @errPickupNotForService.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبات هاتلي ووصّلي تُوصَّل — الاستلام من المكان غير متاح.'**
+  String get errPickupNotForService;
+
+  /// No description provided for @addressPinOptionalTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الموقع على الخريطة (اختياري)'**
+  String get addressPinOptionalTitle;
+
+  /// No description provided for @addressPinOptionalHelp.
+  ///
+  /// In ar, this message translates to:
+  /// **'يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.'**
+  String get addressPinOptionalHelp;
+
+  /// No description provided for @addressPinOptionalAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدد موقعًا على الخريطة'**
+  String get addressPinOptionalAdd;
+
+  /// No description provided for @addressPinOptionalRemove.
+  ///
+  /// In ar, this message translates to:
+  /// **'إزالة الدبوس'**
+  String get addressPinOptionalRemove;
 }
 
 class _AppLocalizationsDelegate

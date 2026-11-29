@@ -176,17 +176,15 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
       expect((await orderRow(order.id)).status).toBe('ASSIGNED_TO_DRIVER');
     });
 
-    it('Wallet (Wasally): the wallet is refunded exactly the amount it paid, once — a duplicate request is a 400 and credits nothing more', async () => {
-      const { c, order } = await serviceOrder(wasallyItem, 'WALLET', 200000);
-      const total = num((await orderRow(order.id)).total_minor);
-      expect(total).toBeGreaterThan(0);
-      expect((await ledger(c, 'ORDER_PAYMENT')).map((r: any) => num(r.amount_delta_minor))).toEqual([-total]);
-
-      expectData(await cancel(c, order.id), 201);
-      expect((await ledger(c, 'ORDER_REFUND')).map((r: any) => num(r.amount_delta_minor))).toEqual([total]);
-      expect((await cancel(c, order.id)).status).toBe(400);
-      expect((await ledger(c, 'ORDER_REFUND')).map((r: any) => num(r.amount_delta_minor))).toEqual([total]);
-      expect((await details(c, order.id)).refundSummary).toMatchObject({ walletRefundedMinor: total, totalRefundMinor: total });
+    it('owner decision 2026-11-29: the wallet cannot pay a Hatly or Wasally request (refused, nothing debited)', async () => {
+      for (const item of [wasallyItem, hatlyItem]) {
+        const c = await s.customer();
+        await credit(c, 200000);
+        expectData(await world.api('post', '/cart/adhoc-items', { token: c.accessToken, body: item }), 201);
+        const res = await world.api('post', '/orders', { token: c.accessToken, body: await withQuoteToken(world, c.accessToken, { deliveryAddress: serviceAddress, paymentMethod: 'WALLET' }) });
+        expect(res.status).toBe(400);
+        expect(await ledger(c, 'ORDER_PAYMENT')).toEqual([]);
+      }
     });
 
     it('Manual Transfer (Wasally), APPROVED: a refund OBLIGATION of exactly the amount paid is recorded — never shown as sent until operations mark it', async () => {
@@ -239,8 +237,7 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
         const outcomes: string[] = [];
         for (let i = 0; i < 8; i++) {
           const driver = await s.driver({ lat: 30.4212, lng: 31.5612 });
-          const { c, order } = await serviceOrder(wasallyItem, 'WALLET', 200000);
-          const total = num((await orderRow(order.id)).total_minor);
+          const { c, order } = await serviceOrder(wasallyItem, 'COD'); // no wallet for Wasally (owner 2026-11-29)
           const [cancelRes, assignRes] = await Promise.all([cancel(c, order.id), assign(order.id, driver.driverId)]);
           const row = await orderRow(order.id);
           const refunds = (await ledger(c, 'ORDER_REFUND')).map((r: any) => num(r.amount_delta_minor));
@@ -251,7 +248,7 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
             outcomes.push('cancel');
             expect(assignRes.status).toBeGreaterThanOrEqual(400); // never assigned after a successful cancel
             expect(row.status).toBe('CANCELLED');
-            expect(refunds).toEqual([total]);
+            expect(refunds).toEqual([]); // cash on delivery: nothing was paid, nothing to refund
             expect(deliveries).toEqual([]); // the losing assignment rolled back entirely
             expect(driverFree).toBe(true);
           } else {
@@ -279,13 +276,12 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
         expect((await world.ds.query('SELECT is_available FROM drivers WHERE id = $1', [driver.driverId]))[0].is_available).toBe(true);
       });
 
-      it('duplicate cancellation requests sent at once: one succeeds, the rest are 400, the wallet is credited exactly once', async () => {
-        const { c, order } = await serviceOrder(wasallyItem, 'WALLET', 200000);
-        const total = num((await orderRow(order.id)).total_minor);
+      it('duplicate cancellation requests sent at once: one succeeds, the rest are 400, the order is cancelled exactly once', async () => {
+        const { c, order } = await serviceOrder(wasallyItem, 'COD'); // no wallet for Wasally (owner 2026-11-29)
         const results = await Promise.all([cancel(c, order.id), cancel(c, order.id), cancel(c, order.id), cancel(c, order.id)]);
         expect(results.filter((r) => r.status === 201)).toHaveLength(1);
         expect(results.filter((r) => r.status === 400)).toHaveLength(3);
-        expect((await ledger(c, 'ORDER_REFUND')).map((r: any) => num(r.amount_delta_minor))).toEqual([total]);
+        expect(await world.ds.query("SELECT count(*)::int AS n FROM order_status_events WHERE order_id = $1 AND to_status = 'CANCELLED'", [order.id])).toEqual([{ n: 1 }]);
         expect(world.unhandledServerErrors()).toEqual([]);
       });
 

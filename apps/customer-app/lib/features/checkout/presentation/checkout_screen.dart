@@ -160,8 +160,9 @@ class _Content extends ConsumerWidget {
           message,
     };
 
-    // UAT 2026-11-29: a Hatly / Wasally request goes by its own from/to places (the route below): no pickup choice and no saved-address
-    // card — unless there is no usable address yet (the price still comes from the customer's delivery zone, so it must be picked).
+    // Owner 2026-11-29: a Hatly / Wasally request has no pickup choice and no separate address card — the delivery address IS one end of
+    // the route below (Hatly's To, Wasally's From unless another place was chosen) and is changed right there. The address card is shown
+    // only while there is no usable address yet.
     final isServiceRoute = quote.delivery?.route != null;
     final addressNeeded = quote.address?.snapshot == null || quote.eligibility?.serviceable == false;
     return ListView(
@@ -199,6 +200,8 @@ class _Content extends ConsumerWidget {
                 key: const Key('checkout-route'),
                 origin: quote.delivery!.route!.origin,
                 destination: quote.delivery!.route!.destination,
+                onChangeOrigin: quote.delivery!.route!.origin.isAddress ? onPickAddress : null,
+                onChangeDestination: quote.delivery!.route!.destination.isAddress ? onPickAddress : null,
               ),
             ),
           ),
@@ -215,8 +218,9 @@ class _Content extends ConsumerWidget {
             onSelectElectronic: controller.selectElectronicMethod,
           ),
           const SizedBox(height: HatlySpacing.lg),
-          // U2: a pickup order is paid in cash at the counter — the wallet is never offered for it.
-          if (!(quote.fulfillment?.isPickup ?? false)) ...[
+          // U2: a pickup order is paid in cash at the counter — the wallet is never offered for it. Owner 2026-11-29: nor for Hatly / Wasally
+          // (not shown at all); a store custom request keeps the section with its "not available for this order" note.
+          if (!(quote.fulfillment?.isPickup ?? false) && !isServiceRoute) ...[
             CheckoutWalletSection(
               quote: quote,
               selection: selection,

@@ -24,7 +24,7 @@ export interface RouteEndpoint {
   /** What the customer saw for this end (their chosen label, or the configured default's label). */
   label: string | null;
   /** CUSTOMER: chosen in the cart. DEFAULT: the service's configured default (Admin Dashboard). Never the customer's home address unless they chose it. */
-  source: 'CUSTOMER' | 'DEFAULT';
+  source: 'CUSTOMER' | 'DEFAULT' | 'ADDRESS';
 }
 
 /**
@@ -63,6 +63,9 @@ export interface HatlyServiceCharge {
   /** The two ends of the measured road route (GPS method). Same points as `route`, kept for readers of earlier frozen charges. */
   routeOrigin?: GeoPoint;
   routeDestination?: GeoPoint;
+  /** ROAD (routing service) or STRAIGHT_LINE (× roadFactorUsed) — owner decision 2026-11-29. */
+  distanceMethod?: 'ROAD' | 'STRAIGHT_LINE';
+  roadFactorUsed?: number;
 }
 
 /**
@@ -113,8 +116,13 @@ export class HatlyServicePricingService {
     const service = isBuy ? 'HATLY' : 'WASALLY';
     const route = { origin, destination };
 
-    if (addressMode === AddressMode.GPS) {
-      const route0 = await this.deliveryFeeCalculationService.calculateRouteBaseFee(origin, destination);
+    // Owner decision 2026-11-29: Hatly / Wasally are ALWAYS priced on the route From → To (no longer by the address's zone fee): the real
+    // road distance when a routing service is connected, otherwise the straight-line distance × 1.3.
+    {
+      const roadAvailable = this.deliveryFeeCalculationService.roadDistancePricingAvailable;
+      const route0 = roadAvailable
+        ? await this.deliveryFeeCalculationService.calculateRouteBaseFee(origin, destination)
+        : await this.deliveryFeeCalculationService.straightLineRouteBaseFee(origin, destination);
       const multiplierUsed = await this.businessConfigService.getHatlyServiceDeliveryFeeMultiplier();
       return {
         // Integer minor units: round half up to the nearest piastre (an integer times a ≤4-decimal factor).
@@ -131,28 +139,10 @@ export class HatlyServicePricingService {
         minimumDeliveryFeeMinorUsed: route0.minimumDeliveryFeeMinorUsed,
         routeOrigin: { latitude: origin.latitude, longitude: origin.longitude },
         routeDestination: { latitude: destination.latitude, longitude: destination.longitude },
+        distanceMethod: roadAvailable ? 'ROAD' : 'STRAIGHT_LINE',
+        ...(roadAvailable ? {} : { roadFactorUsed: (route0 as { roadFactorUsed?: number }).roadFactorUsed }),
       };
     }
 
-    const zone = params.deliveryZone;
-    if (!zone || !Number.isInteger(zone.deliveryFeeMinor) || zone.deliveryFeeMinor < 0) {
-      throw new BadRequestException({
-        message: 'Choose the delivery area (zone) of this address.',
-        details: { code: 'ADDRESS_ZONE_REQUIRED' },
-      });
-    }
-
-    const multiplierUsed = await this.businessConfigService.getHatlyServiceDeliveryFeeMultiplier();
-    return {
-      chargeMinor: Math.round(zone.deliveryFeeMinor * multiplierUsed),
-      baseFeeMinor: zone.deliveryFeeMinor,
-      multiplierUsed,
-      pricingSource: 'DELIVERY_ZONE',
-      addressMode,
-      service,
-      route,
-      deliveryZoneId: zone.id,
-      zoneDeliveryFeeMinorUsed: zone.deliveryFeeMinor,
-    };
   }
 }

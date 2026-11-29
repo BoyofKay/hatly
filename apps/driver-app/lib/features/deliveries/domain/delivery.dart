@@ -242,12 +242,15 @@ enum DriverFailedDeliveryReason {
 /// One end of a Hatly / Wasally route as the customer's order froze it (PD-012): a point, the label the customer saw, and whether the
 /// customer chose it or it was the service's default. The driver goes to the ORIGIN first, then the DESTINATION.
 class RoutePoint {
-  const RoutePoint({required this.latitude, required this.longitude, required this.label, required this.isDefault});
+  const RoutePoint({required this.latitude, required this.longitude, required this.label, required this.isDefault, this.isAddress = false});
 
   final double latitude;
   final double longitude;
   final String label;
   final bool isDefault;
+
+  /// Owner 2026-11-29: this end is the customer's delivery address (Hatly's To; Wasally's From unless another place was chosen).
+  final bool isAddress;
 
   static RoutePoint? tryParse(Object? json) {
     if (json is! Map) return null;
@@ -260,6 +263,7 @@ class RoutePoint {
       longitude: lng.toDouble(),
       label: label is String && label.trim().isNotEmpty ? label.trim() : 'GPS ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
       isDefault: json['source'] == 'DEFAULT',
+      isAddress: json['source'] == 'ADDRESS',
     );
   }
 }

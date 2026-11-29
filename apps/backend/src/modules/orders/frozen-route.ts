@@ -7,7 +7,7 @@ export interface FrozenRoutePoint {
   latitude: number;
   longitude: number;
   label: string | null;
-  source: 'CUSTOMER' | 'DEFAULT';
+  source: 'CUSTOMER' | 'DEFAULT' | 'ADDRESS';
 }
 
 export interface FrozenRoute {
@@ -19,7 +19,7 @@ export interface FrozenRoute {
 function point(raw: unknown): FrozenRoutePoint | null {
   const p = raw as Partial<FrozenRoutePoint> | null;
   if (!p || typeof p.latitude !== 'number' || typeof p.longitude !== 'number') return null;
-  return { latitude: p.latitude, longitude: p.longitude, label: typeof p.label === 'string' ? p.label : null, source: p.source === 'DEFAULT' ? 'DEFAULT' : 'CUSTOMER' };
+  return { latitude: p.latitude, longitude: p.longitude, label: typeof p.label === 'string' ? p.label : null, source: p.source === 'DEFAULT' ? 'DEFAULT' : p.source === 'ADDRESS' ? 'ADDRESS' : 'CUSTOMER' };
 }
 
 export function readFrozenRoute(snapshot: unknown): FrozenRoute | null {

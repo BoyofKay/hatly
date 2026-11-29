@@ -3002,4 +3002,40 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get cancelReasonByHatly =>
       'Cancelled by Hatly. Contact us if you have a question.';
+
+  @override
+  String get routeYourAddressEnd =>
+      'Your delivery address (chosen at checkout)';
+
+  @override
+  String get routeBadgeYourAddress => 'Your address';
+
+  @override
+  String get routeUseDeliveryAddress =>
+      'Use my delivery address (chosen at checkout)';
+
+  @override
+  String get errAddressLocationUnknown =>
+      'We can\'t locate this address. Choose an address with a map pin, or add a pin to it.';
+
+  @override
+  String get errRouteSamePoint =>
+      'The start and the end can\'t be the same place.';
+
+  @override
+  String get errPickupNotForService =>
+      'Hatly and Wasally requests are delivered — pickup isn\'t available.';
+
+  @override
+  String get addressPinOptionalTitle => 'Location on the map (optional)';
+
+  @override
+  String get addressPinOptionalHelp =>
+      'Helps the driver find you and prices Hatly / Wasally trips more accurately. Without it, the centre of your area is used.';
+
+  @override
+  String get addressPinOptionalAdd => 'Select a location on the map';
+
+  @override
+  String get addressPinOptionalRemove => 'Remove the pin';
 }

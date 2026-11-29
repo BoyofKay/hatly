@@ -34,19 +34,24 @@ Future<RouteEndpointChoice?> showRouteEndpointSheet(
   RouteEndpoint? defaultEndpoint,
   RouteEndpoint? otherEnd,
   bool savedFirst = false,
+  bool offerDeliveryAddress = false,
 }) {
   return showModalBottomSheet<RouteEndpointChoice>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _RouteEndpointSheet(
-        isOrigin: isOrigin, current: current, defaultEndpoint: defaultEndpoint, otherEnd: otherEnd, savedFirst: savedFirst),
+        isOrigin: isOrigin, current: current, defaultEndpoint: defaultEndpoint, otherEnd: otherEnd, savedFirst: savedFirst,
+        offerDeliveryAddress: offerDeliveryAddress),
   );
 }
 
 class _RouteEndpointSheet extends ConsumerStatefulWidget {
   const _RouteEndpointSheet(
-      {required this.isOrigin, this.current, this.defaultEndpoint, this.otherEnd, this.savedFirst = false});
+      {required this.isOrigin, this.current, this.defaultEndpoint, this.otherEnd, this.savedFirst = false, this.offerDeliveryAddress = false});
+
+  /// Owner 2026-11-29 (Wasally's From): offer "my delivery address" (chosen at checkout) as the first choice — it clears a chosen point.
+  final bool offerDeliveryAddress;
 
   final bool isOrigin;
   final RouteEndpoint? current;
@@ -152,8 +157,8 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
   }
 
   void _useSaved(SavedAddress a) {
-    final lat = a.latitude;
-    final lng = a.longitude;
+    final lat = a.routeLat;
+    final lng = a.routeLng;
     if (lat == null || lng == null) return;
     final l10n = AppLocalizations.of(context);
     final problem = _problem(l10n, lat, lng);
@@ -283,6 +288,16 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
             style: context.type.title,
           ),
           const SizedBox(height: HatlySpacing.md),
+          if (widget.offerDeliveryAddress) ...[
+            OutlinedButton.icon(
+              key: const Key('route-sheet-use-address'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
+              icon: const Icon(Icons.home_outlined),
+              onPressed: () => Navigator.of(context).pop(const RouteEndpointChoice.defaultPoint()),
+              label: Text(l10n.routeUseDeliveryAddress, textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: HatlySpacing.lg),
+          ],
           if (widget.savedFirst) ...[
             ..._savedSection(l10n),
             const SizedBox(height: HatlySpacing.lg),

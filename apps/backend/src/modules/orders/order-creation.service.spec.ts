@@ -648,83 +648,35 @@ describe('OrderCreationService', () => {
     expect(store.carts.get('cart-1').status).toBe(CartStatus.ACTIVE);
   });
 
-  it('Hatly (BUY_FROM_PLACE): a customer-chosen origin and destination win over the configured defaults — both are frozen on the segment', async () => {
+  // Owner decision 2026-11-29: the delivery address is one END of a Hatly / Wasally route (Hatly's To; Wasally's From unless a map point).
+  it('Hatly: a chosen From wins over the default; To is ALWAYS the customer\'s delivery address — both frozen on the segment', async () => {
     const cart = makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')], CUSTOMER_PICKUP)]);
     const { service } = buildHarness({ cart, businessConfigValues: HATLY_DEFAULTS });
-
     const order = await service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' });
-
     expect(order.segments[0].adHocPickupLatitudeSnapshot).toBe(30.5);
-    expect(order.segments[0].adHocPickupLongitudeSnapshot).toBe(31.5);
-    expect(order.segments[0].adHocDestinationLatitudeSnapshot).toBe(30.6);
-    expect(order.segments[0].adHocDestinationLongitudeSnapshot).toBe(31.6);
+    expect(order.segments[0].adHocDestinationLatitudeSnapshot).toBe(address.latitude);
     expect((order.deliveryFeeBreakdownSnapshot as any).route).toMatchObject({
       origin: { latitude: 30.5, longitude: 31.5, source: 'CUSTOMER' },
-      destination: { latitude: 30.6, longitude: 31.6, source: 'CUSTOMER' },
+      destination: { latitude: address.latitude, longitude: address.longitude, source: 'ADDRESS' },
     });
   });
 
-  it('Hatly: with no choice at all, origin and destination are the configured Hatly defaults (labelled, source DEFAULT) — never the customer address', async () => {
-    const cart = makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')])]);
-    const { service } = buildHarness({ cart, businessConfigValues: HATLY_DEFAULTS });
-
-    const order = await service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' });
-
-    expect(order.segments[0].adHocPickupLatitudeSnapshot).toBe(30.1);
-    expect(order.segments[0].adHocDestinationLatitudeSnapshot).toBe(30.2);
-    expect(order.segments[0].adHocDestinationLatitudeSnapshot).not.toBe(address.latitude);
-    expect((order.deliveryFeeBreakdownSnapshot as any).route).toEqual({
-      origin: { latitude: 30.1, longitude: 31.1, label: 'Hatly default start', source: 'DEFAULT' },
-      destination: { latitude: 30.2, longitude: 31.2, label: 'Hatly default destination', source: 'DEFAULT' },
-    });
-  });
-
-  it('Hatly: the two ends are independent — a chosen origin keeps the default destination, and vice versa', async () => {
-    const onlyOrigin = makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')], { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 })]);
-    const first = await buildHarness({ cart: onlyOrigin, businessConfigValues: HATLY_DEFAULTS }).service.createOrder('customer-1', {
-      deliveryAddress: address,
-      paymentMethod: 'COD',
-    });
-    expect(first.segments[0].adHocPickupLatitudeSnapshot).toBe(30.5);
-    expect(first.segments[0].adHocDestinationLatitudeSnapshot).toBe(30.2);
-
-    const onlyDestination = makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')], { adHocDestinationLatitude: 30.6, adHocDestinationLongitude: 31.6 })]);
-    const second = await buildHarness({ cart: onlyDestination, businessConfigValues: HATLY_DEFAULTS }).service.createOrder('customer-1', {
-      deliveryAddress: address,
-      paymentMethod: 'COD',
-    });
-    expect(second.segments[0].adHocPickupLatitudeSnapshot).toBe(30.1);
-    expect(second.segments[0].adHocDestinationLatitudeSnapshot).toBe(30.6);
-  });
-
-  it('Hatly: an unconfigured default is refused with its own clear code (nothing invented, the customer address never substituted)', async () => {
+  it('Hatly: with no chosen From, the configured Hatly start is used; an unconfigured start is refused (nothing invented)', async () => {
+    const ok = await buildHarness({ cart: makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')])]), businessConfigValues: HATLY_DEFAULTS })
+      .service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' });
+    expect((ok.deliveryFeeBreakdownSnapshot as any).route.origin).toEqual({ latitude: 30.1, longitude: 31.1, label: 'Hatly default start', source: 'DEFAULT' });
     const noPickup = buildHarness({ cart: makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')])]) });
     await expect(noPickup.service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' })).rejects.toMatchObject({
       response: { details: { code: 'HATLY_DEFAULT_PICKUP_NOT_CONFIGURED' } },
     });
     expect(noPickup.store.orders.size).toBe(0);
-
-    const noDestination = buildHarness({
-      cart: makeCart([makeAdHocGroup('g1', [makeAdHocItem('i1')], { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 })]),
-      businessConfigValues: { HATLY_SERVICE_DEFAULT_PICKUP_LOCATION: HATLY_DEFAULTS.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION },
-    });
-    await expect(noDestination.service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' })).rejects.toMatchObject({
-      response: { details: { code: 'HATLY_DEFAULT_DESTINATION_NOT_CONFIGURED' } },
-    });
   });
 
-  it('Wasally (DELIVER_TO_PLACE): the origin is ALWAYS the customer\'s — no default and never assumed from the home address', async () => {
+  it('Wasally: with no map point chosen, From is the customer\'s delivery address', async () => {
     const group = makeAdHocGroup('g1', [makeAdHocItem('i1')], { adHocServiceType: AdHocServiceType.DELIVER_TO_PLACE });
-    const { service, store } = buildHarness({
-      cart: makeCart([group]),
-      // Every default configured — none may stand in for the customer's origin.
-      businessConfigValues: { ...HATLY_DEFAULTS, ...WASALLY_DEFAULT },
-    });
-
-    await expect(service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' })).rejects.toMatchObject({
-      response: { details: { code: 'DELIVER_TO_PLACE_ORIGIN_REQUIRED' } },
-    });
-    expect(store.orders.size).toBe(0);
+    const { service } = buildHarness({ cart: makeCart([group]), businessConfigValues: { ...HATLY_DEFAULTS, ...WASALLY_DEFAULT } });
+    const order = await service.createOrder('customer-1', { deliveryAddress: address, paymentMethod: 'COD' });
+    expect((order.deliveryFeeBreakdownSnapshot as any).route.origin).toMatchObject({ latitude: address.latitude, source: 'ADDRESS' });
   });
 
   it('Wasally: a customer-chosen origin with no destination uses WASALLY\'s own default destination, never Hatly\'s', async () => {

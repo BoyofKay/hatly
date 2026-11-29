@@ -236,6 +236,9 @@ export class CheckoutQuoteService {
                   multiplier: hatlyCharge.multiplierUsed,
                   pricingSource: hatlyCharge.pricingSource ?? 'DELIVERY_ZONE',
                   distanceMeters: hatlyCharge.roundedDistanceMeters ?? null,
+                  // Owner 2026-11-29: ROAD or STRAIGHT_LINE (× roadFactor, until a routing service is connected).
+                  distanceMethod: hatlyCharge.distanceMethod ?? null,
+                  roadFactor: hatlyCharge.roadFactorUsed ?? null,
                 }
               : null,
           // PD-012: the Hatly / Wasally route as the server resolved it (customer's choice or the service default), direction preserved:
@@ -281,8 +284,9 @@ export class CheckoutQuoteService {
           wallet: {
             balanceMinor: plan.payment.walletBalanceMinor,
             appliedMinor: plan.payment.walletAppliedMinor,
-            // Wallet is an independent source; it is not offered for weighed / unpriced orders (final amount unknown), nor for pickup.
-            available: !weightedOrUnpriced && !pickupCashOnly,
+            // Wallet is an independent source; it is not offered for weighed / unpriced orders (final amount unknown), nor for pickup,
+            // nor (owner 2026-11-29) for any Hatly / Wasally request.
+            available: !weightedOrUnpriced && !pickupCashOnly && !plan.cart.groups.some((g) => g.groupType === CartGroupType.AD_HOC_SERVICE),
           },
           options: {
             cod: true,

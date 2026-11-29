@@ -67,21 +67,20 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   final _descriptionController = TextEditingController();
   final List<XFile> _images = [];
   VoiceNoteDraft? _voice;
-  // The route ends the CUSTOMER chose (PD-012). Null = "use the service default", which the server resolves again at quote and order time:
-  //   هاتلي من مكان (Hatly):   origin = chosen, else Hatly's default start;   destination = chosen, else Hatly's default destination
-  //   وصّلي لمكان (Wasally):   origin = ALWAYS chosen (never assumed to be home);   destination = chosen, else Wasally's default destination
-  // The customer's own address is never an end unless they pick it as one.
+  // The route ends the CUSTOMER chose (PD-012, owner 2026-11-29). The server resolves them again at quote and order time:
+  //   هاتلي من مكان (Hatly):   From = the chosen place, else Hatly's default start;   To = ALWAYS the delivery address chosen at checkout
+  //   وصّلي لمكان (Wasally):   From = the delivery address chosen at checkout, unless another place is chosen;
+  //                             To = the chosen place / saved address, else Wasally's default destination
+  // Null on an address end means "the delivery address" — never a guessed point.
   RouteEndpoint? _originChoice;
   RouteEndpoint? _destinationChoice;
 
   RouteEndpoint? _effectiveOrigin(RouteDefaults d) =>
       _originChoice ?? (_serviceType == HatlyServiceType.buyFromPlace ? d.hatlyOrigin : null);
 
-  RouteEndpoint? _effectiveDestination(RouteDefaults d) =>
-      _destinationChoice ??
-      switch (_serviceType) {
-        HatlyServiceType.buyFromPlace => d.hatlyDestination,
-        HatlyServiceType.deliverToPlace => d.wasallyDestination,
+  RouteEndpoint? _effectiveDestination(RouteDefaults d) => switch (_serviceType) {
+        HatlyServiceType.buyFromPlace => null, // the delivery address
+        HatlyServiceType.deliverToPlace => _destinationChoice ?? d.wasallyDestination,
         _ => null,
       };
 
@@ -121,8 +120,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       : _serviceType != null &&
           _placeNameController.text.trim().isNotEmpty &&
           _hasContent &&
-          _effectiveOrigin(defaults) != null &&
-          _effectiveDestination(defaults) != null;
+          (_serviceType == HatlyServiceType.buyFromPlace
+              ? _effectiveOrigin(defaults) != null
+              : _effectiveDestination(defaults) != null);
 
   String? _existingGroupIdCache;
 
@@ -219,7 +219,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   }
 
   /// The ends in effect for the request being edited: an existing cart group's own (its customer-chosen ends, else the service default)
-  /// or the new request's choices. Never the customer's address.
+  /// or the new request's choices. Null on the address end (Hatly's To, Wasally's From when not chosen) = the delivery address.
   ({RouteEndpoint? origin, RouteEndpoint? destination}) _routeFor(CartGroup? existing, RouteDefaults d) {
     if (existing == null) return (origin: _effectiveOrigin(d), destination: _effectiveDestination(d));
     final isBuy = existing.adHocServiceType == HatlyServiceType.buyFromPlace;
@@ -228,8 +228,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
         : RouteEndpoint(latitude: lat, longitude: lng, label: label ?? '', source: RouteEndpointSource.customer);
     return (
       origin: chosen(existing.adHocPickupLatitude, existing.adHocPickupLongitude, existing.adHocPickupLabel) ?? (isBuy ? d.hatlyOrigin : null),
-      destination: chosen(existing.adHocDestinationLatitude, existing.adHocDestinationLongitude, existing.adHocDestinationLabel) ??
-          (isBuy ? d.hatlyDestination : d.wasallyDestination),
+      destination: isBuy
+          ? null
+          : chosen(existing.adHocDestinationLatitude, existing.adHocDestinationLongitude, existing.adHocDestinationLabel) ?? d.wasallyDestination,
     );
   }
 
@@ -241,7 +242,8 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       context,
       isOrigin: isOrigin,
       current: isOrigin ? route.origin : route.destination,
-      defaultEndpoint: isOrigin ? (isBuy ? defaults.hatlyOrigin : null) : (isBuy ? defaults.hatlyDestination : defaults.wasallyDestination),
+      defaultEndpoint: isOrigin ? (isBuy ? defaults.hatlyOrigin : null) : (isBuy ? null : defaults.wasallyDestination),
+      offerDeliveryAddress: isOrigin && !isBuy,
       // Owner UAT 2026-11-27: the two ends cannot be the same place; Hatly's destination and Wasaly's pickup list saved addresses first.
       otherEnd: isOrigin ? route.destination : route.origin,
       savedFirst: isBuy ? !isOrigin : isOrigin,
@@ -326,10 +328,13 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 onVoiceChanged: (v) => setState(() => _voice = v),
                 origin: route.origin,
                 destination: route.destination,
-                originHint: isBuy ? l10n.routeDefaultMissingHint : l10n.routeOriginRequiredHint,
+                originHint: l10n.routeDefaultMissingHint,
                 destinationHint: l10n.routeDefaultMissingHint,
+                originIsAddress: !isBuy && (existingGroup?.adHocServiceType ?? _serviceType) != null && route.origin == null,
+                destinationIsAddress: isBuy,
                 onEditOrigin: () => _editEndpoint(isOrigin: true, existing: existingGroup, defaults: defaults),
-                onEditDestination: () => _editEndpoint(isOrigin: false, existing: existingGroup, defaults: defaults),
+                // Hatly's To is the delivery address — changed at checkout, not here.
+                onEditDestination: isBuy ? null : () => _editEndpoint(isOrigin: false, existing: existingGroup, defaults: defaults),
                 errorMessage: _errorMessage,
                 onChanged: () => setState(() {}),
                 isValid: _isValid(defaults),
@@ -345,6 +350,8 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 voice: _voice,
                 origin: route.origin,
                 destination: route.destination,
+                originIsAddress: !isBuy,
+                destinationIsAddress: isBuy,
                 isSubmitting: _isSubmitting,
                 errorMessage: _errorMessage,
                 onEdit: _backToForm,
@@ -375,6 +382,8 @@ class _FormPhase extends StatelessWidget {
     required this.destinationHint,
     required this.onEditOrigin,
     required this.onEditDestination,
+    this.originIsAddress = false,
+    this.destinationIsAddress = false,
     required this.errorMessage,
     required this.onChanged,
     required this.isValid,
@@ -397,7 +406,9 @@ class _FormPhase extends StatelessWidget {
   final String originHint;
   final String destinationHint;
   final VoidCallback onEditOrigin;
-  final VoidCallback onEditDestination;
+  final VoidCallback? onEditDestination;
+  final bool originIsAddress;
+  final bool destinationIsAddress;
   final String? errorMessage;
   final VoidCallback onChanged;
   final bool isValid;
@@ -573,6 +584,8 @@ class _FormPhase extends StatelessWidget {
                   destinationHint: destinationHint,
                   onChangeOrigin: onEditOrigin,
                   onChangeDestination: onEditDestination,
+                  originIsAddress: originIsAddress,
+                  destinationIsAddress: destinationIsAddress,
                 ),
                 if (errorMessage != null) ...[
                   const SizedBox(height: HatlySpacing.sm),
@@ -664,6 +677,8 @@ class _ReviewPhase extends StatelessWidget {
     required this.voice,
     required this.origin,
     required this.destination,
+    this.originIsAddress = false,
+    this.destinationIsAddress = false,
     required this.isSubmitting,
     required this.errorMessage,
     required this.onEdit,
@@ -678,6 +693,8 @@ class _ReviewPhase extends StatelessWidget {
   final VoiceNoteDraft? voice;
   final RouteEndpoint? origin;
   final RouteEndpoint? destination;
+  final bool originIsAddress;
+  final bool destinationIsAddress;
   final bool isSubmitting;
   final String? errorMessage;
   final VoidCallback onEdit;
@@ -755,6 +772,8 @@ class _ReviewPhase extends StatelessWidget {
                     key: const Key('hatly-service-review-route'),
                     origin: origin,
                     destination: destination,
+                    originIsAddress: originIsAddress && origin == null,
+                    destinationIsAddress: destinationIsAddress,
                   ),
                 ],
               ],

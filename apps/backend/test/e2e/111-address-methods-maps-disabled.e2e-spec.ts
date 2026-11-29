@@ -1,9 +1,10 @@
 /**
  * The two address methods while Google Maps is DISABLED (`MAPS_PROVIDER=none`, the Production state until Maps is authorized):
  *
- *  - MANUAL keeps working and is priced by its zone's fixed fee — for ordinary delivery, Hatly and Wasally (× the multiplier).
- *  - GPS is reported UNAVAILABLE, clearly and everywhere — it can neither be saved nor priced, and it is NEVER silently priced by a
- *    zone fee (or by a straight-line distance) instead.
+ *  - MANUAL keeps working and is priced by its zone's fixed fee for ordinary delivery.
+ *  - GPS is reported UNAVAILABLE for ordinary delivery — it can neither be saved nor priced, and it is NEVER silently priced by a zone fee.
+ *  - Hatly and Wasally (owner 2026-11-29) are always priced From → To: until road routing is available, by the STRAIGHT-LINE distance
+ *    × the road factor 1.3, at the rate per 100 m with the minimum, × the multiplier. Not one request reaches Google.
  *  - Legacy addresses (no method) keep the Maps-off behaviour approved in PD-009 G.
  */
 import './support/maps-disabled-env';
@@ -38,7 +39,7 @@ describe('E2E — address methods with Maps disabled', () => {
     await s.setConfig('MANUAL_TRANSFER_DESTINATION', { label: 'Hatly Wallet', phoneOrAccountNumber: '01000000000' });
     await s.setConfig('CUSTOMER_SERVICE_WHATSAPP_NUMBER', '+201000000000');
     const area = await s.serviceArea({ radiusMeters: 50000 });
-    zone = await s.deliveryZone({ serviceAreaId: area.id, feeMinor: 2000 });
+    zone = await s.deliveryZone({ serviceAreaId: area.id, feeMinor: 2000, center: { lat: 30.41, lng: 31.55 } });
     vendor = await s.vendor({ name: 'MD Vendor', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
     product = await s.product(vendor, { priceMinor: 10000, inventoryMode: 'OPEN' });
   });
@@ -79,18 +80,19 @@ describe('E2E — address methods with Maps disabled', () => {
     expect(order.body.error.details.code).toBe('DISTANCE_PRICING_UNAVAILABLE');
   });
 
-  it('Hatly and Wasally with a GPS address are unavailable too (never the zone fee, never a measured distance)', async () => {
+  it('owner 2026-11-29: Hatly and Wasally with a GPS address are priced by the straight line × 1.3 (never the zone fee), and can be placed', async () => {
     for (const item of [hatlyItem, wasallyItem]) {
       const c = await adHocCustomer(item);
       const q = await quote(c, { deliveryAddress: { mode: 'GPS', ...home }, paymentMethod: 'COD' });
-      expect(q.canPlaceOrder).toBe(false);
-      expect(q.blockers.map((b: any) => b.code)).toContain('DISTANCE_PRICING_UNAVAILABLE');
-      expect(q.summary.deliveryFeeMinor).toBeNull();
+      expect(q.canPlaceOrder).toBe(true);
+      expect(q.delivery.hatlyService).toMatchObject({ pricingSource: 'DISTANCE', distanceMethod: 'STRAIGHT_LINE', roadFactor: 1.3, multiplier: 1.5 });
+      expect(q.summary.deliveryFeeMinor).toBe(Math.round(q.delivery.hatlyService.baseFeeMinor * 1.5));
+      expect(q.summary.deliveryFeeMinor).not.toBe(3000);
     }
     expect(boundary.mapsCalls).toBe(0); // not one request reached Google
   });
 
-  it('MANUAL keeps working: ordinary = the zone fee; Hatly and Wasally = zone fee × 1.5', async () => {
+  it('MANUAL keeps working: ordinary = the zone fee; Hatly and Wasally = the straight-line route × 1.5 (the address end is the zone centre)', async () => {
     const ordinary = await s.customer();
     const a = expectData<any>(await save(ordinary, { mode: 'MANUAL', line1: 'شارع المنشية', deliveryZoneId: zone.id }), 201);
     await s.addToCart(ordinary, product.id, 1);
@@ -98,7 +100,9 @@ describe('E2E — address methods with Maps disabled', () => {
     for (const item of [hatlyItem, wasallyItem]) {
       const c = await adHocCustomer(item);
       const m = expectData<any>(await save(c, { mode: 'MANUAL', line1: 'شارع المنشية', deliveryZoneId: zone.id }), 201);
-      expect((await quote(c, { addressId: m.id, paymentMethod: 'COD' })).summary.deliveryFeeMinor).toBe(3000);
+      const q = await quote(c, { addressId: m.id, paymentMethod: 'COD' });
+      expect(q.delivery.hatlyService).toMatchObject({ distanceMethod: 'STRAIGHT_LINE', multiplier: 1.5 });
+      expect(q.summary.deliveryFeeMinor).toBe(Math.round(q.delivery.hatlyService.baseFeeMinor * 1.5));
     }
   });
 

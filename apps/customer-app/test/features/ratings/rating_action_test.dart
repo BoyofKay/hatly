@@ -77,13 +77,15 @@ void main() {
     expect(find.text('Rating submitted'), findsOneWidget);
   });
 
-  testWidgets('an already-rated item shows the rating read-only: no rate button, stars and the comment are displayed', (tester) async {
+  testWidgets('an already-rated item shows the rating read-only: no rate button, \u2605 n/5 and the comment are displayed', (tester) async {
     await tester.pumpWidget(host(onSubmit: (_, __) async {}, alreadyRated: true, existing: const SubmittedRating(stars: 4, comment: 'Lovely')));
     expect(find.text('Rate'), findsNothing);
     expect(find.text('Your rating'), findsOneWidget);
     expect(find.text('Lovely'), findsOneWidget);
-    expect(find.byIcon(Icons.star), findsNWidgets(4));
-    expect(find.byIcon(Icons.star_border), findsNWidgets(1));
+    // Owner 2026-11-29: a given rating is one compact pill, "★ 4/5" — not five stars.
+    expect(find.byKey(const Key('rating-rated-pill')), findsOneWidget);
+    expect(find.text('4/5'), findsOneWidget);
+    expect(find.byIcon(Icons.star_border), findsNothing);
   });
 
   testWidgets('the rating sheet lays out in Arabic (RTL) at 2x text without overflow', (tester) async {

@@ -16,11 +16,13 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
   const address: Record<string, unknown> = { line1: 'Customer Home', latitude: 30.42, longitude: 31.56 };
   const PLACE = { latitude: 30.3, longitude: 31.45 };
   const START = { latitude: 30.35, longitude: 31.5 };
-  const FEE = 2250; // zone fee 1500 × multiplier 1.5
+  // Owner 2026-11-29: the fee is the distance From → To (rate per 100 m, minimum) × 1.5 — read from the quote, not a fixed zone fee.
+  let FEE = 0;
 
   beforeAll(async () => {
     world = await bootWorld();
     s = new Scenario(world);
+    await s.configureDeliveryPricing();
     const area = await s.serviceArea({ radiusMeters: 50000 });
     address.deliveryZoneId = (await s.deliveryZone({ serviceAreaId: area.id, feeMinor: 1500 })).id;
     await s.setConfig('HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER', 1.5);
@@ -54,6 +56,8 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
       const c = await withItem(wasallyItem);
       const q = expectData<any>(await quote(c), 201);
       expect(q.hasPendingPricing).toBe(false);
+      FEE = q.summary.deliveryFeeMinor;
+      expect(FEE).toBeGreaterThan(0);
       expect(q.summary).toMatchObject({ subtotalMinor: 0, discountMinor: 0, deliveryFeeMinor: FEE, totalMinor: FEE, amountDueMinor: FEE });
       expect(q.canPlaceOrder).toBe(true);
       expect(q.quoteToken).not.toBeNull();
@@ -88,7 +92,7 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
       expect(q.payment.options.cod).toBe(true);
       expect(q.payment.options.payAtDelivery).toBe(false); // R20
       expect(q.payment.options.manualTransfer).toMatchObject({ available: true, reason: null });
-      expect(q.payment.wallet.available).toBe(true);
+      expect(q.payment.wallet.available).toBe(false); // owner 2026-11-29: no wallet for Hatly / Wasally
 
       const viaTransfer = expectData<any>(await order(c, { paymentMethod: 'MANUAL_TRANSFER', electronicPaymentMethod: 'INSTAPAY' }), 201);
       expect(viaTransfer).toMatchObject({ paymentMethod: 'MANUAL_TRANSFER' });
@@ -123,7 +127,8 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
       const c = await withItem(hatlyItem);
       const q = expectData<any>(await quote(c), 201);
       expect(q.hasPendingPricing).toBe(true);
-      expect(q.summary).toMatchObject({ subtotalMinor: 0, deliveryFeeMinor: FEE, totalMinor: null, amountDueMinor: null });
+      expect(q.summary).toMatchObject({ subtotalMinor: 0, totalMinor: null, amountDueMinor: null });
+      expect(q.summary.deliveryFeeMinor).toBeGreaterThan(0);
       expect(q.payment.options).toMatchObject({ cod: true, payAtDelivery: false });
       expect(q.payment.wallet.available).toBe(false);
       const refused = await world.api('post', '/orders', { token: c.accessToken, body: { deliveryAddress: address, paymentMethod: 'MANUAL_TRANSFER', electronicPaymentMethod: 'INSTAPAY' } });
@@ -131,13 +136,13 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
       expect(refused.body.error.details.code).toBe('ELECTRONIC_PAYMENT_NOT_ALLOWED_FOR_UNPRICED_ORDER');
     });
 
-    it('DIRECTION: the chosen place is the ORIGIN (pickup) and the chosen end the DESTINATION; the order stays pending-priced', async () => {
+    it('DIRECTION: the chosen place is the ORIGIN (pickup) and the customer\'s address the DESTINATION; the order stays pending-priced', async () => {
       const c = await withItem(hatlyItem);
       const placed = expectData<any>(await order(c, { paymentMethod: 'COD' }), 201);
       const seg = await segmentRow(placed.id);
       expect(seg.ad_hoc_service_type_snapshot).toBe('BUY_FROM_PLACE');
       expect([Number(seg.ad_hoc_pickup_latitude_snapshot), Number(seg.ad_hoc_pickup_longitude_snapshot)]).toEqual([PLACE.latitude, PLACE.longitude]);
-      expect([Number(seg.ad_hoc_destination_latitude_snapshot), Number(seg.ad_hoc_destination_longitude_snapshot)]).toEqual([START.latitude, START.longitude]);
+      expect([Number(seg.ad_hoc_destination_latitude_snapshot), Number(seg.ad_hoc_destination_longitude_snapshot)]).toEqual([30.42, 31.56]); // the delivery address
       const row = await orderRow(placed.id);
       expect(row.has_pending_ad_hoc_pricing).toBe(true);
       expect(row.total_minor).toBeNull();
@@ -157,13 +162,11 @@ describe('E2E — Hatly vs Wasally: direction, delivery-fee-only pricing, paymen
     expect(half.body.error.details.code).toBe('INCOMPLETE_COORDINATE');
   });
 
-  it('the fee does not depend on the direction or on the chosen place: both services quote the same final delivery fee', async () => {
-    const a = await withItem(hatlyItem);
-    const b = await withItem({ ...wasallyItem, destinationLatitude: 30.6, destinationLongitude: 31.75 }); // a different place, still inside the 50 km service area (places outside it are refused since UAT 2026-11-27)
-    // (zone-priced: the route never changes a manual fee)
-    const qa = expectData<any>(await quote(a), 201);
-    const qb = expectData<any>(await quote(b), 201);
-    expect(qa.summary.deliveryFeeMinor).toBe(qb.summary.deliveryFeeMinor);
-    expect(qb.summary.deliveryFeeMinor).toBe(FEE);
+  it('owner 2026-11-29: the fee follows the distance From → To — a farther place costs more', async () => {
+    const near = await withItem(wasallyItem);
+    const far = await withItem({ ...wasallyItem, destinationLatitude: 30.6, destinationLongitude: 31.75 });
+    const qNear = expectData<any>(await quote(near), 201);
+    const qFar = expectData<any>(await quote(far), 201);
+    expect(qFar.summary.deliveryFeeMinor).toBeGreaterThan(qNear.summary.deliveryFeeMinor);
   });
 });

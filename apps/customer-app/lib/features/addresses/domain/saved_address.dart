@@ -102,7 +102,16 @@ class SavedAddress {
     this.deliveryZone,
     this.zoneStatus = AddressZoneStatus.ok,
     this.zoneUnavailableReason,
+    this.routeLatitude,
+    this.routeLongitude,
   });
+
+  /// Owner 2026-11-29: where this address sits on a Hatly / Wasally route — its pin, else its neighborhood's centre point (server).
+  final double? routeLatitude;
+  final double? routeLongitude;
+  bool get hasRoutePoint => (routeLatitude != null && routeLongitude != null) || hasPin;
+  double? get routeLat => routeLatitude ?? latitude;
+  double? get routeLng => routeLongitude ?? longitude;
 
   final String id;
 
@@ -139,7 +148,12 @@ class SavedAddress {
     final lat = (json['latitude'] as num?)?.toDouble();
     final lng = (json['longitude'] as num?)?.toDouble();
     final zone = json['deliveryZone'];
+    final route = json['routePoint'];
+    final routeLat = route is Map ? (route['latitude'] as num?)?.toDouble() : null;
+    final routeLng = route is Map ? (route['longitude'] as num?)?.toDouble() : null;
     return SavedAddress(
+      routeLatitude: routeLat != null && routeLng != null ? routeLat : null,
+      routeLongitude: routeLat != null && routeLng != null ? routeLng : null,
       id: json['id'] as String,
       mode: AddressMode.fromWire(json['mode'] as String?),
       label: json['label'] as String?,
@@ -190,9 +204,13 @@ class AddressInput {
     this.landmark,
     this.isDefault,
     this.includeMode = true,
+    double? pinLatitude,
+    double? pinLongitude,
+    this.sendPin = false,
   })  : mode = AddressMode.manual,
-        latitude = null,
-        longitude = null,
+        // Owner 2026-11-29: an OPTIONAL map pin (both or neither); sent only when [sendPin] (null clears a saved pin).
+        latitude = pinLatitude != null && pinLongitude != null ? pinLatitude : null,
+        longitude = pinLatitude != null && pinLongitude != null ? pinLongitude : null,
         formattedAddress = null;
 
   const AddressInput.gps({
@@ -210,7 +228,8 @@ class AddressInput {
         floor = null,
         apartment = null,
         landmark = null,
-        includeMode = true;
+        includeMode = true,
+        sendPin = false;
 
   final AddressMode mode;
   final String? label;
@@ -227,6 +246,9 @@ class AddressInput {
   final bool? isDefault;
   final bool includeMode;
 
+  /// MANUAL only: send the optional pin (or null to clear it). False against a backend that predates the optional pin.
+  final bool sendPin;
+
   /// GPS only: the address the map provider resolved for the pin. Assistive display text — never authoritative and never priced.
   final String? formattedAddress;
 
@@ -236,6 +258,10 @@ class AddressInput {
     if (mode == AddressMode.manual) {
       json['line1'] = line1;
       json['deliveryZoneId'] = deliveryZoneId;
+      if (sendPin) {
+        json['latitude'] = latitude;
+        json['longitude'] = longitude;
+      }
     } else {
       json['latitude'] = latitude;
       json['longitude'] = longitude;

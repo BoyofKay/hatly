@@ -312,7 +312,8 @@ export function OpsAlarmBar() {
               </span>
               <span className="flex shrink-0 flex-wrap items-center gap-2">
                 <Link href={a.href} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-xs font-semibold text-white hover:bg-hatly-orangeDark" data-testid="ops-alarm-open">
-                  {t('Open order', 'افتح الطلب')}
+                  {/* UAT 2026-11-29: a driver alert (long shift, cash) has no order — the button says what it opens. */}
+                  {a.orderId ? t('Open order', 'افتح الطلب') : t('Review driver', 'راجع المندوب')}
                 </Link>
                 {ctx.canAck && (a.pendingParts ?? []).length > 0 && (a.pendingParts ?? []).length <= 2 &&
                   (a.pendingParts ?? []).map((part) => <AcceptForStore key={part.segmentId} alert={a} part={part} />)}

@@ -62,6 +62,10 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
 
   double? _latitude;
   double? _longitude;
+  // Owner 2026-11-29: a MANUAL address may carry an OPTIONAL map pin (separate from the GPS method's point).
+  double? _pinLat;
+  double? _pinLng;
+  bool _pinOpen = false;
   /// The address the map provider resolved for the GPS pin (assistive; null when Maps are off or nothing was found — never asked of the customer).
   String? _resolvedAddress;
   int _resolveSeq = 0;
@@ -93,6 +97,8 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
         _floor.text = e.floor ?? '';
         _apartment.text = e.apartment ?? '';
         _landmark.text = e.landmark ?? '';
+        _pinLat = e.latitude;
+        _pinLng = e.longitude;
       }
     }
   }
@@ -267,6 +273,10 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
         landmark: _landmark.text,
         isDefault: _isDefault ? true : null,
         includeMode: includeMode,
+        pinLatitude: includeMode ? _pinLat : null,
+        pinLongitude: includeMode ? _pinLng : null,
+        // Sent only when there is a pin, or to clear one this address had — an address without a pin sends exactly what it did before.
+        sendPin: includeMode && (_pinLat != null || (widget.existing?.hasPin ?? false)),
       );
     }
     setState(() {
@@ -783,6 +793,51 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
           ],
         ),
       ),
+      if (canChangeMethod) ...[
+        const SizedBox(height: HatlySpacing.lg),
+        HatlySection(
+          title: l10n.addressPinOptionalTitle,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(l10n.addressPinOptionalHelp, style: context.type.small.copyWith(color: context.palette.textMuted)),
+              const SizedBox(height: HatlySpacing.sm),
+              if (_pinOpen || _pinLat != null)
+                AddressPinPicker(
+                  key: const Key('address-manual-pin'),
+                  latitude: _pinLat,
+                  longitude: _pinLng,
+                  onChanged: (lat, lng) => setState(() {
+                    _pinLat = lat;
+                    _pinLng = lng;
+                  }),
+                )
+              else
+                OutlinedButton.icon(
+                  key: const Key('address-manual-pin-add'),
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
+                  icon: const Icon(Icons.add_location_alt_outlined),
+                  onPressed: () => setState(() => _pinOpen = true),
+                  label: Text(l10n.addressPinOptionalAdd),
+                ),
+              if (_pinLat != null)
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    key: const Key('address-manual-pin-remove'),
+                    icon: const Icon(Icons.location_off_outlined),
+                    onPressed: () => setState(() {
+                      _pinLat = null;
+                      _pinLng = null;
+                      _pinOpen = false;
+                    }),
+                    label: Text(l10n.addressPinOptionalRemove),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
       _saveRow(l10n, enabled: zonesReady),
     ];
   }

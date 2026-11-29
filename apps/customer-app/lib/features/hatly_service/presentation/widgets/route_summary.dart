@@ -14,7 +14,13 @@ class RouteSummary extends StatelessWidget {
     this.onChangeDestination,
     this.originHint,
     this.destinationHint,
+    this.originIsAddress = false,
+    this.destinationIsAddress = false,
   });
+
+  /// Owner 2026-11-29: a missing end that is the customer's delivery address (chosen at checkout) — shown as such, not as "not set".
+  final bool originIsAddress;
+  final bool destinationIsAddress;
 
   /// Null while there is nothing to show (no choice and no default).
   final RouteEndpoint? origin;
@@ -42,6 +48,7 @@ class RouteSummary extends StatelessWidget {
           endpoint: origin,
           hint: originHint,
           onChange: onChangeOrigin,
+          isAddressEnd: originIsAddress,
         ),
         Padding(
           padding: const EdgeInsetsDirectional.only(start: 9),
@@ -57,6 +64,7 @@ class RouteSummary extends StatelessWidget {
           endpoint: destination,
           hint: destinationHint,
           onChange: onChangeDestination,
+          isAddressEnd: destinationIsAddress,
         ),
       ],
     );
@@ -72,8 +80,10 @@ class RouteEndpointRow extends StatelessWidget {
     required this.endpoint,
     this.hint,
     this.onChange,
+    this.isAddressEnd = false,
   });
 
+  final bool isAddressEnd;
   final String rowKey;
   final String title;
   final IconData icon;
@@ -86,13 +96,15 @@ class RouteEndpointRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final e = endpoint;
+    final addressEnd = isAddressEnd || (e?.isAddress ?? false);
+    final missing = e == null && !addressEnd;
     final text = e == null
-        ? (hint ?? l10n.routeNotSet)
+        ? (addressEnd ? l10n.routeYourAddressEnd : (hint ?? l10n.routeNotSet))
         : (e.label.isNotEmpty ? e.label : l10n.routeSelectedPointLabel);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Icon(icon, size: 20, color: e == null ? p.urgent : p.accent),
+        Icon(addressEnd ? Icons.home_outlined : icon, size: 20, color: missing ? p.urgent : p.accent),
         const SizedBox(width: HatlySpacing.sm),
         Expanded(
           child: Column(
@@ -101,7 +113,7 @@ class RouteEndpointRow extends StatelessWidget {
               Row(
                 children: [
                   Text(title, style: context.type.caption),
-                  if (e != null) ...[
+                  if (e != null || addressEnd) ...[
                     const SizedBox(width: HatlySpacing.xs),
                     Flexible(
                       child: Container(
@@ -109,15 +121,17 @@ class RouteEndpointRow extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: e.isDefault ? p.surface : p.accentSoft,
+                          color: (e?.isDefault ?? false) ? p.surface : p.accentSoft,
                           border: Border.all(
-                              color: e.isDefault ? p.border : p.accent),
+                              color: (e?.isDefault ?? false) ? p.border : p.accent),
                           borderRadius: BorderRadius.circular(HatlyRadius.chip),
                         ),
                         child: Text(
-                          e.isDefault
-                              ? l10n.routeBadgeDefault
-                              : l10n.routeBadgeChosen,
+                          addressEnd
+                              ? l10n.routeBadgeYourAddress
+                              : e!.isDefault
+                                  ? l10n.routeBadgeDefault
+                                  : l10n.routeBadgeChosen,
                           style: context.type.caption,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -132,7 +146,7 @@ class RouteEndpointRow extends StatelessWidget {
                 key: Key('$rowKey-label'),
                 style: context.type.body.copyWith(
                   fontWeight: FontWeight.w600,
-                  color: e == null ? p.urgent : null,
+                  color: missing ? p.urgent : null,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -145,7 +159,7 @@ class RouteEndpointRow extends StatelessWidget {
             key: Key('$rowKey-change'),
             style: TextButton.styleFrom(minimumSize: const Size(0, 40)),
             onPressed: onChange,
-            child: Text(e == null ? l10n.routeChoose : l10n.routeChange),
+            child: Text(missing ? l10n.routeChoose : l10n.routeChange),
           ),
       ],
     );

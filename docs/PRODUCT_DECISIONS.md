@@ -668,6 +668,25 @@ Status: **IMPLEMENTED**. No migration.
 
 **C. Manual transfer.** Each transfer app has its own Hatly receiving number (`MANUAL_TRANSFER_METHOD_NUMBERS`). Once that setting is saved, an app without a number is **not offered at checkout**; while it was never saved, the single destination number serves every app.
 
+### PD-018 — Owner decisions of 2026-11-29 (UAT round 7): Hatly / Wasally From → To, neighborhood centre points, optional address pins, straight-line pricing (APPROVED; implemented on `feature/uat-fixes-20261127`, NOT deployed)
+
+A Hatly / Wasally request is two points, **From → To**, and the customer's delivery address is always one of them (never entered twice).
+
+| Service | From | To |
+|---|---|---|
+| Hatly (هاتلي من مكان) | the chosen place / store (map, saved address, or pasted link); else Hatly's default start | **always** the delivery address chosen at checkout (no map on the request screen) |
+| Hatly bubble (store custom request) | the store | the delivery address |
+| Wasally (وصّلي لمكان) | the delivery address chosen at checkout (default address preselected, changeable), or another place on the map | a place on the map (first choice) or a saved address (no preselection); else Wasally's default destination |
+
+1. From and To cannot be the same place (< 50 m → `ROUTE_SAME_POINT`).
+2. **Where an address is on the route**: its map pin; without one, its **neighborhood / village centre point** (Admin → Delivery Zones → each neighborhood → map icon: click the map, paste a Google Maps link or type "lat, lng"; it must lie inside the service area — `ZONE_CENTER_OUTSIDE_SERVICE_AREA`). With neither, checkout refuses with `ADDRESS_LOCATION_UNKNOWN`.
+3. **Manual addresses** (area + written text) may carry an **optional** map pin (OpenStreetMap; no Google key needed). The pin never changes a store order's zone fee.
+4. **Fee** = distance From → To at the rate per 100 m with the minimum (`REGISTERED_VENDOR_PRICE_PER_100M_MINOR`, `REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR`) × `HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER`. Until road routing (Google Routes) is available the distance is the **straight line × 1.3** (road factor); the quote and the frozen order record which method was used. The zone fee is no longer used for Hatly / Wasally.
+5. **No pickup** for Hatly / Wasally (`PICKUP_NOT_AVAILABLE_FOR_SERVICE`) — only the bubble (a store request) keeps its store's pickup rule. **No wallet** for Hatly / Wasally / bubble requests (`WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER`).
+6. A given rating reads as one compact pill "★ 3/5".
+
+**Deployment prerequisite:** the rate per 100 m and the minimum fee must be set in Production before this is deployed — otherwise Hatly / Wasally checkout is refused (`BUSINESS_CONFIG_NOT_SET`). Neighborhood centre points should be set for every neighborhood customers use without a pin.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

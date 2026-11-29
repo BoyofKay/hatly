@@ -1448,5 +1448,15 @@
   "cancelReasonCustomerRequest": "أُلغي بناءً على طلبك.",
   "cancelReasonStoreUnavailable": "أُلغي: لم يتمكن المتجر من تجهيز طلبك.",
   "cancelReasonPaymentIssue": "أُلغي بسبب مشكلة في الدفع.",
-  "cancelReasonByHatly": "ألغته هاتلي. تواصل معنا إذا كان لديك سؤال."
+  "cancelReasonByHatly": "ألغته هاتلي. تواصل معنا إذا كان لديك سؤال.",
+  "routeYourAddressEnd": "عنوان التوصيل (تختاره عند إتمام الطلب)",
+  "routeBadgeYourAddress": "عنوانك",
+  "routeUseDeliveryAddress": "استخدم عنوان التوصيل (تختاره عند إتمام الطلب)",
+  "errAddressLocationUnknown": "لا نستطيع تحديد موقع هذا العنوان. اختر عنوانًا عليه دبوس على الخريطة أو أضف له دبوسًا.",
+  "errRouteSamePoint": "لا يمكن أن تكون نقطة البداية والنهاية نفس المكان.",
+  "errPickupNotForService": "طلبات هاتلي ووصّلي تُوصَّل — الاستلام من المكان غير متاح.",
+  "addressPinOptionalTitle": "الموقع على الخريطة (اختياري)",
+  "addressPinOptionalHelp": "يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.",
+  "addressPinOptionalAdd": "حدد موقعًا على الخريطة",
+  "addressPinOptionalRemove": "إزالة الدبوس"
 }

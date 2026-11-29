@@ -46,6 +46,8 @@ export interface AddressView {
   isDefault: boolean;
   deliveryZoneId: string | null;
   deliveryZone: DeliveryZoneSummary | null;
+  /** Owner 2026-11-29: where this address is on a Hatly / Wasally route — its pin, else its neighborhood's centre point; null if neither. */
+  routePoint: { latitude: number; longitude: number; fromPin: boolean } | null;
   zoneStatus: AddressZoneStatus;
   /** Why an existing manual address cannot be used, without changing its historical reference. */
   zoneUnavailableReason: 'SERVICE_AREA_INACTIVE' | 'DELIVERY_ZONE_INACTIVE' | 'NEIGHBORHOOD_INACTIVE' | 'AREA_REMOVED' | null;
@@ -105,9 +107,10 @@ export class AddressesService {
 
   async create(customerId: string, dto: CreateAddressDto): Promise<Address> {
     if (dto.mode === AddressMode.GPS) return this.createGps(customerId, dto);
-    if (dto.mode === AddressMode.MANUAL) this.rejectCoordinatesForManual(dto.latitude, dto.longitude);
+    // Owner decision 2026-11-29: a manually entered address may carry an OPTIONAL map pin (free map) — for the driver and for the Hatly /
+    // Wasally route. The zone still decides store delivery fees; without a pin the neighborhood's centre point stands in.
     const zone = await this.requireActiveZone(dto.deliveryZoneId!);
-    const pin = dto.mode === AddressMode.MANUAL ? { latitude: null, longitude: null } : this.pin(dto.latitude, dto.longitude);
+    const pin = this.pin(dto.latitude, dto.longitude);
     // The customer's FIRST address becomes their default (checkout preselects the default when it is serviceable).
     const isDefault = dto.isDefault ?? (await this.addressesRepository.count({ where: { customerId, isActive: true } })) === 0;
     if (isDefault) await this.clearDefault(customerId);
@@ -207,15 +210,6 @@ export class AddressesService {
     return { latitude, longitude };
   }
 
-  private rejectCoordinatesForManual(latitude: number | null | undefined, longitude: number | null | undefined): void {
-    if ((latitude !== undefined && latitude !== null) || (longitude !== undefined && longitude !== null)) {
-      throw new BadRequestException({
-        message: 'A manually entered address does not use a map location. Choose the GPS method to share one.',
-        details: { code: 'INVALID_DELIVERY_ADDRESS', field: 'location' },
-      });
-    }
-  }
-
   private async clearDefault(customerId: string): Promise<void> {
     await this.addressesRepository.update({ customerId, isDefault: true }, { isDefault: false });
   }
@@ -234,7 +228,6 @@ export class AddressesService {
     // An explicit method switch (or the first mode of a legacy address): the other method's fields are cleared, never mixed.
     if (dto.mode !== undefined && dto.mode !== address.mode) return this.switchMode(customerId, address, dto);
     if (address.mode === AddressMode.GPS) return this.updateGps(customerId, address, dto);
-    if (address.mode === AddressMode.MANUAL) this.rejectCoordinatesForManual(dto.latitude, dto.longitude);
 
     let zone: DeliveryZone | null = address.deliveryZone ?? null;
     if (dto.deliveryZoneId !== undefined && dto.deliveryZoneId !== address.deliveryZoneId) {
@@ -330,7 +323,7 @@ export class AddressesService {
       address.landmark = null;
       address.formattedAddress = dto.formattedAddress ?? null;
     } else {
-      this.rejectCoordinatesForManual(dto.latitude, dto.longitude);
+      const manualPin = this.pin(dto.latitude, dto.longitude); // owner 2026-11-29: optional
       if (!dto.deliveryZoneId) {
         throw new BadRequestException({
           message: 'Choose the delivery area (zone) of this address.',
@@ -345,8 +338,8 @@ export class AddressesService {
       }
       zone = await this.requireActiveZone(dto.deliveryZoneId);
       address.mode = AddressMode.MANUAL;
-      address.latitude = null;
-      address.longitude = null;
+      address.latitude = manualPin.latitude;
+      address.longitude = manualPin.longitude;
       address.formattedAddress = null;
       address.deliveryZoneId = zone.id;
       address.deliveryZone = zone;
@@ -415,6 +408,11 @@ export class AddressesService {
       isDefault: address.isDefault,
       deliveryZoneId: address.deliveryZoneId ?? null,
       deliveryZone: zone ? toDeliveryZoneSummary(zone) : null,
+      routePoint: address.latitude != null && address.longitude != null
+        ? { latitude: Number(address.latitude), longitude: Number(address.longitude), fromPin: true }
+        : zone?.representativeLatitude != null && zone?.representativeLongitude != null
+          ? { latitude: Number(zone.representativeLatitude), longitude: Number(zone.representativeLongitude), fromPin: false }
+          : null,
       // A GPS address has no zone by design, so there is nothing for the customer to (re)select.
       zoneStatus: address.mode === AddressMode.GPS ? 'OK' : !address.deliveryZoneId ? 'MISSING' : isZoneServiceable(zone) ? 'OK' : 'UNAVAILABLE',
       zoneUnavailableReason: address.mode === AddressMode.GPS || !address.deliveryZoneId || isZoneServiceable(zone)

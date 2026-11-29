@@ -1,11 +1,12 @@
 /**
  * The two ALTERNATIVE delivery-address methods over real HTTP and real PostgreSQL (real Google Maps provider against the fake-fetch boundary).
  *
- *  - MANUAL: a delivery area (zone) + the written address, no coordinates. Base fee = the zone's fixed fee.
+ *  - MANUAL: a delivery area (zone) + the written address, with an OPTIONAL map pin (owner 2026-11-29). Store orders: base fee = the zone's fixed fee.
  *  - GPS: the coordinates alone (no zone, no typed text). Coverage = the existing service-area check; base fee = the actual road
  *    distance priced with the Admin rate per 100 m and minimum fee. There is never a zone-fee fallback.
- *  - Ordinary delivery: final fee = base fee. Hatly AND Wasally: final fee = base fee × HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER, applied
- *    once, after the base fee — whichever method found it.
+ *  - Ordinary delivery: final fee = base fee. Hatly AND Wasally (owner 2026-11-29): the fee is the From → To distance priced with the
+ *    rate per 100 m and minimum, × HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER once. Hatly's To / Wasally's From is the customer's address —
+ *    its pin, or without one its neighborhood's centre point.
  */
 import { bootWorld, World } from './support/world';
 import { Scenario, Actor, VendorFixture, expectData, withQuoteToken, DEFAULT_PASSWORD } from './support/actors';
@@ -15,6 +16,7 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
   let s: Scenario;
   let area: { id: string; lat: number; lng: number };
   let zone: { id: string; feeMinor: number };
+  const CENTER = { lat: 30.41, lng: 31.55 }; // the zone's centre point (stands in for a MANUAL address without a pin)
   let vendor: VendorFixture;
   let product: { id: string };
 
@@ -50,7 +52,7 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
     await s.setConfig('MANUAL_TRANSFER_DESTINATION', { label: 'Hatly Wallet', phoneOrAccountNumber: '01000000000' });
     await s.setConfig('CUSTOMER_SERVICE_WHATSAPP_NUMBER', '+201000000000');
     area = await s.serviceArea({ radiusMeters: 50000 });
-    zone = await s.deliveryZone({ serviceAreaId: area.id, feeMinor: ZONE_FEE });
+    zone = await s.deliveryZone({ serviceAreaId: area.id, feeMinor: ZONE_FEE, center: CENTER });
     vendor = await s.vendor({ name: 'Methods Vendor', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
     product = await s.product(vendor, { priceMinor: 10000, inventoryMode: 'OPEN' });
   });
@@ -91,36 +93,40 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
       expect(await list(c)).toEqual([]);
     });
 
-    it('the database itself refuses a GPS address that carries a zone (or a MANUAL one that carries coordinates)', async () => {
+    it('the database itself refuses a GPS address that carries a zone, and a MANUAL one with half a pin or no zone', async () => {
       const c = await s.customer();
       const g = await savedGps(c);
       await expect(world.ds.query('UPDATE addresses SET delivery_zone_id = $1 WHERE id = $2', [zone.id, g.id])).rejects.toThrow(/chk_addresses_gps_shape/);
       const m = await savedManual(c);
-      await expect(world.ds.query('UPDATE addresses SET latitude = 30.4, longitude = 31.5 WHERE id = $1', [m.id])).rejects.toThrow(/chk_addresses_manual_shape/);
+      await expect(world.ds.query('UPDATE addresses SET latitude = 30.4 WHERE id = $1', [m.id])).rejects.toThrow(/chk_addresses_(manual_shape|coordinates_pair)/);
+      await expect(world.ds.query('UPDATE addresses SET delivery_zone_id = NULL WHERE id = $1', [m.id])).rejects.toThrow(/chk_addresses_manual_shape/);
+      await world.ds.query('UPDATE addresses SET latitude = 30.4, longitude = 31.5 WHERE id = $1', [m.id]); // a full pin is fine
     });
   });
 
-  describe('MANUAL method — zone + written address, never coordinates', () => {
+  describe('MANUAL method — zone + written address, with an optional map pin', () => {
     it('saves with the area and the text; governorate and city follow the zone; no coordinates are stored', async () => {
       const c = await s.customer();
       const a = await savedManual(c);
       expect(a).toMatchObject({ mode: 'MANUAL', line1: 'شارع المنشية جنب الجامع', latitude: null, longitude: null, deliveryZoneId: zone.id, zoneStatus: 'OK' });
     });
 
-    it('requires an active zone and the written address, and refuses coordinates', async () => {
+    it('requires an active zone and the written address; a pin is optional but must be whole', async () => {
       const c = await s.customer();
       expect((await save(c, { mode: 'MANUAL', line1: 'x' })).status).toBe(400); // zone required
       expect((await save(c, { mode: 'MANUAL', deliveryZoneId: zone.id })).status).toBe(400); // text required
       expect((await save(c, { mode: 'MANUAL', line1: '   ', deliveryZoneId: zone.id })).status).toBe(400);
-      const withPin = await save(c, { mode: 'MANUAL', line1: 'x', deliveryZoneId: zone.id, ...home });
-      expect(withPin.status).toBe(400);
-      expect(withPin.body.error.details).toMatchObject({ code: 'INVALID_DELIVERY_ADDRESS', field: 'location' });
+      const halfPin = await save(c, { mode: 'MANUAL', line1: 'x', deliveryZoneId: zone.id, latitude: home.latitude });
+      expect(halfPin.status).toBe(400);
+      expect(halfPin.body.error.details).toMatchObject({ code: 'INVALID_DELIVERY_ADDRESS', field: 'location' });
       expect(await list(c)).toEqual([]);
+      const withPin = expectData<any>(await save(c, { mode: 'MANUAL', line1: 'x', deliveryZoneId: zone.id, ...home }), 201);
+      expect(withPin).toMatchObject({ mode: 'MANUAL', latitude: home.latitude, longitude: home.longitude, deliveryZoneId: zone.id });
     });
   });
 
   describe('switching methods is explicit and clears what the other method does not use', () => {
-    it('MANUAL → GPS drops the zone and the typed text; GPS → MANUAL drops the coordinates and needs a zone and text', async () => {
+    it('MANUAL → GPS drops the zone and the typed text; GPS → MANUAL needs a zone and text, and keeps only a pin that is sent', async () => {
       const c = await s.customer();
       const m = await savedManual(c);
       const toGps = expectData<any>(await world.api('patch', `/addresses/${m.id}`, { token: c.accessToken, body: { mode: 'GPS', ...home } }));
@@ -188,12 +194,15 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
     ['Hatly (BUY_FROM_PLACE)', hatlyItem],
     ['Wasally (DELIVER_TO_PLACE)', wasallyItem],
   ])('%s — base fee by the customer\'s method, then × the multiplier, once', (_name, item) => {
-    it('MANUAL: zone fee 20.00 × 1.5 = 30.00', async () => {
+    it('MANUAL (no pin): priced by distance like GPS, never the zone fee — the address end is the neighborhood centre', async () => {
       const c = await adHocCustomer(item);
       const a = await savedManual(c);
       const q = await quote(c, { addressId: a.id, paymentMethod: 'COD' });
-      expect(q.summary.deliveryFeeMinor).toBe(Math.round(ZONE_FEE * MULTIPLIER));
-      expect(q.delivery).toMatchObject({ pricingSource: 'DELIVERY_ZONE', hatlyService: { baseFeeMinor: ZONE_FEE, multiplier: MULTIPLIER, pricingSource: 'DELIVERY_ZONE' } });
+      const hs = q.delivery.hatlyService;
+      expect(hs).toMatchObject({ pricingSource: 'DISTANCE', multiplier: MULTIPLIER });
+      expect(hs.baseFeeMinor).toBe(baseFee(hs.distanceMeters));
+      expect(q.summary.deliveryFeeMinor).toBe(Math.round(hs.baseFeeMinor * MULTIPLIER));
+      expect(hs.baseFeeMinor).not.toBe(ZONE_FEE);
     });
 
     it('GPS: the road-distance base fee × 1.5 (the multiplier is NOT applied to the rate, and not omitted)', async () => {
@@ -251,17 +260,18 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
       return { distance: q.delivery.hatlyService.distanceMeters as number, route: q.delivery.route };
     };
 
-    it('the same route gives the same distance whichever GPS address the customer has; a different route gives a different one', async () => {
+    it('owner 2026-11-29: Hatly goes place → the customer\'s address, so the address changes the distance; Wasally with both points chosen does not depend on it', async () => {
       const here = await distanceOf(hatlyItem, home);
-      const elsewhere = await distanceOf(hatlyItem, { latitude: 30.3, longitude: 31.4 }); // another GPS address in the service area
-      expect(elsewhere.distance).toBe(here.distance);
-      const longer = await distanceOf({ ...hatlyItem, destinationLatitude: 30.5, destinationLongitude: 31.7 }, home);
-      expect(longer.distance).toBeGreaterThan(here.distance);
+      const elsewhere = await distanceOf(hatlyItem, { latitude: 30.5, longitude: 31.7 }); // another GPS address in the service area
+      expect(elsewhere.distance).not.toBe(here.distance);
+      const w1 = await distanceOf(wasallyItem, home);
+      const w2 = await distanceOf(wasallyItem, { latitude: 30.5, longitude: 31.7 });
+      expect(w2.distance).toBe(w1.distance);
     });
 
-    it('the quote shows the resolved route with direction preserved: Hatly place → chosen end; Wasally chosen start → place', async () => {
+    it('the quote shows the resolved route with direction preserved: Hatly place → the address; Wasally chosen start → place', async () => {
       const hatly = await distanceOf(hatlyItem, home);
-      expect(hatly.route).toMatchObject({ origin: { latitude: PLACE.latitude, source: 'CUSTOMER' }, destination: { latitude: START.latitude, source: 'CUSTOMER' } });
+      expect(hatly.route).toMatchObject({ origin: { latitude: PLACE.latitude, source: 'CUSTOMER' }, destination: { latitude: home.latitude, longitude: home.longitude, source: 'ADDRESS' } });
       const wasally = await distanceOf(wasallyItem, home);
       expect(wasally.route).toMatchObject({ origin: { latitude: START.latitude, source: 'CUSTOMER' }, destination: { latitude: PLACE.latitude, source: 'CUSTOMER' } });
     });
@@ -273,18 +283,19 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
       const placed = expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body }), 201);
       const snap = (await orderRow(placed.id)).delivery_fee_breakdown_snapshot;
       expect(snap.routeOrigin).toEqual({ latitude: PLACE.latitude, longitude: PLACE.longitude });
-      expect(snap.routeDestination).toEqual({ latitude: START.latitude, longitude: START.longitude });
+      expect(snap.routeDestination).toEqual({ latitude: home.latitude, longitude: home.longitude });
       expect(snap.route.origin).toMatchObject({ latitude: PLACE.latitude, source: 'CUSTOMER' });
     });
   });
 
   describe('legacy addresses (no method) are untouched', () => {
-    it('a legacy zone address still prices exactly as before: Hatly = zone fee × multiplier, with no method recorded', async () => {
+    it('a legacy zone address still works with no method recorded: Hatly ends at its zone centre and is priced by distance × multiplier', async () => {
       const c = await adHocCustomer(hatlyItem);
       const legacy = expectData<any>(await save(c, { line1: 'Legacy Street 1', deliveryZoneId: zone.id }), 201);
       expect(legacy.mode).toBeNull();
       const q = await quote(c, { addressId: legacy.id, paymentMethod: 'COD' });
-      expect(q.summary.deliveryFeeMinor).toBe(Math.round(ZONE_FEE * MULTIPLIER));
+      expect(q.delivery.route.destination).toMatchObject({ latitude: CENTER.lat, longitude: CENTER.lng, source: 'ADDRESS' });
+      expect(q.summary.deliveryFeeMinor).toBe(Math.round(q.delivery.hatlyService.baseFeeMinor * MULTIPLIER));
       expect(q.address.snapshot.mode).toBeUndefined();
     });
   });
