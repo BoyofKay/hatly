@@ -20,3 +20,14 @@ Applies to all coding agents (ChatGPT, Codex, Claude and others). Owner-approved
 - Normal visibility: private. Read HATLY_MASTER_PROJECT_HANDOFF.md, HATLY_ADMIN_VENDOR_HANDOFF.md, docs/PRODUCT_DECISIONS.md and current launch/release runbooks for context. Historical branches, local paths and worktree status in older handoffs are snapshots, not current instructions; inspect actual refs and obtain the required authorization for changes. The shared build-cost policy above is the latest owner decision on runner and visibility handling.
 - Preserve the established Hatly (هاتلي من مكان) and Wasaly (وصّلي لمكان) workflows, vendor-specific custom requests, pending pricing, cart/checkout, order lifecycle, driver assignment and financial/settlement logic unless the owner explicitly requests a business-rule change. Keep Arabic RTL and English LTR consistent.
 - Identify the current active development/release branch and affected Customer, Driver, Admin and backend components before changing code. Build only the affected apps; preserve independent app versioning, correct package/signing identity and API compatibility. Follow docs/launch/RELEASE_VERSIONING.md and current release runbooks. No unapproved production deployment, signing changes, data cleanup or financial configuration change.
+
+## Standing SDLC for every Hatly iteration (owner launch brief, 2026-11-30)
+1. **Intake** — the owner sets outcome and priority; the agent maps affected roles, apps, data and conflicts with docs/PRODUCT_DECISIONS.md and brings back only unresolved business choices.
+2. **Develop** — one `iteration/YYYY-MM-DD-topic` branch from the latest `main`; tests and timestamped migrations with the change; verify Arabic and English wording on affected screens.
+3. **Integrate once** — one PR to `main`, affected checks only (CI selects jobs by changed paths), merge once. Merging never deploys or publishes.
+4. **QA candidate** — pin the merged SHA; refresh QA (`ACTION=qa-refresh`: former Sales staging, isolated copy of Production) and build only the affected QA app(s) (`Hatly QA Android APKs`, installs beside the real apps). APK builds follow the visibility notifications above.
+5. **UAT** — the agent verifies the technical flow; the owner accepts on devices / dashboard; record pass/fail against the SHA and artifacts.
+6. **Approval** — tag the accepted SHA `approved-YYYY-MM-DD` (add a suffix if taken); record UAT evidence and pending Production migrations.
+7. **Go live** — only on the owner's release authorization: verify backup, apply migrations and deploy in dependency order (`ACTION=deploy`), build each Production artifact once from the approved source (Play bundle fails closed without the upload key).
+8. **Close** — record deployed SHA, migrations, downloads, smoke checks and rollback reference in HATLY_MASTER_PROJECT_HANDOFF.md §12 (the single project record).
+See docs/launch/CICD_AND_BRANCHES_2026-11-30.md for the workflow and branch plan.
