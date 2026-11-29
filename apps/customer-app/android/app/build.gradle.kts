@@ -41,6 +41,10 @@ val hasReleaseKeystore = listOf("storeFile", "storePassword", "keyAlias", "keyPa
     .all { !keystoreProperties.getProperty(it).isNullOrBlank() }
 
 android {
+    // resValue (the app name: "… QA" for QA builds) needs this switched on since Android Gradle Plugin 8.
+    buildFeatures {
+        resValues = true
+    }
     // `namespace` is the CODE package (the R class, BuildConfig, and what `.MainActivity` in the manifest resolves against — the Kotlin file lives
     // in com/hatly/customer). It is deliberately NOT the installed identity and stays as it was; only `applicationId` below is what Google Play,
     // Firebase and Google Maps key restrictions see. (They were identical until the 2026-10-19 change to dev.hatly.customer, see LAUNCH_PROGRESS §3o.)
