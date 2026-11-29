@@ -1,5 +1,6 @@
 'use client';
 
+import { groupAlertsByOrder } from '../../lib/alerts/group';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -237,17 +238,18 @@ export function OpsAlarmBar() {
   if (!ctx || !ctx.enabled) return null;
   const now = Date.now();
   // Urgent first, then the newest — a just-arrived order is always on top; the full list (oldest included) is in the Notification Center.
-  const pending = ctx.alerts.filter(needsAttention).sort((a, b) => (a.priority === b.priority ? Date.parse(b.openedAt) - Date.parse(a.openedAt) : a.priority === 'CRITICAL' ? -1 : 1));
+  // Owner UAT 2026-11-29: one card per order — "New order" and "Store has not accepted" for the same order are one alert here.
+  const pending = groupAlertsByOrder(ctx.alerts.filter(needsAttention).sort((a, b) => (a.priority === b.priority ? Date.parse(b.openedAt) - Date.parse(a.openedAt) : a.priority === 'CRITICAL' ? -1 : 1)));
   const critical = pending.filter((a) => a.priority === 'CRITICAL').length;
   const showSetupHint = ctx.audio !== 'ready' || ctx.pushRegistered === false;
   if (pending.length === 0 && !showSetupHint) return null;
   const snoozed = ctx.snoozedUntil > now;
 
-  const ack = async (id: string) => {
+  const ack = async (id: string, ids: string[] = [id]) => {
     setBusy(id);
     setFailed(null);
     try {
-      await ctx.acknowledge(id);
+      for (const one of ids) await ctx.acknowledge(one);
     } catch {
       setFailed(id);
     } finally {
@@ -307,6 +309,7 @@ export function OpsAlarmBar() {
                   <strong className="text-gray-900">{t(...OPS_CATEGORY[a.category])}</strong>
                   {a.orderNumber && <> · <bdi dir="ltr" className="whitespace-nowrap font-mono">{a.orderNumber}</bdi></>}
                   <span className="text-gray-500"> · <span className="whitespace-nowrap">{age(a.openedAt, now, locale)}</span> · {t(...(alertActionWords(a) ?? OPS_ACTION[a.category]))}</span>
+                  {a.also.length > 0 && <span className="block text-xs text-gray-600" data-testid="ops-alarm-also">{t('Also', 'أيضًا')}: {a.also.map((o) => t(...OPS_CATEGORY[o.category])).join(' · ')}</span>}
                   {a.category === 'DRIVER_OFFLINE' && <span className="block text-xs text-red-700" data-testid="ops-alarm-driver-offline">{driverOfflineDetail(a.detail, now, locale)}</span>}
                 </span>
               </span>
@@ -318,7 +321,7 @@ export function OpsAlarmBar() {
                 {ctx.canAck && (a.pendingParts ?? []).length > 0 && (a.pendingParts ?? []).length <= 2 &&
                   (a.pendingParts ?? []).map((part) => <AcceptForStore key={part.segmentId} alert={a} part={part} />)}
                 {ctx.canAck && (
-                  <button type="button" disabled={busy === a.id} onClick={() => void ack(a.id)} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50" data-testid="ops-alarm-ack">
+                  <button type="button" disabled={busy === a.id} onClick={() => void ack(a.id, a.groupIds)} className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-semibold text-gray-800 hover:bg-gray-50 disabled:opacity-50" data-testid="ops-alarm-ack">
                     {t('Seen — stop alarm', 'تم الاطلاع — أوقف التنبيه')}
                   </button>
                 )}
@@ -345,7 +348,7 @@ export function OpsAlarmBar() {
  * MANAGE_ORDER_FULFILMENT, recorded "on behalf of the store"). Two taps (button, then Confirm) so it is never accidental. On success the alert
  * is also marked seen, so the alarm stops at once; the backend closes the alert itself on its next check (the store part is no longer waiting).
  */
-export function AcceptForStore({ alert, part }: { alert: OpsAlert; part: NonNullable<OpsAlert['pendingParts']>[number] }) {
+export function AcceptForStore({ alert, part }: { alert: OpsAlert & { groupIds?: string[] }; part: NonNullable<OpsAlert['pendingParts']>[number] }) {
   const ctx = useOpsAlarm();
   const { t, locale } = useLang();
   const toast = useToast();
@@ -361,7 +364,7 @@ export function AcceptForStore({ alert, part }: { alert: OpsAlert; part: NonNull
       setStage('done');
       // The alert row disappears once it is seen, so the confirmation must outlive it.
       toast.push('success', t(`${alert.orderNumber ?? 'Order'} accepted for ${store}. It moves to preparation.`, `تم قبول ${alert.orderNumber ?? 'الطلب'} نيابة عن ${store}. ينتقل الآن إلى التحضير.`));
-      await ctx.acknowledge(alert.id).catch(() => undefined);
+      for (const id of alert.groupIds ?? [alert.id]) await ctx.acknowledge(id).catch(() => undefined);
     } catch (e) {
       setError(apiErrorMessage(e, t('Could not accept. Open the order to check its state.', 'تعذّر القبول. افتح الطلب لمعرفة حالته.')));
       setStage('idle');

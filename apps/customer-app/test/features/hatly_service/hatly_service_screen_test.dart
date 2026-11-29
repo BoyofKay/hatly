@@ -522,13 +522,13 @@ void main() {
       // a saved address chosen for From becomes the delivery address (shown with its details), not a bare point
       await _chooseSaved(tester, origin: true, id: 'addr-shop');
       expect(_label(tester, 'route-origin-label'), 'المحل — شارع النصر');
-      // "use my delivery address" keeps From on the delivery address
+      // owner UAT 2026-11-29 (mock-up): the sheet offers saved addresses, another place on the map and the maps app — no separate button
       await tester.ensureVisible(find.byKey(const Key('route-origin-change')));
       await tester.tap(find.byKey(const Key('route-origin-change')));
       await _settle(tester);
-      await tester.tap(find.byKey(const Key('route-sheet-use-address')));
-      await _settle(tester);
-      expect(_label(tester, 'route-origin-label'), 'المحل — شارع النصر');
+      expect(find.byKey(const Key('route-sheet-use-address')), findsNothing);
+      expect(find.byKey(const Key('route-sheet-saved')), findsOneWidget);
+      expect(find.byKey(const Key('route-sheet-link-section')), findsOneWidget);
     });
 
     testWidgets('Wasally: To changes independently, and "use the default" returns it to the default', (tester) async {

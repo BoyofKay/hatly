@@ -58,7 +58,7 @@ class _RouteEndpointSheet extends ConsumerStatefulWidget {
   const _RouteEndpointSheet(
       {required this.isOrigin, this.current, this.defaultEndpoint, this.otherEnd, this.savedFirst = false, this.offerDeliveryAddress = false});
 
-  /// Owner 2026-11-29 (Wasally's From): offer "my delivery address" (chosen at checkout) as the first choice — it clears a chosen point.
+  /// Owner 2026-11-29 (Wasally's From): a saved address picked here becomes the DELIVERY address (with its details), not a bare point.
   final bool offerDeliveryAddress;
 
   final bool isOrigin;
@@ -300,16 +300,8 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
             style: context.type.title,
           ),
           const SizedBox(height: HatlySpacing.md),
-          if (widget.offerDeliveryAddress) ...[
-            OutlinedButton.icon(
-              key: const Key('route-sheet-use-address'),
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
-              icon: const Icon(Icons.home_outlined),
-              onPressed: () => Navigator.of(context).pop(const RouteEndpointChoice.defaultPoint()),
-              label: Text(l10n.routeUseDeliveryAddress, textAlign: TextAlign.center),
-            ),
-            const SizedBox(height: HatlySpacing.lg),
-          ],
+          // Owner UAT 2026-11-29 (mock-up): Wasally's From sheet is the saved-address dropdown, another place on the map, and the maps app —
+          // no separate "use my delivery address" button (a saved address chosen here IS the delivery address).
           if (widget.savedFirst) ...[
             ..._savedSection(l10n),
             const SizedBox(height: HatlySpacing.lg),

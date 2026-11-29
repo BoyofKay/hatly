@@ -7,6 +7,7 @@ import { useLang } from '../../lib/ui/lang';
 import { OpsAlert } from '../../lib/api/ops-alerts';
 import { OPS_ACTION, OPS_CATEGORY, OPS_RESOLUTION, age, alertActionWords, alertOpenWords, announceOpenOrder, driverOfflineDetail } from '../../lib/alerts/words';
 import { AcceptForStore, useOpsAlarm } from './OpsAlarm';
+import { groupAlertsByOrder } from '../../lib/alerts/group';
 
 /**
  * Top of the Notification Center: every open Operations alert (urgent first), with its state — waiting, seen by whom, or (in "Recent")
@@ -19,7 +20,8 @@ export function OpsAlertsPanel() {
   const recent = useApi<OpsAlert[]>(view === 'recent' && ctx?.enabled ? '/admin/ops-alerts' : null, { state: 'recent' });
   const [busy, setBusy] = useState<string | null>(null);
   if (!ctx?.enabled) return null;
-  const rows = view === 'open' ? ctx.alerts : recent.data ?? [];
+  // Owner UAT 2026-11-29: one row per order — its alerts listed together, acknowledged together.
+  const rows = groupAlertsByOrder(view === 'open' ? ctx.alerts : recent.data ?? []);
   const now = Date.now();
 
   return (
@@ -55,6 +57,7 @@ export function OpsAlertsPanel() {
                   <strong>{t(...OPS_CATEGORY[a.category])}</strong>
                   {a.orderNumber && <> · <bdi className="font-mono">{a.orderNumber}</bdi></>}
                   <span className="text-gray-500"> · {age(a.openedAt, now, locale)} · {t(...(alertActionWords(a) ?? OPS_ACTION[a.category]))}</span>
+                  {a.also.length > 0 && <span className="block text-xs text-gray-600" data-testid="ops-alert-also">{t('Also', 'أيضًا')}: {a.also.map((o) => t(...OPS_CATEGORY[o.category])).join(' · ')}</span>}
                   {(a.category === 'DRIVER_LONG_SHIFT' || a.category === 'DRIVER_CASH_EXPOSURE') && <span className="block text-xs text-red-700">{a.detail}</span>}
                   {a.category === 'DRIVER_OFFLINE' && <span className="block text-xs text-red-700" data-testid="ops-alert-driver-offline">{driverOfflineDetail(a.detail, now, locale)}</span>}
                 </span>
@@ -63,7 +66,7 @@ export function OpsAlertsPanel() {
                 {!a.resolvedAt && ctx.canAck && view === 'open' && (a.pendingParts ?? []).map((part) => <AcceptForStore key={part.segmentId} alert={a} part={part} />)}
                 {!a.acknowledgedAt && !a.resolvedAt && ctx.canAck && (
                   <button type="button" disabled={busy === a.id} className="rounded-lg border border-gray-300 px-2.5 py-1 text-xs font-semibold text-gray-800 disabled:opacity-50"
-                    onClick={async () => { setBusy(a.id); try { await ctx.acknowledge(a.id); } finally { setBusy(null); } }}>
+                    onClick={async () => { setBusy(a.id); try { for (const id of a.groupIds) await ctx.acknowledge(id); } finally { setBusy(null); } }}>
                     {t('Seen — stop alarm', 'تم الاطلاع — أوقف التنبيه')}
                   </button>
                 )}
