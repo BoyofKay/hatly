@@ -1,0 +1,72 @@
+action=inspect arg= commit=3cfe961f8cfea8942f902124581e42bfeea7b469 run=46312327246 started=2026-11-29T21:28:29Z
+
+==== host  (21:28:31 UTC)
+Linux 6.8.0-147-generic x86_64
+Ubuntu 24.04.5 LTS
+ 21:28:31 up 19 days,  7:35,  1 user,  load average: 0.16, 0.11, 0.17
+
+==== cpu / memory / swap  (21:28:31 UTC)
+6
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       1.7Gi       2.2Gi       128Mi       8.0Gi       9.7Gi
+Swap:             0B          0B          0B
+
+==== disk space and inodes  (21:28:31 UTC)
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        96G   19G   78G  20% /
+/dev/sda16      881M  117M  703M  15% /boot
+/dev/sda15      105M  6.2M   99M   6% /boot/efi
+/dev/sda1      12976128 599977 12376151    5% /
+
+==== load / memory pressure history (if sysstat is installed)  (21:28:31 UTC)
+20:50:00            0       502      0.12      0.11      0.13         0
+21:00:01            0       516      0.34      0.54      0.39         0
+21:10:00            0       524      0.08      0.39      0.38         0
+21:20:00            0       506      0.03      0.13      0.24         0
+Average:            0       502      0.13      0.13      0.11         0
+
+==== docker compose projects  (21:28:31 UTC)
+NAME                STATUS              CONFIG FILES
+hatly-prod          running(4)          /opt/hatly-prod/releases/20261129T210424Z-f0020e702508/deploy/production/docker-compose.production.yml,/opt/hatly-prod/releases/20261024T010009Z-926df2d14ca9/deploy/production/docker-compose.production.yml
+hatly-staging       running(5)          /opt/hatly-staging/hatly/deploy/staging/docker-compose.staging.yml
+
+==== containers (name, image, status, published ports)  (21:28:31 UTC)
+hatly-prod-dashboard-1	hatly-prod-dashboard:20261129T210424Z-f0020e702508	Up 23 minutes (healthy)	3001/tcp
+hatly-prod-backend-1	hatly-prod-backend:20261129T210424Z-f0020e702508	Up 23 minutes (healthy)	3000/tcp
+hatly-prod-postgres-1	postgres:16-alpine	Up 2 weeks (healthy)	5432/tcp
+hatly-prod-redis-1	redis:7-alpine	Up 2 weeks (healthy)	6379/tcp
+hatly-staging-dashboard-1	hatly-staging-dashboard:local	Up 2 weeks (healthy)	127.0.x.x:13001->3001/tcp
+hatly-staging-backend-1	hatly-staging-backend:local	Up 2 weeks (healthy)	127.0.x.x:13000->3000/tcp
+hatly-staging-caddy-1	caddy:2-alpine	Up 2 weeks	0.0.x.x:80->80/tcp, [::]:80->80/tcp, 0.0.x.x:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+hatly-staging-postgres-1	postgres:16-alpine	Up 2 weeks (healthy)	5432/tcp
+hatly-staging-redis-1	redis:7-alpine	Up 2 weeks (healthy)	6379/tcp
+
+==== container resource use (one sample)  (21:28:31 UTC)
+hatly-prod-dashboard-1	0.01%	131.2MiB / 1GiB
+hatly-prod-backend-1	0.00%	112.6MiB / 1GiB
+hatly-prod-postgres-1	4.11%	147MiB / 1GiB
+hatly-prod-redis-1	4.17%	8.352MiB / 256MiB
+hatly-staging-dashboard-1	0.00%	174.9MiB / 11.4GiB
+hatly-staging-backend-1	0.00%	115.4MiB / 11.4GiB
+hatly-staging-caddy-1	0.00%	32.89MiB / 11.4GiB
+hatly-staging-postgres-1	4.06%	27.68MiB / 11.4GiB
+hatly-staging-redis-1	0.44%	4.195MiB / 11.4GiB
+
+==== volumes and their sizes  (21:28:33 UTC)
+Local Volumes space usage:
+
+VOLUME NAME                  LINKS     SIZE
+hatly-staging_caddy_config   1         2.273kB
+hatly-staging_caddy_data     1         27.09kB
+hatly-staging_pgdata         1         69.64MB
+hatly-staging_redisdata      1         7.579MB
+hatly-staging_uploads        1         7.653MB
+hatly-prod_pgdata            1         149.7MB
+hatly-prod_redisdata         1         879.8kB
+hatly-prod_uploads           1         17.85MB
+
+Build cache usage: 4.784GB
+
+==== container mounts (source -> destination)  (21:28:34 UTC)
+hatly-prod-dashboard-1:
+job status: failure
