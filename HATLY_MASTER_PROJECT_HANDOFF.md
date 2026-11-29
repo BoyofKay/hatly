@@ -51,6 +51,23 @@ Never print, copy or commit: env files, `key.properties`, keystores, `google-ser
 Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push unless the owner says so. Prefer editing existing code; keep tests honest (fix regressions, don't weaken auth/tests). Money math integer-only. Document each release in `docs/launch/LAUNCH_PROGRESS.md` + update memory. zsh gotchas: `path` var clobbers PATH in loops; `$var` isn't word-split (use bash scripts); unquoted `--include=*.ts` globs fail; never pipe jest to `head`. Flutter: debug runs write `ios/Flutter/Generated.xcconfig` (restore with `flutter build ios --config-only --simulator`), a stale `GeneratedPluginRegistrant.java` can break release builds (re-run the release script). Emulator tips: uninstall a differently-signed app first; `adb input text` needs `!` escaped. Local processes (backend :3000, dashboard :3002, emulators) may still be running — check before starting new ones.
 
 ## 12. Launch readiness — iteration log (newest first)
+### 2026-11-30 01:00 (Cairo) — launch decision table (brief §7), by Claude
+| Area | Status | Evidence | Remaining action | Owner |
+|---|---|---|---|---|
+| OVH capacity & health | Ready | inspect run 46312390661: 6 vCPU, 11 GiB (9.7 free), 78 GB free, load ≈0.1, no swap | optional: add 2–4 GB swap | Claude (on approval) |
+| Edge / routing | Ready | edge-move run 46316065454: `hatly-edge` owns 80/443; prod via Cloudflare 200/307; origin 403 | `/health` release label goes live with the next deploy | Claude |
+| Off-host backup & restore | **Not ready** | backups on-host only; `off-site: NOT CONFIGURED` | owner OK for OVH Object Storage + access key → nightly encrypted copy + restore test | Owner, then Claude |
+| Clean Production data | **Done** | rehearsal 46319226233, dry run 46319787951, apply 46319883309; restore point `hatly-prod-20261129T224925Z.dump` | owner spot-check (done: "looks good"); stock count where tracked | Owner |
+| QA isolation | Ready to run | `iteration/2026-11-30-qa-environment` (qa-refresh, qa-isolate.sql tested) | one public window: `ACTION=qa-refresh` | Claude (window from owner) |
+| Four-app side-by-side test | Pending | QA package ids `.qa`, manual QA workflow | build QA APKs (after keys, for a stable signature) and run the brief's acceptance test | Owner + Claude |
+| Customer Play AAB | **Blocked** | all CI builds debug-signed | upload-key secrets in GitHub + highest Play version code → `play_bundle` build, fingerprint check | Owner (keys), Claude (build) |
+| Driver readiness | Pending | 1.2.5+29 debug-signed APK | rebuild signed once keys exist (direct APK distribution) | Claude |
+| Play track eligibility | Unknown | Closed Testing track exists (handoff §5) | owner checks Console: production access, reviewer login (Google Play Reviewer account kept), declarations | Owner |
+| Rollback | Ready | 3 releases on disk; `ACTION=rollback`; edge-rollback; pre-cleanup dump | — | — |
+| CI/CD | Improved (in PR) | one run per change, path-selected jobs | merge the iteration PR in the next window; owner approves default branch → `main` and branch deletions (docs/launch/CICD_AND_BRANCHES_2026-11-30.md) | Owner + Claude |
+
+States: **ready for QA** after qa-refresh · **AAB ready for upload** after keys + signed build · **ready to open live ordering** after off-host backup + owner go · **available on Google Play** after the owner's Console rollout.
+First post-launch checks (Claude, first 48 h, on request): orders placed/accepted/delivered, dispatch alerts, uploads, notifications (once FCM is configured), settlement balances; owner monitors the admin alarm banner.
 ### 2026-11-29 22:49 UTC — Production cleanup APPLIED (owner approved), by Claude
 - Dry run 46319787951 matched the rehearsal exactly (no drift); apply run 46319883309 committed. Backup taken first: `hatly-prod-20261129T224925Z.dump` (sha256 5faf3e663d4c…) + `hatly-prod-uploads-20261129T224926Z.tar.gz` (198 files) — on-host only (off-host NOT configured): this is the restore point.
 - Removed: 93 test orders, 1 unlisted driver, 154 financial events, 35 loyalty movements, 14 shifts, all test settlement periods, and (owner decision) the 6 unlisted customers (…1249, …2505, …2688, …3390, …4170, …8401: sign-in off, phone freed, rows kept as deleted). Kept: Super Admin, 2 test drivers (off duty), 13 test customers. 25 protected tables (catalog, media, banners, sectors, zones incl. centre points, branch locations, settings incl. route default points, offers) verified unchanged before commit. API ready 200, admin 307 after.

@@ -50,6 +50,10 @@ services:
     image: hatly-staging-backend:local
     restart: unless-stopped
     env_file: ${STAGING_ENV_FILE:-/opt/hatly-staging/.env.staging}
+    environment:
+      # QA (launch brief 2026-11-30): /health says which build and environment answered.
+      HATLY_RELEASE: ${STAGING_RELEASE:-local}
+      HATLY_ENVIRONMENT: qa
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

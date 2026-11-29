@@ -9,7 +9,11 @@ plugins {
 // Firebase Cloud Messaging needs the Google Services plugin to turn android/app/google-services.json (git-ignored, supplied by the owner
 // from the Firebase console) into the app's Firebase options. Applied ONLY when that file exists, so a build without it — today's state,
 // and every developer build — is unchanged and push simply stays off (FcmService is wrapped defensively).
-if (file("google-services.json").exists()) {
+// Launch brief 2026-11-30: a QA build (`flutter build apk -P hatlyQa=true`) installs BESIDE the real app — its own package id and name, and it
+// talks to the QA API. Firebase stays off in QA (google-services.json only registers the production package id).
+val hatlyQa = (project.findProperty("hatlyQa") as String?) == "true"
+
+if (file("google-services.json").exists() && !hatlyQa) {
     apply(plugin = "com.google.gms.google-services")
 }
 
@@ -52,7 +56,8 @@ android {
     defaultConfig {
         // The Play / Firebase / Maps identity of the customer app (reverse of hatly.dev, a domain the project owns). Permanent once uploaded to Google Play.
         // Android only: the iOS bundle id (com.hatly.customer) and the driver app id (com.hatly.driver) are unchanged.
-        applicationId = "dev.hatly.customer"
+        applicationId = if (hatlyQa) "dev.hatly.customer.qa" else "dev.hatly.customer"
+        resValue("string", "app_name", if (hatlyQa) "Hatly QA" else "Hatly")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
