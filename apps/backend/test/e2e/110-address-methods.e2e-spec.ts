@@ -252,6 +252,34 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
     });
   });
 
+  describe('owner UAT 2026-11-29: a MANUAL address WITH its optional pin can be ordered to (store, Hatly and Wasally)', () => {
+    const pinned = async (c: Actor) => expectData<any>(await save(c, { mode: 'MANUAL', line1: 'شارع المنشية', deliveryZoneId: zone.id, ...home }), 201);
+
+    it('store order: quoted and placed with the zone fee; the pin is kept on the order for the driver', async () => {
+      const c = await s.customer();
+      const a = await pinned(c);
+      await s.addToCart(c, product.id, 1);
+      const q = await quote(c, { addressId: a.id, paymentMethod: 'COD' });
+      expect(q.canPlaceOrder).toBe(true);
+      expect(q.delivery).toMatchObject({ pricingSource: 'DELIVERY_ZONE', feeMinor: ZONE_FEE });
+      const body = await withQuoteToken(world, c.accessToken, { addressId: a.id, paymentMethod: 'COD' });
+      const placed = expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body }), 201);
+      expect((await orderRow(placed.id)).delivery_address_snapshot).toMatchObject({ mode: 'MANUAL', latitude: home.latitude, longitude: home.longitude });
+    });
+
+    const wasallyFromAddress = { adHocPlaceName: "Mom's house", adHocServiceType: 'DELIVER_TO_PLACE', destinationLatitude: PLACE.latitude, destinationLongitude: PLACE.longitude, freeTextDescription: 'A forgotten key', quantity: 1 };
+    it.each([['Hatly', hatlyItem], ['Wasally (no start chosen)', wasallyFromAddress]])('%s: quoted and placed; the pin (not the zone centre) is the address end', async (_n, item) => {
+      const c = await adHocCustomer(item);
+      const a = await pinned(c);
+      const q = await quote(c, { addressId: a.id, paymentMethod: 'COD' });
+      expect(q.canPlaceOrder).toBe(true);
+      const end = item === hatlyItem ? q.delivery.route.destination : q.delivery.route.origin;
+      expect(end).toMatchObject({ latitude: home.latitude, longitude: home.longitude, source: 'ADDRESS' });
+      const body = await withQuoteToken(world, c.accessToken, { addressId: a.id, paymentMethod: 'COD' });
+      expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body }), 201);
+    });
+  });
+
   describe('GPS prices the ROUTE origin → destination (PD-012), never the customer\'s own address', () => {
     const distanceOf = async (item: Record<string, unknown>, address: Record<string, number>) => {
       const c = await adHocCustomer(item);

@@ -78,12 +78,8 @@ export class AddressValidationService {
         details: { code: 'INVALID_DELIVERY_ADDRESS', field: 'location' },
       });
     }
-    if (mode === AddressMode.MANUAL && hasLat) {
-      throw new BadRequestException({
-        message: 'A manually entered address does not use a map location.',
-        details: { code: 'INVALID_DELIVERY_ADDRESS', field: 'location' },
-      });
-    }
+    // Owner decision 2026-11-29 (PD-018): a manually entered address may carry an OPTIONAL map pin. Its store-order fee is still its zone's
+    // (checkEligibility prices MANUAL by the zone); the pin is the driver's location and the Hatly / Wasally route end.
     const snapshot: DeliveryAddressSnapshot = { line1 };
     if (mode) snapshot.mode = mode;
     if (hasLat) {

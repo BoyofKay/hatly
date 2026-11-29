@@ -1,3 +1,3 @@
 ACTION=deploy
 ARG=
-# 2026-11-29: owner "go build the release and deploy" — UAT rounds 6 + 7: Hatly/Wasally From -> To (address is one end), neighborhood centre points, optional pins on written addresses, straight-line x 1.3 distance pricing, no pickup/wallet for Hatly/Wasally, compact ratings, settings regrouped, long-shift alarm label. One additive migration (1700010900000-ManualAddressOptionalPin: relaxes a check constraint, no data change). No reset, signing or settlement-rule changes.
+# 2026-11-29: owner "deploy the fix now" — hotfix: checkout accepted no MANUAL address that carries its optional map pin (INVALID_DELIVERY_ADDRESS "address location is not valid"), blocking Hatly/Wasally and store orders to such addresses. Backend only; no migration, no app rebuild.
