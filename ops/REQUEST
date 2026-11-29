@@ -1,3 +1,3 @@
 ACTION=deploy
 ARG=
-# 2026-11-29: owner "deploy" — red counters on Manual Transfer and its two sub-tabs (transfers to verify, open refund requests); admin translation pass (delivery-zone messages, Arabic for the remaining server error codes). Read-only count added to the operations facts; no migration, no app rebuild.
+# 2026-11-29: owner "go" — fix a driver stuck offline during an open shift: "Take new orders" ON brings the driver back online (the 30-minute silent-app sweep had switched him off without ending the shift). Driver app 1.2.5+29 explains it and offers "Take orders again". No migration, no reset, signing or settlement-rule changes.
