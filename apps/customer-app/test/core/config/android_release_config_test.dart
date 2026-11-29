@@ -40,7 +40,8 @@ void main() {
 
   test('the Play / Firebase / Maps identity is dev.hatly.customer, while the code namespace and Kotlin package stay together at com.hatly.customer', () {
     // applicationId = what is installed and what Google Play, Firebase (google-services.json) and a Maps key restriction see.
-    expect(gradle, contains('applicationId = "dev.hatly.customer"'));
+    // The production build keeps dev.hatly.customer; only a QA build (-P hatlyQa=true) adds ".qa" so it installs beside it.
+    expect(gradle, contains('applicationId = if (hatlyQa) "dev.hatly.customer.qa" else "dev.hatly.customer"'));
     expect(gradle, isNot(contains('applicationId = "com.hatly.customer"')));
     // namespace = the code package (R, BuildConfig, `.MainActivity` in the manifest). Changing it needs the Kotlin file moved with it — keep them equal.
     final namespace = RegExp(r'namespace = "([^"]+)"').firstMatch(gradle)!.group(1)!;
@@ -58,7 +59,7 @@ void main() {
   });
 
   test('the Google Services plugin is applied only when google-services.json exists (a build without Firebase must still work)', () {
-    expect(gradle, contains('if (file("google-services.json").exists())'));
+    expect(gradle, contains('if (file("google-services.json").exists() && !hatlyQa)')); // Firebase stays off in QA builds
     expect(gradle, contains('apply(plugin = "com.google.gms.google-services")'));
   });
 }
