@@ -1,0 +1,41 @@
+# The shared HTTPS edge (launch brief 2026-11-29) — the ONLY owner of host ports 80/443. Its own compose project (`hatly-edge`), so the
+# staging / QA project can be stopped, rebuilt or reset without taking Production offline. Installed and switched over by
+# `remote-ops.sh edge-move` (automatic switch-back to the former staging Caddy if the checks fail).
+#   Production apps : reached over the external `hatly-edge` network (aliases hatly-prod-backend / hatly-prod-dashboard).
+#   Staging / QA    : reached over the external `hatly-staging_internal` network by container name.
+#   Certificates    : the existing volumes of the former staging Caddy (Cloudflare origin certificate + ACME state) — nothing re-issued.
+name: hatly-edge
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: hatly-edge-caddy-1
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile.edge:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks: [edge, staging]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+
+networks:
+  edge:
+    name: hatly-edge
+    external: true
+  staging:
+    name: hatly-staging_internal
+    external: true
+
+volumes:
+  caddy_data:
+    name: hatly-staging_caddy_data
+    external: true
+  caddy_config:
+    name: hatly-staging_caddy_config
+    external: true
