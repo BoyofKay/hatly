@@ -39,7 +39,7 @@ describe('Real Nest application bootstrap (real PostgreSQL + real Redis)', () =>
     expect(address.port).toBeGreaterThan(0);
     const res = await fetch(`http://127.0.0.1:${address.port}/api/v1/health`);
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ data: { status: 'ok' } });
+    expect(await res.json()).toEqual({ data: { status: 'ok', release: process.env.HATLY_RELEASE || null, environment: process.env.HATLY_ENVIRONMENT || null } });
   });
 
   it('the global prefix, correlation middleware, JWT guard and exception filter are all active on the real pipeline', async () => {
