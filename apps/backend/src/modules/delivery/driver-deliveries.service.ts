@@ -8,6 +8,12 @@ import { Delivery } from './entities/delivery.entity';
 import { VendorBranch } from '../vendors/entities/vendor-branch.entity';
 import { DriverAuthorizationService } from './driver-authorization.service';
 import { CartGroupType } from '../cart/cart-group-type.enum';
+import { FrozenRoutePoint } from '../orders/frozen-route';
+import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
+
+type RoutePointView = FrozenRoutePoint & { address?: DeliveryAddressSnapshot | null };
+/** A point picked from a saved address lies on it (the app sends the address's own pin or centre). */
+const SAME_ADDRESS_METERS = 30;
 
 /**
  * Builds the driver-facing view of a delivery. Three confirmed rules
@@ -101,7 +107,8 @@ export interface DriverDeliveryView {
   /** The order's frozen address snapshot, with the structured details drivers need to find the door. Null for a pickup order. */
   deliveryAddress: DeliveryAddressSnapshot | null;
   /** Hatly / Wasally orders (PD-012): where to go first and where to deliver — the frozen route. Null for every other order. */
-  serviceRoute: FrozenRoute | null;
+  /** Each end may carry `address` (owner UAT 2026-11-29): the customer's address details when the end is one of their addresses. */
+  serviceRoute: (FrozenRoute & { origin: RoutePointView; destination: RoutePointView }) | null;
   assignedAt: Date | null;
   acceptDeadlineAt: Date | null;
   /** R16: when this driver acknowledged the assignment (null = not yet). */
@@ -213,6 +220,41 @@ export class DriverDeliveriesService {
         : [];
     const branchById = new Map(branches.map((b) => [b.id, b]));
 
+    // Owner UAT 2026-11-29: the driver sees the customer's address details ON the route end that is one of the customer's addresses —
+    // the delivery address (source ADDRESS), or a customer-chosen point that is one of their saved addresses.
+    const routes = new Map(deliveries.map((d) => [d.id, readFrozenRoute(d.order.deliveryFeeBreakdownSnapshot)]));
+    const customerIds = [...new Set(deliveries.filter((d) => routes.get(d.id)).map((d) => d.order.customerId))];
+    const saved: Array<Record<string, any>> = customerIds.length === 0 ? [] : await this.deliveriesRepository.manager.query(
+      `SELECT a.customer_id, a.label, a.line1, a.latitude, a.longitude, a.instructions, a.building_number, a.floor, a.apartment, a.landmark,
+              z.name, z.name_ar, z.zone_name_ar, z.city, z.city_ar, z.governorate, z.governorate_ar, z.id AS zone_id,
+              z.representative_latitude, z.representative_longitude
+         FROM addresses a LEFT JOIN delivery_zones z ON z.id = a.delivery_zone_id
+        WHERE a.customer_id = ANY($1) AND a.is_active = true AND a.deleted_at IS NULL`,
+      [customerIds],
+    );
+    const savedSnapshot = (a: Record<string, any>): DeliveryAddressSnapshot => ({
+      label: a.label ?? undefined,
+      line1: a.line1 ?? '',
+      ...(a.latitude != null && a.longitude != null ? { latitude: Number(a.latitude), longitude: Number(a.longitude) } : {}),
+      ...(a.zone_id ? { deliveryZoneId: a.zone_id, deliveryZone: { id: a.zone_id, name: a.name, nameAr: a.name_ar, zoneNameAr: a.zone_name_ar, city: a.city, cityAr: a.city_ar, governorate: a.governorate, governorateAr: a.governorate_ar } as any } : {}),
+      instructions: a.instructions ?? undefined,
+      buildingNumber: a.building_number ?? undefined,
+      floor: a.floor ?? undefined,
+      apartment: a.apartment ?? undefined,
+      landmark: a.landmark ?? undefined,
+    });
+    const withAddress = (point: FrozenRoutePoint, d: Delivery): RoutePointView => {
+      if (point.source === 'ADDRESS') return { ...point, address: d.order.deliveryAddressSnapshot ?? null };
+      if (point.source !== 'CUSTOMER') return point;
+      const match = saved.find((a) => {
+        if (a.customer_id !== d.order.customerId) return false;
+        const lat = a.latitude ?? a.representative_latitude;
+        const lng = a.longitude ?? a.representative_longitude;
+        return lat != null && lng != null && haversineDistanceMeters(point.latitude, point.longitude, Number(lat), Number(lng)) <= SAME_ADDRESS_METERS;
+      });
+      return match ? { ...point, address: savedSnapshot(match) } : point;
+    };
+
     return deliveries.map((delivery) => ({
       id: delivery.id,
       orderId: delivery.orderId,
@@ -228,7 +270,10 @@ export class DriverDeliveriesService {
       customerName: delivery.order.customer.fullName,
       customerPhone: delivery.order.customer.phone,
       deliveryAddress: delivery.order.deliveryAddressSnapshot,
-      serviceRoute: readFrozenRoute(delivery.order.deliveryFeeBreakdownSnapshot),
+      serviceRoute: (() => {
+        const r = routes.get(delivery.id);
+        return r ? { ...r, origin: withAddress(r.origin, delivery), destination: withAddress(r.destination, delivery) } : null;
+      })(),
       assignedAt: delivery.assignedAt ?? null,
       acceptDeadlineAt: delivery.acceptDeadlineAt ?? null,
       acknowledgedAt: delivery.acknowledgedAt ?? null,

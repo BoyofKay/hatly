@@ -10,7 +10,7 @@ import { acknowledgeOpsAlert, OpsAlert } from '../../lib/api/ops-alerts';
 import { decideRing, newSince, ringing, needsAttention, SNOOZE_MS } from '../../lib/alerts/alarm-logic';
 import { audioState, AudioState, onAudioStateChange, playAlarm, unlockAudio, unlockOnFirstGesture } from '../../lib/alerts/sound';
 import { currentDevice, ensureServiceWorker, permissionState, showLocalNotification } from '../../lib/alerts/push-client';
-import { OPS_ACTION, OPS_CATEGORY, age, driverOfflineDetail } from '../../lib/alerts/words';
+import { OPS_ACTION, OPS_CATEGORY, age, alertActionWords, alertOpenWords, driverOfflineDetail } from '../../lib/alerts/words';
 import { updateSegmentOnBehalf } from '../../lib/api/admin-operations';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useToast } from '../ui';
@@ -301,19 +301,19 @@ export function OpsAlarmBar() {
           {/* Phones show the newest urgent alert only (the rest are one tap away); larger screens show three. */}
           {pending.slice(0, 3).map((a, i) => (
             <li key={a.id} data-testid={`ops-alarm-item-${a.id}`} className={`${i > 0 ? 'hidden sm:flex' : 'flex'} flex-col gap-2 rounded-lg px-3 py-2 sm:flex-row sm:items-center sm:gap-3 ${a.priority === 'CRITICAL' ? 'bg-white ring-1 ring-red-200' : 'bg-white ring-1 ring-amber-200'}`}>
-              <span className="flex min-w-0 flex-1 items-start gap-2 text-sm">
+              <span className="flex min-w-0 flex-1 items-start gap-2 text-sm sm:min-w-[16rem]">
                 <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${a.priority === 'CRITICAL' ? 'animate-pulse bg-red-600' : 'bg-amber-500'}`} />
                 <span className="min-w-0">
                   <strong className="text-gray-900">{t(...OPS_CATEGORY[a.category])}</strong>
                   {a.orderNumber && <> · <bdi dir="ltr" className="whitespace-nowrap font-mono">{a.orderNumber}</bdi></>}
-                  <span className="text-gray-500"> · <span className="whitespace-nowrap">{age(a.openedAt, now, locale)}</span> · {t(...OPS_ACTION[a.category])}</span>
+                  <span className="text-gray-500"> · <span className="whitespace-nowrap">{age(a.openedAt, now, locale)}</span> · {t(...(alertActionWords(a) ?? OPS_ACTION[a.category]))}</span>
                   {a.category === 'DRIVER_OFFLINE' && <span className="block text-xs text-red-700" data-testid="ops-alarm-driver-offline">{driverOfflineDetail(a.detail, now, locale)}</span>}
                 </span>
               </span>
               <span className="flex shrink-0 flex-wrap items-center gap-2">
                 <Link href={a.href} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-xs font-semibold text-white hover:bg-hatly-orangeDark" data-testid="ops-alarm-open">
                   {/* UAT 2026-11-29: a driver alert (long shift, cash) has no order — the button says what it opens. */}
-                  {a.orderId ? t('Open order', 'افتح الطلب') : t('Review driver', 'راجع المندوب')}
+                  {t(...alertOpenWords(a))}
                 </Link>
                 {ctx.canAck && (a.pendingParts ?? []).length > 0 && (a.pendingParts ?? []).length <= 2 &&
                   (a.pendingParts ?? []).map((part) => <AcceptForStore key={part.segmentId} alert={a} part={part} />)}
@@ -322,7 +322,7 @@ export function OpsAlarmBar() {
                     {t('Seen — stop alarm', 'تم الاطلاع — أوقف التنبيه')}
                   </button>
                 )}
-                {failed === a.id && <span role="alert" className="text-xs text-red-700">{t('Not saved — try again.', 'لم يُحفظ — حاول مجددًا.')}</span>}
+                {failed === a.id && <span role="alert" className="basis-full text-xs text-red-700">{t('Not saved — try again.', 'لم يُحفظ — حاول مجددًا.')}</span>}
               </span>
             </li>
           ))}
@@ -384,7 +384,7 @@ export function AcceptForStore({ alert, part }: { alert: OpsAlert; part: NonNull
           <button type="button" disabled={stage === 'busy'} onClick={() => setStage('idle')} className="text-xs text-gray-600 underline">{t('Cancel', 'إلغاء')}</button>
         </>
       )}
-      {error && <span role="alert" className="text-xs text-red-700" data-testid="ops-alarm-accept-error">{error}</span>}
+      {error && <span role="alert" className="basis-full text-xs text-red-700" data-testid="ops-alarm-accept-error">{error}</span>}
     </span>
   );
 }

@@ -8,6 +8,7 @@
 import { bootWorld, World } from './support/world';
 import { Scenario, Actor, VendorFixture, expectData, withQuoteToken } from './support/actors';
 import { PriceConfirmationService } from '../../src/modules/admin-platform/orders/price-confirmation.service';
+import { OpsAlertsService } from '../../src/modules/notifications/ops-alerts.service';
 
 describe('E2E — VN-09 price confirmation and the weight margin', () => {
   let world: World;
@@ -82,6 +83,11 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     const steps = after.timeline.map((t: any) => t.status);
     expect(steps).toEqual(expect.arrayContaining(['PENDING', 'PRICE_SET', 'PRICE_ACCEPTED']));
     expect(steps).not.toContain('READY_FOR_PICKUP');
+    // Owner UAT 2026-11-29: the driver sees the customer's address details ON the route end that is the delivery address.
+    expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+    const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
+    expect(delivery.serviceRoute.destination).toMatchObject({ source: 'ADDRESS', address: { line1: 'Customer Home' } });
+    expect(delivery.serviceRoute.origin.address).toBeUndefined(); // a place the customer chose (not one of their addresses)
     const list = expectData<any>(await world.api('get', '/orders', { token: c.accessToken }));
     expect((list.data ?? list).find((o: any) => o.id === orderId).serviceRequestNames).toEqual(['Corner Pharmacy']);
   });
@@ -145,6 +151,10 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     const board = expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken }));
     expect((board.items ?? board).find((o: any) => o.id === order.id)?.priceHold).toBe('PRICING');
     expect(segment.status).toBe('PENDING');
+    // Owner UAT 2026-11-29: its alert says "enter the price" — no "accept for the store" while the price is not accepted.
+    await world.app.get(OpsAlertsService).raiseNewOrder(world.ds.manager, { id: order.id, orderNumber: order.orderNumber });
+    const alerts = expectData<any[]>(await world.api('get', '/admin/ops-alerts', { token: superAdmin.accessToken }));
+    expect(alerts.find((a) => a.orderId === order.id)).toMatchObject({ priceHold: 'PRICING', pendingParts: [] });
     const tooEarly = await world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status: 'CONFIRMED' } });
     expect(tooEarly.body.error?.details?.code).toBe('PRICE_NOT_CONFIRMED');
 

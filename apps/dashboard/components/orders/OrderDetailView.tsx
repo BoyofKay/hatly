@@ -1,5 +1,6 @@
 'use client';
 
+import { actorRoleWords, cancellationReasonWords } from '../../lib/orders/cancellation-reason';
 import { listStaffAlerts, markStaffAlertRead } from '../../lib/api/staff-notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -127,7 +128,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
 
       {(detail.cancellationReason || detail.failureReason) && (
         <div role="note" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
-          {detail.cancellationReason && <p><span className="font-medium">{t('detailCancellationReason')}:</span> {detail.cancellationReason}{detail.cancelledByRole ? ` (${detail.cancelledByRole})` : ''}</p>}
+          {detail.cancellationReason && <p><span className="font-medium">{t('detailCancellationReason')}:</span> {tl(...cancellationReasonWords(detail.cancellationReason)!)}{detail.cancelledByRole ? ` (${tl(...actorRoleWords(detail.cancelledByRole)!)})` : ''}</p>}
           {detail.failureReason && <p><span className="font-medium">{t('detailFailureReason')}:</span> {detail.failureReason}</p>}
         </div>
       )}
@@ -403,7 +404,7 @@ function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onCh
               <li key={`${e.status}-${e.at}-${i}`} className="relative border-s-2 border-gray-200 ps-3 pb-2 last:pb-0">
                 <span aria-hidden className="absolute -start-[5px] top-1.5 h-2 w-2 rounded-full bg-hatly-orange" />
                 <span className="font-medium">{label(ORDER_STATUS, e.status, tl)}</span> — {fmt(e.at)}
-                {e.actorRole && <span className="ms-1 text-gray-500">({t('odBy', { role: e.actorRole })})</span>}
+                {e.actorRole && <span className="ms-1 text-gray-500">({t('odBy', { role: tl(...actorRoleWords(e.actorRole)!) })})</span>}
               </li>
             ))}
           </ol>

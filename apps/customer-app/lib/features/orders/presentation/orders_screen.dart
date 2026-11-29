@@ -18,37 +18,55 @@ import '../domain/order_summary.dart';
 import 'order_eta_text.dart';
 import 'order_status_label.dart';
 import 'order_widgets.dart';
+import '../../shell/presentation/shell_tab_provider.dart';
 
 /// The customer's orders in three tabs — ongoing · completed · cancelled — newest first. Which statuses belong to which tab
 /// is the server's decision (`GET /orders?tab=`). Each tab pages (page + limit) and refreshes on pull; the lists are
 /// invalidated whenever an order is placed or cancelled so a new order shows up without a manual refresh.
-class OrdersScreen extends StatelessWidget {
+class OrdersScreen extends ConsumerStatefulWidget {
   const OrdersScreen({super.key});
+
+  @override
+  ConsumerState<OrdersScreen> createState() => _OrdersScreenState();
+}
+
+/// Owner UAT 2026-11-29: every time the customer opens Orders it starts on the ACTIVE tab (the screen lives in the shell, so without
+/// this it kept whichever tab was last used).
+class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: OrderListTab.values.length, vsync: this);
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return DefaultTabController(
-      length: OrderListTab.values.length,
-      child: Scaffold(
-        appBar: AppBar(
-          toolbarHeight: 0,
-          bottom: TabBar(
-            key: const Key('orders-tabs'),
-            tabs: [
-              Tab(text: l10n.ordersTabActive),
-              Tab(text: l10n.ordersTabCompleted),
-              Tab(text: l10n.ordersTabCancelled),
-            ],
-          ),
-        ),
-        body: const TabBarView(
-          children: [
-            _OrdersTab(tab: OrderListTab.active),
-            _OrdersTab(tab: OrderListTab.completed),
-            _OrdersTab(tab: OrderListTab.cancelled),
+    ref.listen<int>(shellTabIndexProvider, (previous, next) {
+      if (next == ShellTab.orders && previous != ShellTab.orders && _tabs.index != 0) _tabs.index = 0;
+    });
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 0,
+        bottom: TabBar(
+          key: const Key('orders-tabs'),
+          controller: _tabs,
+          tabs: [
+            Tab(text: l10n.ordersTabActive),
+            Tab(text: l10n.ordersTabCompleted),
+            Tab(text: l10n.ordersTabCancelled),
           ],
         ),
+      ),
+      body: TabBarView(
+        controller: _tabs,
+        children: const [
+          _OrdersTab(tab: OrderListTab.active),
+          _OrdersTab(tab: OrderListTab.completed),
+          _OrdersTab(tab: OrderListTab.cancelled),
+        ],
       ),
     );
   }

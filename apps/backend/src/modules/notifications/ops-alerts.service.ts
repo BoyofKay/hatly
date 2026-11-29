@@ -346,6 +346,24 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
           .map((p) => ({ segmentId: p.segment_id, vendorName: p.vendor_name, vendorNameAr: p.vendor_name_ar, branchName: p.branch_name }));
       }
     }
+    // Owner UAT 2026-11-29: an order still waiting for its price (VN-09) needs "Enter the price", not "Accept for the store" — the store
+    // cannot accept it yet. AWAITING_CUSTOMER = priced, waiting for the customer's acceptance (nothing for Operations to do but wait).
+    const withOrder = items.filter((a: any) => !a.resolvedAt && a.orderId);
+    if (withOrder.length > 0) {
+      const holds: Array<{ id: string; requires_price_confirmation: boolean; price_confirmed_at: Date | null; price_confirmation_due_at: Date | null; status: string }> = await this.ds.query(
+        `SELECT id, requires_price_confirmation, price_confirmed_at, price_confirmation_due_at, status FROM orders WHERE id = ANY($1)`,
+        [[...new Set(withOrder.map((a: any) => a.orderId))]],
+      );
+      const byId = new Map(holds.map((h) => [h.id, h]));
+      for (const a of withOrder as any[]) {
+        const h = byId.get(a.orderId);
+        const hold = h && h.requires_price_confirmation && !h.price_confirmed_at && h.status !== 'CANCELLED'
+          ? (h.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING')
+          : null;
+        a.priceHold = hold;
+        if (hold) a.pendingParts = [];
+      }
+    }
     return { items, serverTime: new Date().toISOString() };
   }
 

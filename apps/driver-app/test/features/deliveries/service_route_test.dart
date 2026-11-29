@@ -79,14 +79,54 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Route — Hatly'), findsOneWidget);
-    expect(find.text('نقطة بداية هاتلي (default point)'), findsOneWidget);
+    // Owner UAT 2026-11-29: a DEFAULT point is not a real place — no label, no map, only what to read.
+    expect(find.text('نقطة بداية هاتلي (default point)'), findsNothing);
+    expect(find.byKey(const Key('route-origin-read-request')), findsOneWidget);
+    expect(find.byKey(const Key('route-origin-maps')), findsNothing);
     expect(find.text('بيت ماما'), findsOneWidget);
-    expect(find.byKey(const Key('route-origin-maps')), findsOneWidget);
     expect(find.byKey(const Key('route-destination-maps')), findsOneWidget);
-    expect(tester.getTopLeft(find.byKey(const Key('route-origin-label'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('route-destination-label'))).dy));
+    expect(tester.getTopLeft(find.byKey(const Key('route-origin-read-request'))).dy, lessThan(tester.getTopLeft(find.byKey(const Key('route-destination-label'))).dy));
     // UAT 2026-11-29: a route order shows only its from/to places — not the customer's saved address.
     expect(find.byKey(const Key('route-note')), findsNothing);
     expect(find.byKey(const Key('delivery-area')), findsNothing);
+  });
+
+  testWidgets('owner UAT 2026-11-29: the customer address end shows the address details on the route (not on the customer card)', (tester) async {
+    await _pump(
+      tester,
+      _delivery(
+        route: const ServiceRoute(
+          service: 'HATLY',
+          origin: RoutePoint(latitude: 30.1, longitude: 31.1, label: 'صيدلية', isDefault: false),
+          destination: RoutePoint(
+            latitude: 30.2, longitude: 31.2, label: 'Work', isDefault: false, isAddress: true,
+            address: DeliveryAddress(line1: 'عيادة الدكتور عبدالله', buildingNumber: '0', floor: '5', apartment: '503', zoneNameAr: 'أبو نصيب', zoneCityAr: 'بلبيس'),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Work (customer address)'), findsOneWidget);
+    expect(find.byKey(const Key('route-destination-line1')), findsOneWidget);
+    expect(find.byKey(const Key('route-destination-details')), findsOneWidget);
+    expect(find.byKey(const Key('route-destination-area')), findsOneWidget);
+    expect(find.byKey(const Key('delivery-area')), findsNothing); // not repeated on the customer card
+  });
+
+  testWidgets('a Wasally default destination tells the driver to read the request — no map', (tester) async {
+    await _pump(
+      tester,
+      _delivery(
+        route: const ServiceRoute(
+          service: 'WASALLY',
+          origin: RoutePoint(latitude: 30.1, longitude: 31.1, label: 'Home', isDefault: false, isAddress: true),
+          destination: RoutePoint(latitude: 30.2, longitude: 31.2, label: 'وجهة وصّلي', isDefault: true),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('route-destination-read-request')), findsOneWidget);
+    expect(find.byKey(const Key('route-destination-maps')), findsNothing);
+    expect(find.text('وجهة وصّلي'), findsNothing);
   });
 
   testWidgets('an ordinary delivery shows no route card', (tester) async {

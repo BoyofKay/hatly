@@ -289,12 +289,37 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     }
   }
 
-  Widget _routePoint(String keyPrefix, String heading, RoutePoint point) {
+  Widget _routePoint(String keyPrefix, String heading, RoutePoint point, {required bool isOrigin, required bool isWasally}) {
+    // Owner UAT 2026-11-29: a DEFAULT point is a placeholder for pricing only, not a real place — the driver gets no point and no map,
+    // just what to read: the customer's request names the store / pickup place or where to deliver.
+    if (point.isDefault) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(heading, style: const TextStyle(fontWeight: FontWeight.bold)),
+        Text(
+          isOrigin
+              ? (isWasally
+                  ? context.t('Read the customer\'s request for the pickup address.', 'اقرأ طلب العميل لمعرفة عنوان الاستلام.')
+                  : context.t('Read the customer\'s request for the store name and its address.', 'اقرأ طلب العميل لمعرفة اسم المتجر وعنوانه.'))
+              : context.t('Read the customer\'s request for the delivery address.', 'اقرأ طلب العميل لمعرفة عنوان التوصيل.'),
+          key: Key('$keyPrefix-read-request'),
+          style: const TextStyle(fontStyle: FontStyle.italic),
+        ),
+      ]);
+    }
+    final address = point.address;
+    final details = address == null ? null : _addressDetails(context, address);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(heading, style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text('${point.label}${point.isDefault ? ' (${context.t('default point', 'نقطة افتراضية')})' : point.isAddress ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}', key: Key('$keyPrefix-label')),
+        Text('${point.label}${point.isAddress || address != null ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}', key: Key('$keyPrefix-label')),
+        if (address != null) ...[
+          if (address.areaLabel != null)
+            Text(address.areaLabel!, key: Key('$keyPrefix-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
+          if (address.line1.isNotEmpty && address.line1 != point.label) Text(address.line1, key: Key('$keyPrefix-line1')),
+          if (details != null) Text(details, key: Key('$keyPrefix-details')),
+          if (address.instructions != null) Text('${context.t('Instructions', 'تعليمات')}: ${address.instructions}'),
+        ],
         OutlinedButton.icon(
           key: Key('$keyPrefix-maps'),
           icon: const Icon(Icons.map_outlined),
@@ -460,9 +485,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   ),
                 ],
               ),
-            // A Hatly / Wasally order goes by its from/to places (the route below); the customer's address (building, floor…) is shown when it
-            // is one of those ends (owner 2026-11-29: Hatly's To, Wasally's From unless another place was chosen).
-            if (delivery.serviceRoute == null || delivery.serviceRoute!.origin.isAddress || delivery.serviceRoute!.destination.isAddress) ...[
+            // Owner UAT 2026-11-29: a Hatly / Wasally order shows the customer's address on the route end it belongs to (below), not here.
+            if (delivery.serviceRoute == null) ...[
             if (address.areaLabel != null)
               Text(address.areaLabel!, key: const Key('delivery-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
             Text(address.line1),
@@ -484,9 +508,11 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
             title: delivery.serviceRoute!.service == 'WASALLY' ? 'Route — Wasally' : 'Route — Hatly',
             icon: Icons.route_outlined,
             children: [
-              _routePoint('route-origin', context.t('From (go here first)', 'من (اذهب إلى هنا أولًا)'), delivery.serviceRoute!.origin),
+              _routePoint('route-origin', context.t('From (go here first)', 'من (اذهب إلى هنا أولًا)'), delivery.serviceRoute!.origin,
+                  isOrigin: true, isWasally: delivery.serviceRoute!.service == 'WASALLY'),
               const SizedBox(height: 8),
-              _routePoint('route-destination', context.t('To (deliver here)', 'إلى (سلّم هنا)'), delivery.serviceRoute!.destination),
+              _routePoint('route-destination', context.t('To (deliver here)', 'إلى (سلّم هنا)'), delivery.serviceRoute!.destination,
+                  isOrigin: false, isWasally: delivery.serviceRoute!.service == 'WASALLY'),
             ],
           ),
         for (final segment in delivery.segments)

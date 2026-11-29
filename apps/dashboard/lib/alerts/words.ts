@@ -61,3 +61,14 @@ export function age(iso: string, now: number, locale: 'en' | 'ar'): string {
   if (h < 24) return locale === 'ar' ? `${h} س` : `${h} h`;
   return locale === 'ar' ? `${Math.floor(h / 24)} يوم` : `${Math.floor(h / 24)} d`;
 }
+
+/** Owner UAT 2026-11-29: what an alert's order really needs while it waits for its price. */
+export function alertActionWords(a: { category: string; priceHold?: 'PRICING' | 'AWAITING_CUSTOMER' | null }): [string, string] | null {
+  if (a.priceHold === 'PRICING') return ['Enter the price first — the store cannot accept before the customer accepts it', 'أدخل السعر أولًا — لا يمكن للمتجر القبول قبل موافقة العميل'];
+  if (a.priceHold === 'AWAITING_CUSTOMER') return ['Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر'];
+  return null;
+}
+export function alertOpenWords(a: { orderId: string | null; priceHold?: 'PRICING' | 'AWAITING_CUSTOMER' | null }): [string, string] {
+  if (!a.orderId) return ['Review driver', 'راجع المندوب'];
+  return a.priceHold === 'PRICING' ? ['Enter the price', 'أدخل السعر'] : ['Open order', 'افتح الطلب'];
+}
