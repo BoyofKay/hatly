@@ -66,6 +66,9 @@ services:
     image: hatly-prod-backend:${PROD_RELEASE:?set PROD_RELEASE (prod.sh does)}
     restart: unless-stopped
     env_file: ${PROD_ENV_FILE:-/opt/hatly-prod/.env.production}
+    environment:
+      HATLY_RELEASE: ${PROD_RELEASE}
+      HATLY_ENVIRONMENT: production
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

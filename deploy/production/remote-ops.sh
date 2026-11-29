@@ -353,7 +353,7 @@ SQL
     step "which backend answers each public hostname (release label of the answering container)"
     for h in api.hatly.dev api-sales.hatly.dev admin.hatly.dev sales.hatly.dev; do
       printf '%s  ' "$h"; curl -s -o /dev/null -w 'HTTP %{http_code}  ' -m 10 "https://$h/" || true
-      curl -s -m 10 "https://$h/api/v1/health/ready" | head -c 160 | tr -d '\n'; echo
+      curl -s -m 10 "https://$h/api/v1/health" | head -c 200 | tr -d '\n'; echo  # carries the answering release + environment
     done
     step "container image release labels"; $SUDO docker ps --format '{{.Names}}\t{{.Image}}' | grep -E 'backend|dashboard'
     step "current production release"; current

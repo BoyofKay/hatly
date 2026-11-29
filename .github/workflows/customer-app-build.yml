@@ -17,6 +17,11 @@ on:
   push:
     branches: [app-build]
   workflow_dispatch:
+    inputs:
+      play_bundle:
+        description: 'Play bundle: fail unless signed with the upload key'
+        type: boolean
+        default: false
 
 permissions:
   contents: write # only to append the build record to the ops-log branch
@@ -59,6 +64,11 @@ jobs:
             echo "signed=yes" >> "$GITHUB_OUTPUT"
           else
             echo "signed=no" >> "$GITHUB_OUTPUT"
+            # Launch brief section 4: a Play bundle never falls back to the debug key - fail closed when the upload key is missing.
+            if [ "${{ inputs.play_bundle }}" = "true" ]; then
+              echo "::error::Play bundle requested but the upload-key secrets are not set (ANDROID_UPLOAD_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS / ANDROID_KEY_PASSWORD)."
+              exit 1
+            fi
           fi
           if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; echo "push=yes" >> "$GITHUB_OUTPUT"; else echo "push=no" >> "$GITHUB_OUTPUT"; fi
 
@@ -83,9 +93,14 @@ jobs:
           cp build/app/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/out/hatly-customer-$V.aab"
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/out/hatly-customer-$V.apk"
           (cd "$RUNNER_TEMP/out" && sha256sum * > SHA256SUMS && ls -l && cat SHA256SUMS)
+          # The signing certificate actually on the bundle - compare with the upload certificate registered for the Play listing.
+          FP="$(keytool -printcert -jarfile "$RUNNER_TEMP/out/hatly-customer-$V.aab" 2>/dev/null | sed -n 's/^[[:space:]]*SHA256: //p' | head -1)"
+          echo "cert_sha256=${FP:-unknown}" >> "$GITHUB_OUTPUT"
 
-      # The Play Store bundle (.aab) as a normal artifact (GitHub always zips artifacts).
+      # The Play Store bundle (.aab) as a normal artifact (GitHub always zips artifacts) - ONLY when signed with the upload key: a
+      # debug-signed bundle is useless for Play and must never be mistaken for a candidate (launch brief section 4).
       - uses: actions/upload-artifact@v4
+        if: steps.sign.outputs.signed == 'yes'
         with:
           name: customer-app-${{ steps.build.outputs.version }}-aab
           path: |
@@ -113,7 +128,8 @@ jobs:
         run: |
           {
             echo "### Customer app ${{ steps.build.outputs.version }} — ${{ job.status }}"
-            if [ "${{ steps.sign.outputs.signed }}" = yes ]; then echo "Signed with the **upload key** → the .aab can go to Google Play."; else echo "**Debug-signed** (no keystore secrets) → install the .apk on a phone to test; Google Play will reject it."; fi
+            if [ "${{ steps.sign.outputs.signed }}" = yes ]; then echo "Signed with the **upload key** → the .aab can go to Google Play."; else echo "**Debug-signed** (no keystore secrets) → install the .apk on a phone to test; Google Play will reject it. No .aab was published."; fi
+            echo "Source: $GITHUB_SHA - signing certificate SHA-256: ${{ steps.build.outputs.cert_sha256 }}"
             echo "Push notifications: ${{ steps.sign.outputs.push }}"
             echo "APK (direct download, no zip): ${{ steps.release.outputs.url }}"
           } | tee -a "$GITHUB_STEP_SUMMARY" > "$RUNNER_TEMP/rec.txt"
