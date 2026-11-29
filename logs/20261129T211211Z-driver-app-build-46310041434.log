@@ -1,0 +1,6 @@
+### Driver app 1.2.5+29 — success
+**Debug-signed** (no keystore secrets) → install the .apk on a phone to test; Google Play will reject it.
+Push notifications: no
+APK (direct download, no zip): https://github.com/BoyofKay/hatly/releases/tag/driver-app-v1.2.5-b29-run46310041434
+a4163a17707eef9dc7ef47c6f1e8d5865e302a66b2082a9054e2b98d3a4da093  hatly-driver-1.2.5+29.aab
+649cef6dce00851c6e1d7b117807594a19e906fa751c4e809f4123af0775dbba  hatly-driver-1.2.5+29.apk
