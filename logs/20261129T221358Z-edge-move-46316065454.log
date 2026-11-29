@@ -1,0 +1,31 @@
+action=edge-move arg= commit=6e3a828c635ca10aa29a160c3c8793221b12f695 run=46316065454 started=2026-11-29T22:13:40Z
+uploaded edge files
+
+==== preflight (nothing changes yet)  (22:13:48 UTC)
+live Caddyfile = reviewed config (apart from the container-name upstreams)
+networks: ok
+certificate volumes: ok
+{"level":"info","ts":1795990428.591442,"logger":"http","msg":"servers shutting down with eternal grace period"}
+{"level":"info","ts":1795990428.5915115,"logger":"tls.cache.maintenance","msg":"stopped background certificate maintenance","cache":"0x2a37805e8b80"}
+Valid configuration
+
+==== before: who answers  (22:13:48 UTC)
+prod via Cloudflare 200 · sales 200
+
+==== switch (seconds of downtime)  (22:13:49 UTC)
+hatly-staging-caddy-1
+ Container hatly-edge-caddy-1 Creating 
+ Container hatly-edge-caddy-1 Created 
+ Container hatly-edge-caddy-1 Starting 
+ Container hatly-edge-caddy-1 Started 
+
+==== checks (up to 60 s)  (22:13:50 UTC)
+try 1: api 200 · admin 307 · api-sales 200 · sales 307 · direct-to-origin (must be 403, Cloudflare-only) 403
+
+==== result  (22:13:55 UTC)
+hatly-edge-caddy-1	Up 5 seconds	0.0.x.x:80->80/tcp, [::]:80->80/tcp, 0.0.x.x:443->443/tcp, [::]:443->443/tcp, 443/udp, 2019/tcp
+listeners on 80/443: 4
+PASS: hatly-edge owns 80/443; hatly-staging-caddy-1 is stopped (kept for edge-rollback)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
