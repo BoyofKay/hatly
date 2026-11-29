@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hatly_driver/features/shift/shift_api.dart';
 import 'package:hatly_driver/features/shift/shift_card.dart';
 
-ShiftState _state({bool onDuty = true, bool accepting = true, int active = 0, int unsettled = 0, int allowance = 0}) => ShiftState(
+ShiftState _state({bool onDuty = true, bool accepting = true, int active = 0, int unsettled = 0, int allowance = 0, bool offline = false}) => ShiftState(
       onDuty: onDuty,
       acceptingNewOrders: accepting,
       startedAt: onDuty ? DateTime(2026, 11, 22, 9, 5) : null,
@@ -13,6 +13,7 @@ ShiftState _state({bool onDuty = true, bool accepting = true, int active = 0, in
       activeOrders: active,
       unsettledOrders: unsettled,
       allowanceOutMinor: allowance,
+      offlineWhileOnDuty: offline,
     );
 
 class _FakeShiftApi implements ShiftApi {
@@ -44,6 +45,16 @@ Future<void> _pump(WidgetTester tester, ShiftState s, _FakeShiftApi api) async {
 }
 
 void main() {
+  testWidgets('UAT 2026-11-29: switched offline during the shift — the card says why and "Take orders again" turns orders back on', (tester) async {
+    final api = _FakeShiftApi();
+    await _pump(tester, _state(accepting: false, offline: true), api);
+    expect(find.byKey(const Key('offline-while-on-duty')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('take-orders-again')));
+    await tester.pumpAndSettle();
+    expect(api.calls, ['accepting:true']);
+    expect(find.byKey(const Key('shift-message')), findsNothing); // no false error
+  });
+
   testWidgets('off duty shows "Start shift"', (tester) async {
     await _pump(tester, _state(onDuty: false), _FakeShiftApi());
     expect(find.text('Off duty'), findsOneWidget);

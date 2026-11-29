@@ -26,6 +26,11 @@ export interface ShiftState {
   /** Daily driver allowance he holds (cash for paying stores) — independent of shift closure. */
   allowanceOutMinor: number;
   longShift: boolean;
+  /**
+   * UAT 2026-11-29: the shift is open but the driver was switched offline because the app was silent for 30 minutes (the safety sweep).
+   * The app says so; switching "Take new orders" on brings him back online.
+   */
+  offlineWhileOnDuty: boolean;
 }
 
 const view = (r: any): ShiftView => ({
@@ -79,6 +84,7 @@ export class DriverShiftService {
       canEnd: { ok: reason === null, reason, activeOrders, unsettledOrders },
       allowanceOutMinor,
       longShift: Boolean(shift && shift.minutes >= LONG_SHIFT_HOURS * 60),
+      offlineWhileOnDuty: Boolean(shift) && d.is_online !== true && d.accepting_new_orders !== false,
     };
   }
 
@@ -123,7 +129,23 @@ export class DriverShiftService {
   /** "Stop new orders" (false) / "take new orders again" (true), keeping the shift and the orders already carried. */
   async setAcceptingNewOrders(userId: string, accepting: boolean): Promise<ShiftState> {
     const driver = await this.driverAuthorizationService.getDriverForUser(userId);
-    await this.ds.query(`UPDATE drivers SET accepting_new_orders = $2 WHERE id = $1`, [driver.id, accepting]);
+    await this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM drivers WHERE id = $1 FOR UPDATE', [driver.id]);
+      const [open] = await m.query('SELECT id FROM driver_shifts WHERE driver_id = $1 AND ended_at IS NULL', [driver.id]);
+      // UAT 2026-11-29: "Take new orders" ON during an open shift also brings the driver back ONLINE (the 30-minute silent-app sweep can have
+      // switched him offline without ending the shift; before this, the switch snapped back and nothing but end + start shift recovered).
+      if (accepting && open) {
+        await m.query(
+          `UPDATE drivers SET accepting_new_orders = true, is_online = true,
+                  online_changed_at = CASE WHEN is_online THEN online_changed_at ELSE now() END, last_seen_at = now()
+            WHERE id = $1`,
+          [driver.id],
+        );
+      } else {
+        await m.query(`UPDATE drivers SET accepting_new_orders = $2 WHERE id = $1`, [driver.id, accepting]);
+      }
+      await recomputeDriverAvailability(m, [driver.id]);
+    });
     return this.state(driver.id);
   }
 

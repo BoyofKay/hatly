@@ -171,4 +171,25 @@ describe('E2E — driver shifts', () => {
     expect(row.n).toBe(1); // s.driver goes online through PATCH /driver/online-status
     void AutomaticDispatchService;
   });
+
+  it('UAT 2026-11-29: switched offline by the silent-app sweep during an open shift — "Take new orders" brings the driver back online', async () => {
+    const d = await s.driver({ ...near });
+    await world.ds.query(`UPDATE drivers SET commission_rate_basis_points = 1000 WHERE id = $1`, [d.driverId]);
+    expectData(await call('post', d.accessToken, '/driver/shift/start'), 201);
+    // the app was silent for 30 minutes (phone locked) with no order: the sweep switches him offline, the shift stays open
+    await world.ds.query(`UPDATE drivers SET last_seen_at = now() - interval '45 minutes' WHERE id = $1`, [d.driverId]);
+    expect(await world.app.get(AutomaticDispatchService).switchOffSilentDrivers()).toBeGreaterThanOrEqual(1);
+    const stuck = expectData<any>(await call('get', d.accessToken, '/driver/shift'));
+    expect(stuck).toMatchObject({ onDuty: true, acceptingNewOrders: false, offlineWhileOnDuty: true });
+
+    const back = expectData<any>(await call('patch', d.accessToken, '/driver/shift/accepting-new-orders', { accepting: true }));
+    expect(back).toMatchObject({ onDuty: true, acceptingNewOrders: true, offlineWhileOnDuty: false });
+    const [row] = await world.ds.query('SELECT is_online, is_available FROM drivers WHERE id = $1', [d.driverId]);
+    expect(row).toMatchObject({ is_online: true, is_available: true });
+
+    // and he gets the next order again
+    const order = await s.simpleOrder(await s.customer(), vendor, product.id, home);
+    await s.vendorPrepares(vendor, order.id);
+    expect((await s.driverAssignedTo(order.id)).driverId).toBe(d.driverId);
+  });
 });

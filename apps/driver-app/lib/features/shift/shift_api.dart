@@ -14,6 +14,7 @@ class ShiftState {
     required this.activeOrders,
     required this.unsettledOrders,
     this.allowanceOutMinor = 0,
+    this.offlineWhileOnDuty = false,
     this.serverElapsedMinutes,
     this.readAt,
   });
@@ -30,6 +31,9 @@ class ShiftState {
 
   /// Daily allowance (cash from Hatly for paying stores) he holds — returned at the office before the shift can end.
   final int allowanceOutMinor;
+
+  /// UAT 2026-11-29: on duty but switched offline because the app was closed / silent for 30 minutes — "Take new orders" brings him back.
+  final bool offlineWhileOnDuty;
   /// The backend already computes shift.minutes from its authoritative UTC clock.
   final int? serverElapsedMinutes;
   final DateTime? readAt;
@@ -48,6 +52,7 @@ class ShiftState {
       activeOrders: (canEnd['activeOrders'] as num?)?.toInt() ?? 0,
       unsettledOrders: (canEnd['unsettledOrders'] as num?)?.toInt() ?? 0,
       allowanceOutMinor: (j['allowanceOutMinor'] as num?)?.toInt() ?? 0,
+      offlineWhileOnDuty: j['offlineWhileOnDuty'] == true,
       serverElapsedMinutes: (shift?['minutes'] as num?)?.toInt(),
       readAt: DateTime.now(),
     );

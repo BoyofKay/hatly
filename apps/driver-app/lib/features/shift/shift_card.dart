@@ -57,12 +57,19 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
     try {
       await op();
       // The location timer follows the duty state (the existing online notifier starts / stops it).
-      if (goOnline != null)
-        await ref.read(driverOnlineStateProvider.notifier).syncFromServer();
+      if (goOnline != null) {
+        try {
+          await ref.read(driverOnlineStateProvider.notifier).syncFromServer();
+        } catch (_) {/* best effort: the server state is already right; the next poll catches up */}
+      }
       ref.invalidate(shiftStateProvider);
     } on ShiftRefused catch (e) {
       if (mounted)
         setState(() => _message = _reason(context, e.code, widget.state));
+      ref.invalidate(shiftStateProvider);
+    } catch (_) {
+      // UAT 2026-11-29: any other failure (network, unexpected answer) says so instead of the switch silently snapping back.
+      if (mounted) setState(() => _message = _reason(context, null, widget.state));
       ref.invalidate(shiftStateProvider);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -126,6 +133,20 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
                     ),
                   ]),
                 ),
+              if (s.onDuty && s.offlineWhileOnDuty && !_expanded) ...[
+                const SizedBox(height: 8),
+                Text(
+                    context.t('You were set offline because the app was closed for a while.',
+                        'تم إيقافك لأن التطبيق كان مغلقًا لفترة.'),
+                    key: const Key('offline-while-on-duty'),
+                    style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                FilledButton(
+                  key: const Key('take-orders-again'),
+                  onPressed: _busy ? null : () => _run(() => api.setAcceptingNewOrders(true), goOnline: true),
+                  child: Text(context.t('Take orders again', 'استقبل الطلبات مرة أخرى')),
+                ),
+              ],
               if (s.onDuty && _expanded) ...[
                 SwitchListTile(
                   key: const Key('accepting-switch'),
@@ -135,13 +156,18 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
                   subtitle: Text(s.acceptingNewOrders
                       ? context.t('New orders can be assigned to you.',
                           'يمكن إسناد طلبات جديدة إليك.')
-                      : context.t(
-                          'No new orders — finish what you carry, then end your shift.',
-                          'لا طلبات جديدة — أنهِ ما معك ثم أنهِ ورديتك.')),
+                      : s.offlineWhileOnDuty
+                          ? context.t(
+                              'You were set offline because the app was closed for a while. Switch on to take orders again.',
+                              'تم إيقافك لأن التطبيق كان مغلقًا لفترة. فعّل المفتاح لاستقبال الطلبات مرة أخرى.')
+                          : context.t(
+                              'No new orders — finish what you carry, then end your shift.',
+                              'لا طلبات جديدة — أنهِ ما معك ثم أنهِ ورديتك.'),
+                      key: const Key('accepting-subtitle')),
                   value: s.acceptingNewOrders,
                   onChanged: _busy
                       ? null
-                      : (v) => _run(() => api.setAcceptingNewOrders(v)),
+                      : (v) => _run(() => api.setAcceptingNewOrders(v), goOnline: v ? true : null),
                 ),
                 OutlinedButton(
                   key: const Key('end-shift'),
