@@ -1,3 +1,4 @@
-ACTION=edge-move
-ARG=
-# 2026-11-29: owner approved — move ports 80/443 from the staging project's Caddy to the standalone hatly-edge project (same sites, certificates and Cloudflare-only rule). Automatic switch-back if any check fails. No app deploy, no data change.
+ACTION=rehearsal
+ARG=2100-01-01 00:00:00+00
+KEEP=SUPER_ADMIN:9903,DRIVER:1444,DRIVER:3694,CUSTOMER:1101,CUSTOMER:7634,CUSTOMER:0619,CUSTOMER:3918,CUSTOMER:4383,CUSTOMER:5559,CUSTOMER:2444,CUSTOMER:5624,CUSTOMER:9007,CUSTOMER:9252,CUSTOMER:5071,CUSTOMER:1444,CUSTOMER:2424
+# 2026-11-30: launch brief §3.4 — cleanup REHEARSAL on a disposable restore (staging DB server). Production is only read (fresh backup). Owner keep list as role + last 4 digits.
