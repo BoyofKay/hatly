@@ -10,7 +10,7 @@ import { acknowledgeOpsAlert, OpsAlert } from '../../lib/api/ops-alerts';
 import { decideRing, newSince, ringing, needsAttention, SNOOZE_MS } from '../../lib/alerts/alarm-logic';
 import { audioState, AudioState, onAudioStateChange, playAlarm, unlockAudio, unlockOnFirstGesture } from '../../lib/alerts/sound';
 import { currentDevice, ensureServiceWorker, permissionState, showLocalNotification } from '../../lib/alerts/push-client';
-import { OPS_ACTION, OPS_CATEGORY, age, alertActionWords, alertOpenWords, driverOfflineDetail } from '../../lib/alerts/words';
+import { OPS_ACTION, OPS_CATEGORY, age, alertActionWords, alertOpenWords, announceOpenOrder, driverOfflineDetail } from '../../lib/alerts/words';
 import { updateSegmentOnBehalf } from '../../lib/api/admin-operations';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useToast } from '../ui';
@@ -311,7 +311,7 @@ export function OpsAlarmBar() {
                 </span>
               </span>
               <span className="flex shrink-0 flex-wrap items-center gap-2">
-                <Link href={a.href} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-xs font-semibold text-white hover:bg-hatly-orangeDark" data-testid="ops-alarm-open">
+                <Link href={a.href} onClick={() => announceOpenOrder(a.orderId)} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-xs font-semibold text-white hover:bg-hatly-orangeDark" data-testid="ops-alarm-open">
                   {/* UAT 2026-11-29: a driver alert (long shift, cash) has no order — the button says what it opens. */}
                   {t(...alertOpenWords(a))}
                 </Link>

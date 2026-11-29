@@ -141,6 +141,39 @@ export interface AdminHatlyServiceView {
   destinationLatitude: number | null;
   destinationLongitude: number | null;
   route: FrozenRoute | null;
+  /** Owner UAT 2026-11-29 (RT-03): how the delivery fee was calculated, exactly as frozen at placement; null when not recorded. */
+  feeCalculation: AdminHatlyFeeCalculation | null;
+}
+
+export interface AdminHatlyFeeCalculation {
+  pricingSource: string | null;
+  distanceMethod: 'ROAD' | 'STRAIGHT_LINE' | null;
+  rawDistanceMeters: number | null;
+  roundedDistanceMeters: number | null;
+  roadFactorUsed: number | null;
+  pricePer100mMinorUsed: number | null;
+  minimumDeliveryFeeMinorUsed: number | null;
+  baseFeeMinor: number | null;
+  multiplierUsed: number | null;
+  chargeMinor: number | null;
+}
+
+function readFeeCalculation(snapshot: unknown): AdminHatlyFeeCalculation | null {
+  const b = snapshot as Record<string, unknown> | null;
+  if (!b || typeof b !== 'object' || b.chargeMinor == null) return null;
+  const n = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : null);
+  return {
+    pricingSource: typeof b.pricingSource === 'string' ? b.pricingSource : null,
+    distanceMethod: b.distanceMethod === 'ROAD' || b.distanceMethod === 'STRAIGHT_LINE' ? b.distanceMethod : null,
+    rawDistanceMeters: n(b.rawDistanceMeters),
+    roundedDistanceMeters: n(b.roundedDistanceMeters),
+    roadFactorUsed: n(b.roadFactorUsed),
+    pricePer100mMinorUsed: n(b.pricePer100mMinorUsed),
+    minimumDeliveryFeeMinorUsed: n(b.minimumDeliveryFeeMinorUsed),
+    baseFeeMinor: n(b.baseFeeMinor),
+    multiplierUsed: n(b.multiplierUsed),
+    chargeMinor: n(b.chargeMinor),
+  };
 }
 
 export interface AdminOrderCustomerView {
@@ -411,6 +444,7 @@ export class AdminOrdersService {
                 destinationLatitude: segment.adHocDestinationLatitudeSnapshot ?? null,
                 destinationLongitude: segment.adHocDestinationLongitudeSnapshot ?? null,
                 route: readFrozenRoute(order.deliveryFeeBreakdownSnapshot),
+                feeCalculation: readFeeCalculation(order.deliveryFeeBreakdownSnapshot),
               }
             : null,
         removedItems: items

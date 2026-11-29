@@ -72,3 +72,9 @@ export function alertOpenWords(a: { orderId: string | null; priceHold?: 'PRICING
   if (!a.orderId) return ['Review driver', 'راجع المندوب'];
   return a.priceHold === 'PRICING' ? ['Enter the price', 'أدخل السعر'] : ['Open order', 'افتح الطلب'];
 }
+
+/** Tells an already-open Orders page to open this order (an alert link to the page it is on does not re-create it). */
+export const OPEN_ORDER_EVENT = 'hatly-open-order';
+export function announceOpenOrder(orderId: string | null): void {
+  if (orderId && typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(OPEN_ORDER_EVENT, { detail: orderId }));
+}

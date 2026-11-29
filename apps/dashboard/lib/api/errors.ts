@@ -58,6 +58,18 @@ function driverRefusal(d: D): string {
 const egp = (minor: unknown) => (typeof minor === 'number' ? `${(minor / 100).toFixed(2)} ج.م` : '');
 
 export const AR_ERRORS: Record<string, Entry> = {
+  // ---- price confirmation, weights and Hatly / Wasally routes (owner UAT 2026-11-28/29)
+  PRICE_NOT_CONFIRMED: 'هذا الطلب بانتظار موافقة العميل على السعر. يكمل بعد موافقته.',
+  PRICE_SET_BY_OPERATIONS: 'السعر يحدده فريق العمليات فقط.',
+  PRICE_NOT_READY: 'لم يُحدَّد السعر بعد.',
+  PRICE_CONFIRMATION_EXPIRED: 'انتهت مهلة موافقة العميل على السعر.',
+  WEIGHT_OUTSIDE_MARGIN: 'الوزن الفعلي يجب أن يكون في حدود ±0.5 كجم من الوزن المطلوب.',
+  ZONE_CENTER_OUTSIDE_SERVICE_AREA: 'نقطة المركز خارج منطقة الخدمة. اختر نقطة داخلها.',
+  ADDRESS_LOCATION_UNKNOWN: 'لا يمكن تحديد موقع هذا العنوان: لا يوجد دبوس على الخريطة ولا نقطة مركز للحي.',
+  ROUTE_SAME_POINT: 'لا يمكن أن تكون نقطة البداية والنهاية نفس المكان.',
+  PICKUP_NOT_AVAILABLE_FOR_SERVICE: 'طلبات هاتلي ووصّلي تُوصَّل — الاستلام غير متاح.',
+  WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER: 'لا يمكن استخدام المحفظة لهذا الطلب.',
+  ELECTRONIC_PAYMENT_NOT_ALLOWED_FOR_UNPRICED_ORDER: 'هذا الطلب بلا سعر بعد — الدفع عند الاستلام فقط.',
   // ---- generic
   VALIDATION_FAILED: 'بعض البيانات غير صحيحة. راجع الحقول وحاول مرة أخرى.',
   NOT_FOUND: 'العنصر غير موجود (ربما حُذف). حدّث الصفحة.',

@@ -8,6 +8,7 @@ import type { MessageKey } from '../../lib/i18n/messages';
 import { formatMinor, parseEgpToMinor } from '../../lib/money';
 import { resolveMediaUrl } from '../../lib/media-url';
 import { deliveryAddressText } from '../../lib/delivery-address';
+import { useLang } from '../../lib/ui/lang';
 
 type Item = AdminOrderDetail['segments'][number]['items'][number];
 
@@ -40,6 +41,7 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
         <dd data-testid="hatly-route-origin">{text(service.route.origin)}</dd>
         <dt className="text-gray-500">{t('hsTo')}</dt>
         <dd data-testid="hatly-route-destination">{text(service.route.destination)}</dd>
+        {service.feeCalculation && <FeeCalculation c={service.feeCalculation} />}
       </dl>
     );
   }
@@ -227,5 +229,39 @@ export function HatlyServiceItem({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * Owner UAT 2026-11-29 (RT-03): the delivery fee of a Hatly / Wasally order, step by step, exactly as it was frozen at placement:
+ * distance (method) → rounded distance → × rate per 100 m (at least the minimum) = base fee → × multiplier = the fee charged.
+ */
+function FeeCalculation({ c }: { c: NonNullable<AdminHatlyService['feeCalculation']> }) {
+  const { t: tl, money } = useLang();
+  const km = (m: number | null) => (m == null ? '—' : `${(m / 1000).toFixed(2)} ${tl('km', 'كم')}`);
+  const method = c.distanceMethod === 'ROAD'
+    ? tl('road distance (routing service)', 'مسافة الطريق (خدمة الخرائط)')
+    : c.distanceMethod === 'STRAIGHT_LINE'
+      ? tl(`straight line × ${c.roadFactorUsed ?? 1.3} road factor`, `خط مستقيم × ${c.roadFactorUsed ?? 1.3} معامل الطريق`)
+      : c.pricingSource === 'DELIVERY_ZONE' ? tl('area fixed fee', 'رسوم المنطقة الثابتة') : '—';
+  const row = (label: string, value: string, testId: string, strong = false) => (
+    <>
+      <dt className="text-gray-500">{label}</dt>
+      <dd className={`tabular-nums ${strong ? 'font-semibold' : ''}`} data-testid={testId}>{value}</dd>
+    </>
+  );
+  return (
+    <>
+      <dt className="col-span-2 mt-2 text-xs font-semibold uppercase tracking-wide text-gray-500">{tl('Delivery fee calculation', 'حساب رسوم التوصيل')}</dt>
+      {row(tl('Method', 'الطريقة'), method, 'fee-calc-method')}
+      {c.rawDistanceMeters != null && c.distanceMethod === 'STRAIGHT_LINE' && row(tl('Straight-line distance', 'المسافة بخط مستقيم'), km(Math.round(c.rawDistanceMeters / (c.roadFactorUsed ?? 1.3))), 'fee-calc-straight')}
+      {c.rawDistanceMeters != null && row(c.distanceMethod === 'STRAIGHT_LINE' ? tl('Distance with road factor', 'المسافة بعد معامل الطريق') : tl('Road distance', 'مسافة الطريق'), km(c.rawDistanceMeters), 'fee-calc-raw')}
+      {c.roundedDistanceMeters != null && row(tl('Priced distance', 'المسافة المحتسبة'), km(c.roundedDistanceMeters), 'fee-calc-rounded')}
+      {c.pricePer100mMinorUsed != null && row(tl('Rate per 100 m', 'السعر لكل 100 م'), money(c.pricePer100mMinorUsed), 'fee-calc-rate')}
+      {c.minimumDeliveryFeeMinorUsed != null && row(tl('Minimum fee', 'الحد الأدنى للرسوم'), money(c.minimumDeliveryFeeMinorUsed), 'fee-calc-minimum')}
+      {c.baseFeeMinor != null && row(tl('Base fee', 'الرسوم الأساسية'), money(c.baseFeeMinor), 'fee-calc-base')}
+      {c.multiplierUsed != null && row(tl('Hatly multiplier', 'معامل هاتلي'), `× ${c.multiplierUsed}`, 'fee-calc-multiplier')}
+      {c.chargeMinor != null && row(tl('Delivery fee charged', 'رسوم التوصيل المحصلة'), money(c.chargeMinor), 'fee-calc-charge', true)}
+    </>
   );
 }

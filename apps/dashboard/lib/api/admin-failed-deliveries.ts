@@ -27,6 +27,19 @@ export interface AdminHatlyService {
   destinationLongitude: number | null;
   /** Orders placed from PD-012 on: the route as it was frozen at checkout (origin → destination). Absent for earlier orders. */
   route?: { origin: AdminRoutePoint; destination: AdminRoutePoint } | null;
+  /** Owner UAT 2026-11-29 (RT-03): the fee calculation as frozen at placement. */
+  feeCalculation?: {
+    pricingSource: string | null;
+    distanceMethod: 'ROAD' | 'STRAIGHT_LINE' | null;
+    rawDistanceMeters: number | null;
+    roundedDistanceMeters: number | null;
+    roadFactorUsed: number | null;
+    pricePer100mMinorUsed: number | null;
+    minimumDeliveryFeeMinorUsed: number | null;
+    baseFeeMinor: number | null;
+    multiplierUsed: number | null;
+    chargeMinor: number | null;
+  } | null;
 }
 
 export interface AdminRoutePoint {

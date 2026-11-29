@@ -201,10 +201,16 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                         <li key={item.id} className="py-1.5">
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
-                            {item.unitPriceMinor != null && <span className="shrink-0 tabular-nums text-gray-600">{money(item.unitPriceMinor)}</span>}
+                            {/* UAT 2026-11-29: the LINE amount (as ordered), not the unit price — a weighed item's unit price is per kg. */}
+                            {(item.estimatedAmountMinor ?? (item.unitPriceMinor != null ? item.unitPriceMinor * item.quantity : null)) != null && (
+                              <span className="shrink-0 tabular-nums text-gray-600" data-testid={`item-amount-${item.id}`}>{money((item.estimatedAmountMinor ?? item.unitPriceMinor! * item.quantity)!)}</span>
+                            )}
                           </div>
                           {item.requestedWeightGrams != null && (
-                            <p className="text-xs text-gray-500">{tl('Ordered', 'المطلوب')} {(item.requestedWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}{item.actualWeightGrams != null && <> · {tl('Final', 'الفعلي')} {(item.actualWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}</>}</p>
+                            <p className="text-xs text-gray-500">{tl('Ordered', 'المطلوب')} {(item.requestedWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}{item.actualWeightGrams != null && <> · {tl('Final', 'الفعلي')} {(item.actualWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}</>}{item.unitPriceMinor != null && <> · <span className="tabular-nums">{money(item.unitPriceMinor)}</span> {tl('per kg', 'للكيلو')}</>}</p>
+                          )}
+                          {item.requestedWeightGrams == null && item.quantity > 1 && item.unitPriceMinor != null && (
+                            <p className="text-xs text-gray-500"><span className="tabular-nums">{money(item.unitPriceMinor)}</span> {tl('each', 'للقطعة')}</p>
                           )}
                           {/* VN-09: the weight difference as its own line, with its sign; the totals already include it. */}
                           {item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor !== item.estimatedAmountMinor && (

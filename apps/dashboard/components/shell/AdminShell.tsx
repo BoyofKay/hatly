@@ -1,5 +1,6 @@
 'use client';
 
+import { announceOpenOrder } from '../../lib/alerts/words';
 import { PasswordRequestsBanner } from './PasswordRequestsBanner';
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -79,7 +80,12 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
-  const go = (url: string) => { onClose(); router.push(url.replace(/^\/(?:order-search|orders)\/([0-9a-fA-F-]{36})$/, '/order-management?order=$1')); };
+  const go = (url: string) => {
+    onClose();
+    const target = url.replace(/^\/(?:order-search|orders)\/([0-9a-fA-F-]{36})$/, '/order-management?order=$1');
+    router.push(target);
+    announceOpenOrder(/[?&]order=([0-9a-fA-F-]{36})/.exec(target)?.[1] ?? null); // an Orders page already open picks it up
+  };
   const matches = q.trim().length >= 1 ? pages.filter((p) => `${p.en} ${p.ar}`.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6) : pages.slice(0, 6);
   return (
     <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/40 p-4 pt-[12vh]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { OPEN_ORDER_EVENT } from '../../../lib/alerts/words';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AdminOrderListItem, searchAdminOrders } from '../../../lib/api/admin-order-search';
@@ -123,6 +124,12 @@ function OrdersWorkspace() {
     setQ(p.get('search') ?? p.get('q') ?? '');
     setOpenId(p.get('order'));
     setReady(true);
+  }, []);
+  // UAT 2026-11-29: an alert's "Open order" while this page is already open (the URL changes but the page is not re-created).
+  useEffect(() => {
+    const open = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) setOpenId(id); };
+    window.addEventListener(OPEN_ORDER_EVENT, open);
+    return () => window.removeEventListener(OPEN_ORDER_EVENT, open);
   }, []);
   useEffect(() => {
     if (!ready) return;
