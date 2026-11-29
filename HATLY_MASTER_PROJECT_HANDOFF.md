@@ -51,6 +51,14 @@ Never print, copy or commit: env files, `key.properties`, keystores, `google-ser
 Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push unless the owner says so. Prefer editing existing code; keep tests honest (fix regressions, don't weaken auth/tests). Money math integer-only. Document each release in `docs/launch/LAUNCH_PROGRESS.md` + update memory. zsh gotchas: `path` var clobbers PATH in loops; `$var` isn't word-split (use bash scripts); unquoted `--include=*.ts` globs fail; never pipe jest to `head`. Flutter: debug runs write `ios/Flutter/Generated.xcconfig` (restore with `flutter build ios --config-only --simulator`), a stale `GeneratedPluginRegistrant.java` can break release builds (re-run the release script). Emulator tips: uninstall a differently-signed app first; `adb input text` needs `!` escaped. Local processes (backend :3000, dashboard :3002, emulators) may still be running — check before starting new ones.
 
 ## 12. Launch readiness — iteration log (newest first)
+### 2026-11-29 23:38 UTC — Production DEPLOYED (owner "go"); QA refreshed; QA apps built, by Claude
+- **Production**: release `20261129T233823Z-fd4477bc4aca` from `main` 94fcfb94442800514adc7cf9d0fd06620d365e1a (run 46324394011). Migrations: none pending (110 applied). Backup before switch `hatly-prod-20261129T233838Z.dump` + uploads tar, restore drill OK (113 tables, 23 users). Smoke: `/health` → `release` + `environment: production`, `/health/ready` 200, admin 307, `/privacy` 200, 0 backend errors. **Rollback:** `ACTION=rollback` `RELEASE=20261129T210424Z-f0020e702508`.
+- **QA** (run 46321804619, `main` 3fe6a2a): release `20261129T231013Z-6740aacec4ee`, `environment: qa`; Sales snapshot `/opt/hatly-staging/backups/sales-20261129T231022Z.*`; Production backup `hatly-prod-20261129T231235Z.dump` restored + isolated (5 browser push subscriptions + 17 pending messages removed, 0 real staff phones left); Production unaffected.
+- **QA APKs** (run 46322606091, `main` 94fcfb9): `dev.hatly.customer.qa` 1.3.5+30 and `com.hatly.driver.qa` 1.2.5+29 (GitHub pre-releases `customer-qa-v1.3.5-b30-run46322606091`, `driver-qa-v1.2.5-b29-run46322606091`). **Debug-signed** (upload key not in GitHub yet). Device UAT: pending (owner).
+- Fixed on the way: Android `buildFeatures.resValues` (PR #7) — the QA app name broke Gradle configuration for every build, Production included.
+- Branches: owner approved the cutover. This session cannot change repository settings, push tags or delete branches (proxy policy) → owner steps in docs/launch/CICD_AND_BRANCHES_2026-11-30.md §3. The 4 "review" branches stay until an `archive/*` tag exists.
+- Off-site backups: still NOT CONFIGURED.
+
 ### 2026-11-30 01:00 (Cairo) — launch decision table (brief §7), by Claude
 | Area | Status | Evidence | Remaining action | Owner |
 |---|---|---|---|---|
