@@ -59,9 +59,9 @@ void main() {
   });
 
   test('the Google Services plugin is applied only when google-services.json exists (a build without Firebase must still work)', () {
-    expect(gradle, contains('if (file("google-services.json").exists() && !hatlyQa)'));
+    expect(gradle, contains('if (file("google-services.json").exists() && !hatlyQa)')); // Firebase stays off in QA builds
     // resValue (app name) fails the whole Gradle configuration unless the feature is on (QA run 46321749637).
-    expect(gradle, contains('resValues = true')); // Firebase stays off in QA builds
+    expect(gradle, contains('resValues = true'));
     expect(gradle, contains('apply(plugin = "com.google.gms.google-services")'));
   });
 }

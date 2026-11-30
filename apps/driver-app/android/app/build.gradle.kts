@@ -48,6 +48,8 @@ android {
         // this is a fresh, non-production-committed choice, consistent with the sibling app.
         applicationId = if (hatlyQa) "com.hatly.driver.qa" else "com.hatly.driver"
         resValue("string", "app_name", if (hatlyQa) "Hatly Driver QA" else "Hatly Driver")
+        // QA icon: purple with a yellow "QA" strip (tools/make_qa_icons.py), so the QA app is never mistaken for the real one.
+        manifestPlaceholders["appIcon"] = if (hatlyQa) "@mipmap/ic_launcher_qa" else "@mipmap/ic_launcher"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
