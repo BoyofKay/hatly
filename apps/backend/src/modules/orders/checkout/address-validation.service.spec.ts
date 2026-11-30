@@ -34,11 +34,11 @@ describe('AddressValidationService.normalize', () => {
   });
 
   it.each([[''], ['   '], [undefined]])('rejects a missing / blank line1 (%p) with INVALID_DELIVERY_ADDRESS', (line1) => {
-    expect(() => build().service.normalize({ ...inCairo, line1: line1 as never })).toThrow(BadRequestException);
+    expect(() => build().service.normalize({ ...inCairo, line1: line1 })).toThrow(BadRequestException);
   });
 
   it.each([[undefined, 31], [30, undefined], [NaN, 31]])('rejects half / NaN coordinates (%p, %p)', (latitude, longitude) => {
-    expect(() => build().service.normalize({ line1: 'x', latitude: latitude as never, longitude: longitude as never })).toThrow(BadRequestException);
+    expect(() => build().service.normalize({ line1: 'x', latitude: latitude, longitude: longitude })).toThrow(BadRequestException);
   });
 });
 
@@ -123,7 +123,7 @@ describe('AddressValidationService — Delivery Zones (PD-009)', () => {
   });
 
   it('an unknown zone id → DELIVERY_ZONE_UNAVAILABLE', async () => {
-    const r = await build({ zones: [] }).service.checkEligibility(zoneOnly, [] as any);
+    const r = await build({ zones: [] }).service.checkEligibility(zoneOnly, []);
     expect(r.code).toBe('DELIVERY_ZONE_UNAVAILABLE');
   });
 

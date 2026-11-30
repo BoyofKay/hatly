@@ -32,7 +32,7 @@ describe('E2E — Home product sections aggregation', () => {
   const get = (path: string) => world.api('get', path);
   const sections = async (qs = '') => {
     const res = await get(`/home/product-sections${qs}`);
-    return { res, body: res.body.data, cache: res.headers['x-home-cache'] as string };
+    return { res, body: res.body.data, cache: res.headers['x-home-cache'] };
   };
   const ids = (body: any, id: string) => body.sections.find((x: any) => x.id === id).products.map((x: any) => x.id);
   const clearHomeCache = async () => {

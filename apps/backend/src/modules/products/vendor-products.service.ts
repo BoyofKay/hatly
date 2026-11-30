@@ -216,7 +216,7 @@ export class VendorProductsService {
     let saved = product;
     let requestId: string | null = null;
     await this.dataSource.transaction(async (m) => {
-      if (Object.keys(direct).length > 0) saved = await this.productsService.adminUpdateProduct(productId, direct as VendorUpdateProductDto, m, { userId, role: 'VENDOR' });
+      if (Object.keys(direct).length > 0) saved = await this.productsService.adminUpdateProduct(productId, direct, m, { userId, role: 'VENDOR' });
       if (Object.keys(gated).length > 0) requestId = await this.governance.submitUpdate(m, product, gated, actor, 'DASHBOARD');
     });
     return { ...saved, pendingChange: requestId ? await this.governance.view1(requestId) : null };

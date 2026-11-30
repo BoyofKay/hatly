@@ -543,7 +543,7 @@ describe('CheckoutPlannerService — Delivery Zones (PD-009)', () => {
   });
 
   it('owner 2026-11-29: a pin-less address whose neighborhood has no centre point cannot be located — ADDRESS_LOCATION_UNKNOWN', async () => {
-    const h = harness({ branches: [], zones: [zoneRow()], zoneCenter: null } as any);
+    const h = harness({ branches: [], zones: [zoneRow()], zoneCenter: null });
     const error = await h.plan(adHoc('BUY_FROM_PLACE', { adHocPickupLatitude: 30.5, adHocPickupLongitude: 31.5 }), { address: zoneAddr }).catch((e) => e);
     expect(CODE(error)).toBe('ADDRESS_LOCATION_UNKNOWN');
   });

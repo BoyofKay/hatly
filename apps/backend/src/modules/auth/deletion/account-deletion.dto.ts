@@ -33,11 +33,11 @@ export class ListAccountDeletionRequestsQueryDto {
 }
 
 export class CompleteAccountDeletionRequestDto {
-  @IsIn(ACCOUNT_DELETION_VERIFICATION_METHODS as unknown as string[])
+  @IsIn(ACCOUNT_DELETION_VERIFICATION_METHODS)
   verificationMethod: AccountDeletionVerificationMethod;
 }
 
 export class RejectAccountDeletionRequestDto {
-  @IsIn(ACCOUNT_DELETION_REJECTION_REASONS as unknown as string[])
+  @IsIn(ACCOUNT_DELETION_REJECTION_REASONS)
   reason: AccountDeletionRejectionReason;
 }

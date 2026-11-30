@@ -307,7 +307,7 @@ export class VendorBusinessService {
         if (requests.length === 0) throw bad('Nothing to change.');
         return { ...(await this.branch(user, id)), requests };
       }
-      body = rest as typeof body;
+      body = rest;
     }
     if (!body || typeof body !== 'object') throw bad('Nothing to change.');
     const allowed = ['isOpen', 'openingHours', 'preparationTimeMinutes'];
@@ -341,7 +341,7 @@ export class VendorBusinessService {
     if (!current) throw new NotFoundException({ message: 'Branch not found.', details: { code: 'NOT_FOUND' } });
     if (body.isOpen === true && !current.is_active) throw new ConflictException({ message: 'Hatly has deactivated this branch, so it cannot be opened.', details: { code: 'BRANCH_DEACTIVATED' } });
     await this.ds.query(`UPDATE vendor_branches SET ${sets.join(', ')}, updated_at = now() WHERE id = $1`, values);
-    await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.VENDOR_BRANCH_UPDATED, targetType: 'vendor_branch', targetId: id, metadata: { fields: Object.keys(changed).join(','), isOpen: (changed.isOpen as boolean | undefined) ?? null } });
+    await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.VENDOR_BRANCH_UPDATED, targetType: 'vendor_branch', targetId: id, metadata: { fields: Object.keys(changed).join(','), isOpen: (changed.isOpen) ?? null } });
     return requests.length ? { ...(await this.branch(user, id)), requests } : this.branch(user, id);
   }
 }

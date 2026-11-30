@@ -37,7 +37,7 @@ function buildHarness(opts: { smsSucceeds?: boolean; logCodeForLocalDev?: boolea
     })),
   };
 
-  const service = new OtpService(configService as any, smsProvider as any, mockRedisInstance as any);
+  const service = new OtpService(configService as any, smsProvider, mockRedisInstance as any);
   return { service, smsProvider, redisStore, mockRedisInstance };
 }
 

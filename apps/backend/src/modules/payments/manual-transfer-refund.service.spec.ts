@@ -558,27 +558,27 @@ describe('ManualTransferRefundService — wallet + Manual Transfer waterfall (PD
 
     it('approved LATER after a cancellation to 60: converts into exactly ONE refund payable of 40, under the pending-conversion key', async () => {
       const h = harness({ ...pendingPayment, status: PaymentStatus.PAID, pendingRefundStatus: 'PENDING', pendingRefundMinor: 4000 }, { id: 'order-1', status: 'PENDING', totalMinor: 6000, walletAmountMinor: W });
-      await expect(h.service.convertPendingRefund(h.stored as any, 'admin-1', h.manager)).resolves.toBe(4000);
+      await expect(h.service.convertPendingRefund(h.stored, 'admin-1', h.manager)).resolves.toBe(4000);
       expect(h.events).toHaveLength(1);
       expect(h.events[0]).toMatchObject({ amountMinor: 4000, idempotencyKey: 'manual-transfer-refund:pay-1:pending-conversion' });
-      await expect(h.service.convertPendingRefund(h.stored as any, 'admin-1', h.manager)).resolves.toBe(0); // terminal: never twice
+      await expect(h.service.convertPendingRefund(h.stored, 'admin-1', h.manager)).resolves.toBe(0); // terminal: never twice
       expect(h.events).toHaveLength(1);
     });
 
     it('approved after the order was CANCELLED: the whole transfer (70) is refunded once — never the wallet\'s part', async () => {
       const h = harness({ ...pendingPayment, status: PaymentStatus.PAID, pendingRefundStatus: 'PENDING', pendingRefundMinor: 7000 }, { id: 'order-1', status: 'CANCELLED', totalMinor: 0, walletAmountMinor: W });
-      await expect(h.service.convertPendingRefund(h.stored as any, 'admin-1', h.manager)).resolves.toBe(7000);
+      await expect(h.service.convertPendingRefund(h.stored, 'admin-1', h.manager)).resolves.toBe(7000);
     });
 
     it('approved with the order still owing 100: nothing is overpaid → no refund, entitlement cleared', async () => {
       const h = harness({ ...pendingPayment, status: PaymentStatus.PAID, pendingRefundStatus: 'PENDING', pendingRefundMinor: 4000 }, { id: 'order-1', status: 'PENDING', totalMinor: 10000, walletAmountMinor: W });
-      await expect(h.service.convertPendingRefund(h.stored as any, 'admin-1', h.manager)).resolves.toBe(0);
+      await expect(h.service.convertPendingRefund(h.stored, 'admin-1', h.manager)).resolves.toBe(0);
       expect(h.events).toEqual([]);
     });
 
     it('REJECTED transfer: the entitlement is voided and NO refund is ever recorded', async () => {
       const h = harness({ ...pendingPayment, status: PaymentStatus.REJECTED, pendingRefundStatus: 'PENDING', pendingRefundMinor: 4000 });
-      await h.service.voidPendingRefund(h.stored as any, h.manager);
+      await h.service.voidPendingRefund(h.stored, h.manager);
       expect(h.stored.pendingRefundStatus).toBe('VOIDED');
       expect(h.events).toEqual([]);
     });

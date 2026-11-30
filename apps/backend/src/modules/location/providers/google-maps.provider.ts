@@ -138,7 +138,7 @@ export class GoogleMapsProvider implements MapProvider {
       this.logFailure('error', `provider_status_${body.status}`);
       throw new Error(`Maps provider error: ${body.status}.`);
     }
-    return body as never;
+    return body;
   }
 
   async distanceAndEta(from: GeoPoint, to: GeoPoint): Promise<{ distanceMeters: number; etaSeconds: number }> {

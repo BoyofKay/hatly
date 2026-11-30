@@ -61,7 +61,7 @@ const json = (body: unknown, status = 200) =>
 export function installExternalBoundary(): void {
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : (input as Request).url);
+    const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : (input).url);
 
     if (url.hostname === 'el.cloud.unifonic.com') {
       const params = new URLSearchParams(String(init?.body ?? ''));
@@ -104,6 +104,6 @@ export function installExternalBoundary(): void {
 
     boundary.forbiddenCalls.push(`${init?.method ?? 'GET'} ${url.origin}${url.pathname}`);
     throw new Error(`E2E: outbound HTTP to ${url.origin} is not permitted (only the faked Unifonic/Maps hosts are reachable).`);
-  }) as typeof fetch;
+  });
   void realFetch;
 }

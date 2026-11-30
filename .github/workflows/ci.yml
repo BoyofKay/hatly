@@ -85,6 +85,10 @@ jobs:
         run: npm ci --workspace=apps/backend --include-workspace-root
       - name: Typecheck
         run: npx tsc --noEmit -p apps/backend/tsconfig.json
+      # ESLint (30 Nov 2026): fails on real bugs only (floating promises, misused promises,
+      # unreachable code ...); style findings are warnings and are not printed here (--quiet).
+      - name: Lint (bugs only)
+        run: npm run lint --workspace=apps/backend -- --quiet
       - name: Unit tests
         run: npm test --workspace=apps/backend -- --ci
         env:

@@ -24,7 +24,7 @@ describe('E2E — customer cart compatibility, financial consistency and the dri
   let earningsDriver: Actor & { driverId?: string };
   const home = { lat: 30.425, lng: 31.565 };
   const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', a: Actor | undefined, path: string, body?: unknown, query?: Record<string, string>) =>
-    world.api(method, path, { token: a?.accessToken, body, query } as any);
+    world.api(method, path, { token: a?.accessToken, body, query });
   const check = async (c: Actor, productId: string) => expectData<any>(await call('post', c, '/cart/items/check', { productId }));
   const cartOf = async (c: Actor) => expectData<any>(await call('get', c, '/cart'));
 
@@ -252,7 +252,7 @@ describe('E2E — customer cart compatibility, financial consistency and the dri
 
     it('the driver’s earnings are the platform’s own recorded events, by the settlement formula; transactions list each credited delivery', async () => {
       const { d, order, step } = await deliver(v2, p2.id);
-      earningsDriver = d as any;
+      earningsDriver = d;
       expectData(await step('PICKED_UP'));
       expectData(await step('ON_THE_WAY'));
       expectData(await step('DELIVERED', { proofPhotoUrl: await s.uploadFakePhoto(d.accessToken), recipientName: 'Omar' }));

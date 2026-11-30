@@ -731,7 +731,7 @@ describe('CartService.addVendorCustomItem — Vendor/Pharmacy Custom Item', () =
       adHocServiceType: 'BUY_FROM_PLACE' as any,
       freeTextDescription: 'Vitamin C',
       quantity: 1,
-    } as any);
+    });
     const cart = await service.getCartView('customer-1');
     const adHocGroupId = cart.groups[0].id;
 
@@ -835,7 +835,7 @@ describe('CartService.addVendorCustomItem — Vendor/Pharmacy Custom Item', () =
       adHocServiceType: 'BUY_FROM_PLACE' as any,
       freeTextDescription: 'Vitamin C',
       quantity: 1,
-    } as any);
+    });
     expect(view.groups).toHaveLength(1);
     expect(view.groups[0].items[0].freeTextDescription).toBe('Vitamin C');
   });
@@ -850,7 +850,7 @@ describe('CartService.addVendorCustomItem — Vendor/Pharmacy Custom Item', () =
     const view = await service.addVendorCustomItem('customer-1', {
       cartVendorGroupId: cart.groups[0].id,
       imageUrls: ['stub-upload://owned/rx.jpg'],
-    } as any);
+    });
     const customItem = view.groups[0].items.find((i: any) => i.productId === null)!;
     expect(customItem.freeTextDescription).toBeNull();
     expect(customItem.imageUrls).toEqual(['stub-upload://owned/rx.jpg']);
@@ -875,7 +875,7 @@ describe('CartService.addVendorCustomItem — Vendor/Pharmacy Custom Item', () =
     const view = await service.addVendorCustomItem('customer-1', {
       vendorBranchId: 'branch-1',
       freeTextDescription: 'Paracetamol 500mg, any brand',
-    } as any);
+    });
 
     expect(view.groups).toHaveLength(1);
     expect(view.groups[0].items).toHaveLength(1);
@@ -890,7 +890,7 @@ describe('CartService.addVendorCustomItem — Vendor/Pharmacy Custom Item', () =
     const view = await service.addVendorCustomItem('customer-1', {
       vendorBranchId: 'branch-1',
       freeTextDescription: 'x',
-    } as any);
+    });
 
     expect(view.groups).toHaveLength(1);
     expect(view.groups[0].items).toHaveLength(2);

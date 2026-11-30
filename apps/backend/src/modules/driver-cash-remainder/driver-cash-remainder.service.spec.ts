@@ -97,7 +97,7 @@ function buildHarness(params: {
     remaindersRepository as any,
     driverAuthorizationService as any,
     dataSource as any,
-    walletService as any,
+    walletService,
     requestContextService as any,
   );
   return { service, remainderStore, walletStore, order, delivery, driver, driverAuthorizationService };

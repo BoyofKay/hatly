@@ -94,7 +94,7 @@ describe('Admin alert messages and links', () => {
 });
 
 describe('Web Push environment checks', () => {
-  const issuesFor = (extra: Record<string, string>) => collectEnvIssues({ NODE_ENV: 'production', ...extra } as any);
+  const issuesFor = (extra: Record<string, string>) => collectEnvIssues({ NODE_ENV: 'production', ...extra });
   it('missing is a warning (in-app alarm only); half-set or a bad subject is an error', () => {
     expect(issuesFor({}).warnings.some((w) => w.includes('Admin Web Push is not configured'))).toBe(true);
     expect(issuesFor({ WEB_PUSH_VAPID_PUBLIC_KEY: 'x' }).errors.some((e) => e.includes('must be set together'))).toBe(true);

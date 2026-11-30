@@ -18,12 +18,12 @@ describe('SearchController — 60-second search cache', () => {
     const redis = fakeRedis();
     const service = { search: jest.fn(async (p: any) => ({ q: p.q })) };
     const c = new SearchController(service as any, redis as any);
-    await c.search({ q: 'احمد' } as any);
-    const second = await c.search({ q: 'احمد' } as any);
+    await c.search({ q: 'احمد' });
+    const second = await c.search({ q: 'احمد' });
     expect(service.search).toHaveBeenCalledTimes(1);
     expect(second).toEqual({ data: { q: 'احمد' } });
     expect(redis.set).toHaveBeenCalledWith(expect.stringMatching(/^search:v1:/), expect.any(String), 'EX', 60);
-    await c.search({ q: 'بنادول' } as any);
+    await c.search({ q: 'بنادول' });
     expect(service.search).toHaveBeenCalledTimes(2);
   });
 
@@ -40,8 +40,8 @@ describe('SearchController — 60-second search cache', () => {
     const redis = fakeRedis();
     const service = { search: jest.fn(async () => ({})) };
     const c = new SearchController(service as any, redis as any);
-    await c.search({ q: 'abc' } as any);
-    await c.search({ q: 'abc' } as any);
+    await c.search({ q: 'abc' });
+    await c.search({ q: 'abc' });
     expect(service.search).toHaveBeenCalledTimes(2);
     expect(redis.get).not.toHaveBeenCalled();
   });

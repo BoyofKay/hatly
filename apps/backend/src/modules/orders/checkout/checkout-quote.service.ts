@@ -215,14 +215,14 @@ export class CheckoutQuoteService {
           applicable: plan.delivery.applicable,
           source: plan.delivery.source,
           feeMinor: plan.deliveryFeeMinor,
-          baseFeeMinor: isRegistered ? Number(breakdown!.deliveryFeeMinor) - Number(breakdown!.additionalVendorChargeMinor) : null,
-          additionalVendorFeeMinor: isRegistered ? Number(breakdown!.additionalVendorFeeMinorUsed) : null,
-          additionalVendorChargeMinor: isRegistered ? Number(breakdown!.additionalVendorChargeMinor) : null,
+          baseFeeMinor: isRegistered ? Number(breakdown.deliveryFeeMinor) - Number(breakdown.additionalVendorChargeMinor) : null,
+          additionalVendorFeeMinor: isRegistered ? Number(breakdown.additionalVendorFeeMinorUsed) : null,
+          additionalVendorChargeMinor: isRegistered ? Number(breakdown.additionalVendorChargeMinor) : null,
           vendorCount: plan.segments.length,
           // PD-009: DISTANCE (map pin) or DELIVERY_ZONE (no pin — the selected zone's fee is the base fee). Null until priced.
           pricingSource: plan.eligibility?.serviceable ? plan.eligibility.pricingSource ?? null : null,
           deliveryZone: plan.address?.deliveryZone ?? null,
-          distanceMeters: isRegistered && !pricedByZone && breakdown!.roundedTotalDistanceMeters != null ? Number(breakdown!.roundedTotalDistanceMeters) : null,
+          distanceMeters: isRegistered && !pricedByZone && breakdown.roundedTotalDistanceMeters != null ? Number(breakdown.roundedTotalDistanceMeters) : null,
           // Hatly Service: fee = the delivery zone's fee × multiplier — both parts shown, never a hidden formula.
           // Both parts are shown (base fee and multiplier), whichever method found the base: `pricingSource` says which.
           hatlyService:
@@ -246,7 +246,7 @@ export class CheckoutQuoteService {
           route: plan.delivery.adHocLocations?.route ?? null,
           service: hatlyCharge?.service ?? null,
           vendors: isRegistered
-            ? (breakdown!.vendorSequence ?? []).map((stop) => ({
+            ? (breakdown.vendorSequence ?? []).map((stop) => ({
                 vendorBranchId: stop.vendorBranchId,
                 name: plan.branchById.get(stop.vendorBranchId)?.vendor?.name ?? plan.branchById.get(stop.vendorBranchId)?.name ?? null,
                 distanceToCustomerMeters: stop.distanceToCustomerMeters,

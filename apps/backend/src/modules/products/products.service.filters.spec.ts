@@ -172,7 +172,7 @@ describe('ProductsService.getProducts — Filters V1', () => {
       const { service } = buildHarness({
         products: [makeProduct({ id: 'no-offer', hasOffer: false }), makeProduct({ id: 'has-offer', hasOffer: true })],
       });
-      const result = await service.getProducts('branch-1', { sort: 'offers' as any });
+      const result = await service.getProducts('branch-1', { sort: 'offers' });
       expect(result.data.map((p: any) => p.id)).toEqual(['has-offer', 'no-offer']);
     });
   });

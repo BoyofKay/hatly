@@ -54,7 +54,7 @@ describe('AdminCustomersService — real PostgreSQL', () => {
       const base = new Date('2026-02-01T00:00:00.000Z');
       const customers = [];
       for (let i = 0; i < 5; i++) {
-        customers.push(await data.user({ fullName: `Pagination Customer ${i}`, role: Role.CUSTOMER, createdAt: new Date(base.getTime() + i * 1000) } as any));
+        customers.push(await data.user({ fullName: `Pagination Customer ${i}`, role: Role.CUSTOMER, createdAt: new Date(base.getTime() + i * 1000) }));
       }
       const searchTerm = 'Pagination Customer';
 
@@ -80,8 +80,8 @@ describe('AdminCustomersService — real PostgreSQL', () => {
     });
 
     it('filters by account status (isActive)', async () => {
-      const active = await data.user({ fullName: 'Active Status Customer', role: Role.CUSTOMER, isActive: true } as any);
-      const inactive = await data.user({ fullName: 'Inactive Status Customer', role: Role.CUSTOMER, isActive: false } as any);
+      const active = await data.user({ fullName: 'Active Status Customer', role: Role.CUSTOMER, isActive: true });
+      const inactive = await data.user({ fullName: 'Inactive Status Customer', role: Role.CUSTOMER, isActive: false });
 
       const activeResult = await service.search({ search: 'Status Customer', isActive: true });
       expect(activeResult.data.map((c) => c.id)).toEqual([active.id]);
@@ -91,7 +91,7 @@ describe('AdminCustomersService — real PostgreSQL', () => {
     });
 
     it('never exposes passwordHash — not fetched at all (entity-level select: false), confirmed against a customer with a real password set', async () => {
-      const customer = await data.user({ fullName: 'Password Set Customer', role: Role.CUSTOMER, passwordHash: 'a-real-bcrypt-hash' } as any);
+      const customer = await data.user({ fullName: 'Password Set Customer', role: Role.CUSTOMER, passwordHash: 'a-real-bcrypt-hash' });
       const result = await service.search({ search: customer.phone });
       expect((result.data[0] as any).passwordHash).toBeUndefined();
     });

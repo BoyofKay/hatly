@@ -21,7 +21,7 @@ describe('AdminEmployeeLoansController', () => {
     it('forwards the DTO to the service, converting issuedAt to a real Date and attributing issuedByUserId to the acting admin', async () => {
       const { controller, employeeLoanService } = buildHarness();
 
-      await controller.issue(adminUser as any, {
+      await controller.issue(adminUser, {
         employeeUserId: 'user-1',
         borrowedAmountMinor: 5000,
         issuedAt: '2026-01-15T00:00:00.000Z',
@@ -47,7 +47,7 @@ describe('AdminEmployeeLoansController', () => {
     it('forwards the loan id (from the URL param, not the body) and converts repaidAt to a real Date', async () => {
       const { controller, employeeLoanService } = buildHarness();
 
-      await controller.recordRepayment(adminUser as any, 'loan-1', {
+      await controller.recordRepayment(adminUser, 'loan-1', {
         amountMinor: 1000,
         repaidAt: '2026-02-01T00:00:00.000Z',
         reason: 'Partial repayment',

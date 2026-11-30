@@ -48,7 +48,7 @@ describe('proof_of_deliveries referential integrity (real PostgreSQL)', () => {
   });
 
   it('a row whose references are all real is accepted', async () => {
-    const saved = await data.save<ProofOfDelivery>(ProofOfDelivery, (await validProps()) as never);
+    const saved = await data.save<ProofOfDelivery>(ProofOfDelivery, (await validProps()));
     expect(saved.id).toBeDefined();
   });
 
@@ -66,7 +66,7 @@ describe('proof_of_deliveries referential integrity (real PostgreSQL)', () => {
 
   it('deleting a referenced order/delivery/driver that has Proof of Delivery history is REFUSED and the evidence survives', async () => {
     const props = await validProps();
-    const pod = await data.save<ProofOfDelivery>(ProofOfDelivery, props as never);
+    const pod = await data.save<ProofOfDelivery>(ProofOfDelivery, props);
     for (const [column, table] of COLUMNS) {
       const id = props[column === 'order_id' ? 'orderId' : column === 'delivery_id' ? 'deliveryId' : 'driverId'];
       await expect(ds.query(`DELETE FROM "${table}" WHERE id = $1`, [id])).rejects.toMatchObject({ code: '23503' });
@@ -81,7 +81,7 @@ describe('proof_of_deliveries referential integrity (real PostgreSQL)', () => {
     const count = async () => (await ds.query("SELECT count(*)::int AS n FROM pg_constraint WHERE contype='f' AND conname = ANY($1)", [names]))[0].n;
     let orphanId: string | undefined;
     try {
-      const valid = await data.save<ProofOfDelivery>(ProofOfDelivery, (await validProps()) as never);
+      const valid = await data.save<ProofOfDelivery>(ProofOfDelivery, (await validProps()));
       await migration.down(runner);
       expect(await count()).toBe(0);
 

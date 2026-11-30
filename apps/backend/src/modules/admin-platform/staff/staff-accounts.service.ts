@@ -159,7 +159,7 @@ export class StaffAccountsService {
     const target = await this.loadManageable(actor, id);
     await this.users.update({ id }, { isActive: active });
     if (!active) await this.sessions.revoke(id);
-    return this.view({ ...target, isActive: active } as User, true);
+    return this.view({ ...target, isActive: active }, true);
   }
 
   async resetPassword(actor: StaffActor, id: string, newPassword: string): Promise<void> {

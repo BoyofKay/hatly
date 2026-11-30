@@ -43,7 +43,7 @@ describe('AdminOrdersService.search — real PostgreSQL', () => {
     const base = new Date('2026-02-01T00:00:00.000Z');
     const orders = [];
     for (let i = 0; i < 5; i++) {
-      orders.push(await data.order(customer.id, { createdAt: new Date(base.getTime() + i * 1000) } as any));
+      orders.push(await data.order(customer.id, { createdAt: new Date(base.getTime() + i * 1000) }));
     }
 
     const page1 = await service.search({ page: 1, limit: 2, search: customer.phone });
@@ -67,8 +67,8 @@ describe('AdminOrdersService.search — real PostgreSQL', () => {
 
   it('filters by status', async () => {
     const customer = await data.user();
-    const pending = await data.order(customer.id, { status: OrderStatus.PENDING } as any);
-    const cancelled = await data.order(customer.id, { status: OrderStatus.CANCELLED } as any);
+    const pending = await data.order(customer.id, { status: OrderStatus.PENDING });
+    const cancelled = await data.order(customer.id, { status: OrderStatus.CANCELLED });
 
     const result = await service.search({ status: OrderStatus.CANCELLED, search: customer.phone });
 
@@ -79,8 +79,8 @@ describe('AdminOrdersService.search — real PostgreSQL', () => {
 
   it('filters by date range (inclusive)', async () => {
     const customer = await data.user();
-    const inRange = await data.order(customer.id, { createdAt: new Date('2026-03-15T12:00:00.000Z') } as any);
-    const outOfRange = await data.order(customer.id, { createdAt: new Date('2026-01-01T00:00:00.000Z') } as any);
+    const inRange = await data.order(customer.id, { createdAt: new Date('2026-03-15T12:00:00.000Z') });
+    const outOfRange = await data.order(customer.id, { createdAt: new Date('2026-01-01T00:00:00.000Z') });
 
     const result = await service.search({
       search: customer.phone,

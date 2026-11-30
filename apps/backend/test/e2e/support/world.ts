@@ -147,7 +147,7 @@ export async function bootWorld(options: BootOptions = {}): Promise<World> {
     if (opts.query) req = req.query(opts.query);
     if (opts.body !== undefined) req = req.send(opts.body as object);
     const res = await req;
-    return { status: res.status, body: res.body, text: res.text ?? '', headers: res.headers as Record<string, string> };
+    return { status: res.status, body: res.body, text: res.text ?? '', headers: res.headers };
   };
 
   return {
@@ -163,7 +163,7 @@ export async function bootWorld(options: BootOptions = {}): Promise<World> {
       await redis.quit();
       // Node keeps idle HTTP keep-alive sockets (client agent AND server) open, holding the process ~5s after close().
       http.globalAgent.destroy();
-      (app.getHttpServer() as http.Server).closeAllConnections();
+      (app.getHttpServer()).closeAllConnections();
       await app.close();
       const at = jwtStrategyStack.indexOf(jwtStrategy);
       if (at >= 0) jwtStrategyStack.splice(at, 1);

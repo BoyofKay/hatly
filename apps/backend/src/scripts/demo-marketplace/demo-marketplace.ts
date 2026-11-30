@@ -383,7 +383,7 @@ export async function runDemoImport(dataSource: DataSource, catalog: DemoCatalog
             latitude: point.latitude,
             longitude: point.longitude,
             serviceAreaId: area.id,
-            marketplaceSectorId: sectorId!,
+            marketplaceSectorId: sectorId,
             openingHours: {},
             isOpen: true,
             isActive: true,
@@ -404,7 +404,7 @@ export async function runDemoImport(dataSource: DataSource, catalog: DemoCatalog
         let categoryId = await tracked(m, catKey);
         if (!categoryId) {
           const row = await m.getRepository(ProductCategory).save(
-            m.getRepository(ProductCategory).create({ vendorBranchId: branchId!, name: cat.name, nameAr: cat.nameAr, sortOrder: ci, isActive: true }),
+            m.getRepository(ProductCategory).create({ vendorBranchId: branchId, name: cat.name, nameAr: cat.nameAr, sortOrder: ci, isActive: true }),
           );
           categoryId = row.id;
           await record(m, catKey, 'PRODUCT_CATEGORY', row.id);
@@ -422,8 +422,8 @@ export async function runDemoImport(dataSource: DataSource, catalog: DemoCatalog
           const img = await imageFor(p.image ?? mediaKeys.product(def.name, p.name), null);
           const row = await m.getRepository(Product).save(
             m.getRepository(Product).create({
-              vendorBranchId: branchId!,
-              categoryId: categoryId!,
+              vendorBranchId: branchId,
+              categoryId: categoryId,
               name: p.name,
               nameAr: p.nameAr,
               priceMinor: p.priceMinor,

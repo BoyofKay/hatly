@@ -347,7 +347,7 @@ describe('AdHocPurchaseRecordService.confirmHatlyServicePrice (operations confir
 
   it.each([0, -5, 1.5, NaN])('rejects a non-positive-integer amount (%s) before touching anything', async (amount) => {
     const { service, records } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
-    await expect(service.confirmHatlyServicePrice('item-1', amount as number, 'admin-1')).rejects.toMatchObject({ response: { details: { code: 'INVALID_FINAL_AMOUNT' } } });
+    await expect(service.confirmHatlyServicePrice('item-1', amount, 'admin-1')).rejects.toMatchObject({ response: { details: { code: 'INVALID_FINAL_AMOUNT' } } });
     expect(records.size).toBe(0);
   });
 

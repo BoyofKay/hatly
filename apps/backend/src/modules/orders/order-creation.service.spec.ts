@@ -293,7 +293,7 @@ function buildHarness(opts: {
     businessConfigService as any,
     deliveryFeeCalculationService as any,
     hatlyServicePricingService as any,
-    offerConsumptionService as any,
+    offerConsumptionService,
     addressValidationService,
     walletService as any,
   );
@@ -303,14 +303,14 @@ function buildHarness(opts: {
   const service = new OrderCreationService(
     dataSource as any,
     businessConfigService as any,
-    offerConsumptionService as any,
+    offerConsumptionService,
     requestContextService as any,
     planner,
     addressValidationService,
     quoteService,
     tokenService,
     walletService as any,
-    statusHistory as any,
+    statusHistory,
     { advanceOrder: jest.fn(async () => 0) } as any,
   );
 

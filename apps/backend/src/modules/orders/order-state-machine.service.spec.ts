@@ -123,8 +123,8 @@ function buildHarness(order: any, segmentItems: any[] = [], delivery?: { driverI
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-    passGate as any,
-    noopStatusHistory as any,
+    passGate,
+    noopStatusHistory,
     noopWalletRefund as any,
   );
   lastMocks = { loyaltyService, bestSellingCacheService, pushNotificationService, orderFinancialEventsService, store };
@@ -271,8 +271,8 @@ function buildInventoryHarness(params: {
     manualTransferRefundService as any,
     pushNotificationService as any,
     { getCorrelationId: () => 'corr-test' } as any,
-    passGate as any,
-    noopStatusHistory as any,
+    passGate,
+    noopStatusHistory,
     noopWalletRefund as any,
   );
   return { service, productStore, offerConsumptionService, manualTransferRefundService, paymentStore };
@@ -536,8 +536,8 @@ describe('OrderStateMachineService — post-commit financial hook never blocks a
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
 
@@ -616,8 +616,8 @@ describe('OrderStateMachineService — Weighted Products PICKED_UP gate (Phase G
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
   }
@@ -742,8 +742,8 @@ describe('OrderStateMachineService — Best Selling cache hook (Discovery & Rank
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
     return { service, bestSellingCacheService };
@@ -815,8 +815,8 @@ describe('OrderStateMachineService — Best Selling cache hook (Discovery & Rank
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
 
@@ -871,8 +871,8 @@ describe('OrderStateMachineService — Offers Final System: Flash Sale cancellat
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
     return { service, offerConsumptionService };
@@ -935,8 +935,8 @@ describe('OrderStateMachineService — Loyalty Earning (Chunk C) wiring', () => 
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
     return { service, loyaltyService };
@@ -1416,8 +1416,8 @@ describe('OrderStateMachineService — Failed Delivery Metadata (Chunk 1)', () =
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
 
@@ -1457,8 +1457,8 @@ describe('OrderStateMachineService — Failed Delivery Metadata (Chunk 1)', () =
       { recordRefund: jest.fn(async () => undefined) } as any,
       { sendOrderCancelledNotification: jest.fn(async () => undefined) } as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
 
@@ -1526,8 +1526,8 @@ describe('OrderStateMachineService — Customer Push Notifications (Chunk A)', (
       manualTransferRefundService as any,
       pushNotificationService as any,
       { getCorrelationId: () => 'corr-test' } as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
     return { service, pushNotificationService };
@@ -1650,8 +1650,8 @@ describe('OrderStateMachineService — structured business-event logging (Group 
       manualTransferRefundService as any,
       pushNotificationService as any,
       requestContextService as any,
-      passGate as any,
-      noopStatusHistory as any,
+      passGate,
+      noopStatusHistory,
       noopWalletRefund as any,
     );
     const logSpy = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
@@ -2006,7 +2006,7 @@ describe('OrderStateMachineService — pickup completion: COLLECTED (U2)', () =>
 
   it('COLLECTED is terminal: no transition leads out of it, for any role', () => {
     const service = buildHarness(readyPickup);
-    for (const role of Object.values(Role)) expect(service.getAllowedNextStatuses(OrderStatus.COLLECTED, role as Role)).toEqual([]);
+    for (const role of Object.values(Role)) expect(service.getAllowedNextStatuses(OrderStatus.COLLECTED, role)).toEqual([]);
   });
 
   it('a weighed item without its actual weight blocks collection (WEIGHT_NOT_RECORDED), exactly like a driver pickup', async () => {

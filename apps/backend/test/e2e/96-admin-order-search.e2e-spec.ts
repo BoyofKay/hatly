@@ -70,7 +70,7 @@ describe('E2E — Admin Order Search', () => {
     const found = searchRes.body.data[0];
 
     const detail = expectData(await world.api('get', `/admin/orders/${found.id}`, { token: viewer.accessToken }));
-    expect((detail as any).id).toBe(orderId);
-    expect((detail as any).orderNumber).toBe('HT-900002');
+    expect((detail).id).toBe(orderId);
+    expect((detail).orderNumber).toBe('HT-900002');
   });
 });

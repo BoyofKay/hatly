@@ -165,7 +165,7 @@ export class DriverController {
     const order = await this.driverOrderActionsService.updateStatus({
       userId: user.id,
       deliveryId: id,
-      to: dto.status as OrderStatus,
+      to: dto.status,
       cancellationReason: dto.cancellationReason,
       failureReason: dto.failureReason,
       proofPhotoUrl: dto.proofPhotoUrl,

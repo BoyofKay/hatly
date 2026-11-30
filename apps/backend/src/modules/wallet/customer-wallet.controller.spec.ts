@@ -5,7 +5,7 @@ describe('CustomerWalletController', () => {
     const walletService = { getBalance: jest.fn(async () => 12345) };
     const controller = new CustomerWalletController(walletService as any);
 
-    const result = await controller.getBalance({ id: 'customer-1', role: 'CUSTOMER' } as any);
+    const result = await controller.getBalance({ id: 'customer-1', role: 'CUSTOMER' });
 
     expect(walletService.getBalance).toHaveBeenCalledWith('customer-1');
     expect(result).toEqual({ data: { balanceMinor: 12345 } });
@@ -22,7 +22,7 @@ describe('CustomerWalletController', () => {
     };
     const controller = new CustomerWalletController(walletService as any);
 
-    await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' } as any, { page: 2, limit: 10 } as any);
+    await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' }, { page: 2, limit: 10 });
 
     expect(walletService.listTransactionsForCustomer).toHaveBeenCalledWith('customer-1', { page: 2, limit: 10 });
   });
@@ -48,7 +48,7 @@ describe('CustomerWalletController', () => {
     };
     const controller = new CustomerWalletController(walletService as any);
 
-    const result = await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' } as any, {} as any);
+    const result = await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' }, {});
 
     expect(result.meta).toEqual({ page: 1, limit: 20, total: 1 });
     expect(result.data).toEqual([
@@ -84,7 +84,7 @@ describe('CustomerWalletController', () => {
     };
     const controller = new CustomerWalletController(walletService as any);
 
-    const result = await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' } as any, {} as any);
+    const result = await controller.listTransactions({ id: 'customer-1', role: 'CUSTOMER' }, {});
 
     expect(result.data[0]).not.toHaveProperty('createdByUserId');
   });

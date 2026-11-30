@@ -25,7 +25,7 @@ describe('E2E — driver operations: photo, active list, history, earnings, capa
   const near = { lat: 30.4212, lng: 31.5612 };
 
   const api = (method: 'get' | 'post' | 'patch', a: Actor | undefined, path: string, body?: unknown, query?: Record<string, string>) =>
-    world.api(method, path, { token: a?.accessToken, body, query } as any);
+    world.api(method, path, { token: a?.accessToken, body, query });
   const retireAllDrivers = () => world.ds.query('UPDATE drivers SET is_online = false, is_available = false');
 
   beforeAll(async () => {

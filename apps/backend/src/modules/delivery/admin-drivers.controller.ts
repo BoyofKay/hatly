@@ -83,7 +83,7 @@ export class AdminDriversController {
         `INSERT INTO driver_capacity_overrides (driver_id, before_override, after_override, effective_before, effective_after, reason, approved_by_user_id) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [id, d.capacity_override, capacity, before.capacity, after.capacity, reason, user.id],
       );
-      await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.DRIVER_CAPACITY_OVERRIDDEN, targetType: 'driver', targetId: id, metadata: { before: d.capacity_override, after: capacity, effectiveBefore: before.capacity, effectiveAfter: after.capacity, reason } } as never, m);
+      await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.DRIVER_CAPACITY_OVERRIDDEN, targetType: 'driver', targetId: id, metadata: { before: d.capacity_override, after: capacity, effectiveBefore: before.capacity, effectiveAfter: after.capacity, reason } }, m);
     });
     return this.capacity(id);
   }

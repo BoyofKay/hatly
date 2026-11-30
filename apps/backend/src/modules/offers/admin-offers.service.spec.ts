@@ -102,7 +102,7 @@ function subtotalDiscountDto(overrides: Partial<CreateOfferDto> = {}): CreateOff
     endAt: new Date(now.getTime() + 1000 * 60 * 60).toISOString(),
     productIds: ['product-1'],
     ...overrides,
-  } as CreateOfferDto;
+  };
 }
 
 function flashSaleDto(overrides: Partial<CreateOfferDto> = {}): CreateOfferDto {
@@ -116,7 +116,7 @@ function flashSaleDto(overrides: Partial<CreateOfferDto> = {}): CreateOfferDto {
     endAt: new Date(now.getTime() + 1000 * 60 * 60).toISOString(),
     productIds: ['product-1'],
     ...overrides,
-  } as CreateOfferDto;
+  };
 }
 
 const product1 = { id: 'product-1', vendorBranchId: 'branch-1', categoryId: 'cat-1' };

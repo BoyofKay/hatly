@@ -143,7 +143,7 @@ export class AdminAuditService {
     const out: Record<string, string | number | boolean | null> = {};
     for (const [key, value] of Object.entries(input)) {
       if (SECRET_KEY.test(key)) continue;
-      if (value === null || typeof value === 'boolean' || typeof value === 'number') out[key] = value as never;
+      if (value === null || typeof value === 'boolean' || typeof value === 'number') out[key] = value;
       else if (typeof value === 'string') out[key] = value.length > MAX_VALUE_LENGTH ? `${value.slice(0, MAX_VALUE_LENGTH)}…` : value;
     }
     return out;

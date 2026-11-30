@@ -9,7 +9,7 @@ function buildHarness(allSegments: any[], ownedBranchIds: string[]) {
       // `where` is an array of {vendorBranchId} or {orderId, vendorBranchId}
       // objects (OR semantics, matching TypeORM's array-where behavior)
       return allSegments.filter((s) =>
-        where.some((w: any) => Object.entries(w).every(([k, v]) => (s as any)[k] === v)),
+        where.some((w: any) => Object.entries(w).every(([k, v]) => (s)[k] === v)),
       );
     }),
   };

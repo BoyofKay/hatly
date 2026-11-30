@@ -270,10 +270,10 @@ export class AdminRecordsService {
       [row] = await this.ds.query(`SELECT user_id FROM ${table} WHERE id = $1 AND deleted_at IS NULL`, [id]);
       if (!row) throw new NotFoundException(kind === 'driver' ? 'Driver not found.' : 'Vendor staff member not found.');
     }
-    await this.ds.query(`UPDATE users SET password_hash = $2, must_change_password = true, updated_at = now() WHERE id = $1`, [row!.user_id, await bcrypt.hash(newPassword, 10)]);
+    await this.ds.query(`UPDATE users SET password_hash = $2, must_change_password = true, updated_at = now() WHERE id = $1`, [row.user_id, await bcrypt.hash(newPassword, 10)]);
     // A "forgot password" request from the app is answered by this reset.
-    await this.ds.query(`UPDATE password_reset_requests SET resolved_at = now(), resolution = 'RESET' WHERE user_id = $1 AND resolved_at IS NULL`, [row!.user_id]);
-    await this.sessions.revoke(row!.user_id);
+    await this.ds.query(`UPDATE password_reset_requests SET resolved_at = now(), resolution = 'RESET' WHERE user_id = $1 AND resolved_at IS NULL`, [row.user_id]);
+    await this.sessions.revoke(row.user_id);
   }
 
   /** Open "forgot password" requests from the driver app, oldest first (for the Drivers page). */

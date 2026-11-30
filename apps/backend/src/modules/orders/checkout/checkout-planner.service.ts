@@ -105,7 +105,7 @@ export class CheckoutPlannerService {
           details: { code: 'BRANCH_CLOSED', vendorBranchId: branch.id },
         });
       }
-      if (!isWithinOpeningHours(branch.openingHours as never)) {
+      if (!isWithinOpeningHours(branch.openingHours)) {
         throw new BadRequestException({
           message: 'This store is outside its opening hours and is not taking orders right now.',
           details: { code: 'BRANCH_OUTSIDE_OPENING_HOURS', vendorBranchId: branch.id },
@@ -503,7 +503,7 @@ export class CheckoutPlannerService {
       });
       if (promotionCode) {
         const outcome = promotions.code;
-        const codePromo = promotions.applied.find((a) => a.code?.toUpperCase() === promotionCode!.toUpperCase());
+        const codePromo = promotions.applied.find((a) => a.code?.toUpperCase() === promotionCode.toUpperCase());
         if (outcome?.status === 'APPLIED' && codePromo) {
           coupon = { status: 'APPLIED', code: outcome.code, offerId: codePromo.promotionId, offerName: codePromo.name, discountMinor: codePromo.discountMinor };
         } else {

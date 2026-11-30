@@ -19,7 +19,7 @@ describe('E2E — Vendor operations', () => {
   let tracked: { id: string };
   const home = { lat: 30.425, lng: 31.565 };
   const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', a: Actor | undefined, path: string, body?: unknown, query?: Record<string, string>) =>
-    world.api(method, path, { token: a?.accessToken, body, query } as any);
+    world.api(method, path, { token: a?.accessToken, body, query });
   const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString();
   const H = 3_600_000;
   const movements = async (productId: string) =>

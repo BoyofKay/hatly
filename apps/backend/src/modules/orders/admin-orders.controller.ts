@@ -37,7 +37,7 @@ export class AdminOrdersController {
   /** Customer name / phone are masked unless the caller holds VIEW_CUSTOMER_PII (SUPER_ADMIN always does). */
   private async maskCustomer<T extends { customer?: { fullName?: string | null; phone?: string | null } | null }>(user: AuthenticatedUser, row: T): Promise<T> {
     if (!row.customer || (await this.permissionsService.actorHolds(user, Permission.VIEW_CUSTOMER_PII))) return row;
-    return { ...row, customer: { ...row.customer, fullName: maskName(row.customer.fullName ?? null), phone: maskPhone(row.customer.phone ?? null) } } as T;
+    return { ...row, customer: { ...row.customer, fullName: maskName(row.customer.fullName ?? null), phone: maskPhone(row.customer.phone ?? null) } };
   }
 
   /**

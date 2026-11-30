@@ -65,7 +65,7 @@ export class ManualTransferService {
       }
       // Cash on delivery.
       await m.delete(Payment, { id: payment.id });
-      await m.update(Order, { id: orderId }, { paymentMethod: 'COD' as Order['paymentMethod'], electronicPaymentMethod: null });
+      await m.update(Order, { id: orderId }, { paymentMethod: 'COD', electronicPaymentMethod: null });
       await reanchorPreparationTiming(m, orderId);
       const updated = await m.findOne(Order, { where: { id: orderId } });
       if (updated && this.staffAlerts) await notifyVendorsOfNewOrder(m, this.staffAlerts, updated);
@@ -94,7 +94,7 @@ export class ManualTransferService {
       this.businessConfigService.getManualTransferMethodNumbers(),
     ]);
     const methodNumbers: Record<string, string> = {};
-    for (const m of electronicMethods) methodNumbers[m] = (numbers?.[m as keyof typeof numbers] as string | undefined) ?? destination.phoneOrAccountNumber;
+    for (const m of electronicMethods) methodNumbers[m] = (numbers?.[m]) ?? destination.phoneOrAccountNumber;
     return { destination, whatsappNumber, electronicMethods, methodNumbers };
   }
 

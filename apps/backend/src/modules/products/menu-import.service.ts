@@ -335,7 +335,7 @@ export class MenuImportService {
               return;
             }
             if (Object.keys(patch).length > 0) {
-              await this.products.adminUpdateProduct(r.productId, patch as any, sm, actor ? { userId: actor.userId, role: actor.role as any, reason: 'IMPORT' } : undefined);
+              await this.products.adminUpdateProduct(r.productId, patch, sm, actor ? { userId: actor.userId, role: actor.role, reason: 'IMPORT' } : undefined);
             }
             if (availabilityChanges) {
               if (r.available) await this.products.adminActivateProduct(r.productId, sm);
@@ -447,7 +447,7 @@ export class MenuImportService {
     }
     const raw = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[name], { header: 1, defval: null, raw: true });
     if (raw.length === 0) return [];
-    const header = (raw[0] as any[]).map((h) => (h === null || h === undefined ? '' : lc(String(h).split('|')[0])));
+    const header = (raw[0]).map((h) => (h === null || h === undefined ? '' : lc(String(h).split('|')[0])));
     const index = new Map<string, number>();
     for (const c of cols) {
       const at = header.indexOf(lc(c.key));
@@ -460,7 +460,7 @@ export class MenuImportService {
     const hintRow = raw.length > 1 && cols.some((c) => index.has(c.key) && raw[1]?.[index.get(c.key)!] === c.en);
     const out: Array<{ rowNumber: number; v: Record<string, any> }> = [];
     for (let i = hintRow ? 2 : 1; i < raw.length; i++) {
-      const row = raw[i] as any[];
+      const row = raw[i];
       const v: Record<string, any> = {};
       let any = false;
       for (const c of cols) {

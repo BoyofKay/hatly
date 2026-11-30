@@ -99,7 +99,7 @@ function buildHarness(
     automaticDispatchService as any,
     orderStateMachine as any,
     orderSegmentCancellationService as any,
-    gate as any,
+    gate,
   );
   return {
     service,
@@ -204,7 +204,7 @@ describe('OrderVendorSegmentStateMachineService', () => {
     });
 
     expect(stored).not.toHaveProperty('order');
-    expect((stored as any).orderStatus).toBeUndefined();
+    expect((stored).orderStatus).toBeUndefined();
   });
 
   it('rejects a segment with no VendorBranch (AD_HOC_SERVICE) — nothing to authorize a vendor against', async () => {
@@ -592,8 +592,8 @@ describe('OrderVendorSegmentStateMachineService — operations on behalf of the 
 
   it('a dispatch failure AFTER the commit never fails the successful transition: it is recorded as an assignment error for operations', async () => {
     const h = buildHarness({ ...baseSegment, status: OrderVendorSegmentStatus.PREPARING }, ['branch-1']);
-    h.orderReadinessService.checkAndAdvance.mockResolvedValueOnce(true as never);
-    h.automaticDispatchService.onOrderReady.mockRejectedValueOnce(new Error('redis down') as never);
+    h.orderReadinessService.checkAndAdvance.mockResolvedValueOnce(true);
+    h.automaticDispatchService.onOrderReady.mockRejectedValueOnce(new Error('redis down'));
     const result = await h.service.transition({ segmentId: 'segment-1', to: OrderVendorSegmentStatus.READY_FOR_PICKUP, actorUserId: 'u1', actorRole: Role.VENDOR });
     expect(result.status).toBe('READY_FOR_PICKUP');
     expect(h.automaticDispatchService.recordAssignmentError).toHaveBeenCalledWith('order-1', expect.any(Error));
@@ -601,7 +601,7 @@ describe('OrderVendorSegmentStateMachineService — operations on behalf of the 
 
   it('a readiness failure after the commit is handled the same way', async () => {
     const h = buildHarness({ ...baseSegment, status: OrderVendorSegmentStatus.PREPARING }, ['branch-1']);
-    h.orderReadinessService.checkAndAdvance.mockRejectedValueOnce(new Error('boom') as never);
+    h.orderReadinessService.checkAndAdvance.mockRejectedValueOnce(new Error('boom'));
     await expect(h.service.transition({ segmentId: 'segment-1', to: OrderVendorSegmentStatus.READY_FOR_PICKUP, actorUserId: 'u1', actorRole: Role.VENDOR })).resolves.toBeDefined();
     expect(h.automaticDispatchService.recordAssignmentError).toHaveBeenCalledTimes(1);
   });

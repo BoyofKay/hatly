@@ -57,8 +57,8 @@ describe('OrdersController — PATCH :id/status', () => {
 
     await controller.updateStatus(
       'order-1',
-      { status: OrderStatus.DELIVERED, proofPhotoUrl: 'https://hatly.example/uploads/p.jpg', recipientName: 'Ahmed' } as any,
-      { id: 'user-1', role: Role.DRIVER } as any,
+      { status: OrderStatus.DELIVERED, proofPhotoUrl: 'https://hatly.example/uploads/p.jpg', recipientName: 'Ahmed' },
+      { id: 'user-1', role: Role.DRIVER },
     );
 
     expect(driverAuthorizationService.getDriverForUser).toHaveBeenCalledWith('user-1');
@@ -88,7 +88,7 @@ describe('OrdersController — PATCH :id/status', () => {
     const { controller, proofOfDeliveryService, orderStateMachine } = buildHarness();
     orderStateMachine.transition.mockResolvedValue({ id: 'order-1', status: OrderStatus.PICKED_UP });
 
-    await controller.updateStatus('order-1', { status: OrderStatus.PICKED_UP } as any, { id: 'user-1', role: Role.DRIVER } as any);
+    await controller.updateStatus('order-1', { status: OrderStatus.PICKED_UP }, { id: 'user-1', role: Role.DRIVER });
 
     expect(proofOfDeliveryService.recordForDelivery).not.toHaveBeenCalled();
   });
@@ -96,7 +96,7 @@ describe('OrdersController — PATCH :id/status', () => {
   it('a non-DRIVER actor (e.g. ADMIN) reaching DELIVERED never touches ProofOfDeliveryService — the state machine itself has no ADMIN->DELIVERED rule, but this guard is role-scoped, not status-scoped, on purpose', async () => {
     const { controller, proofOfDeliveryService, driverAuthorizationService } = buildHarness();
 
-    await controller.updateStatus('order-1', { status: OrderStatus.DELIVERED } as any, { id: 'admin-1', role: Role.ADMIN } as any);
+    await controller.updateStatus('order-1', { status: OrderStatus.DELIVERED }, { id: 'admin-1', role: Role.ADMIN });
 
     expect(proofOfDeliveryService.recordForDelivery).not.toHaveBeenCalled();
     expect(driverAuthorizationService.getDriverForUser).not.toHaveBeenCalled();
@@ -106,11 +106,11 @@ describe('OrdersController — PATCH :id/status', () => {
 describe('OrdersController — R17: no redispatch through the generic endpoint (driver release removed)', () => {
   it('neither a DRIVER nor an ADMIN moving the order back to READY_FOR_PICKUP triggers an automatic redispatch', async () => {
     const asDriver = buildHarness();
-    await asDriver.controller.updateStatus('order-1', { status: OrderStatus.READY_FOR_PICKUP } as any, { id: 'user-1', role: Role.DRIVER } as any);
+    await asDriver.controller.updateStatus('order-1', { status: OrderStatus.READY_FOR_PICKUP }, { id: 'user-1', role: Role.DRIVER });
     expect(asDriver.automaticDispatchService.redispatchAfterDriverRelease).not.toHaveBeenCalled();
 
     const asAdmin = buildHarness();
-    await asAdmin.controller.updateStatus('order-1', { status: OrderStatus.READY_FOR_PICKUP } as any, { id: 'admin-1', role: Role.ADMIN } as any);
+    await asAdmin.controller.updateStatus('order-1', { status: OrderStatus.READY_FOR_PICKUP }, { id: 'admin-1', role: Role.ADMIN });
     expect(asAdmin.automaticDispatchService.redispatchAfterDriverRelease).not.toHaveBeenCalled();
   });
 });

@@ -109,7 +109,7 @@ export class OrderItemRemovalService {
     for (let i = 0; i < items.length; i++) {
       const item = items[i];
       item.removedAt = now;
-      item.removedAmountMinor = amounts[i] as number;
+      item.removedAmountMinor = amounts[i];
       item.removalExceptionId = exceptionId;
       await manager.save(OrderItem, item);
       await manager.query(`UPDATE order_exception_items SET removed_amount_minor = $3 WHERE exception_id = $1 AND order_item_id = $2`, [exceptionId, item.id, amounts[i]]);

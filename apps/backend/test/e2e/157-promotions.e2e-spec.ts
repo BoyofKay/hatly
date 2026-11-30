@@ -110,8 +110,8 @@ describe('E2E — Hatly promotions', () => {
       const carrier = await s.driverAssignedTo(placed.id);
       const delivery = expectData<any[]>(await call('get', carrier.accessToken, '/driver/deliveries')).find((x) => x.orderId === placed.id);
       expectData(await call('post', carrier.accessToken, `/driver/deliveries/${delivery.id}/acknowledge`), 201);
-      for (const status of ['PICKED_UP', 'ON_THE_WAY']) expectData(await call('patch' as never, carrier.accessToken, `/driver/deliveries/${delivery.id}/status`, { status }));
-      expectData(await call('patch' as never, carrier.accessToken, `/driver/deliveries/${delivery.id}/status`, { status: 'DELIVERED', proofPhotoUrl: await s.uploadFakePhoto(carrier.accessToken), recipientName: 'C' }));
+      for (const status of ['PICKED_UP', 'ON_THE_WAY']) expectData(await call('patch', carrier.accessToken, `/driver/deliveries/${delivery.id}/status`, { status }));
+      expectData(await call('patch', carrier.accessToken, `/driver/deliveries/${delivery.id}/status`, { status: 'DELIVERED', proofPhotoUrl: await s.uploadFakePhoto(carrier.accessToken), recipientName: 'C' }));
       const [o] = await world.ds.query(`SELECT delivery_fee_minor, delivery_fee_discount_minor, delivery_fee_discount_bearer FROM orders WHERE id = $1`, [placed.id]);
       const [ev] = await world.ds.query(`SELECT rate_snapshot FROM financial_events WHERE order_id = $1 AND type = 'DRIVER_COMMISSION_RECOGNIZED'`, [placed.id]);
       return { charged: Number(o.delivery_fee_minor), discount: Number(o.delivery_fee_discount_minor), bearer: o.delivery_fee_discount_bearer, basis: Number(ev.rate_snapshot.baseAmountMinor) };

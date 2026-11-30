@@ -96,7 +96,7 @@ export class AdminCommissionConfigController {
     branch.acceptanceMode = mode;
     branch.autoAcceptEnabled = mode === 'AUTO';
     await this.vendorBranchesRepository.save(branch);
-    await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.VENDOR_BRANCH_UPDATED, targetType: 'vendor_branch', targetId: branchId, metadata: { field: 'acceptanceMode', before, after: mode } } as never);
+    await this.audit.record({ actorUserId: user.id, actorRole: user.role, action: AdminAuditAction.VENDOR_BRANCH_UPDATED, targetType: 'vendor_branch', targetId: branchId, metadata: { field: 'acceptanceMode', before, after: mode } });
     return { data: branch };
   }
 }

@@ -215,7 +215,7 @@ describe('ProductsService.adminCreateProduct — isAvailable (Chunk 12B-2)', () 
       name: 'Burger',
       priceMinor: 1000,
       pricingUnit: PricingUnit.PIECE,
-    } as any);
+    });
     // Not set at all — the entity column's own default governs,
     // exactly as before this chunk.
     expect('isAvailable' in product).toBe(false);
@@ -233,7 +233,7 @@ describe('ProductsService.adminCreateProduct — isAvailable (Chunk 12B-2)', () 
       priceMinor: 1000,
       pricingUnit: PricingUnit.PIECE,
       isAvailable: false,
-    } as any);
+    });
     expect(product.isAvailable).toBe(false);
   });
 
@@ -249,7 +249,7 @@ describe('ProductsService.adminCreateProduct — isAvailable (Chunk 12B-2)', () 
       priceMinor: 1000,
       pricingUnit: PricingUnit.PIECE,
       isAvailable: true,
-    } as any);
+    });
     expect(product.isAvailable).toBe(true);
   });
 
@@ -343,7 +343,7 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
       name: 'Burger',
       priceMinor: 1000,
       pricingUnit: PricingUnit.PIECE,
-    } as any);
+    });
     expect(product.inventoryMode).toBe('OPEN');
     expect(product.quantity).toBeNull();
   });
@@ -459,7 +459,7 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
       quantity: 10,
       isAvailable: true,
     });
-    const updated = await service.adminUpdateProduct('p1', { quantity: 40 } as any);
+    const updated = await service.adminUpdateProduct('p1', { quantity: 40 });
     expect(updated.inventoryMode).toBe('TRACKED');
     expect(updated.quantity).toBe(40);
   });
@@ -504,7 +504,7 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
       isAvailable: true,
       name: 'Old',
     });
-    const updated = await service.adminUpdateProduct('p1', { name: 'New Name' } as any);
+    const updated = await service.adminUpdateProduct('p1', { name: 'New Name' });
     expect(updated.inventoryMode).toBe('TRACKED');
     expect(updated.quantity).toBe(10);
   });
@@ -534,7 +534,7 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
       name: 'Old',
       priceMinor: 1000,
     });
-    const updated = await service.adminUpdateProduct('p1', { name: 'New', priceMinor: 1500 } as any);
+    const updated = await service.adminUpdateProduct('p1', { name: 'New', priceMinor: 1500 });
     expect(updated.name).toBe('New');
     expect(updated.priceMinor).toBe(1500);
   });
