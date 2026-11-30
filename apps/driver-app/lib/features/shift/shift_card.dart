@@ -60,16 +60,21 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
       if (goOnline != null) {
         try {
           await ref.read(driverOnlineStateProvider.notifier).syncFromServer();
-        } catch (_) {/* best effort: the server state is already right; the next poll catches up */}
+        } catch (_) {
+          /* best effort: the server state is already right; the next poll catches up */
+        }
       }
       ref.invalidate(shiftStateProvider);
     } on ShiftRefused catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _message = _reason(context, e.code, widget.state));
+      }
       ref.invalidate(shiftStateProvider);
     } catch (_) {
       // UAT 2026-11-29: any other failure (network, unexpected answer) says so instead of the switch silently snapping back.
-      if (mounted) setState(() => _message = _reason(context, null, widget.state));
+      if (mounted) {
+        setState(() => _message = _reason(context, null, widget.state));
+      }
       ref.invalidate(shiftStateProvider);
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -82,7 +87,11 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
     final api = ref.read(shiftApiProvider);
     final minutes = elapsedShiftMinutes(s);
     final green = shiftWarningColor(minutes);
-    final dutyBackground = minutes >= 1080 ? const Color(0xFFFDE8E8) : minutes >= 840 ? const Color(0xFFFFF3D9) : const Color(0xFFE8F5E9);
+    final dutyBackground = minutes >= 1080
+        ? const Color(0xFFFDE8E8)
+        : minutes >= 840
+            ? const Color(0xFFFFF3D9)
+            : const Color(0xFFE8F5E9);
     // A Material (not a decorated box) so the switch row's tap ink shows on the coloured card.
     return Padding(
       key: const Key('shift-card'),
@@ -91,9 +100,7 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
         color: s.onDuty ? dutyBackground : Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-              color:
-                  s.onDuty ? green : const Color(0xFFE0E0E0)),
+          side: BorderSide(color: s.onDuty ? green : const Color(0xFFE0E0E0)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(14),
@@ -102,33 +109,57 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
             children: [
               InkWell(
                 key: const Key('shift-card-toggle'),
-                onTap: s.onDuty ? () => setState(() => _expanded = !_expanded) : null,
-                child: Padding(padding: const EdgeInsets.symmetric(vertical: 5), child: Row(children: [
-                  Icon(s.onDuty ? Icons.badge : Icons.badge_outlined,
-                    color: s.onDuty ? green : Colors.grey),
-                  const SizedBox(width: 8),
-                  Expanded(child: s.onDuty ? ShiftDurationLabel(state: s) : Text(context.t('Off duty', 'خارج الخدمة'),
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
-                  if (s.onDuty) Icon(_expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    key: const Key('shift-card-chevron'), color: green),
-                ])),
+                onTap: s.onDuty
+                    ? () => setState(() => _expanded = !_expanded)
+                    : null,
+                child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(children: [
+                      Icon(s.onDuty ? Icons.badge : Icons.badge_outlined,
+                          color: s.onDuty ? green : Colors.grey),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: s.onDuty
+                              ? ShiftDurationLabel(state: s)
+                              : Text(context.t('Off duty', 'خارج الخدمة'),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800))),
+                      if (s.onDuty)
+                        Icon(
+                            _expanded
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down,
+                            key: const Key('shift-card-chevron'),
+                            color: green),
+                    ])),
               ),
               if (s.onDuty && minutes >= 840)
-                Text(context.t(minutes >= 1080 ? 'Unusually long shift' : 'Extended shift — please review',
-                  minutes >= 1080 ? 'وردية طويلة بشكل غير معتاد' : 'وردية ممتدة — يرجى المراجعة'),
-                  style: TextStyle(color: green, fontWeight: FontWeight.w600)),
+                Text(
+                    context.t(
+                        minutes >= 1080
+                            ? 'Unusually long shift'
+                            : 'Extended shift — please review',
+                        minutes >= 1080
+                            ? 'وردية طويلة بشكل غير معتاد'
+                            : 'وردية ممتدة — يرجى المراجعة'),
+                    style:
+                        TextStyle(color: green, fontWeight: FontWeight.w600)),
               if (s.allowanceOutMinor > 0 && (!s.onDuty || _expanded))
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Row(children: [
-                    const Icon(Icons.account_balance_wallet_outlined, size: 18, color: Color(0xFF8D6E00)),
+                    const Icon(Icons.account_balance_wallet_outlined,
+                        size: 18, color: Color(0xFF8D6E00)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        context.t('Daily allowance with you: ${formatMinor(s.allowanceOutMinor)} — remains outstanding until reconciled',
+                        context.t(
+                            'Daily allowance with you: ${formatMinor(s.allowanceOutMinor)} — remains outstanding until reconciled',
                             'العهدة اليومية معك: ${formatMinor(s.allowanceOutMinor, arabic: true)} — تظل مستحقة حتى التسوية'),
                         key: const Key('shift-allowance'),
-                        style: const TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF8D6E00)),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF8D6E00)),
                       ),
                     ),
                   ]),
@@ -136,15 +167,22 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
               if (s.onDuty && s.offlineWhileOnDuty && !_expanded) ...[
                 const SizedBox(height: 8),
                 Text(
-                    context.t('You were set offline because the app was closed for a while.',
+                    context.t(
+                        'You were set offline because the app was closed for a while.',
                         'تم إيقافك لأن التطبيق كان مغلقًا لفترة.'),
                     key: const Key('offline-while-on-duty'),
-                    style: TextStyle(color: Colors.red.shade700, fontWeight: FontWeight.w600)),
+                    style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 FilledButton(
                   key: const Key('take-orders-again'),
-                  onPressed: _busy ? null : () => _run(() => api.setAcceptingNewOrders(true), goOnline: true),
-                  child: Text(context.t('Take orders again', 'استقبل الطلبات مرة أخرى')),
+                  onPressed: _busy
+                      ? null
+                      : () => _run(() => api.setAcceptingNewOrders(true),
+                          goOnline: true),
+                  child: Text(context.t(
+                      'Take orders again', 'استقبل الطلبات مرة أخرى')),
                 ),
               ],
               if (s.onDuty && _expanded) ...[
@@ -153,21 +191,23 @@ class _ShiftCardState extends ConsumerState<ShiftCard> {
                   contentPadding: EdgeInsets.zero,
                   title:
                       Text(context.t('Take new orders', 'استقبال طلبات جديدة')),
-                  subtitle: Text(s.acceptingNewOrders
-                      ? context.t('New orders can be assigned to you.',
-                          'يمكن إسناد طلبات جديدة إليك.')
-                      : s.offlineWhileOnDuty
-                          ? context.t(
-                              'You were set offline because the app was closed for a while. Switch on to take orders again.',
-                              'تم إيقافك لأن التطبيق كان مغلقًا لفترة. فعّل المفتاح لاستقبال الطلبات مرة أخرى.')
-                          : context.t(
-                              'No new orders — finish what you carry, then end your shift.',
-                              'لا طلبات جديدة — أنهِ ما معك ثم أنهِ ورديتك.'),
+                  subtitle: Text(
+                      s.acceptingNewOrders
+                          ? context.t('New orders can be assigned to you.',
+                              'يمكن إسناد طلبات جديدة إليك.')
+                          : s.offlineWhileOnDuty
+                              ? context.t(
+                                  'You were set offline because the app was closed for a while. Switch on to take orders again.',
+                                  'تم إيقافك لأن التطبيق كان مغلقًا لفترة. فعّل المفتاح لاستقبال الطلبات مرة أخرى.')
+                              : context.t(
+                                  'No new orders — finish what you carry, then end your shift.',
+                                  'لا طلبات جديدة — أنهِ ما معك ثم أنهِ ورديتك.'),
                       key: const Key('accepting-subtitle')),
                   value: s.acceptingNewOrders,
                   onChanged: _busy
                       ? null
-                      : (v) => _run(() => api.setAcceptingNewOrders(v), goOnline: v ? true : null),
+                      : (v) => _run(() => api.setAcceptingNewOrders(v),
+                          goOnline: v ? true : null),
                 ),
                 OutlinedButton(
                   key: const Key('end-shift'),

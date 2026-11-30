@@ -37,8 +37,9 @@ class AddressesApi {
             AddressCapabilities.fromJson(data['data'] as Map<String, dynamic>),
       );
     } on ApiException catch (e) {
-      if (e.code == 'NOT_FOUND' || e.statusCode == 404)
+      if (e.code == 'NOT_FOUND' || e.statusCode == 404) {
         return AddressCapabilities.legacyBackend;
+      }
       rethrow;
     }
   }

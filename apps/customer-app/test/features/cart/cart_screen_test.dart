@@ -469,7 +469,8 @@ void main() {
         ])
       ]);
       await _open(tester, _app(api));
-      expect(find.text('0.3 كجم'), findsOneWidget); // a typed, non-quarter weight shows as kg
+      expect(find.text('0.3 كجم'),
+          findsOneWidget); // a typed, non-quarter weight shows as kg
       await tester.tap(_plus(0));
       await tester.pumpAndSettle();
       expect(api.calls, ['weight:w=500']); // 0.3 → ½ (next quarter)

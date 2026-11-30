@@ -27,26 +27,38 @@ void main() {
     final controller = TextEditingController();
     await tester.pumpWidget(MaterialApp(
       theme: HatlyTheme.light(),
-      home: Scaffold(body: EgyptPhoneField(controller: controller, autofocus: false)),
+      home: Scaffold(
+          body: EgyptPhoneField(controller: controller, autofocus: false)),
     ));
-    await tester.enterText(find.byType(TextField), input); // goes through the field's input formatters, like typing/autofill
+    await tester.enterText(find.byType(TextField),
+        input); // goes through the field's input formatters, like typing/autofill
     await tester.pump();
     return controller.text;
   }
 
   for (final entry in variants.entries) {
-    testWidgets('field + normalizer keep the same number: ${entry.key}', (tester) async {
+    testWidgets('field + normalizer keep the same number: ${entry.key}',
+        (tester) async {
       final kept = await typeInto(tester, entry.value);
-      expect(EgyptPhoneNumber.normalize(kept), e164, reason: 'field kept "$kept" from "${entry.value}"');
+      expect(EgyptPhoneNumber.normalize(kept), e164,
+          reason: 'field kept "$kept" from "${entry.value}"');
     });
   }
 
-  for (final typed in ['+201012345678', '00201012345678', '201012345678', '01012345678', '٠١٠١٢٣٤٥٦٧٨']) {
-    testWidgets('typing "$typed" one character at a time keeps the number', (tester) async {
+  for (final typed in [
+    '+201012345678',
+    '00201012345678',
+    '201012345678',
+    '01012345678',
+    '٠١٠١٢٣٤٥٦٧٨'
+  ]) {
+    testWidgets('typing "$typed" one character at a time keeps the number',
+        (tester) async {
       final controller = TextEditingController();
       await tester.pumpWidget(MaterialApp(
         theme: HatlyTheme.light(),
-        home: Scaffold(body: EgyptPhoneField(controller: controller, autofocus: false)),
+        home: Scaffold(
+            body: EgyptPhoneField(controller: controller, autofocus: false)),
       ));
       var current = '';
       for (final ch in typed.split('')) {
@@ -54,7 +66,8 @@ void main() {
         await tester.enterText(find.byType(TextField), current);
         await tester.pump();
       }
-      expect(EgyptPhoneNumber.normalize(controller.text), e164, reason: 'field ended as "${controller.text}"');
+      expect(EgyptPhoneNumber.normalize(controller.text), e164,
+          reason: 'field ended as "${controller.text}"');
     });
   }
 
@@ -65,22 +78,52 @@ void main() {
   });
 
   test('still rejects what is not an Egyptian mobile number', () {
-    for (final bad in ['', '123', '0201234567', '+201912345678', '+2010123456789', '01012345abc', '+44 20 7946 0958']) {
+    for (final bad in [
+      '',
+      '123',
+      '0201234567',
+      '+201912345678',
+      '+2010123456789',
+      '01012345abc',
+      '+44 20 7946 0958'
+    ]) {
       expect(EgyptPhoneNumber.normalize(bad), isNull, reason: bad);
     }
   });
 
-  group('looksInternational (only changes the MESSAGE; acceptance is unchanged)', () {
-    test('another country\'s code is recognised, in ASCII and Arabic-Indic digits, with + or 00', () {
-      for (final foreign in ['+966501234567', '00966501234567', '+971 50 123 4567', '+٩٦٦٥٠١٢٣٤٥٦٧', '+1 202 555 0100']) {
-        expect(EgyptPhoneNumber.looksInternational(foreign), isTrue, reason: foreign);
-        expect(EgyptPhoneNumber.normalize(foreign), isNull, reason: '$foreign must still be rejected');
+  group(
+      'looksInternational (only changes the MESSAGE; acceptance is unchanged)',
+      () {
+    test(
+        'another country\'s code is recognised, in ASCII and Arabic-Indic digits, with + or 00',
+        () {
+      for (final foreign in [
+        '+966501234567',
+        '00966501234567',
+        '+971 50 123 4567',
+        '+٩٦٦٥٠١٢٣٤٥٦٧',
+        '+1 202 555 0100'
+      ]) {
+        expect(EgyptPhoneNumber.looksInternational(foreign), isTrue,
+            reason: foreign);
+        expect(EgyptPhoneNumber.normalize(foreign), isNull,
+            reason: '$foreign must still be rejected');
       }
     });
 
     test('Egyptian shapes and bare local numbers are not "international"', () {
-      for (final egypt in ['01012345678', '1012345678', '+201012345678', '+20 10 1234 5678', '00201012345678', '٠١٠١٢٣٤٥٦٧٨', '0501234567', '']) {
-        expect(EgyptPhoneNumber.looksInternational(egypt), isFalse, reason: egypt);
+      for (final egypt in [
+        '01012345678',
+        '1012345678',
+        '+201012345678',
+        '+20 10 1234 5678',
+        '00201012345678',
+        '٠١٠١٢٣٤٥٦٧٨',
+        '0501234567',
+        ''
+      ]) {
+        expect(EgyptPhoneNumber.looksInternational(egypt), isFalse,
+            reason: egypt);
       }
     });
   });

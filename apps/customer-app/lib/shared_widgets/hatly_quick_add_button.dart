@@ -50,7 +50,8 @@ class HatlyQuickAddButton extends StatelessWidget {
             child: SizedBox(
               width: size,
               height: size,
-              child: Icon(Icons.add_rounded, color: enabled ? p.accentOn : p.textMuted, size: 24),
+              child: Icon(Icons.add_rounded,
+                  color: enabled ? p.accentOn : p.textMuted, size: 24),
             ),
           ),
         ),
@@ -81,7 +82,8 @@ class HatlyQuickAddButton extends StatelessWidget {
               child: SizedBox(
                 width: quietVisualSize,
                 height: quietVisualSize,
-                child: Icon(Icons.add_rounded, color: enabled ? p.accent : p.textMuted, size: 22),
+                child: Icon(Icons.add_rounded,
+                    color: enabled ? p.accent : p.textMuted, size: 22),
               ),
             ),
           ),

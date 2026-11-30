@@ -35,9 +35,13 @@ class MarketplaceSector {
   final String? bannerUrlAr;
 
   String? localizedBanner({required bool arabic}) {
-    String? usable(String? url) => url != null && url.trim().isNotEmpty ? url : null;
-    return arabic ? usable(bannerUrlAr) ?? usable(bannerUrl) : usable(bannerUrl) ?? usable(bannerUrlAr);
+    String? usable(String? url) =>
+        url != null && url.trim().isNotEmpty ? url : null;
+    return arabic
+        ? usable(bannerUrlAr) ?? usable(bannerUrl)
+        : usable(bannerUrl) ?? usable(bannerUrlAr);
   }
+
   final String? accentColor;
 
   factory MarketplaceSector.fromJson(Map<String, dynamic> json) {

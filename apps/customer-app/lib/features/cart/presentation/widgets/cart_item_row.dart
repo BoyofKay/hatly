@@ -128,8 +128,10 @@ class CartItemRow extends StatelessWidget {
                             ],
                           ),
                         ),
-                      if (isCustomRequest && resolveMediaUrl(item.voiceNoteUrl) != null)
-                        VoiceNotePlayButton(url: resolveMediaUrl(item.voiceNoteUrl)!),
+                      if (isCustomRequest &&
+                          resolveMediaUrl(item.voiceNoteUrl) != null)
+                        VoiceNotePlayButton(
+                            url: resolveMediaUrl(item.voiceNoteUrl)!),
                       if (isCustomRequest && item.imageUrls.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: HatlySpacing.sm),
@@ -163,70 +165,75 @@ class CartItemRow extends StatelessWidget {
             // on narrow phones / large Arabic text instead of shrinking the
             // quantity control's 44px touch targets. No mutation rules change.
             LayoutBuilder(
-              builder: (context, constraints) => SizedBox(width: constraints.maxWidth, child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: HatlySpacing.xs,
-                runSpacing: HatlySpacing.xs,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
+              builder: (context, constraints) => SizedBox(
+                  width: constraints.maxWidth,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: HatlySpacing.xs,
+                    runSpacing: HatlySpacing.xs,
                     children: [
-                      // The bounded width keeps +/- buttons touch-safe even
-                      // when Edit/Remove are particularly wide in translation.
-                      SizedBox(
-                        width: item.isAdHoc ? 60 : 164,
-                        child: _quantity(context, l10n, p),
-                      ),
-                      if (busy) ...[
-                        const SizedBox(width: 4),
-                        Semantics(
-                          label: l10n.cartItemUpdating,
-                          liveRegion: true,
-                          child: SizedBox(
-                            width: 16, height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2, color: p.accent),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // The bounded width keeps +/- buttons touch-safe even
+                          // when Edit/Remove are particularly wide in translation.
+                          SizedBox(
+                            width: item.isAdHoc ? 60 : 164,
+                            child: _quantity(context, l10n, p),
                           ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (onEdit != null)
-                        TextButton(
-                          onPressed: busy ? null : onEdit,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(44, 44),
-                            padding: const EdgeInsets.symmetric(horizontal: 5),
-                            foregroundColor: p.link,
+                          if (busy) ...[
+                            const SizedBox(width: 4),
+                            Semantics(
+                              label: l10n.cartItemUpdating,
+                              liveRegion: true,
+                              child: SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: p.accent),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (onEdit != null)
+                            TextButton(
+                              onPressed: busy ? null : onEdit,
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(44, 44),
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 5),
+                                foregroundColor: p.link,
+                              ),
+                              child: Text(l10n.cartEditItem,
+                                  style: context.type.small.copyWith(
+                                      color: p.link,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          Semantics(
+                            button: true,
+                            enabled: !busy,
+                            label: l10n.cartRemoveItem,
+                            excludeSemantics: true,
+                            onTap: busy ? null : onRemove,
+                            child: IconButton(
+                              onPressed: busy ? null : onRemove,
+                              tooltip: l10n.cartRemoveItem,
+                              constraints: const BoxConstraints(
+                                  minWidth: 44, minHeight: 44),
+                              icon: Icon(Icons.delete_outline_rounded,
+                                  color: busy ? p.textMuted : p.textPrimary,
+                                  size: 22),
+                            ),
                           ),
-                          child: Text(l10n.cartEditItem,
-                            style: context.type.small.copyWith(
-                              color: p.link, fontWeight: FontWeight.w700)),
-                        ),
-                      Semantics(
-                        button: true,
-                        enabled: !busy,
-                        label: l10n.cartRemoveItem,
-                        excludeSemantics: true,
-                        onTap: busy ? null : onRemove,
-                        child: IconButton(
-                          onPressed: busy ? null : onRemove,
-                          tooltip: l10n.cartRemoveItem,
-                          constraints: const BoxConstraints(
-                            minWidth: 44, minHeight: 44),
-                          icon: Icon(Icons.delete_outline_rounded,
-                            color: busy ? p.textMuted : p.textPrimary,
-                            size: 22),
-                        ),
+                        ],
                       ),
                     ],
-                  ),
-                ],
-              )),
+                  )),
             ),
           ],
         ),
@@ -262,7 +269,10 @@ class CartItemRow extends StatelessWidget {
             : () => onWeightChanged(weightStepDown(grams)),
         onIncrease: busy || atMax
             ? null
-            : () => onWeightChanged(maxGrams != null && weightStepUp(grams) > maxGrams ? maxGrams : weightStepUp(grams)),
+            : () => onWeightChanged(
+                maxGrams != null && weightStepUp(grams) > maxGrams
+                    ? maxGrams
+                    : weightStepUp(grams)),
       );
     }
     final maxQuantity =

@@ -29,7 +29,9 @@ class WalletScreen extends ConsumerWidget {
     Future<void> refreshAll() async {
       ref.invalidate(walletBalanceProvider);
       await Future.wait([
-        ref.read(walletBalanceProvider.future).catchError((_) => const WalletBalance(balanceMinor: 0)),
+        ref
+            .read(walletBalanceProvider.future)
+            .catchError((_) => const WalletBalance(balanceMinor: 0)),
         controller.refresh(),
       ]);
     }
@@ -59,7 +61,8 @@ class WalletScreen extends ConsumerWidget {
                   child: HatlyLoadingView(),
                 ),
                 error: (error, _) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: HatlySpacing.lg),
+                  padding:
+                      const EdgeInsets.symmetric(vertical: HatlySpacing.lg),
                   child: HatlyStateView(
                     icon: Icons.error_outline,
                     title: l10n.somethingWentWrong,

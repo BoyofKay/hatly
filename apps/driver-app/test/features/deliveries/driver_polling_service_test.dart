@@ -8,7 +8,8 @@ import 'package:hatly_driver/features/deliveries/presentation/driver_polling_ser
 void main() {
   group('DriverPollingService', () {
     test('start/stop: isRunning reflects the real timer state', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 20));
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 20));
       expect(service.isRunning, isFalse);
 
       service.start(() async {});
@@ -18,8 +19,11 @@ void main() {
       expect(service.isRunning, isFalse);
     });
 
-    test('CRITICAL: calling start() twice never creates a second, overlapping timer', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 20));
+    test(
+        'CRITICAL: calling start() twice never creates a second, overlapping timer',
+        () async {
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 20));
       var ticks = 0;
       service.start(() async => ticks++);
       service.start(() async => ticks++); // second call — must be a no-op
@@ -32,8 +36,11 @@ void main() {
       expect(ticks, lessThan(5));
     });
 
-    test('successful refresh: onTick is invoked repeatedly on the given interval', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 15));
+    test(
+        'successful refresh: onTick is invoked repeatedly on the given interval',
+        () async {
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 15));
       var ticks = 0;
       service.start(() async => ticks++);
 
@@ -43,8 +50,11 @@ void main() {
       expect(ticks, greaterThanOrEqualTo(3));
     });
 
-    test('CRITICAL: a failed tick is swallowed — never crashes, never stops the timer, the next tick still fires', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 15));
+    test(
+        'CRITICAL: a failed tick is swallowed — never crashes, never stops the timer, the next tick still fires',
+        () async {
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 15));
       var attempts = 0;
       service.start(() async {
         attempts++;
@@ -54,19 +64,28 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 70));
       service.stop();
 
-      expect(attempts, greaterThanOrEqualTo(3)); // kept retrying despite every attempt throwing
+      expect(
+          attempts,
+          greaterThanOrEqualTo(
+              3)); // kept retrying despite every attempt throwing
     });
 
-    test('CRITICAL: duplicate-prevention — a slow tick still in flight is never joined by an overlapping second call', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 10));
+    test(
+        'CRITICAL: duplicate-prevention — a slow tick still in flight is never joined by an overlapping second call',
+        () async {
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 10));
       var concurrentInFlight = 0;
       var maxConcurrent = 0;
       var completedTicks = 0;
 
       service.start(() async {
         concurrentInFlight++;
-        maxConcurrent = concurrentInFlight > maxConcurrent ? concurrentInFlight : maxConcurrent;
-        await Future<void>.delayed(const Duration(milliseconds: 40)); // slower than the interval
+        maxConcurrent = concurrentInFlight > maxConcurrent
+            ? concurrentInFlight
+            : maxConcurrent;
+        await Future<void>.delayed(
+            const Duration(milliseconds: 40)); // slower than the interval
         concurrentInFlight--;
         completedTicks++;
       });
@@ -79,7 +98,8 @@ void main() {
     });
 
     test('dispose() stops the timer, same as stop()', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 20));
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 20));
       service.start(() async {});
       expect(service.isRunning, isTrue);
 
@@ -93,15 +113,19 @@ void main() {
       expect(service.isRunning, isFalse);
     });
 
-    test('state changes: start after stop resumes ticking (e.g. app foregrounded again)', () async {
-      final service = DriverPollingService(interval: const Duration(milliseconds: 15));
+    test(
+        'state changes: start after stop resumes ticking (e.g. app foregrounded again)',
+        () async {
+      final service =
+          DriverPollingService(interval: const Duration(milliseconds: 15));
       var ticks = 0;
       service.start(() async => ticks++);
       await Future<void>.delayed(const Duration(milliseconds: 40));
       service.stop();
       final ticksWhileRunning = ticks;
       await Future<void>.delayed(const Duration(milliseconds: 40));
-      expect(ticks, ticksWhileRunning); // confirmed stopped — no ticks while stopped
+      expect(ticks,
+          ticksWhileRunning); // confirmed stopped — no ticks while stopped
 
       service.start(() async => ticks++);
       await Future<void>.delayed(const Duration(milliseconds: 40));

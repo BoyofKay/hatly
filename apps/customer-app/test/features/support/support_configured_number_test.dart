@@ -129,7 +129,8 @@ void main() {
       final text = launched.single.queryParameters['text']!;
       expect(text, 'مرحبًا Hatly، أحتاج إلى مساعدة بخصوص الطلب رقم HT-100001.');
       expect(text, isNot(contains(_orderId)),
-          reason: 'customers and staff use the HT- number, not the internal id');
+          reason:
+              'customers and staff use the HT- number, not the internal id');
     });
 
     testWidgets(

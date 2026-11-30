@@ -30,7 +30,8 @@ class SavedAddressPicker extends ConsumerWidget {
   static const _addNewValue = '__add_new_address__';
 
   bool _usable(SavedAddress a) =>
-      !requirePin || a.hasRoutePoint; // owner 2026-11-29: a pin, or the neighborhood's centre point
+      !requirePin ||
+      a.hasRoutePoint; // owner 2026-11-29: a pin, or the neighborhood's centre point
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

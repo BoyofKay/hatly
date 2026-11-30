@@ -84,21 +84,20 @@ void main() {
     testWidgets('every segment is a real interactive control ≥44px tall',
         (tester) async {
       await tester.pumpWidget(hatlyTestApp(const ThemeModeSelector()));
-      final size =
-          tester.getSize(find.byType(SegmentedButton<ThemeMode>));
+      final size = tester.getSize(find.byType(SegmentedButton<ThemeMode>));
       expect(size.height, greaterThanOrEqualTo(44));
     });
 
     testWidgets('renders correctly in Dark Mode too (no overflow/exception)',
         (tester) async {
-      await tester.pumpWidget(
-          hatlyTestApp(const ThemeModeSelector(), dark: true));
+      await tester
+          .pumpWidget(hatlyTestApp(const ThemeModeSelector(), dark: true));
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('fits at 1.3x text scale without overflow', (tester) async {
-      await tester.pumpWidget(
-          hatlyTestApp(const ThemeModeSelector(), textScale: 1.3));
+      await tester
+          .pumpWidget(hatlyTestApp(const ThemeModeSelector(), textScale: 1.3));
       expect(tester.takeException(), isNull);
     });
   });

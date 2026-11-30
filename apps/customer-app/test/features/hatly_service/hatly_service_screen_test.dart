@@ -155,7 +155,12 @@ class _FakeCartApi implements CartApi {
     RouteEndpoint? destination,
     bool clearDestination = false,
   }) async {
-    routeCalls.add({'origin': origin, 'clearOrigin': clearOrigin, 'destination': destination, 'clearDestination': clearDestination});
+    routeCalls.add({
+      'origin': origin,
+      'clearOrigin': clearOrigin,
+      'destination': destination,
+      'clearDestination': clearDestination
+    });
     groups = [
       for (final g in groups)
         if (g.isAdHocService)
@@ -164,12 +169,23 @@ class _FakeCartApi implements CartApi {
             groupType: g.groupType,
             adHocPlaceName: g.adHocPlaceName,
             adHocServiceType: g.adHocServiceType,
-            adHocPickupLatitude: clearOrigin ? null : (origin?.latitude ?? g.adHocPickupLatitude),
-            adHocPickupLongitude: clearOrigin ? null : (origin?.longitude ?? g.adHocPickupLongitude),
-            adHocPickupLabel: clearOrigin ? null : (origin?.label ?? g.adHocPickupLabel),
-            adHocDestinationLatitude: clearDestination ? null : (destination?.latitude ?? g.adHocDestinationLatitude),
-            adHocDestinationLongitude: clearDestination ? null : (destination?.longitude ?? g.adHocDestinationLongitude),
-            adHocDestinationLabel: clearDestination ? null : (destination?.label ?? g.adHocDestinationLabel),
+            adHocPickupLatitude: clearOrigin
+                ? null
+                : (origin?.latitude ?? g.adHocPickupLatitude),
+            adHocPickupLongitude: clearOrigin
+                ? null
+                : (origin?.longitude ?? g.adHocPickupLongitude),
+            adHocPickupLabel:
+                clearOrigin ? null : (origin?.label ?? g.adHocPickupLabel),
+            adHocDestinationLatitude: clearDestination
+                ? null
+                : (destination?.latitude ?? g.adHocDestinationLatitude),
+            adHocDestinationLongitude: clearDestination
+                ? null
+                : (destination?.longitude ?? g.adHocDestinationLongitude),
+            adHocDestinationLabel: clearDestination
+                ? null
+                : (destination?.label ?? g.adHocDestinationLabel),
             items: g.items,
           )
         else
@@ -224,7 +240,9 @@ class _FakeVoiceEngine implements VoiceNoteEngine {
   @override
   Future<void> cancelRecording() async => recording = false;
   @override
-  Future<void> play(String pathOrUrl, {required void Function() onDone}) async => played.add(pathOrUrl);
+  Future<void> play(String pathOrUrl,
+          {required void Function() onDone}) async =>
+      played.add(pathOrUrl);
   @override
   Future<void> stopPlayback() async {}
   @override
@@ -359,8 +377,10 @@ Widget _app({
       uploadsApiProvider.overrideWithValue(uploadsApi),
       savedAddressesProvider.overrideWith((ref) async => saved),
       routeDefaultsProvider.overrideWith((ref) async => defaults),
-      voiceNoteEngineProvider.overrideWith((ref) => voice ?? _FakeVoiceEngine()),
-      voiceNoteLimitProvider.overrideWith((ref) async => voiceLimit ?? voiceNoteMaxDuration),
+      voiceNoteEngineProvider
+          .overrideWith((ref) => voice ?? _FakeVoiceEngine()),
+      voiceNoteLimitProvider
+          .overrideWith((ref) async => voiceLimit ?? voiceNoteMaxDuration),
     ],
     initialLocation: '/hatly-service',
     routes: [
@@ -408,27 +428,50 @@ void _tallViewport(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-const _hatlyStart = RouteEndpoint(latitude: 30.11, longitude: 31.11, label: 'نقطة بداية هاتلي', source: RouteEndpointSource.defaultLocation);
-const _hatlyEnd = RouteEndpoint(latitude: 30.22, longitude: 31.22, label: 'وجهة هاتلي', source: RouteEndpointSource.defaultLocation);
-const _wasallyEnd = RouteEndpoint(latitude: 30.33, longitude: 31.33, label: 'وجهة وصّلي', source: RouteEndpointSource.defaultLocation);
-const _allDefaults = RouteDefaults(hatlyOrigin: _hatlyStart, hatlyDestination: _hatlyEnd, wasallyDestination: _wasallyEnd);
+const _hatlyStart = RouteEndpoint(
+    latitude: 30.11,
+    longitude: 31.11,
+    label: 'نقطة بداية هاتلي',
+    source: RouteEndpointSource.defaultLocation);
+const _hatlyEnd = RouteEndpoint(
+    latitude: 30.22,
+    longitude: 31.22,
+    label: 'وجهة هاتلي',
+    source: RouteEndpointSource.defaultLocation);
+const _wasallyEnd = RouteEndpoint(
+    latitude: 30.33,
+    longitude: 31.33,
+    label: 'وجهة وصّلي',
+    source: RouteEndpointSource.defaultLocation);
+const _allDefaults = RouteDefaults(
+    hatlyOrigin: _hatlyStart,
+    hatlyDestination: _hatlyEnd,
+    wasallyDestination: _wasallyEnd);
 
-String _label(WidgetTester tester, String key) => (tester.widget(find.byKey(Key(key))) as Text).data!;
-bool _badge(String rowKey) => find.byKey(Key('$rowKey-badge')).evaluate().isNotEmpty;
+String _label(WidgetTester tester, String key) =>
+    (tester.widget(find.byKey(Key(key))) as Text).data!;
+bool _badge(String rowKey) =>
+    find.byKey(Key('$rowKey-badge')).evaluate().isNotEmpty;
 Finder _continueButton() => find.byType(ElevatedButton).first;
-bool _canContinue(WidgetTester tester) => tester.widget<ElevatedButton>(_continueButton()).onPressed != null;
+bool _canContinue(WidgetTester tester) =>
+    tester.widget<ElevatedButton>(_continueButton()).onPressed != null;
 
 Future<void> _basics(WidgetTester tester, {required String typeKey}) async {
   await tester.tap(find.byKey(Key(typeKey)));
-  await tester.enterText(find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
-  await tester.enterText(find.byKey(const Key('hatly-service-description')), 'اشترى لي شاي');
+  await tester.enterText(
+      find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
+  await tester.enterText(
+      find.byKey(const Key('hatly-service-description')), 'اشترى لي شاي');
   await _settle(tester);
 }
 
 /// Opens the sheet of one end and picks a saved address that has a pin.
-Future<void> _chooseSaved(WidgetTester tester, {required bool origin, String id = 'addr-home'}) async {
-  await tester.ensureVisible(find.byKey(Key(origin ? 'route-origin-change' : 'route-destination-change')));
-  await tester.tap(find.byKey(Key(origin ? 'route-origin-change' : 'route-destination-change')));
+Future<void> _chooseSaved(WidgetTester tester,
+    {required bool origin, String id = 'addr-home'}) async {
+  await tester.ensureVisible(find
+      .byKey(Key(origin ? 'route-origin-change' : 'route-destination-change')));
+  await tester.tap(find
+      .byKey(Key(origin ? 'route-origin-change' : 'route-destination-change')));
   await _settle(tester);
   await _pickSaved(tester, id);
 }
@@ -439,8 +482,10 @@ void main() {
         (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(_app(
-        cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(),
-        defaults: _allDefaults, buyOnly: true));
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          buyOnly: true));
       await _settle(tester);
       expect(find.byKey(const Key('hatly-service-type-buy')), findsOneWidget);
       expect(find.byKey(const Key('hatly-service-type-deliver')), findsNothing);
@@ -451,13 +496,17 @@ void main() {
       _tallViewport(tester);
       final api = _FakeCartApi(initialGroups: [
         const CartGroup(
-          id: 'existing-wasaly', groupType: 'AD_HOC_SERVICE',
-          adHocPlaceName: 'Existing delivery',
-          adHocServiceType: 'DELIVER_TO_PLACE', items: []),
+            id: 'existing-wasaly',
+            groupType: 'AD_HOC_SERVICE',
+            adHocPlaceName: 'Existing delivery',
+            adHocServiceType: 'DELIVER_TO_PLACE',
+            items: []),
       ]);
       await tester.pumpWidget(_app(
-        cartApi: api, uploadsApi: _FakeUploadsApi(),
-        defaults: _allDefaults, buyOnly: true));
+          cartApi: api,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          buyOnly: true));
       await _settle(tester);
       expect(find.byKey(const Key('hatly-service-type-deliver')), findsNothing);
       expect(find.byKey(const Key('hatly-service-place-name')), findsNothing);
@@ -465,16 +514,24 @@ void main() {
     });
   });
 
-  group('route ends (owner 2026-11-29): Hatly place → your address; Wasally your address (or another place) → a place', () {
-    testWidgets('Hatly: From = the chosen place or the default; To = the delivery address — the default, changeable from the saved addresses', (tester) async {
+  group(
+      'route ends (owner 2026-11-29): Hatly place → your address; Wasally your address (or another place) → a place',
+      () {
+    testWidgets(
+        'Hatly: From = the chosen place or the default; To = the delivery address — the default, changeable from the saved addresses',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
 
       expect(_label(tester, 'route-origin-label'), 'نقطة بداية هاتلي');
       expect(_badge('route-origin'), isTrue);
-      expect(_label(tester, 'route-destination-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)'); // no default address saved yet
+      expect(_label(tester, 'route-destination-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)'); // no default address saved yet
       expect(_canContinue(tester), isTrue);
 
       // owner UAT 2026-11-29: change it here from the saved addresses
@@ -483,22 +540,39 @@ void main() {
       expect(_badge('route-destination'), isTrue);
     });
 
-    testWidgets('the customer\'s DEFAULT address is shown as the address end from the start', (tester) async {
+    testWidgets(
+        'the customer\'s DEFAULT address is shown as the address end from the start',
+        (tester) async {
       _tallViewport(tester);
-      const homeDefault = SavedAddress(id: 'addr-home', label: 'المنزل', line1: 'شارع الجمهورية', latitude: 30.42, longitude: 31.56, isDefault: true);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults, saved: const [homeDefault, _shop]));
+      const homeDefault = SavedAddress(
+          id: 'addr-home',
+          label: 'المنزل',
+          line1: 'شارع الجمهورية',
+          latitude: 30.42,
+          longitude: 31.56,
+          isDefault: true);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          saved: const [homeDefault, _shop]));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-      expect(_label(tester, 'route-destination-label'), 'المنزل — شارع الجمهورية');
-      await tester.ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
+      expect(
+          _label(tester, 'route-destination-label'), 'المنزل — شارع الجمهورية');
+      await tester
+          .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
       await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
       await _settle(tester);
       expect(_label(tester, 'route-origin-label'), 'المنزل — شارع الجمهورية');
     });
 
-    testWidgets('Hatly with NO default start: nothing is invented — Continue stays off until the customer chooses the place', (tester) async {
+    testWidgets(
+        'Hatly with NO default start: nothing is invented — Continue stays off until the customer chooses the place',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi()));
+      await tester.pumpWidget(
+          _app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi()));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
 
@@ -509,14 +583,21 @@ void main() {
       expect(_canContinue(tester), isTrue);
     });
 
-    testWidgets('Wasally: From = the delivery address unless another place is chosen; To = Wasally\'s default unless chosen', (tester) async {
+    testWidgets(
+        'Wasally: From = the delivery address unless another place is chosen; To = Wasally\'s default unless chosen',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-deliver');
 
-      expect(_label(tester, 'route-origin-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)');
-      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي'); // Wasally's default, not Hatly's
+      expect(_label(tester, 'route-origin-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)');
+      expect(_label(tester, 'route-destination-label'),
+          'وجهة وصّلي'); // Wasally's default, not Hatly's
       expect(_canContinue(tester), isTrue);
 
       // a saved address chosen for From becomes the delivery address (shown with its details), not a bare point
@@ -531,54 +612,85 @@ void main() {
       expect(find.byKey(const Key('route-sheet-link-section')), findsOneWidget);
     });
 
-    testWidgets('Wasally: To changes independently, and "use the default" returns it to the default', (tester) async {
+    testWidgets(
+        'Wasally: To changes independently, and "use the default" returns it to the default',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-deliver');
 
       await _chooseSaved(tester, origin: false, id: 'addr-shop');
       expect(_label(tester, 'route-destination-label'), 'المحل');
-      await tester.ensureVisible(find.byKey(const Key('route-destination-change')));
+      await tester
+          .ensureVisible(find.byKey(const Key('route-destination-change')));
       await tester.tap(find.byKey(const Key('route-destination-change')));
       await _settle(tester);
-      await tester.ensureVisible(find.byKey(const Key('route-sheet-use-default')));
+      await tester
+          .ensureVisible(find.byKey(const Key('route-sheet-use-default')));
       await tester.tap(find.byKey(const Key('route-sheet-use-default')));
       await _settle(tester);
       expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
     });
 
-    testWidgets('a saved address with neither a pin nor a neighborhood centre cannot be an end; one with a centre can', (tester) async {
+    testWidgets(
+        'a saved address with neither a pin nor a neighborhood centre cannot be an end; one with a centre can',
+        (tester) async {
       _tallViewport(tester);
-      const centred = SavedAddress(id: 'addr-centre', label: 'بيت جدتي', line1: 'حي النور', deliveryZoneId: 'z2', routeLatitude: 30.6, routeLongitude: 31.6);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), saved: const [_home, _shop, _zoneOnly, centred]));
+      const centred = SavedAddress(
+          id: 'addr-centre',
+          label: 'بيت جدتي',
+          line1: 'حي النور',
+          deliveryZoneId: 'z2',
+          routeLatitude: 30.6,
+          routeLongitude: 31.6);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          saved: const [_home, _shop, _zoneOnly, centred]));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
       await _chooseSaved(tester, origin: true, id: 'addr-zone');
       expect(_badge('route-origin'), isFalse); // nothing was chosen
-      await tester.tap(find.byKey(const Key('saved-address-item-addr-centre')).last);
+      await tester
+          .tap(find.byKey(const Key('saved-address-item-addr-centre')).last);
       await _settle(tester);
       expect(_label(tester, 'route-origin-label'), 'بيت جدتي');
     });
 
-    testWidgets('switching the service type drops choices made for the other service', (tester) async {
+    testWidgets(
+        'switching the service type drops choices made for the other service',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
       await _chooseSaved(tester, origin: true);
       expect(_label(tester, 'route-origin-label'), 'المنزل');
 
-      await tester.ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
+      await tester
+          .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
       await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
       await _settle(tester);
-      expect(_label(tester, 'route-origin-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)');
+      expect(_label(tester, 'route-origin-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)');
       expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
     });
 
-    testWidgets('the review step repeats the route before the customer confirms', (tester) async {
+    testWidgets(
+        'the review step repeats the route before the customer confirms',
+        (tester) async {
       _tallViewport(tester);
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
       await _chooseSaved(tester, origin: true);
@@ -586,9 +698,11 @@ void main() {
       await tester.tap(_continueButton());
       await _settle(tester);
 
-      expect(find.byKey(const Key('hatly-service-review-route')), findsOneWidget);
+      expect(
+          find.byKey(const Key('hatly-service-review-route')), findsOneWidget);
       expect(_label(tester, 'route-origin-label'), 'المنزل');
-      expect(_label(tester, 'route-destination-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)');
+      expect(_label(tester, 'route-destination-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)');
     });
   });
 
@@ -601,11 +715,17 @@ void main() {
       await _settle(tester);
     }
 
-    testWidgets('only what the customer CHOSE is sent (with its label); an end left on the default is not sent, so the server resolves it', (tester) async {
+    testWidgets(
+        'only what the customer CHOSE is sent (with its label); an end left on the default is not sent, so the server resolves it',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
       final visited = <String>[];
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), visited: visited, defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          visited: visited,
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
       await _chooseSaved(tester, origin: true);
@@ -622,10 +742,15 @@ void main() {
       expect(visited, contains('/cart'));
     });
 
-    testWidgets('Wasally: a saved address as From is the delivery address (no pickup pair sent); its chosen destination is the destination pair', (tester) async {
+    testWidgets(
+        'Wasally: a saved address as From is the delivery address (no pickup pair sent); its chosen destination is the destination pair',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-deliver');
       await _chooseSaved(tester, origin: true);
@@ -634,15 +759,21 @@ void main() {
 
       final call = cartApi.addAdHocCalls.single;
       expect(call['adHocServiceType'], 'DELIVER_TO_PLACE');
-      expect([call['pickupLatitude'], call['pickupLongitude']], [null, null]); // the server uses the delivery address
-      expect([call['destinationLatitude'], call['destinationLongitude']], [30.5, 31.7]);
+      expect([call['pickupLatitude'], call['pickupLongitude']],
+          [null, null]); // the server uses the delivery address
+      expect([call['destinationLatitude'], call['destinationLongitude']],
+          [30.5, 31.7]);
       expect(call['destinationLabel'], 'المحل');
     });
 
-    testWidgets('double-tapping "Add to cart" only submits once', (tester) async {
+    testWidgets('double-tapping "Add to cart" only submits once',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi()..gate = Completer<void>();
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
       await tester.ensureVisible(_continueButton());
@@ -659,14 +790,21 @@ void main() {
       expect(cartApi.addAdHocCalls, hasLength(1));
     });
 
-    testWidgets('a failed photo upload submits nothing and keeps the entered request for a retry', (tester) async {
+    testWidgets(
+        'a failed photo upload submits nothing and keeps the entered request for a retry',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
       final uploads = _FakeUploadsApi()..failNextUpload = true;
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: uploads, defaults: _allDefaults, imagesToPick: [_fakeImage('a')]));
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: uploads,
+          defaults: _allDefaults,
+          imagesToPick: [_fakeImage('a')]));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await tester.ensureVisible(find.byKey(const Key('hatly-service-add-image')));
+      await tester
+          .ensureVisible(find.byKey(const Key('hatly-service-add-image')));
       await tester.tap(find.byKey(const Key('hatly-service-add-image')));
       // A decoded photo thumbnail keeps scheduling frames, so step the clock instead of waiting for it to go idle.
       await tester.pump(const Duration(milliseconds: 300));
@@ -676,7 +814,8 @@ void main() {
       await tester.tap(find.byType(ElevatedButton).first);
       // Reading the photo is real file IO, which only completes outside the test's fake clock.
       for (var i = 0; i < 4; i++) {
-        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 150)));
         await tester.pump(const Duration(milliseconds: 100));
       }
 
@@ -687,7 +826,11 @@ void main() {
   });
 
   group('a request already in the cart', () {
-    CartGroup group({String type = 'BUY_FROM_PLACE', double? pickupLat, double? destinationLat}) => CartGroup(
+    CartGroup group(
+            {String type = 'BUY_FROM_PLACE',
+            double? pickupLat,
+            double? destinationLat}) =>
+        CartGroup(
           id: 'existing-group',
           groupType: 'AD_HOC_SERVICE',
           adHocPlaceName: 'Carrefour',
@@ -701,15 +844,22 @@ void main() {
           items: const [],
         );
 
-    testWidgets('type, place name and a new route are not asked again — the existing group id is reused and Continue needs only a description', (tester) async {
+    testWidgets(
+        'type, place name and a new route are not asked again — the existing group id is reused and Continue needs only a description',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi(initialGroups: [group()]);
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
 
-      expect(find.byKey(const Key('hatly-service-existing-group-notice')), findsOneWidget);
+      expect(find.byKey(const Key('hatly-service-existing-group-notice')),
+          findsOneWidget);
       expect(find.byKey(const Key('hatly-service-type-buy')), findsNothing);
-      await tester.enterText(find.byKey(const Key('hatly-service-description')), 'صنف إضافي');
+      await tester.enterText(
+          find.byKey(const Key('hatly-service-description')), 'صنف إضافي');
       await _settle(tester);
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
@@ -720,23 +870,33 @@ void main() {
       final call = cartApi.addAdHocCalls.single;
       expect(call['cartVendorGroupId'], 'existing-group');
       expect(call['adHocServiceType'], isNull);
-      expect(call['pickupLatitude'], isNull); // ends of an existing group are changed only through the route edit
+      expect(call['pickupLatitude'],
+          isNull); // ends of an existing group are changed only through the route edit
     });
 
-    testWidgets('shows the group\'s own ends and edits From through the cart route update; Hatly\'s To stays the delivery address', (tester) async {
+    testWidgets(
+        'shows the group\'s own ends and edits From through the cart route update; Hatly\'s To stays the delivery address',
+        (tester) async {
       _tallViewport(tester);
-      final cartApi = _FakeCartApi(initialGroups: [group(pickupLat: 30.9, destinationLat: 30.8)]);
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      final cartApi = _FakeCartApi(
+          initialGroups: [group(pickupLat: 30.9, destinationLat: 30.8)]);
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
 
       expect(_label(tester, 'route-origin-label'), 'بداية العميل');
-      expect(_label(tester, 'route-destination-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)'); // an old stored destination is not used
-      expect(find.byKey(const Key('route-destination-change')), findsOneWidget); // changed from the saved addresses
+      expect(_label(tester, 'route-destination-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)'); // an old stored destination is not used
+      expect(find.byKey(const Key('route-destination-change')),
+          findsOneWidget); // changed from the saved addresses
 
       await tester.ensureVisible(find.byKey(const Key('route-origin-change')));
       await tester.tap(find.byKey(const Key('route-origin-change')));
       await _settle(tester);
-      await tester.ensureVisible(find.byKey(const Key('route-sheet-use-default')));
+      await tester
+          .ensureVisible(find.byKey(const Key('route-sheet-use-default')));
       await tester.tap(find.byKey(const Key('route-sheet-use-default')));
       await _settle(tester);
       expect(cartApi.routeCalls.last['clearOrigin'], isTrue);
@@ -744,12 +904,19 @@ void main() {
       expect(_label(tester, 'route-origin-label'), 'نقطة بداية هاتلي');
     });
 
-    testWidgets('a Wasally group without a chosen origin starts at the delivery address; its To is the group\'s or the default', (tester) async {
+    testWidgets(
+        'a Wasally group without a chosen origin starts at the delivery address; its To is the group\'s or the default',
+        (tester) async {
       _tallViewport(tester);
-      final cartApi = _FakeCartApi(initialGroups: [group(type: 'DELIVER_TO_PLACE')]);
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: _FakeUploadsApi(), defaults: _allDefaults));
+      final cartApi =
+          _FakeCartApi(initialGroups: [group(type: 'DELIVER_TO_PLACE')]);
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
       await _settle(tester);
-      expect(_label(tester, 'route-origin-label'), 'عنوان التوصيل (تختاره عند إتمام الطلب)');
+      expect(_label(tester, 'route-origin-label'),
+          'عنوان التوصيل (تختاره عند إتمام الطلب)');
       expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
       await _chooseSaved(tester, origin: false, id: 'addr-shop');
       expect(cartApi.routeCalls.single['destination'], isA<RouteEndpoint>());
@@ -757,7 +924,9 @@ void main() {
     });
   });
 
-  group('voice notes (owner decision 2026-11-27): text, photos and voice are each optional, any one is enough', () {
+  group(
+      'voice notes (owner decision 2026-11-27): text, photos and voice are each optional, any one is enough',
+      () {
     Future<void> record(WidgetTester tester, {int seconds = 3}) async {
       await tester.ensureVisible(find.byKey(const Key('voice-note-record')));
       await tester.tap(find.byKey(const Key('voice-note-record')));
@@ -769,16 +938,21 @@ void main() {
       await _settle(tester);
     }
 
-    testWidgets('a voice-only request can continue, is uploaded once and sent as voiceNoteUrl with no text', (tester) async {
+    testWidgets(
+        'a voice-only request can continue, is uploaded once and sent as voiceNoteUrl with no text',
+        (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
       final uploads = _FakeUploadsApi();
-      await tester.pumpWidget(_app(cartApi: cartApi, uploadsApi: uploads, defaults: _allDefaults));
+      await tester.pumpWidget(
+          _app(cartApi: cartApi, uploadsApi: uploads, defaults: _allDefaults));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('hatly-service-type-buy')));
-      await tester.enterText(find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
+      await tester.enterText(
+          find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
       await _settle(tester);
-      expect(_canContinue(tester), isFalse); // nothing said yet: no text, photo or voice
+      expect(_canContinue(tester),
+          isFalse); // nothing said yet: no text, photo or voice
 
       await record(tester);
       expect(find.byKey(const Key('voice-note-attached')), findsOneWidget);
@@ -796,13 +970,20 @@ void main() {
       expect(call['freeTextDescription'], '');
     });
 
-    testWidgets('recording stops by itself at the limit; deleting the note takes Continue away again', (tester) async {
+    testWidgets(
+        'recording stops by itself at the limit; deleting the note takes Continue away again',
+        (tester) async {
       _tallViewport(tester);
       final engine = _FakeVoiceEngine();
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults, voice: engine));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          voice: engine));
       await _settle(tester);
       await tester.tap(find.byKey(const Key('hatly-service-type-buy')));
-      await tester.enterText(find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
+      await tester.enterText(
+          find.byKey(const Key('hatly-service-place-name')), 'Carrefour');
       await tester.ensureVisible(find.byKey(const Key('voice-note-record')));
       await tester.tap(find.byKey(const Key('voice-note-record')));
       await tester.pump();
@@ -812,7 +993,10 @@ void main() {
       }
       await _settle(tester);
       expect(engine.recording, isFalse);
-      expect((tester.widget(find.byKey(const Key('voice-note-attached'))) as Text).data, contains('5:00'));
+      expect(
+          (tester.widget(find.byKey(const Key('voice-note-attached'))) as Text)
+              .data,
+          contains('5:00'));
 
       await tester.tap(find.byKey(const Key('voice-note-play')));
       await _settle(tester);
@@ -824,12 +1008,19 @@ void main() {
       expect(_canContinue(tester), isFalse);
     });
 
-    testWidgets('the limit set in Admin → Settings is used (here 1 minute)', (tester) async {
+    testWidgets('the limit set in Admin → Settings is used (here 1 minute)',
+        (tester) async {
       _tallViewport(tester);
       final engine = _FakeVoiceEngine();
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults, voice: engine, voiceLimit: const Duration(minutes: 1)));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          voice: engine,
+          voiceLimit: const Duration(minutes: 1)));
       await _settle(tester);
-      expect(find.textContaining('1:00'), findsWidgets); // the hint names the limit
+      expect(find.textContaining('1:00'),
+          findsWidgets); // the hint names the limit
       await tester.ensureVisible(find.byKey(const Key('voice-note-record')));
       await tester.tap(find.byKey(const Key('voice-note-record')));
       await tester.pump();
@@ -841,10 +1032,15 @@ void main() {
       expect(find.byKey(const Key('voice-note-attached')), findsOneWidget);
     });
 
-    testWidgets('a refused microphone says so and records nothing', (tester) async {
+    testWidgets('a refused microphone says so and records nothing',
+        (tester) async {
       _tallViewport(tester);
       final engine = _FakeVoiceEngine()..allow = false;
-      await tester.pumpWidget(_app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi(), defaults: _allDefaults, voice: engine));
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          voice: engine));
       await _settle(tester);
       await tester.ensureVisible(find.byKey(const Key('voice-note-record')));
       await tester.tap(find.byKey(const Key('voice-note-record')));

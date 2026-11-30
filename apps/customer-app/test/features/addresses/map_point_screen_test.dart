@@ -16,23 +16,39 @@ class _Api implements AddressesApi {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
   @override
-  Future<List<({double latitude, double longitude, String label})>> searchPlaces(String query) async => const [
-        (latitude: 30.43, longitude: 31.57, label: 'El Salam Street, Belbeis'),
-        (latitude: 30.44, longitude: 31.58, label: 'El Salam Mosque, Belbeis'),
-      ];
+  Future<List<({double latitude, double longitude, String label})>>
+      searchPlaces(String query) async => const [
+            (
+              latitude: 30.43,
+              longitude: 31.57,
+              label: 'El Salam Street, Belbeis'
+            ),
+            (
+              latitude: 30.44,
+              longitude: 31.58,
+              label: 'El Salam Mosque, Belbeis'
+            ),
+          ];
 }
 
 class _Here implements DeviceLocationService {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
   @override
-  Future<DeviceLocationResult> getCurrentLocation() async => const DeviceLocationResult(latitude: 30.421, longitude: 31.561);
+  Future<DeviceLocationResult> getCurrentLocation() async =>
+      const DeviceLocationResult(latitude: 30.421, longitude: 31.561);
 }
 
 void main() {
-  const area = ServiceAreaCircle(id: 'a', name: 'Belbeis', centerLatitude: 30.42, centerLongitude: 31.56, radiusMeters: 20000);
+  const area = ServiceAreaCircle(
+      id: 'a',
+      name: 'Belbeis',
+      centerLatitude: 30.42,
+      centerLongitude: 31.56,
+      radiusMeters: 20000);
 
-  Widget app(Widget child) => hatlyTestApp(child, locale: const Locale('en'), overrides: [
+  Widget app(Widget child) =>
+      hatlyTestApp(child, locale: const Locale('en'), overrides: [
         serviceAreasProvider.overrideWith((ref) async => const [area]),
       ]);
 
@@ -43,33 +59,61 @@ void main() {
   });
 
   testWidgets('a point inside the area can be confirmed', (tester) async {
-    await tester.pumpWidget(app(const MapPointScreen(latitude: 30.42, longitude: 31.56, showTiles: false)));
+    await tester.pumpWidget(app(const MapPointScreen(
+        latitude: 30.42, longitude: 31.56, showTiles: false)));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map-point-blocker')), findsNothing);
-    expect(tester.widget<ElevatedButton>(find.byKey(const Key('map-point-confirm'))).onPressed, isNotNull);
+    expect(
+        tester
+            .widget<ElevatedButton>(find.byKey(const Key('map-point-confirm')))
+            .onPressed,
+        isNotNull);
   });
 
-  testWidgets('outside the area: confirm is off and the reason is shown', (tester) async {
-    await tester.pumpWidget(app(const MapPointScreen(latitude: 31.2, longitude: 29.9, showTiles: false)));
+  testWidgets('outside the area: confirm is off and the reason is shown',
+      (tester) async {
+    await tester.pumpWidget(app(const MapPointScreen(
+        latitude: 31.2, longitude: 29.9, showTiles: false)));
     await tester.pumpAndSettle();
-    expect(find.text('This place is outside the area Hatly serves.'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(find.byKey(const Key('map-point-confirm'))).onPressed, isNull);
+    expect(find.text('This place is outside the area Hatly serves.'),
+        findsOneWidget);
+    expect(
+        tester
+            .widget<ElevatedButton>(find.byKey(const Key('map-point-confirm')))
+            .onPressed,
+        isNull);
   });
 
-  testWidgets('the same place as the other end cannot be confirmed', (tester) async {
-    await tester.pumpWidget(app(const MapPointScreen(latitude: 30.42, longitude: 31.56, avoid: LatLng(30.4201, 31.5601), showTiles: false)));
+  testWidgets('the same place as the other end cannot be confirmed',
+      (tester) async {
+    await tester.pumpWidget(app(const MapPointScreen(
+        latitude: 30.42,
+        longitude: 31.56,
+        avoid: LatLng(30.4201, 31.5601),
+        showTiles: false)));
     await tester.pumpAndSettle();
     expect(find.textContaining('same place as the other end'), findsOneWidget);
-    expect(tester.widget<ElevatedButton>(find.byKey(const Key('map-point-confirm'))).onPressed, isNull);
+    expect(
+        tester
+            .widget<ElevatedButton>(find.byKey(const Key('map-point-confirm')))
+            .onPressed,
+        isNull);
   });
 
-  testWidgets('owner UAT 2026-11-28 (ML-06): search lists the matching places; choosing one moves the pin there', (tester) async {
-    await tester.pumpWidget(hatlyTestApp(const MapPointScreen(latitude: 30.42, longitude: 31.56, showTiles: false), locale: const Locale('en'), overrides: [
-      serviceAreasProvider.overrideWith((ref) async => const [area]),
-      addressesApiProvider.overrideWithValue(_Api()),
-    ]));
+  testWidgets(
+      'owner UAT 2026-11-28 (ML-06): search lists the matching places; choosing one moves the pin there',
+      (tester) async {
+    await tester.pumpWidget(hatlyTestApp(
+        const MapPointScreen(
+            latitude: 30.42, longitude: 31.56, showTiles: false),
+        locale: const Locale('en'),
+        overrides: [
+          serviceAreasProvider.overrideWith((ref) async => const [area]),
+          addressesApiProvider.overrideWithValue(_Api()),
+        ]));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('map-point-search')), 'El Salam');
+    await tester.enterText(
+        find.byKey(const Key('map-point-search')), 'El Salam');
     await tester.tap(find.byKey(const Key('map-point-search-go')));
     await tester.pumpAndSettle();
     expect(find.text('El Salam Street, Belbeis'), findsOneWidget);
@@ -79,18 +123,27 @@ void main() {
     expect(find.byKey(const Key('map-point-results')), findsNothing);
   });
 
-  testWidgets('owner UAT 2026-11-28 (ML-06): a new place opens with a blue dot where the phone is', (tester) async {
-    await tester.pumpWidget(hatlyTestApp(const MapPointScreen(showTiles: false), locale: const Locale('en'), overrides: [
-      serviceAreasProvider.overrideWith((ref) async => const [area]),
-      deviceLocationServiceProvider.overrideWithValue(_Here()),
-    ]));
+  testWidgets(
+      'owner UAT 2026-11-28 (ML-06): a new place opens with a blue dot where the phone is',
+      (tester) async {
+    await tester.pumpWidget(hatlyTestApp(const MapPointScreen(showTiles: false),
+        locale: const Locale('en'),
+        overrides: [
+          serviceAreasProvider.overrideWith((ref) async => const [area]),
+          deviceLocationServiceProvider.overrideWithValue(_Here()),
+        ]));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('map-point-me')), findsOneWidget);
     expect(find.byKey(const Key('map-point-my-location')), findsOneWidget);
   });
 
-  testWidgets('owner UAT 2026-11-28 (ML-03): the picker offers ONE button, "Select a location on the map" (outlined)', (tester) async {
-    await tester.pumpWidget(hatlyTestApp(SingleChildScrollView(child: AddressPinPicker(mapEnabled: false, onChanged: (_, __) {})), locale: const Locale('en')));
+  testWidgets(
+      'owner UAT 2026-11-28 (ML-03): the picker offers ONE button, "Select a location on the map" (outlined)',
+      (tester) async {
+    await tester.pumpWidget(hatlyTestApp(
+        SingleChildScrollView(
+            child: AddressPinPicker(mapEnabled: false, onChanged: (_, __) {})),
+        locale: const Locale('en')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('address-pick-on-map')), findsOneWidget);
     expect(find.byType(OutlinedButton), findsOneWidget);

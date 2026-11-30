@@ -33,7 +33,6 @@ class HomeBannerSection extends ConsumerWidget {
   final List<HomePromo> fallbackPromos;
   final ValueChanged<HomePromo> onPromoAction;
 
-
   Widget _fallback() => fallbackPromos.isEmpty
       ? const SizedBox.shrink()
       : Column(children: [
@@ -121,7 +120,9 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
         children: [
           LayoutBuilder(
             builder: (context, constraints) => SizedBox(
-              height: widget.fullArtwork ? constraints.maxWidth.clamp(240.0, 440.0).toDouble() : bannerHeight(constraints.maxWidth),
+              height: widget.fullArtwork
+                  ? constraints.maxWidth.clamp(240.0, 440.0).toDouble()
+                  : bannerHeight(constraints.maxWidth),
               // Endless in both directions; auto-play always glides forward (see LoopingPager).
               child: LoopingPager(
                 count: banners.length,
@@ -142,13 +143,15 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                       excludeSemantics: true,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+                          borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(14)),
                           // A whisper of elevation — soft and restrained, not a floating card.
                           boxShadow: const [],
                         ),
                         child: Material(
                           color: Colors.transparent,
-                          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+                          borderRadius: const BorderRadius.vertical(
+                              bottom: Radius.circular(14)),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             key: Key('home-banner-${banner.id}'),
@@ -160,8 +163,17 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                               children: [
                                 // A failed or missing image shows the quiet placeholder (never a broken-image icon or an exception).
                                 if (widget.fullArtwork)
-                                  HatlySoftImage(url: banner.localizedImage(arabic), width: double.infinity, height: double.infinity, radius: 0, placeholderIcon: Icons.local_offer_outlined)
-                                else HomeHeroArtwork(url: banner.localizedImage(arabic), alignment: Alignment.bottomCenter),
+                                  HatlySoftImage(
+                                      url: banner.localizedImage(arabic),
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                      radius: 0,
+                                      placeholderIcon:
+                                          Icons.local_offer_outlined)
+                                else
+                                  HomeHeroArtwork(
+                                      url: banner.localizedImage(arabic),
+                                      alignment: Alignment.bottomCenter),
                                 if (title.isNotEmpty) ...[
                                   // A soft scrim so the title stays readable on any picture.
                                   const Positioned.fill(

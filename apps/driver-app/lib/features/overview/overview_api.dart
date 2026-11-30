@@ -14,19 +14,40 @@ class DateRange {
   const DateRange(this.from, this.to);
   final String from; // YYYY-MM-DD (Cairo)
   final String to;
-  static DateRange? maybe(dynamic j) => j is Map<String, dynamic> ? DateRange(j['from'] as String, j['to'] as String) : null;
+  static DateRange? maybe(dynamic j) => j is Map<String, dynamic>
+      ? DateRange(j['from'] as String, j['to'] as String)
+      : null;
 }
 
 /// Driver app round 2 — Orders tab (Today | Previous).
 class OrdersKpis {
-  const OrdersKpis({required this.completed, required this.cancelled, required this.ignored, required this.accepted, this.acceptanceRatePercent, this.all = 0, this.acknowledge = 0, this.ready = 0, this.onWay = 0, this.failed = 0});
+  const OrdersKpis(
+      {required this.completed,
+      required this.cancelled,
+      required this.ignored,
+      required this.accepted,
+      this.acceptanceRatePercent,
+      this.all = 0,
+      this.acknowledge = 0,
+      this.ready = 0,
+      this.onWay = 0,
+      this.failed = 0});
   final int completed, cancelled, ignored, accepted;
   final int all, acknowledge, ready, onWay, failed;
   final int? acceptanceRatePercent;
 }
 
 class OrderRow {
-  const OrderRow({required this.deliveryId, required this.orderNumber, required this.status, this.vendors, this.at, this.earnedMinor, this.settlementState, this.settlementReference, this.canOpen = true});
+  const OrderRow(
+      {required this.deliveryId,
+      required this.orderNumber,
+      required this.status,
+      this.vendors,
+      this.at,
+      this.earnedMinor,
+      this.settlementState,
+      this.settlementReference,
+      this.canOpen = true});
   final String deliveryId, orderNumber, status;
   final bool canOpen;
   final String? vendors, settlementState, settlementReference;
@@ -35,7 +56,12 @@ class OrderRow {
 }
 
 class OrdersOverview {
-  const OrdersOverview({required this.kpis, required this.items, required this.page, required this.total, this.range});
+  const OrdersOverview(
+      {required this.kpis,
+      required this.items,
+      required this.page,
+      required this.total,
+      this.range});
   final OrdersKpis kpis;
   final List<OrderRow> items;
   final int page, total;
@@ -47,7 +73,11 @@ class OrdersOverview {
     return OrdersOverview(
       kpis: OrdersKpis(
         completed: _i(k['completed']),
-        all: _i(k['all']), acknowledge: _i(k['acknowledge']), ready: _i(k['ready']), onWay: _i(k['onWay']), failed: _i(k['failed']),
+        all: _i(k['all']),
+        acknowledge: _i(k['acknowledge']),
+        ready: _i(k['ready']),
+        onWay: _i(k['onWay']),
+        failed: _i(k['failed']),
         cancelled: _i(k['cancelled']),
         ignored: _i(k['ignored']),
         accepted: _i(k['accepted']),
@@ -76,7 +106,12 @@ class OrdersOverview {
 
 /// Earnings tab — Current shift.
 class EarningRow {
-  const EarningRow({required this.orderNumber, this.deliveredAt, required this.earnedMinor, required this.netMinor, this.breakdown});
+  const EarningRow(
+      {required this.orderNumber,
+      this.deliveredAt,
+      required this.earnedMinor,
+      required this.netMinor,
+      this.breakdown});
   final String orderNumber;
   final DateTime? deliveredAt;
   final int earnedMinor, netMinor;
@@ -94,12 +129,27 @@ class CurrentEarnings {
     required this.unsettledOrders,
     required this.items,
     required this.held,
-    this.unclosedMinutes = 0, this.readyToClose = 0, this.unresolvedOrders = 0,
-    this.unpaidPayoutMinor = 0, this.unpaidCollectionMinor = 0, this.previousUnpaidMinor = 0, this.totalPositionMinor,
+    this.unclosedMinutes = 0,
+    this.readyToClose = 0,
+    this.unresolvedOrders = 0,
+    this.unpaidPayoutMinor = 0,
+    this.unpaidCollectionMinor = 0,
+    this.previousUnpaidMinor = 0,
+    this.totalPositionMinor,
   });
   final DateTime? shiftStartedAt;
-  final int cashInPocketMinor, revenueMinor, loanMinor, allowanceMinor, balanceMinor, unsettledOrders;
-  final int unclosedMinutes, readyToClose, unresolvedOrders, unpaidPayoutMinor, unpaidCollectionMinor, previousUnpaidMinor;
+  final int cashInPocketMinor,
+      revenueMinor,
+      loanMinor,
+      allowanceMinor,
+      balanceMinor,
+      unsettledOrders;
+  final int unclosedMinutes,
+      readyToClose,
+      unresolvedOrders,
+      unpaidPayoutMinor,
+      unpaidCollectionMinor,
+      previousUnpaidMinor;
   final int? totalPositionMinor;
   final List<EarningRow> items;
   final List<String> held; // order numbers held back (cannot be settled yet)
@@ -114,8 +164,12 @@ class CurrentEarnings {
       allowanceMinor: _i(k['allowanceMinor']),
       balanceMinor: _i(k['balanceMinor']),
       unsettledOrders: _i(k['unsettledOrders']),
-      unclosedMinutes: _i(k['unclosedMinutes']), readyToClose: _i(k['readyToClose']), unresolvedOrders: _i(k['unresolvedOrders']),
-      unpaidPayoutMinor: _i(k['unpaidPayoutMinor']), unpaidCollectionMinor: _i(k['unpaidCollectionMinor']), previousUnpaidMinor: _i(k['previousUnpaidMinor']),
+      unclosedMinutes: _i(k['unclosedMinutes']),
+      readyToClose: _i(k['readyToClose']),
+      unresolvedOrders: _i(k['unresolvedOrders']),
+      unpaidPayoutMinor: _i(k['unpaidPayoutMinor']),
+      unpaidCollectionMinor: _i(k['unpaidCollectionMinor']),
+      previousUnpaidMinor: _i(k['previousUnpaidMinor']),
       totalPositionMinor: (k['totalPositionMinor'] as num?)?.toInt(),
       items: (j['items'] as List)
           .map((e) => e as Map<String, dynamic>)
@@ -127,7 +181,10 @@ class CurrentEarnings {
                 breakdown: MoneyBreakdown.maybe(e['breakdown']),
               ))
           .toList(),
-      held: ((j['held'] as List?) ?? const []).map((e) => (e as Map<String, dynamic>)['orderNumber'] as String? ?? '').toList(),
+      held: ((j['held'] as List?) ?? const [])
+          .map((e) =>
+              (e as Map<String, dynamic>)['orderNumber'] as String? ?? '')
+          .toList(),
     );
   }
 }
@@ -150,13 +207,23 @@ class ClosingRow {
   final String id;
   final String? reference;
   final DateTime? closedAt;
-  final int orders, minutesWorked, revenueMinor, netMinor, allowanceReturnedMinor, remainingMinor;
+  final int orders,
+      minutesWorked,
+      revenueMinor,
+      netMinor,
+      allowanceReturnedMinor,
+      remainingMinor;
   final String paymentStatus;
   final MoneyBreakdown? breakdown;
 }
 
 class PreviousEarnings {
-  const PreviousEarnings({required this.revenueMinor, required this.orders, required this.minutesWorked, required this.items, this.range});
+  const PreviousEarnings(
+      {required this.revenueMinor,
+      required this.orders,
+      required this.minutesWorked,
+      required this.items,
+      this.range});
   final int revenueMinor, orders, minutesWorked;
   final List<ClosingRow> items;
   final DateRange? range;
@@ -192,9 +259,11 @@ class OverviewApi {
   OverviewApi(this._client);
   final ApiClient _client;
 
-  Future<Map<String, dynamic>> _get(String path, Map<String, dynamic> query) async {
+  Future<Map<String, dynamic>> _get(
+      String path, Map<String, dynamic> query) async {
     try {
-      final r = await _client.dio.get(path, queryParameters: query..removeWhere((_, v) => v == null || v == ''));
+      final r = await _client.dio.get(path,
+          queryParameters: query..removeWhere((_, v) => v == null || v == ''));
       return r.data['data'] as Map<String, dynamic>;
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) throw OverviewUnavailable();
@@ -202,13 +271,29 @@ class OverviewApi {
     }
   }
 
-  Future<OrdersOverview> orders({required String tab, String? from, String? to, String? status, String? search, int page = 1}) async =>
-      OrdersOverview.fromJson(await _get('/driver/orders/overview', {'tab': tab, 'from': from, 'to': to, 'status': status, 'q': search, 'page': page}));
+  Future<OrdersOverview> orders(
+          {required String tab,
+          String? from,
+          String? to,
+          String? status,
+          String? search,
+          int page = 1}) async =>
+      OrdersOverview.fromJson(await _get('/driver/orders/overview', {
+        'tab': tab,
+        'from': from,
+        'to': to,
+        'status': status,
+        'q': search,
+        'page': page
+      }));
 
-  Future<CurrentEarnings> currentEarnings() async => CurrentEarnings.fromJson(await _get('/driver/earnings/overview', {'tab': 'current'}));
+  Future<CurrentEarnings> currentEarnings() async => CurrentEarnings.fromJson(
+      await _get('/driver/earnings/overview', {'tab': 'current'}));
 
-  Future<PreviousEarnings> previousEarnings({String? from, String? to, String? status}) async =>
-      PreviousEarnings.fromJson(await _get('/driver/earnings/overview', {'tab': 'previous', 'from': from, 'to': to, 'status': status}));
+  Future<PreviousEarnings> previousEarnings(
+          {String? from, String? to, String? status}) async =>
+      PreviousEarnings.fromJson(await _get('/driver/earnings/overview',
+          {'tab': 'previous', 'from': from, 'to': to, 'status': status}));
 
   /** Read-only name, changed only by Operations through the Admin Panel. */
   Future<String> driverProfileName() async {
@@ -218,23 +303,31 @@ class OverviewApi {
 
   /// "Forgot password?" — asks Hatly operations for a temporary password. The server answers the same for any phone.
   Future<void> requestPasswordReset(String phone) async {
-    await _client.dio.post('/auth/password-reset/request', data: {'phone': phone});
+    await _client.dio
+        .post('/auth/password-reset/request', data: {'phone': phone});
   }
 
   /// Completes it (owner decision 2026-11-23): the temporary password Operations gave + a new password, on the same screen.
   /// Throws [DioException]; the refusal code is TEMP_PASSWORD_INVALID (with attemptsLeft), TEMP_PASSWORD_EXPIRED, TEMP_PASSWORD_LOCKED,
   /// WEAK_PASSWORD or PASSWORD_UNCHANGED.
-  Future<void> completePasswordReset(String phone, String tempPassword, String newPassword) async {
-    await _client.dio.post('/auth/password-reset/complete', data: {'phone': phone, 'tempPassword': tempPassword, 'newPassword': newPassword});
+  Future<void> completePasswordReset(
+      String phone, String tempPassword, String newPassword) async {
+    await _client.dio.post('/auth/password-reset/complete', data: {
+      'phone': phone,
+      'tempPassword': tempPassword,
+      'newPassword': newPassword
+    });
   }
 }
 
-final overviewApiProvider = Provider<OverviewApi>((ref) => OverviewApi(ref.watch(apiClientProvider)));
+final overviewApiProvider =
+    Provider<OverviewApi>((ref) => OverviewApi(ref.watch(apiClientProvider)));
 
 /// Re-read on navigation/session changes; never store the driver's name separately on this device.
-final driverProfileNameProvider = FutureProvider.autoDispose<String>((ref) =>
-    ref.watch(overviewApiProvider).driverProfileName());
+final driverProfileNameProvider = FutureProvider.autoDispose<String>(
+    (ref) => ref.watch(overviewApiProvider).driverProfileName());
 
 // Read the same server-calculated wallet and prior unpaid amounts on Profile.
-final driverFinancialPositionProvider = FutureProvider.autoDispose<CurrentEarnings>((ref) =>
-    ref.watch(overviewApiProvider).currentEarnings());
+final driverFinancialPositionProvider =
+    FutureProvider.autoDispose<CurrentEarnings>(
+        (ref) => ref.watch(overviewApiProvider).currentEarnings());

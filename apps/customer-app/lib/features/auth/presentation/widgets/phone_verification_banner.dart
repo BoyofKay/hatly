@@ -96,12 +96,12 @@ class _PhoneVerificationBannerState
           margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: isDark
-                ? p.warning.withOpacity(0.16)
-                : const Color(0xFFFFF4E5),
+            color:
+                isDark ? p.warning.withOpacity(0.16) : const Color(0xFFFFF4E5),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isDark ? p.warning.withOpacity(0.5) : const Color(0xFFFFE0B2),
+              color:
+                  isDark ? p.warning.withOpacity(0.5) : const Color(0xFFFFE0B2),
             ),
           ),
           child: Column(

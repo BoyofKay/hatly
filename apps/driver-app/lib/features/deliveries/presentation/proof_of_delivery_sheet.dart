@@ -2,7 +2,8 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../../core/localization/bilingual.dart';
 
-typedef PickPhotoBytes = Future<({Uint8List bytes, String filename})?> Function();
+typedef PickPhotoBytes = Future<({Uint8List bytes, String filename})?>
+    Function();
 
 class ProofOfDeliveryResult {
   const ProofOfDeliveryResult({this.photoUrl, this.recipientName});
@@ -61,7 +62,9 @@ class _ProofOfDeliverySheetState extends State<ProofOfDeliverySheet> {
       if (mounted) {
         setState(() {
           _photoBytes = null; // a photo that did not upload is not attached
-          _error = context.t('Could not upload the photo. Try again, or confirm without a photo.', 'تعذّر رفع الصورة. حاول مرة أخرى أو أكّد التسليم بدون صورة.');
+          _error = context.t(
+              'Could not upload the photo. Try again, or confirm without a photo.',
+              'تعذّر رفع الصورة. حاول مرة أخرى أو أكّد التسليم بدون صورة.');
         });
       }
     } finally {
@@ -73,7 +76,9 @@ class _ProofOfDeliverySheetState extends State<ProofOfDeliverySheet> {
     if (_isUploading) return;
     final recipientName = _recipientController.text.trim();
     Navigator.of(context).pop(
-      ProofOfDeliveryResult(photoUrl: _uploadedUrl, recipientName: recipientName.isEmpty ? null : recipientName),
+      ProofOfDeliveryResult(
+          photoUrl: _uploadedUrl,
+          recipientName: recipientName.isEmpty ? null : recipientName),
     );
   }
 
@@ -86,14 +91,23 @@ class _ProofOfDeliverySheetState extends State<ProofOfDeliverySheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.t('Proof of Delivery', 'إثبات التسليم'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(context.t('Proof of Delivery', 'إثبات التسليم'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
-          Text(context.t('A photo is optional. You can confirm the delivery without one.', 'الصورة اختيارية. يمكنك تأكيد التسليم بدونها.'), key: const Key('pod-photo-optional')),
+          Text(
+              context.t(
+                  'A photo is optional. You can confirm the delivery without one.',
+                  'الصورة اختيارية. يمكنك تأكيد التسليم بدونها.'),
+              key: const Key('pod-photo-optional')),
           const SizedBox(height: 12),
           if (_photoBytes != null)
             ClipRRect(
@@ -119,23 +133,32 @@ class _ProofOfDeliverySheetState extends State<ProofOfDeliverySheet> {
             key: const Key('pod-pick-photo'),
             onPressed: _isUploading ? null : _pickAndUpload,
             icon: const Icon(Icons.camera_alt_outlined),
-            label: Text(_photoBytes == null ? context.t('Add photo (optional)', 'إضافة صورة (اختياري)') : context.t('Retake Photo', 'إعادة التقاط')),
+            label: Text(_photoBytes == null
+                ? context.t('Add photo (optional)', 'إضافة صورة (اختياري)')
+                : context.t('Retake Photo', 'إعادة التقاط')),
           ),
-          if (_isUploading) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+          if (_isUploading)
+            const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: LinearProgressIndicator()),
           if (_uploadedUrl != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Row(children: [
                 const Icon(Icons.check_circle, color: Colors.green, size: 16),
                 const SizedBox(width: 4),
-                Text(context.t('Photo uploaded', 'تم رفع الصورة'), style: const TextStyle(color: Colors.green)),
+                Text(context.t('Photo uploaded', 'تم رفع الصورة'),
+                    style: const TextStyle(color: Colors.green)),
               ]),
             ),
           const SizedBox(height: 12),
           TextField(
             key: const Key('pod-recipient-name'),
             controller: _recipientController,
-            decoration: InputDecoration(labelText: context.t('Recipient name (optional)', 'اسم المستلم (اختياري)'), border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: context.t(
+                    'Recipient name (optional)', 'اسم المستلم (اختياري)'),
+                border: const OutlineInputBorder()),
           ),
           if (_error != null)
             Padding(

@@ -8,7 +8,11 @@ import '../../support/order_fixtures.dart';
 import '../../support/orders_fakes.dart';
 import '../../support/router_test_app.dart';
 
-({int? totalMinor, String paymentMethodLabel, String? orderNumber})? lastTransferExtra;
+({
+  int? totalMinor,
+  String paymentMethodLabel,
+  String? orderNumber
+})? lastTransferExtra;
 
 Future<List<String>> _pump(
   WidgetTester tester,
@@ -41,7 +45,11 @@ Future<List<String>> _pump(
         path: '/checkout/transfer/:orderId',
         builder: (c, st) {
           visited.add(st.uri.toString());
-          lastTransferExtra = st.extra as ({int? totalMinor, String paymentMethodLabel, String? orderNumber})?;
+          lastTransferExtra = st.extra as ({
+            int? totalMinor,
+            String paymentMethodLabel,
+            String? orderNumber
+          })?;
           return const Scaffold(body: Text('transfer'));
         },
       ),
@@ -52,7 +60,9 @@ Future<List<String>> _pump(
 }
 
 void main() {
-  testWidgets('a COD order: reference, status, payment, total, ETA window and vendors — with Track / Details', (tester) async {
+  testWidgets(
+      'a COD order: reference, status, payment, total, ETA window and vendors — with Track / Details',
+      (tester) async {
     await _pump(tester, FakeOrdersReadApi());
     expect(find.text('تم استلام طلبك'), findsOneWidget);
     expect(find.text('#HT-100001'), findsOneWidget);
@@ -66,7 +76,8 @@ void main() {
     expect(find.byKey(const Key('order-payment-awaiting')), findsNothing);
   });
 
-  testWidgets('Track and Details navigate to the created order', (tester) async {
+  testWidgets('Track and Details navigate to the created order',
+      (tester) async {
     final visited = await _pump(tester, FakeOrdersReadApi());
     await tester.tap(find.byKey(const Key('success-track')));
     await tester.pumpAndSettle();
@@ -78,7 +89,9 @@ void main() {
     expect(visited.last, '/orders/$orderId');
   });
 
-  testWidgets('a manual transfer says the payment is awaiting review — never "paid" — and offers to send the proof', (tester) async {
+  testWidgets(
+      'a manual transfer says the payment is awaiting review — never "paid" — and offers to send the proof',
+      (tester) async {
     final visited = await _pump(
       tester,
       FakeOrdersReadApi(
@@ -99,7 +112,9 @@ void main() {
     expect(visited.last, '/checkout/transfer/$orderId?m=VODAFONE_CASH');
   });
 
-  testWidgets('wallet + Manual Transfer: the amount to TRANSFER is the remainder after the wallet, never the full total', (tester) async {
+  testWidgets(
+      'wallet + Manual Transfer: the amount to TRANSFER is the remainder after the wallet, never the full total',
+      (tester) async {
     await _pump(
       tester,
       FakeOrdersReadApi(
@@ -121,13 +136,20 @@ void main() {
   });
 
   testWidgets('a wallet contribution is shown', (tester) async {
-    await _pump(tester, FakeOrdersReadApi(details: orderDetailsJson(paymentMethod: 'PAY_AT_DELIVERY', electronicMethod: 'WE_PAY', wallet: 2000)));
+    await _pump(
+        tester,
+        FakeOrdersReadApi(
+            details: orderDetailsJson(
+                paymentMethod: 'PAY_AT_DELIVERY',
+                electronicMethod: 'WE_PAY',
+                wallet: 2000)));
     expect(find.text('المدفوع من المحفظة'), findsOneWidget);
     expect(find.text('20 ج.م'), findsOneWidget);
     expect(find.text('الدفع عند الاستلام عبر WE Pay'), findsOneWidget);
   });
 
-  testWidgets('no ETA to show: the honest reason instead of a made-up time', (tester) async {
+  testWidgets('no ETA to show: the honest reason instead of a made-up time',
+      (tester) async {
     await _pump(
         tester,
         FakeOrdersReadApi(
@@ -139,17 +161,21 @@ void main() {
     expect(find.byKey(const Key('order-eta-unavailable')), findsOneWidget);
   });
 
-  testWidgets('if reading the order back fails, it never claims the order was not placed', (tester) async {
+  testWidgets(
+      'if reading the order back fails, it never claims the order was not placed',
+      (tester) async {
     final api = FakeOrdersReadApi()..detailsFailure = Exception('offline');
     await _pump(tester, api);
-    expect(find.text('تم إنشاء طلبك، لكن تعذّر تحميل تفاصيله الآن'), findsOneWidget);
+    expect(find.text('تم إنشاء طلبك، لكن تعذّر تحميل تفاصيله الآن'),
+        findsOneWidget);
     api.detailsFailure = null;
     await tester.tap(find.text('إعادة المحاولة'));
     await tester.pumpAndSettle();
     expect(find.text('تم استلام طلبك'), findsOneWidget);
   });
 
-  testWidgets('system back returns Home rather than the emptied cart', (tester) async {
+  testWidgets('system back returns Home rather than the emptied cart',
+      (tester) async {
     await _pump(tester, FakeOrdersReadApi());
     final NavigatorState nav = tester.state(find.byType(Navigator).first);
     await nav.maybePop();
@@ -161,7 +187,9 @@ void main() {
     for (final dark in [false, true]) {
       for (final locale in [const Locale('ar'), const Locale('en')]) {
         for (final scale in [1.0, 2.0]) {
-          testWidgets('no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x', (tester) async {
+          testWidgets(
+              'no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x',
+              (tester) async {
             await _pump(
                 tester,
                 FakeOrdersReadApi(

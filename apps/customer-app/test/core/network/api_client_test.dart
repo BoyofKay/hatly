@@ -40,30 +40,38 @@ class FakeTokenStorage extends TokenStorage {
 /// package needed). Simulates a protected endpoint that answers 401 until the caller retries
 /// with a token minted AFTER `/auth/refresh` succeeds, and a controllable `/auth/refresh` outcome.
 class FakeAdapter implements HttpClientAdapter {
-  final refreshCalls = <String?>[]; // the refresh token each /auth/refresh call actually carried
-  final protectedCalls = <String?>[]; // the Authorization header each protected call actually carried
+  final refreshCalls =
+      <String?>[]; // the refresh token each /auth/refresh call actually carried
+  final protectedCalls =
+      <String?>[]; // the Authorization header each protected call actually carried
   bool refreshSucceeds = true;
   String nextAccessToken = 'access-2';
   String nextRefreshToken = 'refresh-2';
+
   /// When true, the "protected" resource rejects EVERY token, even a freshly refreshed one — a
   /// broken-backend scenario, decoupled from `nextAccessToken` (which is always what the refresh
   /// endpoint actually hands back) so the two concerns can't be accidentally conflated.
   bool protectedAlwaysRejects = false;
-  Completer<void>? refreshGate; // lets a test pause the refresh response mid-flight
+  Completer<void>?
+      refreshGate; // lets a test pause the refresh response mid-flight
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     if (options.path == '/auth/refresh') {
       final sentRefreshToken = (options.data as Map)['refreshToken'] as String?;
       refreshCalls.add(sentRefreshToken);
       if (refreshGate != null) await refreshGate!.future;
       if (!refreshSucceeds) {
-        return ResponseBody.fromString('{"error":{"code":"UNAUTHORIZED"}}', 401);
+        return ResponseBody.fromString(
+            '{"error":{"code":"UNAUTHORIZED"}}', 401);
       }
       return ResponseBody.fromString(
         '{"data":{"accessToken":"$nextAccessToken","refreshToken":"$nextRefreshToken"}}',
         200,
-        headers: {Headers.contentTypeHeader: [Headers.jsonContentType]},
+        headers: {
+          Headers.contentTypeHeader: [Headers.jsonContentType]
+        },
       );
     }
 
@@ -72,8 +80,9 @@ class FakeAdapter implements HttpClientAdapter {
     final auth = options.headers['Authorization'] as String?;
     protectedCalls.add(auth);
     if (!protectedAlwaysRejects && auth == 'Bearer $nextAccessToken') {
-      return ResponseBody.fromString('{"data":{"ok":true}}', 200,
-          headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+      return ResponseBody.fromString('{"data":{"ok":true}}', 200, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType]
+      });
     }
     return ResponseBody.fromString('{"error":{"code":"UNAUTHORIZED"}}', 401);
   }
@@ -85,8 +94,11 @@ class FakeAdapter implements HttpClientAdapter {
 /// A server that accepts the connection and then never answers — what Dio reports as a receive timeout.
 class _StalledAdapter implements HttpClientAdapter {
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
-    throw DioException.receiveTimeout(timeout: options.receiveTimeout ?? const Duration(seconds: 30), requestOptions: options);
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+    throw DioException.receiveTimeout(
+        timeout: options.receiveTimeout ?? const Duration(seconds: 30),
+        requestOptions: options);
   }
 
   @override
@@ -113,21 +125,28 @@ void main() {
 
   Future<Response> hit(String path) => client.dio.get(path);
 
-  group('Reliability & Adversarial Testing milestone (client-level): concurrent 401 / token refresh', () {
-    test('5 requests all getting a 401 at once trigger exactly ONE /auth/refresh call, and all 5 succeed after it', () async {
+  group(
+      'Reliability & Adversarial Testing milestone (client-level): concurrent 401 / token refresh',
+      () {
+    test(
+        '5 requests all getting a 401 at once trigger exactly ONE /auth/refresh call, and all 5 succeed after it',
+        () async {
       final results = await Future.wait(
         List.generate(5, (_) => hit('/orders').then((r) => r.statusCode)),
       );
 
       expect(adapter.refreshCalls, hasLength(1),
-          reason: 'the backend rotates refresh tokens (single-use) — a second concurrent call would '
+          reason:
+              'the backend rotates refresh tokens (single-use) — a second concurrent call would '
               'have sent the SAME already-consumed refresh token and failed outright');
       expect(results, everyElement(200));
       expect(tokenStorage.saveCalls, hasLength(1));
       expect(sessionExpiredCalls, 0);
     });
 
-    test('a single request retries exactly once after a successful refresh, never looping forever if the backend keeps saying 401', () async {
+    test(
+        'a single request retries exactly once after a successful refresh, never looping forever if the backend keeps saying 401',
+        () async {
       // The refresh itself succeeds (a genuinely fresh token is issued and saved), but the resource
       // rejects EVERY token regardless — a broken-backend scenario, not a stale-token one.
       adapter.protectedAlwaysRejects = true;
@@ -138,19 +157,26 @@ void main() {
         thrown = e;
       }
 
-      expect(thrown?.response?.statusCode, 401); // surfaced, not retried a second time
-      expect(adapter.protectedCalls, hasLength(2)); // original + exactly one retry
+      expect(thrown?.response?.statusCode,
+          401); // surfaced, not retried a second time
+      expect(
+          adapter.protectedCalls, hasLength(2)); // original + exactly one retry
       expect(adapter.refreshCalls, hasLength(1));
-      expect(tokenStorage.saveCalls, hasLength(1)); // the refresh itself DID succeed and was saved
+      expect(tokenStorage.saveCalls,
+          hasLength(1)); // the refresh itself DID succeed and was saved
     });
 
     test(
         'CRITICAL (the bug this milestone fixes): a failed refresh clears tokens and calls onSessionExpired exactly ONCE, '
-        'even for 5 concurrent 401s — not once per concurrent request', () async {
+        'even for 5 concurrent 401s — not once per concurrent request',
+        () async {
       adapter.refreshSucceeds = false;
 
       final results = await Future.wait(
-        List.generate(5, (_) => hit('/orders').then((r) => r.statusCode).catchError((_) => -1)),
+        List.generate(
+            5,
+            (_) =>
+                hit('/orders').then((r) => r.statusCode).catchError((_) => -1)),
       );
 
       expect(adapter.refreshCalls, hasLength(1));
@@ -159,23 +185,31 @@ void main() {
       expect(results, everyElement(anyOf(401, -1)));
     });
 
-    test('a request to /auth/* itself never triggers a refresh loop on its own 401', () async {
-      final response = await client.dio.post('/auth/refresh', data: {'refreshToken': 'whatever'});
+    test(
+        'a request to /auth/* itself never triggers a refresh loop on its own 401',
+        () async {
+      final response = await client.dio
+          .post('/auth/refresh', data: {'refreshToken': 'whatever'});
       // The FakeAdapter's own /auth/refresh branch always answers 200 here (refreshSucceeds defaults
       // true) — the real point of this test is structural: the interceptor's `isAuthEndpoint` guard
       // means an auth-endpoint 401 is never itself used to trigger ANOTHER refresh attempt.
       expect(response.statusCode, 200);
-      expect(adapter.refreshCalls, hasLength(1)); // this call itself, not a second nested refresh
+      expect(adapter.refreshCalls,
+          hasLength(1)); // this call itself, not a second nested refresh
     });
   });
 
-  group('timeouts: a stalled connection must end in an error the screen can retry, never an endless spinner', () {
+  group(
+      'timeouts: a stalled connection must end in an error the screen can retry, never an endless spinner',
+      () {
     test('the client has BOTH a connect and an idle-receive timeout', () {
       expect(client.dio.options.connectTimeout, const Duration(seconds: 10));
       expect(client.dio.options.receiveTimeout, const Duration(seconds: 30));
     });
 
-    test('a receive timeout surfaces as the app\'s NETWORK_ERROR (which every screen already offers to retry)', () async {
+    test(
+        'a receive timeout surfaces as the app\'s NETWORK_ERROR (which every screen already offers to retry)',
+        () async {
       client.dio.httpClientAdapter = _StalledAdapter();
       Object? caught;
       try {

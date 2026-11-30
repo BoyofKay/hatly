@@ -11,7 +11,8 @@ class DeviceTokenApi {
 
   final ApiClient _apiClient;
 
-  Future<void> register({required String token, required String platform}) async {
+  Future<void> register(
+      {required String token, required String platform}) async {
     await _apiClient.dio.post(
       '/driver/device-token',
       data: {'token': token, 'platform': platform},

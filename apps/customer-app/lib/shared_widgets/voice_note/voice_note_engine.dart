@@ -13,10 +13,13 @@ import '../../features/hatly_service/data/hatly_service_api.dart';
 const Duration voiceNoteMaxDuration = Duration(minutes: 5);
 
 /// The limit from Admin → Settings (VOICE_NOTE_MAX_SECONDS, 30–600 s); the 5-minute default until it is known or when it cannot be read.
-final voiceNoteLimitProvider = FutureProvider.autoDispose<Duration>((ref) async {
+final voiceNoteLimitProvider =
+    FutureProvider.autoDispose<Duration>((ref) async {
   if (!ref.watch(isSignedInProvider)) return voiceNoteMaxDuration;
   final s = await ref.watch(hatlyServiceApiProvider).getVoiceNoteMaxSeconds();
-  return s != null && s >= 30 && s <= 600 ? Duration(seconds: s) : voiceNoteMaxDuration;
+  return s != null && s >= 30 && s <= 600
+      ? Duration(seconds: s)
+      : voiceNoteMaxDuration;
 });
 
 /// The device side of a voice note — recording and playback — behind one small interface so the screens can be tested without a microphone.
@@ -52,9 +55,16 @@ class DeviceVoiceNoteEngine implements VoiceNoteEngine {
   @override
   Future<void> startRecording() async {
     final dir = await getTemporaryDirectory();
-    final path = '${dir.path}/hatly-voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
+    final path =
+        '${dir.path}/hatly-voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
     // AAC in an M4A file, mono, 32 kbps: 5 minutes ≈ 1.2 MB — clear speech, light on mobile data (the server takes up to 4 MB).
-    await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 32000, sampleRate: 22050, numChannels: 1), path: path);
+    await _recorder.start(
+        const RecordConfig(
+            encoder: AudioEncoder.aacLc,
+            bitRate: 32000,
+            sampleRate: 22050,
+            numChannels: 1),
+        path: path);
   }
 
   @override
@@ -67,7 +77,9 @@ class DeviceVoiceNoteEngine implements VoiceNoteEngine {
   Future<void> play(String pathOrUrl, {required void Function() onDone}) async {
     await _done?.cancel();
     _done = _player.onPlayerComplete.listen((_) => onDone());
-    final source = pathOrUrl.startsWith('http') ? UrlSource(pathOrUrl) : DeviceFileSource(pathOrUrl);
+    final source = pathOrUrl.startsWith('http')
+        ? UrlSource(pathOrUrl)
+        : DeviceFileSource(pathOrUrl);
     await _player.play(source);
   }
 

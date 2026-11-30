@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 /// Where an uncaught error is delivered. The default sink only prints in debug builds: error text can carry personal data (phone
 /// numbers and addresses inside request URLs/bodies), so nothing is written anywhere in release builds until a crash-reporting
 /// service is chosen and its sink is assigned to [ErrorReporting.sink] (the one line to change; see docs/launch/LAUNCH_PROGRESS.md).
-typedef ErrorSink = void Function(Object error, StackTrace? stack, {required String source});
+typedef ErrorSink = void Function(Object error, StackTrace? stack,
+    {required String source});
 
 /// Launch-readiness G-22: before this, an exception thrown outside a widget build (a Future nobody awaited, a platform callback,
 /// a stream listener) was invisible — no handler, no hook for reporting. All three Flutter error channels now end in one sink.
@@ -14,7 +15,8 @@ class ErrorReporting {
 
   static ErrorSink sink = _defaultSink;
 
-  static void _defaultSink(Object error, StackTrace? stack, {required String source}) {
+  static void _defaultSink(Object error, StackTrace? stack,
+      {required String source}) {
     if (kDebugMode) debugPrint('[Hatly][$source] $error\n${stack ?? ''}');
   }
 
@@ -22,7 +24,10 @@ class ErrorReporting {
   static void install() {
     final previous = FlutterError.onError;
     FlutterError.onError = (FlutterErrorDetails details) {
-      if (kDebugMode) previous?.call(details); // keeps the red-screen/console output while developing
+      if (kDebugMode) {
+        previous?.call(
+            details); // keeps the red-screen/console output while developing
+      }
       sink(details.exception, details.stack, source: 'flutter');
     };
     PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {

@@ -59,7 +59,8 @@ void main() {
   group(
       'the weight a customer can pick (1 kg is one tap; fractions stay possible)',
       () {
-    test('the presets are the amounts people ask for: ¼, ½, 1, 1½, 2, 3 kg', () {
+    test('the presets are the amounts people ask for: ¼, ½, 1, 1½, 2, 3 kg',
+        () {
       expect(kQuickWeightsGrams, [250, 500, 1000, 1500, 2000, 3000]);
     });
 

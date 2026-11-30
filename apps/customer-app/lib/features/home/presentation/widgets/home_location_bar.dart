@@ -85,4 +85,3 @@ class HomeLocationBar extends ConsumerWidget {
     );
   }
 }
-

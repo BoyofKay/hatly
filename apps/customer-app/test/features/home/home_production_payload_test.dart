@@ -36,11 +36,14 @@ class _EmptyCartApi implements CartApi {
       );
 }
 
-Map<String, dynamic> _fixture() => jsonDecode(File('test/fixtures/production_public_catalog_2026_10_30.json').readAsStringSync()) as Map<String, dynamic>;
+Map<String, dynamic> _fixture() =>
+    jsonDecode(File('test/fixtures/production_public_catalog_2026_10_30.json')
+        .readAsStringSync()) as Map<String, dynamic>;
 
 void main() {
   final sectors = [
-    for (final raw in (_fixture()['sectors']['data'] as List)) MarketplaceSector.fromJson(raw as Map<String, dynamic>),
+    for (final raw in (_fixture()['sectors']['data'] as List))
+      MarketplaceSector.fromJson(raw as Map<String, dynamic>),
   ];
   final banners = [
     for (final raw in (_fixture()['home-banners']['data'] as List))
@@ -51,17 +54,22 @@ void main() {
     expect(sectors, isNotEmpty);
     expect(sectors.every((s) => s.name.isNotEmpty && s.nameAr != null), isTrue);
     expect(banners, isNotEmpty);
-    expect((_fixture()['home-banners']['data'] as List).length, banners.length, reason: 'no banner may be silently dropped');
+    expect((_fixture()['home-banners']['data'] as List).length, banners.length,
+        reason: 'no banner may be silently dropped');
   });
 
-  testWidgets('Home built from that payload shows the category grid and the banners, not the empty notice', (tester) async {
+  testWidgets(
+      'Home built from that payload shows the category grid and the banners, not the empty notice',
+      (tester) async {
     tester.view.physicalSize = const Size(390, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(hatlyTestApp(const HomeScreen(), overrides: [
       homeDemoEnabledProvider.overrideWithValue(false),
-      homeCategoriesProvider.overrideWith((ref) async => orderHomeCategories(sectors)),
-      homeSnapshotProvider.overrideWith((ref) async => const HomeSnapshot(popularVendors: [], productEntries: [], offers: [], promos: [])),
+      homeCategoriesProvider
+          .overrideWith((ref) async => orderHomeCategories(sectors)),
+      homeSnapshotProvider.overrideWith((ref) async => const HomeSnapshot(
+          popularVendors: [], productEntries: [], offers: [], promos: [])),
       homeBannersProvider.overrideWith((ref) async => banners),
       homeActiveAddressProvider.overrideWithValue(const AsyncData(null)),
       phoneVerificationStatusProvider.overrideWith((ref) async => true),

@@ -49,14 +49,23 @@ Future<RouteEndpointChoice?> showRouteEndpointSheet(
     isScrollControlled: true,
     useSafeArea: true,
     builder: (_) => _RouteEndpointSheet(
-        isOrigin: isOrigin, current: current, defaultEndpoint: defaultEndpoint, otherEnd: otherEnd, savedFirst: savedFirst,
+        isOrigin: isOrigin,
+        current: current,
+        defaultEndpoint: defaultEndpoint,
+        otherEnd: otherEnd,
+        savedFirst: savedFirst,
         offerDeliveryAddress: offerDeliveryAddress),
   );
 }
 
 class _RouteEndpointSheet extends ConsumerStatefulWidget {
   const _RouteEndpointSheet(
-      {required this.isOrigin, this.current, this.defaultEndpoint, this.otherEnd, this.savedFirst = false, this.offerDeliveryAddress = false});
+      {required this.isOrigin,
+      this.current,
+      this.defaultEndpoint,
+      this.otherEnd,
+      this.savedFirst = false,
+      this.offerDeliveryAddress = false});
 
   /// Owner 2026-11-29 (Wasally's From): a saved address picked here becomes the DELIVERY address (with its details), not a bare point.
   final bool offerDeliveryAddress;
@@ -99,7 +108,10 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
     final areas = ref.read(serviceAreasProvider).valueOrNull ?? const [];
     if (!insideServiceAreas(areas, lat, lng)) return l10n.mapPointOutsideArea;
     final o = widget.otherEnd;
-    if (o != null && distanceMeters(lat, lng, o.latitude, o.longitude) < samePlaceMeters) return l10n.mapPointSameAsOther;
+    if (o != null &&
+        distanceMeters(lat, lng, o.latitude, o.longitude) < samePlaceMeters) {
+      return l10n.mapPointSameAsOther;
+    }
     return null;
   }
 
@@ -175,7 +187,9 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
     final l10n = AppLocalizations.of(context);
     final problem = _problem(l10n, lat, lng);
     if (problem != null) {
-      setState(() => _savedError = problem == l10n.mapPointOutsideArea ? l10n.routeSavedOutsideArea : problem);
+      setState(() => _savedError = problem == l10n.mapPointOutsideArea
+          ? l10n.routeSavedOutsideArea
+          : problem);
       return;
     }
     final label = (a.label?.isNotEmpty ?? false)
@@ -195,7 +209,10 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
           key: const Key('route-sheet-picker'),
           latitude: _lat,
           longitude: _lng,
-          avoid: widget.otherEnd == null ? null : ll.LatLng(widget.otherEnd!.latitude, widget.otherEnd!.longitude),
+          avoid: widget.otherEnd == null
+              ? null
+              : ll.LatLng(
+                  widget.otherEnd!.latitude, widget.otherEnd!.longitude),
           onChanged: (lat, lng) => setState(() {
             _lat = lat;
             _lng = lng;
@@ -218,7 +235,10 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
           if (_pointError != null)
             Padding(
               padding: const EdgeInsets.only(bottom: HatlySpacing.sm),
-              child: Text(_pointError!, key: const Key('route-sheet-point-error'), style: context.type.small.copyWith(color: context.palette.urgent)),
+              child: Text(_pointError!,
+                  key: const Key('route-sheet-point-error'),
+                  style: context.type.small
+                      .copyWith(color: context.palette.urgent)),
             ),
           const SizedBox(height: HatlySpacing.sm),
           HatlyPrimaryButton(
@@ -241,7 +261,10 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
         if (_savedError != null)
           Padding(
             padding: const EdgeInsets.only(top: HatlySpacing.xs),
-            child: Text(_savedError!, key: const Key('route-sheet-saved-error'), style: context.type.small.copyWith(color: context.palette.urgent)),
+            child: Text(_savedError!,
+                key: const Key('route-sheet-saved-error'),
+                style:
+                    context.type.small.copyWith(color: context.palette.urgent)),
           ),
       ];
 
@@ -260,14 +283,22 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
                 controller: _link,
                 keyboardType: TextInputType.url,
                 textDirection: TextDirection.ltr,
-                decoration: InputDecoration(hintText: 'https://maps.app.goo.gl/…', errorText: _linkError),
+                decoration: InputDecoration(
+                    hintText: 'https://maps.app.goo.gl/…',
+                    errorText: _linkError),
                 onSubmitted: (_) => _readLink(l10n),
               ),
             ),
             const SizedBox(width: HatlySpacing.sm),
             _readingLink
-                ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                : TextButton(key: const Key('route-sheet-link-use'), onPressed: () => _readLink(l10n), child: Text(l10n.routeMapLinkUse)),
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : TextButton(
+                    key: const Key('route-sheet-link-use'),
+                    onPressed: () => _readLink(l10n),
+                    child: Text(l10n.routeMapLinkUse)),
           ]),
           Align(
             alignment: AlignmentDirectional.centerStart,

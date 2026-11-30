@@ -28,15 +28,19 @@ final String l10nSubmitAr =
 
 void main() {
   voiceOnlyTest();
-  testWidgets('movable store entry uses the existing vendor-specific request sheet',
+  testWidgets(
+      'movable store entry uses the existing vendor-specific request sheet',
       (tester) async {
     await tester.pumpWidget(hatlyTestApp(
-      const Scaffold(body: Center(child: CustomRequestAction(
-        vendorBranchId: 'branch-1', floating: true))),
+      const Scaffold(
+          body: Center(
+              child: CustomRequestAction(
+                  vendorBranchId: 'branch-1', floating: true))),
       locale: const Locale('en'),
     ));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('vendor-custom-request-bubble')), findsOneWidget);
+    expect(
+        find.byKey(const Key('vendor-custom-request-bubble')), findsOneWidget);
     expect(find.text('Hatly Service'), findsOneWidget);
     await tester.tap(find.byKey(const Key('vendor-custom-request-bubble')));
     await tester.pumpAndSettle();
@@ -169,7 +173,6 @@ void main() {
   });
 }
 
-
 class _FakeVoice implements VoiceNoteEngine {
   @override
   Future<bool> ensurePermission() async => true;
@@ -180,7 +183,8 @@ class _FakeVoice implements VoiceNoteEngine {
   @override
   Future<void> cancelRecording() async {}
   @override
-  Future<void> play(String pathOrUrl, {required void Function() onDone}) async {}
+  Future<void> play(String pathOrUrl,
+      {required void Function() onDone}) async {}
   @override
   Future<void> stopPlayback() async {}
   @override
@@ -197,13 +201,16 @@ class _FakeUploads implements UploadsApi {
 }
 
 void voiceOnlyTest() {
-  testWidgets('UAT VN-02: a voice-only custom request inside a store can be sent', (tester) async {
+  testWidgets(
+      'UAT VN-02: a voice-only custom request inside a store can be sent',
+      (tester) async {
     tester.view.physicalSize = const Size(400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final api = _AcceptingCartApi();
     await tester.pumpWidget(hatlyTestApp(
-      const Scaffold(body: Center(child: CustomRequestAction(vendorBranchId: 'branch-1'))),
+      const Scaffold(
+          body: Center(child: CustomRequestAction(vendorBranchId: 'branch-1'))),
       locale: const Locale('ar'),
       overrides: [
         cartApiProvider.overrideWithValue(api),

@@ -121,18 +121,26 @@ class _OrderDetailsContent extends ConsumerWidget {
     final status = order.payment?.status;
     final p = context.palette;
     if (status == 'PENDING' || status == null) {
-      final code = order.payment?.electronicMethod ?? order.electronicPaymentMethod;
+      final code =
+          order.payment?.electronicMethod ?? order.electronicPaymentMethod;
       return [
         const SizedBox(height: HatlySpacing.ms),
         Container(
           key: const Key('order-transfer-needed'),
           padding: const EdgeInsets.all(HatlySpacing.ms),
-          decoration: BoxDecoration(color: p.warning.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(HatlyRadius.card), border: Border.all(color: p.warning)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          decoration: BoxDecoration(
+              color: p.warning.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(HatlyRadius.card),
+              border: Border.all(color: p.warning)),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Icon(Icons.warning_amber_rounded, color: p.warning),
               const SizedBox(width: HatlySpacing.sm),
-              Expanded(child: Text(l10n.orderTransferProofNeededTitle, style: context.type.body.copyWith(fontWeight: FontWeight.w700))),
+              Expanded(
+                  child: Text(l10n.orderTransferProofNeededTitle,
+                      style: context.type.body
+                          .copyWith(fontWeight: FontWeight.w700))),
             ]),
             const SizedBox(height: 4),
             Text(l10n.orderTransferProofNeededBody, style: context.type.small),
@@ -145,9 +153,13 @@ class _OrderDetailsContent extends ConsumerWidget {
                 onPressed: () => context.push(
                   '/checkout/transfer/${order.id}${code != null ? '?m=$code' : ''}',
                   extra: (
-                    totalMinor: order.payment?.amountDueMinor ?? order.amountDueMinor ?? order.totalMinor,
+                    totalMinor: order.payment?.amountDueMinor ??
+                        order.amountDueMinor ??
+                        order.totalMinor,
                     orderNumber: order.orderNumber,
-                    paymentMethodLabel: code == null ? '' : electronicMethodLabel(context, code),
+                    paymentMethodLabel: code == null
+                        ? ''
+                        : electronicMethodLabel(context, code),
                   ),
                 ),
                 child: Text(l10n.orderTransferProofButton),
@@ -160,13 +172,23 @@ class _OrderDetailsContent extends ConsumerWidget {
     if (status == 'CUSTOMER_CLAIMED_TRANSFER' || status == 'UNDER_REVIEW') {
       return [
         const SizedBox(height: HatlySpacing.ms),
-        _InfoCard(key: const Key('order-transfer-review'), icon: Icons.hourglass_top, iconColor: p.warning, title: l10n.orderTransferUnderReviewTitle, subtitle: l10n.orderTransferUnderReviewBody),
+        _InfoCard(
+            key: const Key('order-transfer-review'),
+            icon: Icons.hourglass_top,
+            iconColor: p.warning,
+            title: l10n.orderTransferUnderReviewTitle,
+            subtitle: l10n.orderTransferUnderReviewBody),
       ];
     }
     if (status == 'REJECTED') {
       return [
         const SizedBox(height: HatlySpacing.ms),
-        _InfoCard(key: const Key('order-transfer-rejected'), icon: Icons.error_outline, iconColor: p.urgent, title: l10n.orderTransferRejectedTitle, subtitle: l10n.orderTransferRejectedBody),
+        _InfoCard(
+            key: const Key('order-transfer-rejected'),
+            icon: Icons.error_outline,
+            iconColor: p.urgent,
+            title: l10n.orderTransferRejectedTitle,
+            subtitle: l10n.orderTransferRejectedBody),
       ];
     }
     return const [];
@@ -189,12 +211,16 @@ class _OrderDetailsContent extends ConsumerWidget {
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
         // VN-09: the price to accept (or "Hatly is pricing") comes first: nothing moves until the customer accepts.
-        if (order.priceConfirmation != null && order.priceConfirmation!.status != 'ACCEPTED' && order.status != 'CANCELLED') ...[
+        if (order.priceConfirmation != null &&
+            order.priceConfirmation!.status != 'ACCEPTED' &&
+            order.status != 'CANCELLED') ...[
           PriceConfirmationCard(order: order),
           const SizedBox(height: HatlySpacing.ms),
         ],
         // Owner UAT 2026-11-28 (MT-03): an unconfirmed manual transfer is the FIRST thing on the order — what to do next.
-        if (order.paymentMethod == 'MANUAL_TRANSFER' && order.status != 'CANCELLED' && _transferCard(context, l10n).isNotEmpty) ...[
+        if (order.paymentMethod == 'MANUAL_TRANSFER' &&
+            order.status != 'CANCELLED' &&
+            _transferCard(context, l10n).isNotEmpty) ...[
           ..._transferCard(context, l10n).skip(1),
           const SizedBox(height: HatlySpacing.ms),
         ],
@@ -217,7 +243,8 @@ class _OrderDetailsContent extends ConsumerWidget {
             icon: Icons.info_outline,
             iconColor: context.palette.urgent,
             title: l10n.orderCancellationReasonLabel,
-            subtitle: cancellationReasonText(context, order.cancellationReason!),
+            subtitle:
+                cancellationReasonText(context, order.cancellationReason!),
           ),
         ],
         if (order.status == 'FAILED_DELIVERY' &&
@@ -257,7 +284,7 @@ class _OrderDetailsContent extends ConsumerWidget {
         const SizedBox(height: HatlySpacing.lg),
         HatlySection(
           title: l10n.orderVendorsLabel,
-      icon: Icons.storefront_outlined,
+          icon: Icons.storefront_outlined,
           child: Column(
             children: [
               for (final segment in order.segments)
@@ -272,7 +299,9 @@ class _OrderDetailsContent extends ConsumerWidget {
             ],
           ),
         ),
-        RemovedItemsSection(items: [for (final segment in order.segments) ...segment.removedItems]),
+        RemovedItemsSection(items: [
+          for (final segment in order.segments) ...segment.removedItems
+        ]),
         // 4. Pricing (+ 6. discount / coupon)
         const SizedBox(height: HatlySpacing.sm),
         _PricingCard(order: order),
@@ -281,7 +310,7 @@ class _OrderDetailsContent extends ConsumerWidget {
           const SizedBox(height: HatlySpacing.md),
           HatlySection(
             title: AppLocalizations.of(context).routeOrderSectionTitle,
-      icon: Icons.route_rounded,
+            icon: Icons.route_rounded,
             child: HatlySurface(
               child: RouteSummary(
                 key: const Key('order-route'),
@@ -498,7 +527,8 @@ class _SegmentCard extends ConsumerWidget {
                 // the cart's own `vendorName ?? adHocPlaceName` fallback (see
                 // cart_vendor_section.dart) so the same request "title"
                 // appears throughout cart, checkout and order history.
-                segment.vendorNameFor(Localizations.localeOf(context).languageCode) ??
+                segment.vendorNameFor(
+                        Localizations.localeOf(context).languageCode) ??
                     segment.adHocPlaceNameSnapshot ??
                     l10n.orderItemsTitle,
                 style: Theme.of(context).textTheme.titleMedium,
@@ -509,19 +539,29 @@ class _SegmentCard extends ConsumerWidget {
                   ? RatingAction(
                       key: Key('segment-rating-${segment.id}'),
                       compact: true,
-                      label: segment.vendorNameFor(Localizations.localeOf(context).languageCode) ?? l10n.orderItemsTitle,
+                      label: segment.vendorNameFor(
+                              Localizations.localeOf(context).languageCode) ??
+                          l10n.orderItemsTitle,
                       alreadyRated: ratingState!.alreadyRated,
                       existingRating: ratingState!.rating,
                       onSubmit: (stars, comment) async {
                         await ref.read(ratingApiProvider).rateVendor(
-                              orderVendorSegmentId: ratingState!.orderVendorSegmentId,
+                              orderVendorSegmentId:
+                                  ratingState!.orderVendorSegmentId,
                               stars: stars,
                               comment: comment,
                             );
                         ref.invalidate(orderRatingStateProvider(orderId));
                       },
                     )
-                  : const ['PICKED_UP', 'ON_THE_WAY', 'DELIVERED', 'COLLECTED', 'FAILED_DELIVERY'].contains(orderStatus) && !segment.isRejected
+                  : const [
+                            'PICKED_UP',
+                            'ON_THE_WAY',
+                            'DELIVERED',
+                            'COLLECTED',
+                            'FAILED_DELIVERY'
+                          ].contains(orderStatus) &&
+                          !segment.isRejected
                       ? const SizedBox.shrink()
                       : OrderStatusBadge(status: segment.status),
             ),
@@ -639,49 +679,48 @@ class _OrderItemRow extends ConsumerWidget {
 
   /// The item's price (or its pending / delivery-only state), shown on the item's own summary line.
   List<Widget> _price(BuildContext context, AppLocalizations l10n) => [
-              if (isDeliveryOnly)
-                Flexible(
-                  child: Text(l10n.hatlyServiceDeliveryOnly,
-                      key: const Key('order-item-delivery-only'),
-                      textAlign: TextAlign.end,
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(color: context.palette.textMuted)),
+        if (isDeliveryOnly)
+          Flexible(
+            child: Text(l10n.hatlyServiceDeliveryOnly,
+                key: const Key('order-item-delivery-only'),
+                textAlign: TextAlign.end,
+                style: Theme.of(context)
+                    .textTheme
+                    .labelLarge
+                    ?.copyWith(color: context.palette.textMuted)),
+          )
+        else if (item.displayAmountMinor != null)
+          item.isWeighted
+              ? HatlyPriceLabel(
+                  finalAmountMinor: item.displayAmountMinor,
+                  estimatedAmountMinor: item.estimatedAmountMinor,
+                  isPending: false,
+                  pendingLabel: '',
                 )
-              else if (item.displayAmountMinor != null)
-                item.isWeighted
-                    ? HatlyPriceLabel(
-                        finalAmountMinor: item.displayAmountMinor,
-                        estimatedAmountMinor: item.estimatedAmountMinor,
-                        isPending: false,
-                        pendingLabel: '',
-                      )
-                    : LtrText(
-                        formatMinorUnits(item.displayAmountMinor!, context))
-              else if (item.productId == null && item.actualAmountMinor != null)
-                // Vendor/Pharmacy Custom Request whose final price has
-                // now been recorded by a Vendor or Driver — the real
-                // amount, never derived from unitPriceMinor/Order
-                // totals/anything else.
-                LtrText(formatMinorUnits(item.actualAmountMinor!, context))
-              else if (item.isPricePending)
-                // A custom request (vendor Custom Request or Hatly Service) whose final price isn't known yet — an explicit
-                // pending state (`priceStatus == 'PENDING'`), NEVER shown as "0 EGP" or blank. A Hatly Service request says
-                // exactly when it will be confirmed.
-                Flexible(
-                  child: Text(
-                    isHatlyService
-                        ? l10n.hatlyServicePricePending
-                        : l10n.cartCustomRequestPricePending,
-                    key: const Key('order-item-price-pending'),
-                    textAlign: TextAlign.end,
-                    style: Theme.of(context)
-                        .textTheme
-                        .labelLarge
-                        ?.copyWith(color: context.palette.textMuted),
-                  ),
-                ),
+              : LtrText(formatMinorUnits(item.displayAmountMinor!, context))
+        else if (item.productId == null && item.actualAmountMinor != null)
+          // Vendor/Pharmacy Custom Request whose final price has
+          // now been recorded by a Vendor or Driver — the real
+          // amount, never derived from unitPriceMinor/Order
+          // totals/anything else.
+          LtrText(formatMinorUnits(item.actualAmountMinor!, context))
+        else if (item.isPricePending)
+          // A custom request (vendor Custom Request or Hatly Service) whose final price isn't known yet — an explicit
+          // pending state (`priceStatus == 'PENDING'`), NEVER shown as "0 EGP" or blank. A Hatly Service request says
+          // exactly when it will be confirmed.
+          Flexible(
+            child: Text(
+              isHatlyService
+                  ? l10n.hatlyServicePricePending
+                  : l10n.cartCustomRequestPricePending,
+              key: const Key('order-item-price-pending'),
+              textAlign: TextAlign.end,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelLarge
+                  ?.copyWith(color: context.palette.textMuted),
+            ),
+          ),
       ];
 
   @override
@@ -690,7 +729,9 @@ class _OrderItemRow extends ConsumerWidget {
     final name = item.productNameSnapshot ??
         ((item.freeTextDescriptionSnapshot?.isNotEmpty ?? false)
             ? item.freeTextDescriptionSnapshot!
-            : (item.voiceNoteUrlSnapshot != null ? l10n.voiceNoteAttached : ''));
+            : (item.voiceNoteUrlSnapshot != null
+                ? l10n.voiceNoteAttached
+                : ''));
     final voiceUrl = resolveMediaUrl(item.voiceNoteUrlSnapshot);
     final productImageUrl = resolveMediaUrl(item.productImageUrlSnapshot);
 
@@ -704,50 +745,51 @@ class _OrderItemRow extends ConsumerWidget {
             children: [
               // UAT 2026-11-29 (OD-05): the item's rating sits under its photo.
               Column(children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(HatlyRadius.imageContainer),
-                child: productImageUrl != null
-                    ? CachedNetworkImage(
-                        imageUrl: productImageUrl,
-                        width: 48,
-                        height: 48,
-                        fit: BoxFit.cover,
-                        placeholder: (context, url) => Container(
+                ClipRRect(
+                  borderRadius:
+                      BorderRadius.circular(HatlyRadius.imageContainer),
+                  child: productImageUrl != null
+                      ? CachedNetworkImage(
+                          imageUrl: productImageUrl,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          placeholder: (context, url) => Container(
+                              width: 48,
+                              height: 48,
+                              color: context.palette.surface),
+                          errorWidget: (context, url, error) => SizedBox(
                             width: 48,
                             height: 48,
-                            color: context.palette.surface),
-                        errorWidget: (context, url, error) => SizedBox(
+                            child: Icon(Icons.fastfood_outlined,
+                                color: context.palette.textMuted),
+                          ),
+                        )
+                      : SizedBox(
                           width: 48,
                           height: 48,
                           child: Icon(Icons.fastfood_outlined,
                               color: context.palette.textMuted),
                         ),
-                      )
-                    : SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Icon(Icons.fastfood_outlined,
-                            color: context.palette.textMuted),
-                      ),
-              ),
-              if (ratingState != null) ...[
-                const SizedBox(height: HatlySpacing.xs),
-                RatingAction(
-                  key: Key('item-rating-${item.id}'),
-                  compact: true,
-                  label: name,
-                  alreadyRated: ratingState!.alreadyRated,
-                  existingRating: ratingState!.rating,
-                  onSubmit: (stars, comment) async {
-                    await ref.read(ratingApiProvider).rateProduct(
-                          orderItemId: ratingState!.orderItemId,
-                          stars: stars,
-                          comment: comment,
-                        );
-                    ref.invalidate(orderRatingStateProvider(orderId));
-                  },
                 ),
-              ],
+                if (ratingState != null) ...[
+                  const SizedBox(height: HatlySpacing.xs),
+                  RatingAction(
+                    key: Key('item-rating-${item.id}'),
+                    compact: true,
+                    label: name,
+                    alreadyRated: ratingState!.alreadyRated,
+                    existingRating: ratingState!.rating,
+                    onSubmit: (stars, comment) async {
+                      await ref.read(ratingApiProvider).rateProduct(
+                            orderItemId: ratingState!.orderItemId,
+                            stars: stars,
+                            comment: comment,
+                          );
+                      ref.invalidate(orderRatingStateProvider(orderId));
+                    },
+                  ),
+                ],
               ]),
               const SizedBox(width: HatlySpacing.ms),
               Expanded(
@@ -839,11 +881,20 @@ class _OrderItemRow extends ConsumerWidget {
                           style: Theme.of(context).textTheme.bodyLarge,
                         ),
                       // VN-09: the weight difference as its own line, + or −; the total already includes it.
-                      if (item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor != item.estimatedAmountMinor)
+                      if (item.finalAmountMinor != null &&
+                          item.estimatedAmountMinor != null &&
+                          item.finalAmountMinor != item.estimatedAmountMinor)
                         Text(
                           '${l10n.orderWeightAdjustment}: ${item.finalAmountMinor! > item.estimatedAmountMinor! ? '+' : '−'}${formatMinorUnits((item.finalAmountMinor! - item.estimatedAmountMinor!).abs(), context)}',
                           key: Key('order-weight-adjustment-${item.id}'),
-                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: item.finalAmountMinor! > item.estimatedAmountMinor! ? context.palette.urgent : context.palette.success),
+                          style: Theme.of(context)
+                              .textTheme
+                              .bodyMedium
+                              ?.copyWith(
+                                  color: item.finalAmountMinor! >
+                                          item.estimatedAmountMinor!
+                                      ? context.palette.urgent
+                                      : context.palette.success),
                         ),
                     ],
                   ],
@@ -856,12 +907,14 @@ class _OrderItemRow extends ConsumerWidget {
           // simply-absent reasoning as _SegmentCard above.
           // UAT 2026-11-28: quantity and price on their own line under the item (the name and details use the full width).
           Padding(
-            padding: const EdgeInsetsDirectional.only(start: 60, top: HatlySpacing.xs),
+            padding: const EdgeInsetsDirectional.only(
+                start: 60, top: HatlySpacing.xs),
             child: Row(
               key: Key('order-item-summary-${item.id}'),
               children: [
                 Expanded(
-                  child: Text(item.isWeighted ? '' : 'x${item.quantity}', style: Theme.of(context).textTheme.bodyLarge),
+                  child: Text(item.isWeighted ? '' : 'x${item.quantity}',
+                      style: Theme.of(context).textTheme.bodyLarge),
                 ),
                 ..._price(context, l10n),
               ],
@@ -940,17 +993,23 @@ class _PricingCardState extends State<_PricingCard> {
                   alignment: AlignmentDirectional.centerStart,
                   child: InkWell(
                     key: const Key('order-fee-breakdown-toggle'),
-                    onTap: () => setState(() => _showBreakdown = !_showBreakdown),
+                    onTap: () =>
+                        setState(() => _showBreakdown = !_showBreakdown),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 2),
                       child: Text(
-                        _showBreakdown ? l10n.orderHideFeeBreakdown : l10n.orderShowFeeBreakdown,
-                        style: context.type.caption.copyWith(color: p.link, decoration: TextDecoration.underline),
+                        _showBreakdown
+                            ? l10n.orderHideFeeBreakdown
+                            : l10n.orderShowFeeBreakdown,
+                        style: context.type.caption.copyWith(
+                            color: p.link,
+                            decoration: TextDecoration.underline),
                       ),
                     ),
                   ),
                 ),
-              if (_showBreakdown && order.deliveryBreakdown != null) _DeliveryBreakdownLines(order: order),
+              if (_showBreakdown && order.deliveryBreakdown != null)
+                _DeliveryBreakdownLines(order: order),
             ],
             if (discount > 0)
               OrderInfoRow(
@@ -1003,15 +1062,30 @@ class _DeliveryBreakdownLines extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final b = order.deliveryBreakdown!;
     return Padding(
-      padding: const EdgeInsetsDirectional.only(start: HatlySpacing.md, bottom: HatlySpacing.xs),
+      padding: const EdgeInsetsDirectional.only(
+          start: HatlySpacing.md, bottom: HatlySpacing.xs),
       child: Column(
         key: const Key('order-delivery-breakdown'),
         children: [
-          OrderInfoRow(label: l10n.checkoutBreakdownBase, value: formatMinorUnits(b.baseFeeMinor, context), ltrValue: true, color: context.palette.textMuted),
+          OrderInfoRow(
+              label: l10n.checkoutBreakdownBase,
+              value: formatMinorUnits(b.baseFeeMinor, context),
+              ltrValue: true,
+              color: context.palette.textMuted),
           if (b.additionalVendorChargeMinor > 0)
-            OrderInfoRow(label: l10n.checkoutBreakdownAdditionalVendors(b.vendorCount - 1), value: formatMinorUnits(b.additionalVendorChargeMinor, context), ltrValue: true, color: context.palette.textMuted),
+            OrderInfoRow(
+                label:
+                    l10n.checkoutBreakdownAdditionalVendors(b.vendorCount - 1),
+                value: formatMinorUnits(b.additionalVendorChargeMinor, context),
+                ltrValue: true,
+                color: context.palette.textMuted),
           if (b.distanceMeters != null)
-            OrderInfoRow(label: l10n.checkoutBreakdownDistance, value: l10n.checkoutDistanceKm((b.distanceMeters! / 1000).toStringAsFixed(1)), ltrValue: true, color: context.palette.textMuted),
+            OrderInfoRow(
+                label: l10n.checkoutBreakdownDistance,
+                value: l10n.checkoutDistanceKm(
+                    (b.distanceMeters! / 1000).toStringAsFixed(1)),
+                ltrValue: true,
+                color: context.palette.textMuted),
         ],
       ),
     );

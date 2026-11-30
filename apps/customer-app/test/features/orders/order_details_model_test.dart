@@ -147,10 +147,11 @@ void main() {
       expect(segment.adHocDestinationLongitudeSnapshot, 31.4);
     });
 
-    test('a CATALOG segment leaves every ad-hoc field null; isAdHocService is false',
+    test(
+        'a CATALOG segment leaves every ad-hoc field null; isAdHocService is false',
         () {
-      final segment = OrderSegmentDetails.fromJson(
-          baseSegmentJson(groupType: 'CATALOG'));
+      final segment =
+          OrderSegmentDetails.fromJson(baseSegmentJson(groupType: 'CATALOG'));
       expect(segment.isAdHocService, isFalse);
       expect(segment.adHocPlaceNameSnapshot, isNull);
       expect(segment.adHocServiceTypeSnapshot, isNull);

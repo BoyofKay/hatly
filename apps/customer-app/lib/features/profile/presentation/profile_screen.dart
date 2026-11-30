@@ -51,7 +51,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Reference board: a full-width orange header with the avatar centred, then one menu list.
-            _ProfileHeader(name: name, onEdit: _editName, saving: _isSavingName),
+            _ProfileHeader(
+                name: name, onEdit: _editName, saving: _isSavingName),
             Padding(
               padding: const EdgeInsets.fromLTRB(
                   HatlySpacing.md, HatlySpacing.lg, HatlySpacing.md, 0),
@@ -124,11 +125,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           autofocus: true,
           maxLength: 150,
           textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(labelText: ar ? 'الاسم الكامل' : 'Full name'),
+          decoration:
+              InputDecoration(labelText: ar ? 'الاسم الكامل' : 'Full name'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext),
-            child: Text(ar ? 'إلغاء' : 'Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(ar ? 'إلغاء' : 'Cancel')),
           FilledButton(
             key: const Key('customer-name-save'),
             onPressed: () {
@@ -146,11 +149,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       await ref.read(authRepositoryProvider).updateDisplayName(submitted);
       ref.invalidate(displayNameProvider);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ar ? 'تم تحديث الاسم' : 'Name updated')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(ar ? 'تم تحديث الاسم' : 'Name updated')));
+      }
     } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(ar ? 'تعذّر حفظ الاسم. حاول مرة أخرى.' : 'Could not save your name. Try again.')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(ar
+                ? 'تعذّر حفظ الاسم. حاول مرة أخرى.'
+                : 'Could not save your name. Try again.')));
+      }
     } finally {
       if (mounted) setState(() => _isSavingName = false);
     }
@@ -171,7 +180,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 /// The top of the account (reference board): a full-width orange header that runs under the status bar, with the title, a
 /// centred white avatar (the customer's initial when the name is known on this device) and the name below it.
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.name, required this.onEdit, required this.saving});
+  const _ProfileHeader(
+      {required this.name, required this.onEdit, required this.saving});
 
   final String? name;
   final VoidCallback onEdit;
@@ -198,47 +208,68 @@ class _ProfileHeader extends StatelessWidget {
           end: AlignmentDirectional.bottomEnd,
           colors: [
             Color.alphaBlend(p.accent.withValues(alpha: 0.60), p.surface),
-            Color.alphaBlend(const Color(0xFFFFA65C).withValues(alpha: 0.60), p.surface)
+            Color.alphaBlend(
+                const Color(0xFFFFA65C).withValues(alpha: 0.60), p.surface)
           ],
         ),
       ),
       child: Stack(children: [
-        SizedBox(width: double.infinity, child: Column(
-        children: [
-          const SizedBox(height: HatlySpacing.md),
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-                color: HatlyColors.surfaceWhite.withValues(alpha: 0.35),
-                shape: BoxShape.circle),
-            child: CircleAvatar(
-              radius: 40,
-              backgroundColor: HatlyColors.surfaceWhite,
-              foregroundColor: HatlyColors.primaryOrangeDark,
-              child: initial == null
-                  ? const Icon(Icons.person_rounded, size: 44)
-                  : Text(initial,
-                      style: context.type.h1
-                          .copyWith(color: HatlyColors.primaryOrangeDark)),
-            ),
-          ),
-          if (trimmed.isNotEmpty) ...[
-            const SizedBox(height: HatlySpacing.ms),
-            Row(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-              Flexible(child: Text(trimmed,
-                key: const Key('profile-displayed-name'),
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: context.type.h2.copyWith(color: p.textPrimary, fontWeight: FontWeight.w800))),
-
-            ]),
-          ],
-        ],
-      )),
-        PositionedDirectional(top: 0, end: 0, child: saving
-          ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-          : IconButton(key: const Key('profile-edit-name'), onPressed: onEdit,
-              tooltip: Localizations.localeOf(context).languageCode == 'ar' ? 'تعديل الاسم' : 'Edit name',
-              icon: Icon(Icons.edit_outlined, size: 20, color: p.textPrimary))),
+        SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const SizedBox(height: HatlySpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                      color: HatlyColors.surfaceWhite.withValues(alpha: 0.35),
+                      shape: BoxShape.circle),
+                  child: CircleAvatar(
+                    radius: 40,
+                    backgroundColor: HatlyColors.surfaceWhite,
+                    foregroundColor: HatlyColors.primaryOrangeDark,
+                    child: initial == null
+                        ? const Icon(Icons.person_rounded, size: 44)
+                        : Text(initial,
+                            style: context.type.h1.copyWith(
+                                color: HatlyColors.primaryOrangeDark)),
+                  ),
+                ),
+                if (trimmed.isNotEmpty) ...[
+                  const SizedBox(height: HatlySpacing.ms),
+                  Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                            child: Text(trimmed,
+                                key: const Key('profile-displayed-name'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: context.type.h2.copyWith(
+                                    color: p.textPrimary,
+                                    fontWeight: FontWeight.w800))),
+                      ]),
+                ],
+              ],
+            )),
+        PositionedDirectional(
+            top: 0,
+            end: 0,
+            child: saving
+                ? const SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : IconButton(
+                    key: const Key('profile-edit-name'),
+                    onPressed: onEdit,
+                    tooltip:
+                        Localizations.localeOf(context).languageCode == 'ar'
+                            ? 'تعديل الاسم'
+                            : 'Edit name',
+                    icon: Icon(Icons.edit_outlined,
+                        size: 20, color: p.textPrimary))),
       ]),
     );
   }

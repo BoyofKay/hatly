@@ -26,7 +26,8 @@ class FakeTokenStorage implements TokenStorage {
   Future<String?> get refreshToken async => _refresh;
 
   @override
-  Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
+  Future<void> saveTokens(
+      {required String accessToken, required String refreshToken}) async {
     _access = accessToken;
     _refresh = refreshToken;
   }
@@ -45,11 +46,13 @@ class FakeTokenStorage implements TokenStorage {
 class _FakeAdapter implements HttpClientAdapter {
   _FakeAdapter(this.handler);
 
-  final ResponseBody Function(RequestOptions options, int callNumberForThisPath) handler;
+  final ResponseBody Function(RequestOptions options, int callNumberForThisPath)
+      handler;
   final Map<String, int> _callCounts = {};
 
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
+  Future<ResponseBody> fetch(RequestOptions options,
+      Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async {
     final n = (_callCounts[options.path] ?? 0) + 1;
     _callCounts[options.path] = n;
     return handler(options, n);
@@ -60,53 +63,79 @@ class _FakeAdapter implements HttpClientAdapter {
 }
 
 ApiClient _buildClient({
-  required ResponseBody Function(RequestOptions options, int callNumberForThisPath) respond,
+  required ResponseBody Function(
+          RequestOptions options, int callNumberForThisPath)
+      respond,
   required FakeTokenStorage tokenStorage,
   void Function()? onSessionExpired,
 }) {
-  final client = ApiClient(baseUrl: 'https://hatly.example/api/v1', tokenStorage: tokenStorage, onSessionExpired: onSessionExpired);
+  final client = ApiClient(
+      baseUrl: 'https://hatly.example/api/v1',
+      tokenStorage: tokenStorage,
+      onSessionExpired: onSessionExpired);
   client.dio.httpClientAdapter = _FakeAdapter(respond);
   return client;
 }
 
 void main() {
   group('ApiClient — M4 session expiry', () {
-    test('CRITICAL: an irrecoverable 401 with no refresh token stored calls onSessionExpired exactly once', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'expired-access', refresh: null);
+    test(
+        'CRITICAL: an irrecoverable 401 with no refresh token stored calls onSessionExpired exactly once',
+        () async {
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'expired-access', refresh: null);
       var sessionExpiredCalls = 0;
       final client = _buildClient(
         tokenStorage: tokenStorage,
         onSessionExpired: () => sessionExpiredCalls++,
-        respond: (options, n) => ResponseBody.fromString('{"error":"unauthorized"}', 401, headers: {'content-type': ['application/json']}),
+        respond: (options, n) =>
+            ResponseBody.fromString('{"error":"unauthorized"}', 401, headers: {
+          'content-type': ['application/json']
+        }),
       );
 
-      await expectLater(client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
+      await expectLater(
+          client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
 
       expect(sessionExpiredCalls, 1);
     });
 
-    test('CRITICAL: a 401 where the refresh call itself fails clears storage and calls onSessionExpired exactly once', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'expired-access', refresh: 'stale-refresh');
+    test(
+        'CRITICAL: a 401 where the refresh call itself fails clears storage and calls onSessionExpired exactly once',
+        () async {
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'expired-access', refresh: 'stale-refresh');
       var sessionExpiredCalls = 0;
       final client = _buildClient(
         tokenStorage: tokenStorage,
         onSessionExpired: () => sessionExpiredCalls++,
         respond: (options, n) {
           if (options.path == '/auth/refresh') {
-            return ResponseBody.fromString('{"error":"invalid refresh token"}', 401, headers: {'content-type': ['application/json']});
+            return ResponseBody.fromString(
+                '{"error":"invalid refresh token"}', 401,
+                headers: {
+                  'content-type': ['application/json']
+                });
           }
-          return ResponseBody.fromString('{"error":"unauthorized"}', 401, headers: {'content-type': ['application/json']});
+          return ResponseBody.fromString('{"error":"unauthorized"}', 401,
+              headers: {
+                'content-type': ['application/json']
+              });
         },
       );
 
-      await expectLater(client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
+      await expectLater(
+          client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
 
       expect(tokenStorage.cleared, isTrue);
       expect(sessionExpiredCalls, 1);
     });
 
-    test('a 401 that successfully refreshes retries the original request ONCE and never calls onSessionExpired', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'expired-access', refresh: 'valid-refresh');
+    test(
+        'a 401 that successfully refreshes retries the original request ONCE and never calls onSessionExpired',
+        () async {
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'expired-access', refresh: 'valid-refresh');
       var sessionExpiredCalls = 0;
       final client = _buildClient(
         tokenStorage: tokenStorage,
@@ -116,12 +145,21 @@ void main() {
             return ResponseBody.fromString(
               '{"data":{"accessToken":"new-access","refreshToken":"new-refresh"}}',
               200,
-              headers: {'content-type': ['application/json']},
+              headers: {
+                'content-type': ['application/json']
+              },
             );
           }
           // /driver/deliveries: 401 on the first attempt, 200 on the retry.
-          if (n == 1) return ResponseBody.fromString('{"error":"unauthorized"}', 401, headers: {'content-type': ['application/json']});
-          return ResponseBody.fromString('{"data":[]}', 200, headers: {'content-type': ['application/json']});
+          if (n == 1) {
+            return ResponseBody.fromString('{"error":"unauthorized"}', 401,
+                headers: {
+                  'content-type': ['application/json']
+                });
+          }
+          return ResponseBody.fromString('{"data":[]}', 200, headers: {
+            'content-type': ['application/json']
+          });
         },
       );
 
@@ -134,27 +172,36 @@ void main() {
     });
 
     test('onSessionExpired is never called for a non-401 error', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'valid-access', refresh: 'valid-refresh');
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'valid-access', refresh: 'valid-refresh');
       var sessionExpiredCalls = 0;
       final client = _buildClient(
         tokenStorage: tokenStorage,
         onSessionExpired: () => sessionExpiredCalls++,
-        respond: (options, n) => ResponseBody.fromString('{"error":"server error"}', 500, headers: {'content-type': ['application/json']}),
+        respond: (options, n) =>
+            ResponseBody.fromString('{"error":"server error"}', 500, headers: {
+          'content-type': ['application/json']
+        }),
       );
 
-      await expectLater(client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
+      await expectLater(
+          client.dio.get('/driver/deliveries'), throwsA(isA<DioException>()));
 
       expect(sessionExpiredCalls, 0);
       expect(tokenStorage.cleared, isFalse);
     });
 
     test('onSessionExpired is never called on a successful request', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'valid-access', refresh: 'valid-refresh');
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'valid-access', refresh: 'valid-refresh');
       var sessionExpiredCalls = 0;
       final client = _buildClient(
         tokenStorage: tokenStorage,
         onSessionExpired: () => sessionExpiredCalls++,
-        respond: (options, n) => ResponseBody.fromString('{"data":[]}', 200, headers: {'content-type': ['application/json']}),
+        respond: (options, n) =>
+            ResponseBody.fromString('{"data":[]}', 200, headers: {
+          'content-type': ['application/json']
+        }),
       );
 
       final response = await client.dio.get('/driver/deliveries');
@@ -172,10 +219,15 @@ void main() {
   // customer app.
   group('ApiClient — concurrent 401s share ONE refresh', () {
     ResponseBody json(int status, String body) =>
-        ResponseBody.fromString(body, status, headers: {'content-type': ['application/json']});
+        ResponseBody.fromString(body, status, headers: {
+          'content-type': ['application/json']
+        });
 
-    test('three requests that hit 401 together call /auth/refresh once and all succeed with the new token', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'expired-access', refresh: 'refresh-1');
+    test(
+        'three requests that hit 401 together call /auth/refresh once and all succeed with the new token',
+        () async {
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'expired-access', refresh: 'refresh-1');
       var refreshCalls = 0;
       var sessionExpiredCalls = 0;
       final client = _buildClient(
@@ -186,10 +238,13 @@ void main() {
             refreshCalls++;
             // the server accepts refresh-1 exactly once; a second use is reuse → 401
             return refreshCalls == 1
-                ? json(200, '{"data":{"accessToken":"new-access","refreshToken":"refresh-2"}}')
+                ? json(200,
+                    '{"data":{"accessToken":"new-access","refreshToken":"refresh-2"}}')
                 : json(401, '{"error":"reuse"}');
           }
-          return options.headers['Authorization'] == 'Bearer new-access' ? json(200, '{"data":[]}') : json(401, '{}');
+          return options.headers['Authorization'] == 'Bearer new-access'
+              ? json(200, '{"data":[]}')
+              : json(401, '{}');
         },
       );
 
@@ -199,15 +254,20 @@ void main() {
         client.dio.get('/driver/deliveries/abc'),
       ]);
 
-      expect(refreshCalls, 1, reason: 'a second refresh with the same token is a reuse the backend punishes by revoking the session');
+      expect(refreshCalls, 1,
+          reason:
+              'a second refresh with the same token is a reuse the backend punishes by revoking the session');
       expect(results.map((r) => r.statusCode), everyElement(200));
       expect(sessionExpiredCalls, 0);
       expect(tokenStorage.cleared, isFalse);
       expect(await tokenStorage.refreshToken, 'refresh-2');
     });
 
-    test('when that one shared refresh fails, the session-expired callback still fires exactly once', () async {
-      final tokenStorage = FakeTokenStorage()..seed(access: 'expired-access', refresh: 'refresh-1');
+    test(
+        'when that one shared refresh fails, the session-expired callback still fires exactly once',
+        () async {
+      final tokenStorage = FakeTokenStorage()
+        ..seed(access: 'expired-access', refresh: 'refresh-1');
       var refreshCalls = 0;
       var sessionExpiredCalls = 0;
       final client = _buildClient(
@@ -220,7 +280,10 @@ void main() {
       );
 
       final outcomes = await Future.wait([
-        for (var i = 0; i < 3; i++) client.dio.get('/driver/deliveries').then((_) => 'ok', onError: (_) => 'error'),
+        for (var i = 0; i < 3; i++)
+          client.dio
+              .get('/driver/deliveries')
+              .then((_) => 'ok', onError: (_) => 'error'),
       ]);
 
       expect(outcomes, everyElement('error'));

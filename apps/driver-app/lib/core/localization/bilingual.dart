@@ -12,7 +12,8 @@ extension BilingualContext on BuildContext {
 const _localeKey = 'hatly_driver_locale';
 
 class LocaleController extends StateNotifier<Locale> {
-  LocaleController({FlutterSecureStorage? storage, Locale initial = const Locale('ar')})
+  LocaleController(
+      {FlutterSecureStorage? storage, Locale initial = const Locale('ar')})
       : _storage = storage ?? const FlutterSecureStorage(),
         super(initial);
 
@@ -34,4 +35,5 @@ class LocaleController extends StateNotifier<Locale> {
   }
 }
 
-final localeProvider = StateNotifierProvider<LocaleController, Locale>((ref) => LocaleController()..restore());
+final localeProvider = StateNotifierProvider<LocaleController, Locale>(
+    (ref) => LocaleController()..restore());

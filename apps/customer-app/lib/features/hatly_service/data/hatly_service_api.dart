@@ -13,7 +13,8 @@ class HatlyServiceApi {
     try {
       return await _client.request(
         (dio) => dio.get('/hatly-service/voice-note-limit'),
-        (data) => ((data['data'] as Map<String, dynamic>)['maxSeconds'] as num?)?.toInt(),
+        (data) => ((data['data'] as Map<String, dynamic>)['maxSeconds'] as num?)
+            ?.toInt(),
       );
     } catch (_) {
       return null;
@@ -28,7 +29,9 @@ class HatlyServiceApi {
         (data) => RouteDefaults.fromJson(data['data'] as Map<String, dynamic>),
       );
     } on ApiException catch (e) {
-      if (e.code == 'NOT_FOUND' || e.statusCode == 404) return RouteDefaults.none;
+      if (e.code == 'NOT_FOUND' || e.statusCode == 404) {
+        return RouteDefaults.none;
+      }
       rethrow;
     }
   }

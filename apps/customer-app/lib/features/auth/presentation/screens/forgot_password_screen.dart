@@ -188,14 +188,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     key: const Key('forgot-new'),
                     controller: _next,
                     obscureText: true,
-                     passwordVisibility: true,
+                    passwordVisibility: true,
                     hintText: l10n.forgotNewLabel),
                 const SizedBox(height: HatlySpacing.sm),
                 HatlyTextField(
                     key: const Key('forgot-confirm'),
                     controller: _confirm,
                     obscureText: true,
-                     passwordVisibility: true,
+                    passwordVisibility: true,
                     hintText: l10n.forgotConfirmLabel),
                 const SizedBox(height: HatlySpacing.sm),
                 HatlyButton(

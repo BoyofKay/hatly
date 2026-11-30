@@ -55,7 +55,8 @@ class _RatingActionState extends State<RatingAction> {
           shape: const StadiumBorder(),
         ),
         icon: const Icon(Icons.star_border, size: 16),
-        label: Text(l10n.ratingRateAction, style: const TextStyle(fontSize: 13)),
+        label:
+            Text(l10n.ratingRateAction, style: const TextStyle(fontSize: 13)),
         onPressed: () => _openRatingSheet(context),
       );
     }
@@ -196,7 +197,8 @@ class _RatingSheetState extends State<_RatingSheet> {
             const SizedBox(height: 8),
             // Audit F-D5: fixed `Colors.red` — identical to the old
             // constant in Light Mode.
-            Text(_errorMessage!, style: TextStyle(color: p.urgent, fontSize: 13)),
+            Text(_errorMessage!,
+                style: TextStyle(color: p.urgent, fontSize: 13)),
           ],
           const SizedBox(height: 16),
           SizedBox(
@@ -240,7 +242,10 @@ class _RatedPill extends StatelessWidget {
           children: [
             const Icon(Icons.star_rounded, size: 16, color: Color(0xFFF5A623)),
             const SizedBox(width: 4),
-            Text('$stars/5', textDirection: TextDirection.ltr, style: context.type.small.copyWith(fontWeight: FontWeight.w700)),
+            Text('$stars/5',
+                textDirection: TextDirection.ltr,
+                style:
+                    context.type.small.copyWith(fontWeight: FontWeight.w700)),
           ],
         ),
       ),

@@ -84,7 +84,9 @@ class _Content extends StatelessWidget {
                     children: [
                       Text(l10n.orderCancellationReasonLabel,
                           style: context.type.small),
-                      Text(cancellationReasonText(context, tracking.cancellationReason!),
+                      Text(
+                          cancellationReasonText(
+                              context, tracking.cancellationReason!),
                           style: context.type.body),
                     ],
                   ),
@@ -106,10 +108,10 @@ class _Content extends StatelessWidget {
           key: const Key('tracking-support-contact'),
           label: l10n.supportContactOrderAction,
           hideWhenUnavailable: true,
-          messageBuilder: (l10n) => l10n.supportMessageOrder(tracking.orderNumber),
+          messageBuilder: (l10n) =>
+              l10n.supportMessageOrder(tracking.orderNumber),
         ),
       ],
     );
   }
-
 }

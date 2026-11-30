@@ -17,9 +17,10 @@ class HatlyLoadingView extends StatelessWidget {
   Widget build(BuildContext context) {
     const indicator =
         CircularProgressIndicator(color: HatlyColors.primaryOrange);
-    if (inline)
+    if (inline) {
       return const Center(
           child: SizedBox(width: 24, height: 24, child: indicator));
+    }
     return const Center(child: indicator);
   }
 }

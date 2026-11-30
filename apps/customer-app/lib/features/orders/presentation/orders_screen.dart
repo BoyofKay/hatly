@@ -32,8 +32,10 @@ class OrdersScreen extends ConsumerStatefulWidget {
 
 /// Owner UAT 2026-11-29: every time the customer opens Orders it starts on the ACTIVE tab (the screen lives in the shell, so without
 /// this it kept whichever tab was last used).
-class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: OrderListTab.values.length, vsync: this);
+class _OrdersScreenState extends ConsumerState<OrdersScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabs =
+      TabController(length: OrderListTab.values.length, vsync: this);
 
   @override
   void dispose() {
@@ -45,7 +47,11 @@ class _OrdersScreenState extends ConsumerState<OrdersScreen> with SingleTickerPr
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     ref.listen<int>(shellTabIndexProvider, (previous, next) {
-      if (next == ShellTab.orders && previous != ShellTab.orders && _tabs.index != 0) _tabs.index = 0;
+      if (next == ShellTab.orders &&
+          previous != ShellTab.orders &&
+          _tabs.index != 0) {
+        _tabs.index = 0;
+      }
     });
     return Scaffold(
       appBar: AppBar(
@@ -83,12 +89,14 @@ class _OrdersTab extends ConsumerStatefulWidget {
 
 /// Bug 2026-11-23: an order could show in "Active" and "Completed" at once — the list was read once and never again. Now each tab is
 /// re-read (silently) when shown, when the app returns to the foreground, and every 30 s while the Active tab is on screen.
-class _OrdersTabState extends ConsumerState<_OrdersTab> with WidgetsBindingObserver {
+class _OrdersTabState extends ConsumerState<_OrdersTab>
+    with WidgetsBindingObserver {
   Timer? _timer;
 
   OrderListTab get tab => widget.tab;
 
-  void _reload() => ref.read(orderHistoryControllerProvider(tab).notifier).reload();
+  void _reload() =>
+      ref.read(orderHistoryControllerProvider(tab).notifier).reload();
 
   @override
   void initState() {
@@ -202,7 +210,10 @@ class OrderSummaryCard extends StatelessWidget {
     final p = context.palette;
     final locale = Localizations.localeOf(context).languageCode;
 
-    final names = [...order.vendorNamesFor(locale), ...order.serviceRequestNames];
+    final names = [
+      ...order.vendorNamesFor(locale),
+      ...order.serviceRequestNames
+    ];
     final vendorSummary = names.isEmpty
         ? l10n.orderItemsTitle
         : names.length == 1

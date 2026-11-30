@@ -107,12 +107,15 @@ class RouteEndpointRow extends StatelessWidget {
     final addressEnd = isAddressEnd || (e?.isAddress ?? false);
     final missing = e == null && !addressEnd;
     final text = e == null
-        ? (addressEnd ? (addressLabel ?? l10n.routeYourAddressEnd) : (hint ?? l10n.routeNotSet))
+        ? (addressEnd
+            ? (addressLabel ?? l10n.routeYourAddressEnd)
+            : (hint ?? l10n.routeNotSet))
         : (e.label.isNotEmpty ? e.label : l10n.routeSelectedPointLabel);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        Icon(addressEnd ? Icons.home_outlined : icon, size: 20, color: missing ? p.urgent : p.accent),
+        Icon(addressEnd ? Icons.home_outlined : icon,
+            size: 20, color: missing ? p.urgent : p.accent),
         const SizedBox(width: HatlySpacing.sm),
         Expanded(
           child: Column(
@@ -129,9 +132,13 @@ class RouteEndpointRow extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: (e?.isDefault ?? false) ? p.surface : p.accentSoft,
+                          color: (e?.isDefault ?? false)
+                              ? p.surface
+                              : p.accentSoft,
                           border: Border.all(
-                              color: (e?.isDefault ?? false) ? p.border : p.accent),
+                              color: (e?.isDefault ?? false)
+                                  ? p.border
+                                  : p.accent),
                           borderRadius: BorderRadius.circular(HatlyRadius.chip),
                         ),
                         child: Text(

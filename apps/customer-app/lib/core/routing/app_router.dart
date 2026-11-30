@@ -113,7 +113,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           path: kChangePasswordPath,
           builder: (context, state) => const ForcedPasswordChangeScreen()),
       GoRoute(path: '/', builder: (context, state) => const CustomerShell()),
-      GoRoute(path: '/favorites', builder: (context, state) => const FavoritesRouteView()),
+      GoRoute(
+          path: '/favorites',
+          builder: (context, state) => const FavoritesRouteView()),
       GoRoute(
           path: '/search', builder: (context, state) => const SearchScreen()),
       // "See all" behind a Home section (most-ordered | new | offers) — public, like the catalog it lists.
@@ -273,7 +275,10 @@ class FavoritesRouteView extends ConsumerWidget {
   const FavoritesRouteView({super.key});
   @override
   Widget build(BuildContext context, WidgetRef ref) => Scaffold(
-    appBar: AppBar(title: Text(AppLocalizations.of(context).homeFavoritesShortcut)),
-    body: ref.watch(isSignedInProvider) ? const FavoritesScreen() : const SignInRequiredView(),
-  );
+        appBar: AppBar(
+            title: Text(AppLocalizations.of(context).homeFavoritesShortcut)),
+        body: ref.watch(isSignedInProvider)
+            ? const FavoritesScreen()
+            : const SignInRequiredView(),
+      );
 }

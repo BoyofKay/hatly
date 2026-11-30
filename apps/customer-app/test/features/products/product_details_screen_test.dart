@@ -211,8 +211,10 @@ void main() {
     _phone(tester);
     final visited = <String>[];
     final api = _FakeCartApi();
-    await _open(tester, _app(_product(), cartApi: api, visited: visited, location: '/home'));
-    GoRouter.of(tester.element(find.byType(Scaffold).first)).push('/products/listing-1');
+    await _open(tester,
+        _app(_product(), cartApi: api, visited: visited, location: '/home'));
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .push('/products/listing-1');
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     await _tapAdd(tester);
     expect(api.calls, hasLength(1));
@@ -221,7 +223,8 @@ void main() {
     expect(find.byKey(const Key('added-to-cart-snackbar')), findsOneWidget);
     GoRouter.of(tester.element(find.text('page $storePath'))).pop();
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
-    expect(find.text('page /home'), findsOneWidget, reason: 'back goes to where the customer started');
+    expect(find.text('page /home'), findsOneWidget,
+        reason: 'back goes to where the customer started');
   });
 
   testWidgets(
@@ -231,12 +234,16 @@ void main() {
     final visited = <String>[];
     final api = _FakeCartApi();
     await _open(
-        tester, _app(_product(), cartApi: api, visited: visited, location: '/vendors/b1'));
-    GoRouter.of(tester.element(find.byType(Scaffold).first)).push('/products/listing-1');
+        tester,
+        _app(_product(),
+            cartApi: api, visited: visited, location: '/vendors/b1'));
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .push('/products/listing-1');
     await tester.pumpAndSettle(const Duration(milliseconds: 100));
     await _tapAdd(tester);
     expect(api.calls, hasLength(1));
-    expect(find.byType(ProductDetailsScreen), findsNothing, reason: 'back on the store page');
+    expect(find.byType(ProductDetailsScreen), findsNothing,
+        reason: 'back on the store page');
     expect(find.byKey(const Key('added-to-cart-snackbar')), findsOneWidget);
     expect(find.textContaining('كولا'), findsOneWidget);
     final action = tester.widget<SnackBarAction>(find.byType(SnackBarAction));
@@ -258,7 +265,9 @@ void main() {
       expect(find.text('4.5'), findsNothing);
       expect(find.text('(12)'), findsNothing);
       expect(find.text('مفتوح الآن'), findsNothing);
-      expect(tester.widget<HatlyCtaButton>(find.byType(HatlyCtaButton)).onPressed, isNotNull);
+      expect(
+          tester.widget<HatlyCtaButton>(find.byType(HatlyCtaButton)).onPressed,
+          isNotNull);
       expect(find.text('أضف للسلة'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
       expect(scaffold.bottomNavigationBar, isNull,
@@ -278,15 +287,17 @@ void main() {
           ratingAverage: 0,
           ratingCount: 0);
       final api = _FakeCartApi();
-      await _open(
-          tester, _app(_product(vendor: noRating), cartApi: api));
+      await _open(tester, _app(_product(vendor: noRating), cartApi: api));
       expect(find.byKey(const Key('product-vendor-link')), findsOneWidget);
       expect(find.text('0.0'), findsNothing);
       expect(find.text('(0)'), findsNothing);
       expect(find.text('مغلق'), findsNothing);
-      expect(tester.widget<HatlyCtaButton>(find.byType(HatlyCtaButton)).onPressed, isNull);
+      expect(
+          tester.widget<HatlyCtaButton>(find.byType(HatlyCtaButton)).onPressed,
+          isNull);
       await _tapAdd(tester);
-      expect(api.calls, isEmpty, reason: 'a closed store cannot receive cart additions');
+      expect(api.calls, isEmpty,
+          reason: 'a closed store cannot receive cart additions');
       expect(tester.takeException(), isNull);
     });
 
@@ -432,7 +443,8 @@ void main() {
       _phone(tester);
       final api = _FakeCartApi();
       await _open(tester, _app(_product(pricingUnit: 'WEIGHT'), cartApi: api));
-      expect(find.text('¼ كجم'), findsWidgets); // the stepper value (and the ¼ preset chip)
+      expect(find.text('¼ كجم'),
+          findsWidgets); // the stepper value (and the ¼ preset chip)
       await tester.tap(find.byKey(const Key('qty-increase')));
       await tester.pump();
       await tester.tap(find.byKey(const Key('qty-increase')));
@@ -455,7 +467,8 @@ void main() {
       await _open(tester, _app(_product(pricingUnit: 'WEIGHT'), cartApi: api));
       await tester.tap(find.byKey(const Key('weight-preset-1000')));
       await tester.pump();
-      expect(find.text('1 كجم'), findsNWidgets(2)); // the stepper value and the selected chip
+      expect(find.text('1 كجم'),
+          findsNWidgets(2)); // the stepper value and the selected chip
       expect(find.text('100 ج.م'), findsWidgets); // 100 per kg × 1
       await _tapAdd(tester);
       expect(api.calls.single['grams'], 1000);
@@ -553,7 +566,8 @@ void main() {
       expect(find.text('page /vendors/b1'), findsOneWidget);
       expect(find.byKey(const Key('added-to-cart-snackbar')), findsOneWidget);
       expect(find.textContaining('تمت الإضافة إلى السلة'), findsOneWidget);
-      expect(find.text('متابعة التسوق'), findsNothing, reason: 'no extra sheet to dismiss');
+      expect(find.text('متابعة التسوق'), findsNothing,
+          reason: 'no extra sheet to dismiss');
     });
 
     testWidgets('"عرض السلة" on the note opens the cart', (tester) async {

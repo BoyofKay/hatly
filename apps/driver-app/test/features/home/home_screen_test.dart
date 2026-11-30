@@ -17,12 +17,14 @@ import 'package:hatly_driver/features/shift/shift_api.dart';
 /// `FakeDriverApi` shape `delivery_detail_screen_test.dart` already establishes for this app.
 class FakeDriverApi implements DriverApi {
   @override
-  Future<Delivery> acknowledgeDelivery(String id) async => throw UnimplementedError();
+  Future<Delivery> acknowledgeDelivery(String id) async =>
+      throw UnimplementedError();
 
   @override
   Future<String?> getOperationsPhone() async => null;
 
-  FakeDriverApi({this.deliveries = const [], this.setOnlineError, this.serverOnline});
+  FakeDriverApi(
+      {this.deliveries = const [], this.setOnlineError, this.serverOnline});
 
   /// What GET /driver/online-status answers (null = unreadable / older backend).
   bool? serverOnline;
@@ -45,13 +47,19 @@ class FakeDriverApi implements DriverApi {
   Future<DriverEarnings> getEarnings() async => throw UnimplementedError();
 
   @override
-  Future<TransactionsPage> getTransactions({int page = 1, int limit = 20}) async => throw UnimplementedError();
+  Future<TransactionsPage> getTransactions(
+          {int page = 1, int limit = 20}) async =>
+      throw UnimplementedError();
 
   @override
-  Future<T> retryTransient<T>(Future<T> Function() op, {int attempts = 3, Duration pause = const Duration(milliseconds: 800)}) => op();
+  Future<T> retryTransient<T>(Future<T> Function() op,
+          {int attempts = 3,
+          Duration pause = const Duration(milliseconds: 800)}) =>
+      op();
 
   @override
-  Future<Delivery> getDelivery(String id) async => deliveries.firstWhere((d) => d.id == id);
+  Future<Delivery> getDelivery(String id) async =>
+      deliveries.firstWhere((d) => d.id == id);
 
   @override
   Future<void> setOnlineStatus(bool isOnline) async {
@@ -69,19 +77,23 @@ class FakeDriverApi implements DriverApi {
   }) async {}
 
   @override
-  Future<void> updateLocation({required double latitude, required double longitude}) async {}
+  Future<void> updateLocation(
+      {required double latitude, required double longitude}) async {}
 
   @override
   Future<void> recordWeight(String orderItemId, int weightGrams) async {}
 
   @override
-  Future<void> recordPurchaseAmount(String orderItemId, int amountMinor) async {}
+  Future<void> recordPurchaseAmount(
+      String orderItemId, int amountMinor) async {}
 
   @override
-  Future<String> uploadProofPhoto(List<int> bytes, String filename) async => 'https://hatly.example/uploads/unused.jpg';
+  Future<String> uploadProofPhoto(List<int> bytes, String filename) async =>
+      'https://hatly.example/uploads/unused.jpg';
 
   @override
-  Future<void> submitCashRemainder(String deliveryId, int cashReceivedMinor) async {}
+  Future<void> submitCashRemainder(
+      String deliveryId, int cashReceivedMinor) async {}
 }
 
 /// A no-op double — the real service starts a periodic `Timer` calling the real `Geolocator`
@@ -125,7 +137,8 @@ class FakePollingService extends DriverPollingService {
   bool get isRunning => startCalls > stopCalls;
 }
 
-Delivery _delivery(String id, String orderId, String customerName, String status) {
+Delivery _delivery(
+    String id, String orderId, String customerName, String status) {
   return Delivery(
     id: id,
     orderId: orderId,
@@ -136,18 +149,25 @@ Delivery _delivery(String id, String orderId, String customerName, String status
     amountDueMinor: 5000,
     customerName: customerName,
     customerPhone: '+201000000001',
-    deliveryAddress: const DeliveryAddress(line1: '1 Test St', latitude: 30.1, longitude: 31.2),
+    deliveryAddress: const DeliveryAddress(
+        line1: '1 Test St', latitude: 30.1, longitude: 31.2),
     segments: const [],
   );
 }
 
-Future<(FakeDriverApi, FakeLocationService, FakePollingService)> pump(WidgetTester tester, {List<Delivery> deliveries = const [], FakeDriverApi? api}) async {
+Future<(FakeDriverApi, FakeLocationService, FakePollingService)> pump(
+    WidgetTester tester,
+    {List<Delivery> deliveries = const [],
+    FakeDriverApi? api}) async {
   final fakeApi = api ?? FakeDriverApi(deliveries: deliveries);
   final fakeLocation = FakeLocationService();
   final fakePolling = FakePollingService();
   final router = GoRouter(routes: [
     GoRoute(path: '/', builder: (context, state) => const HomeScreen()),
-    GoRoute(path: '/deliveries/:id', builder: (context, state) => Scaffold(body: Text('Detail ${state.pathParameters['id']}'))),
+    GoRoute(
+        path: '/deliveries/:id',
+        builder: (context, state) =>
+            Scaffold(body: Text('Detail ${state.pathParameters['id']}'))),
   ]);
   await tester.pumpWidget(
     ProviderScope(
@@ -166,37 +186,59 @@ Future<(FakeDriverApi, FakeLocationService, FakePollingService)> pump(WidgetTest
 
 void main() {
   group('active orders (2026-11-13)', () {
-    test('only assigned / picked up / on the way are active — delivered, cancelled, failed, collected and released orders are not', () {
+    test(
+        'only assigned / picked up / on the way are active — delivered, cancelled, failed, collected and released orders are not',
+        () {
       // Early dispatch (2026-11-22): the server returns an order still being prepared (PENDING / CONFIRMED / PREPARING) only to the driver it
       // was pre-assigned to — so for this driver it is active.
-      for (final st in ['ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY', 'PENDING', 'CONFIRMED', 'PREPARING']) {
+      for (final st in [
+        'ASSIGNED_TO_DRIVER',
+        'PICKED_UP',
+        'ON_THE_WAY',
+        'PENDING',
+        'CONFIRMED',
+        'PREPARING'
+      ]) {
         expect(Delivery.activeStatuses.contains(st), isTrue, reason: st);
       }
-      for (final st in ['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY', 'COLLECTED', 'READY_FOR_PICKUP']) {
+      for (final st in [
+        'DELIVERED',
+        'CANCELLED',
+        'FAILED_DELIVERY',
+        'COLLECTED',
+        'READY_FOR_PICKUP'
+      ]) {
         expect(Delivery.activeStatuses.contains(st), isFalse, reason: st);
       }
     });
   });
 
   group('online switch follows the server (2026-11-15)', () {
-    testWidgets('reopening the app while the server still has the driver online shows ONLINE and restarts the location timer', (tester) async {
+    testWidgets(
+        'reopening the app while the server still has the driver online shows ONLINE and restarts the location timer',
+        (tester) async {
       final api = FakeDriverApi(serverOnline: true);
       final (_, fakeLocation, _) = await pump(tester, api: api);
       expect(api.onlineStatusReads, greaterThanOrEqualTo(1));
       expect(find.text('You are ONLINE'), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
       expect(fakeLocation.started, isTrue);
-      expect(api.onlineStatusCalls, isEmpty); // reading never changes the server's switch
+      expect(api.onlineStatusCalls,
+          isEmpty); // reading never changes the server's switch
     });
 
-    testWidgets('an unreadable status (older backend / no network) keeps OFFLINE and starts nothing', (tester) async {
+    testWidgets(
+        'an unreadable status (older backend / no network) keeps OFFLINE and starts nothing',
+        (tester) async {
       final api = FakeDriverApi(serverOnline: null);
       final (_, fakeLocation, _) = await pump(tester, api: api);
       expect(find.text('You are OFFLINE'), findsOneWidget);
       expect(fakeLocation.started, isFalse);
     });
 
-    testWidgets('coming back to the front re-reads the status (switched offline elsewhere → OFFLINE, timer stopped)', (tester) async {
+    testWidgets(
+        'coming back to the front re-reads the status (switched offline elsewhere → OFFLINE, timer stopped)',
+        (tester) async {
       final api = FakeDriverApi(serverOnline: true);
       final (_, fakeLocation, _) = await pump(tester, api: api);
       expect(find.text('You are ONLINE'), findsOneWidget);
@@ -209,8 +251,11 @@ void main() {
     });
   });
 
-  group('Driver Core + Dispatch Foundation milestone — Home (availability + assigned deliveries)', () {
-    testWidgets('starts OFFLINE, with no location timer running', (tester) async {
+  group(
+      'Driver Core + Dispatch Foundation milestone — Home (availability + assigned deliveries)',
+      () {
+    testWidgets('starts OFFLINE, with no location timer running',
+        (tester) async {
       final (_, fakeLocation, fakePolling) = await pump(tester);
       expect(find.text('You are OFFLINE'), findsOneWidget);
       expect(find.byType(Switch), findsOneWidget);
@@ -222,7 +267,9 @@ void main() {
       expect(fakePolling.startCalls, 1);
     });
 
-    testWidgets('toggling online calls the real online-status endpoint and starts the location timer only after it succeeds', (tester) async {
+    testWidgets(
+        'toggling online calls the real online-status endpoint and starts the location timer only after it succeeds',
+        (tester) async {
       final (fakeApi, fakeLocation, _) = await pump(tester);
 
       await tester.tap(find.byType(Switch));
@@ -233,16 +280,19 @@ void main() {
       expect(fakeLocation.started, isTrue);
     });
 
-    testWidgets('a failed online-status call shows an error, the switch reverts, and the location timer never starts', (tester) async {
+    testWidgets(
+        'a failed online-status call shows an error, the switch reverts, and the location timer never starts',
+        (tester) async {
       final fakeApi = FakeDriverApi(setOnlineError: Exception('network down'));
       final fakeLocation = FakeLocationService();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             driverApiProvider.overrideWithValue(fakeApi),
-        shiftStateProvider.overrideWith((ref) async => null),
+            shiftStateProvider.overrideWith((ref) async => null),
             driverLocationServiceProvider.overrideWithValue(fakeLocation),
-            driverPollingServiceProvider.overrideWithValue(FakePollingService()),
+            driverPollingServiceProvider
+                .overrideWithValue(FakePollingService()),
           ],
           child: const MaterialApp(home: HomeScreen()),
         ),
@@ -252,20 +302,27 @@ void main() {
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
 
-      expect(find.text('Could not update status. Please try again.'), findsOneWidget);
+      expect(find.text('Could not update status. Please try again.'),
+          findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
       expect(fakeLocation.started, isFalse);
     });
 
-    testWidgets('an empty assignment list shows the empty state, never a spinner stuck forever', (tester) async {
+    testWidgets(
+        'an empty assignment list shows the empty state, never a spinner stuck forever',
+        (tester) async {
       await pump(tester, deliveries: []);
       expect(find.text('No deliveries assigned right now.'), findsOneWidget);
     });
 
-    testWidgets('assigned deliveries render as a list; tapping one navigates to its detail route', (tester) async {
+    testWidgets(
+        'assigned deliveries render as a list; tapping one navigates to its detail route',
+        (tester) async {
       await pump(tester, deliveries: [
-        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222', 'Jane Customer', 'ASSIGNED_TO_DRIVER'),
-        _delivery('delivery-2', 'order-22222222-aaaa-4444-bbbb-333333333333', 'John Customer', 'PICKED_UP'),
+        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222',
+            'Jane Customer', 'ASSIGNED_TO_DRIVER'),
+        _delivery('delivery-2', 'order-22222222-aaaa-4444-bbbb-333333333333',
+            'John Customer', 'PICKED_UP'),
       ]);
 
       expect(find.text('Jane Customer'), findsOneWidget);
@@ -278,15 +335,19 @@ void main() {
       expect(find.text('Detail delivery-1'), findsOneWidget);
     });
 
-    testWidgets('a failed deliveries fetch shows a retry affordance, never a silent blank screen', (tester) async {
+    testWidgets(
+        'a failed deliveries fetch shows a retry affordance, never a silent blank screen',
+        (tester) async {
       final fakeApi = _ThrowingListDriverApi();
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             driverApiProvider.overrideWithValue(fakeApi),
-        shiftStateProvider.overrideWith((ref) async => null),
-            driverLocationServiceProvider.overrideWithValue(FakeLocationService()),
-            driverPollingServiceProvider.overrideWithValue(FakePollingService()),
+            shiftStateProvider.overrideWith((ref) async => null),
+            driverLocationServiceProvider
+                .overrideWithValue(FakeLocationService()),
+            driverPollingServiceProvider
+                .overrideWithValue(FakePollingService()),
           ],
           child: const MaterialApp(home: HomeScreen()),
         ),
@@ -305,16 +366,19 @@ void main() {
       expect(fakePolling.stopCalls, 0);
     });
 
-    testWidgets('a poll tick refreshes the assigned-deliveries list', (tester) async {
+    testWidgets('a poll tick refreshes the assigned-deliveries list',
+        (tester) async {
       final (fakeApi, _, fakePolling) = await pump(tester, deliveries: [
-        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222', 'Jane Customer', 'ASSIGNED_TO_DRIVER'),
+        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222',
+            'Jane Customer', 'ASSIGNED_TO_DRIVER'),
       ]);
       expect(find.text('Assigned'), findsOneWidget);
 
       // Simulate the backend advancing the delivery, then fire the captured tick
       // exactly as the real DriverPollingService would.
       fakeApi.deliveries = [
-        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222', 'Jane Customer', 'PICKED_UP'),
+        _delivery('delivery-1', 'order-11111111-aaaa-4444-bbbb-222222222222',
+            'Jane Customer', 'PICKED_UP'),
       ];
       await fakePolling.capturedOnTick!();
       await tester.pumpAndSettle();
@@ -322,7 +386,9 @@ void main() {
       expect(find.text('Picked up'), findsOneWidget);
     });
 
-    testWidgets('pausing the app (backgrounded) stops polling; resuming starts it again', (tester) async {
+    testWidgets(
+        'pausing the app (backgrounded) stops polling; resuming starts it again',
+        (tester) async {
       final (_, _, fakePolling) = await pump(tester);
       expect(fakePolling.startCalls, 1);
 
@@ -340,5 +406,6 @@ void main() {
 
 class _ThrowingListDriverApi extends FakeDriverApi {
   @override
-  Future<List<Delivery>> listDeliveries() async => throw Exception('server unavailable');
+  Future<List<Delivery>> listDeliveries() async =>
+      throw Exception('server unavailable');
 }

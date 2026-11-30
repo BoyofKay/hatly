@@ -33,7 +33,8 @@ class RouteEndpoint {
       longitude: lng.toDouble(),
       label: label is String ? label.trim() : '',
       source: switch (json['source']) {
-        RouteEndpointSource.defaultLocation => RouteEndpointSource.defaultLocation,
+        RouteEndpointSource.defaultLocation =>
+          RouteEndpointSource.defaultLocation,
         RouteEndpointSource.address => RouteEndpointSource.address,
         _ => RouteEndpointSource.customer,
       },

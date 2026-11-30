@@ -35,7 +35,8 @@ class CartApi {
   Future<CartCompatibility> checkAddItem(String productId) {
     return _client.request(
       (dio) => dio.post('/cart/items/check', data: {'productId': productId}),
-      (data) => CartCompatibility.fromJson(data['data'] as Map<String, dynamic>),
+      (data) =>
+          CartCompatibility.fromJson(data['data'] as Map<String, dynamic>),
     );
   }
 
@@ -160,8 +161,14 @@ class CartApi {
       (dio) => dio.patch(
         '/cart/adhoc-route',
         data: {
-          if (clearOrigin) 'origin': null else if (origin != null) 'origin': origin.toJson(),
-          if (clearDestination) 'destination': null else if (destination != null) 'destination': destination.toJson(),
+          if (clearOrigin)
+            'origin': null
+          else if (origin != null)
+            'origin': origin.toJson(),
+          if (clearDestination)
+            'destination': null
+          else if (destination != null)
+            'destination': destination.toJson(),
         },
       ),
       (data) => Cart.fromJson(data['data'] as Map<String, dynamic>),

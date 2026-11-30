@@ -100,7 +100,8 @@ void main() {
       }
     });
 
-    testWidgets('promotions have no page indicators and swiping still changes page',
+    testWidgets(
+        'promotions have no page indicators and swiping still changes page',
         (tester) async {
       await tester.pumpWidget(hatlyTestApp(PromoCarousel(
           promos: _promos,
@@ -151,7 +152,8 @@ void main() {
       expect(_activeIndex(tester), 0);
     });
 
-    testWidgets('the promo card has softly rounded bottom corners only', (tester) async {
+    testWidgets('the promo card has softly rounded bottom corners only',
+        (tester) async {
       await tester.pumpWidget(hatlyTestApp(PromoCarousel(
           promos: _promos,
           onAction: (_) {},
@@ -160,7 +162,9 @@ void main() {
           .widgetList<Container>(find.byType(Container))
           .map((c) => c.decoration)
           .whereType<BoxDecoration>()
-          .firstWhere((d) => d.borderRadius == const BorderRadius.vertical(bottom: Radius.circular(14)));
+          .firstWhere((d) =>
+              d.borderRadius ==
+              const BorderRadius.vertical(bottom: Radius.circular(14)));
       expect(card.boxShadow, isNull, reason: 'calm: no shadow on the promo');
       final screen = tester.getSize(find.byType(PromoCarousel)).width;
       expect(tester.getSize(find.byType(PromoCtaButton).first).height,

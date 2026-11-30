@@ -50,7 +50,8 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
   bool _playing = false;
   bool _failed = false;
 
-  VoiceNotePlayback get _p => _playback ??= widget.player ?? _AudioPlayersPlayback();
+  VoiceNotePlayback get _p =>
+      _playback ??= widget.player ?? _AudioPlayersPlayback();
 
   @override
   void dispose() {
@@ -85,14 +86,24 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-      OutlinedButton.icon(
-        key: const Key('voice-note-play'),
-        onPressed: _toggle,
-        icon: Icon(_playing ? Icons.stop_circle_outlined : Icons.play_circle_outline),
-        label: Text(_playing ? context.t('Stop', 'إيقاف') : context.t("Play the customer's voice note", 'تشغيل رسالة العميل الصوتية')),
-      ),
-      if (_failed) Text(context.t('Could not play', 'تعذّر التشغيل'), style: const TextStyle(color: Colors.red, fontSize: 12)),
-    ]);
+    return Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('voice-note-play'),
+            onPressed: _toggle,
+            icon: Icon(_playing
+                ? Icons.stop_circle_outlined
+                : Icons.play_circle_outline),
+            label: Text(_playing
+                ? context.t('Stop', 'إيقاف')
+                : context.t("Play the customer's voice note",
+                    'تشغيل رسالة العميل الصوتية')),
+          ),
+          if (_failed)
+            Text(context.t('Could not play', 'تعذّر التشغيل'),
+                style: const TextStyle(color: Colors.red, fontSize: 12)),
+        ]);
   }
 }

@@ -27,38 +27,54 @@ class _DriverShellState extends ConsumerState<DriverShell> {
       _lastTab = shell.currentIndex;
     }
     return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        final now = DateTime.now();
-        if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 3)) {
-          _lastBack = null;
-          SystemNavigator.pop();
-          return;
-        }
-        _lastBack = now;
-        ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(
-          content: Text(context.t('Press back again to exit', 'اضغط رجوع مرة أخرى للخروج')),
-          duration: const Duration(seconds: 3),
-        ));
-      },
-      child: Scaffold(
-      body: shell,
-      bottomNavigationBar: NavigationBar(
-        key: const Key('driver-nav'),
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (i) {
-          _lastBack = null;
-          if (i == 3) ref.invalidate(driverFinancialPositionProvider);
-          shell.goBranch(i, initialLocation: i == shell.currentIndex);
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          final now = DateTime.now();
+          if (_lastBack != null &&
+              now.difference(_lastBack!) < const Duration(seconds: 3)) {
+            _lastBack = null;
+            SystemNavigator.pop();
+            return;
+          }
+          _lastBack = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(context.t(
+                  'Press back again to exit', 'اضغط رجوع مرة أخرى للخروج')),
+              duration: const Duration(seconds: 3),
+            ));
         },
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.local_shipping_outlined), selectedIcon: const Icon(Icons.local_shipping), label: context.t('Orders', 'الطلبات')),
-          NavigationDestination(icon: const Icon(Icons.history), selectedIcon: const Icon(Icons.history), label: context.t('History', 'السجل')),
-          NavigationDestination(icon: const Icon(Icons.account_balance_wallet_outlined), selectedIcon: const Icon(Icons.account_balance_wallet), label: context.t('Earnings', 'الأرباح')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), selectedIcon: const Icon(Icons.person), label: context.t('Profile', 'حسابي')),
-        ],
-      ),
-    ));
+        child: Scaffold(
+          body: shell,
+          bottomNavigationBar: NavigationBar(
+            key: const Key('driver-nav'),
+            selectedIndex: shell.currentIndex,
+            onDestinationSelected: (i) {
+              _lastBack = null;
+              if (i == 3) ref.invalidate(driverFinancialPositionProvider);
+              shell.goBranch(i, initialLocation: i == shell.currentIndex);
+            },
+            destinations: [
+              NavigationDestination(
+                  icon: const Icon(Icons.local_shipping_outlined),
+                  selectedIcon: const Icon(Icons.local_shipping),
+                  label: context.t('Orders', 'الطلبات')),
+              NavigationDestination(
+                  icon: const Icon(Icons.history),
+                  selectedIcon: const Icon(Icons.history),
+                  label: context.t('History', 'السجل')),
+              NavigationDestination(
+                  icon: const Icon(Icons.account_balance_wallet_outlined),
+                  selectedIcon: const Icon(Icons.account_balance_wallet),
+                  label: context.t('Earnings', 'الأرباح')),
+              NavigationDestination(
+                  icon: const Icon(Icons.person_outline),
+                  selectedIcon: const Icon(Icons.person),
+                  label: context.t('Profile', 'حسابي')),
+            ],
+          ),
+        ));
   }
 }

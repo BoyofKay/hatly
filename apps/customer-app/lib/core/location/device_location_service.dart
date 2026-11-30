@@ -40,10 +40,12 @@ class LocationUnavailableException implements Exception {
   final String message;
   final LocationUnavailableReason reason;
 
-  bool get canOpenSettings => reason == LocationUnavailableReason.permanentlyDenied;
+  bool get canOpenSettings =>
+      reason == LocationUnavailableReason.permanentlyDenied;
 
   /// Location services are off at the OS level: the device's location switch (not this app's permission page) is what has to change.
-  bool get canOpenLocationSettings => reason == LocationUnavailableReason.servicesDisabled;
+  bool get canOpenLocationSettings =>
+      reason == LocationUnavailableReason.servicesDisabled;
 }
 
 class DeviceLocationService {
@@ -84,7 +86,8 @@ class DeviceLocationService {
       // A time limit: without one the call can wait forever indoors / with no fix, and the button just spins. A timeout is an
       // Exception, so it lands in the "could not determine" branch below like any other failed fix.
       final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
+        locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 15)),
       );
       return DeviceLocationResult(
           latitude: position.latitude, longitude: position.longitude);

@@ -35,8 +35,7 @@ void main() {
 
     testWidgets('Light Mode colours are unchanged from the old constants',
         (tester) async {
-      await tester.pumpWidget(
-          hatlyTestApp(const HatlyCard(child: Text('x'))));
+      await tester.pumpWidget(hatlyTestApp(const HatlyCard(child: Text('x'))));
       final d = deco(tester);
       expect(d.color, HatlyColors.surfaceWhite);
       expect((d.border as Border).top.color, HatlyColors.border);
@@ -101,14 +100,13 @@ void main() {
         tester.widget<Text>(find.text('Pizza')).style!.color!;
 
     testWidgets('Light Mode is unchanged', (tester) async {
-      await tester
-          .pumpWidget(hatlyTestApp(const HatlyChip(label: 'Pizza')));
+      await tester.pumpWidget(hatlyTestApp(const HatlyChip(label: 'Pizza')));
       expect(labelColor(tester), HatlyColors.textDark);
     });
 
     testWidgets('Dark Mode text is never the fixed near-black', (tester) async {
-      await tester
-          .pumpWidget(hatlyTestApp(const HatlyChip(label: 'Pizza'), dark: true));
+      await tester.pumpWidget(
+          hatlyTestApp(const HatlyChip(label: 'Pizza'), dark: true));
       expect(labelColor(tester), isNot(HatlyColors.textDark));
       expect(_contrast(labelColor(tester), HatlyPalette.dark.surface),
           greaterThanOrEqualTo(4.5));
@@ -116,10 +114,11 @@ void main() {
   });
 
   group('HatlyErrorBanner', () {
-    testWidgets('uses the theme urgent colour, identical to the old red in Light Mode',
+    testWidgets(
+        'uses the theme urgent colour, identical to the old red in Light Mode',
         (tester) async {
-      await tester.pumpWidget(
-          hatlyTestApp(const HatlyErrorBanner(message: 'nope')));
+      await tester
+          .pumpWidget(hatlyTestApp(const HatlyErrorBanner(message: 'nope')));
       final text = tester.widget<Text>(find.text('nope'));
       expect(text.style!.color, HatlyPalette.light.urgent);
       expect(HatlyPalette.light.urgent, HatlyColors.error);
@@ -182,8 +181,8 @@ void main() {
               variant: HatlyButtonVariant.destructive,
               isLoading: true),
           dark: true));
-      final spinner =
-          tester.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator));
+      final spinner = tester.widget<CircularProgressIndicator>(
+          find.byType(CircularProgressIndicator));
       expect(spinner.color, Colors.white);
     });
 

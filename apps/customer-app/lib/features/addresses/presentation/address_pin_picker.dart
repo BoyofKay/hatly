@@ -210,8 +210,9 @@ class _AddressPinPickerState extends ConsumerState<AddressPinPicker>
                           latitude: widget.latitude,
                           longitude: widget.longitude,
                           avoid: widget.avoid);
-                      if (picked != null)
+                      if (picked != null) {
                         widget.onChanged(picked.latitude, picked.longitude);
+                      }
                     },
                     icon: const Icon(Icons.map_outlined),
                     label: Text(l10n.mapPointOpen),

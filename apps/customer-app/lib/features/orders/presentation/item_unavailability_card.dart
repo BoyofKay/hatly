@@ -17,10 +17,12 @@ class ItemUnavailabilityCard extends ConsumerStatefulWidget {
   final String orderId;
 
   @override
-  ConsumerState<ItemUnavailabilityCard> createState() => _ItemUnavailabilityCardState();
+  ConsumerState<ItemUnavailabilityCard> createState() =>
+      _ItemUnavailabilityCardState();
 }
 
-class _ItemUnavailabilityCardState extends ConsumerState<ItemUnavailabilityCard> {
+class _ItemUnavailabilityCardState
+    extends ConsumerState<ItemUnavailabilityCard> {
   bool _busy = false;
   String? _error;
   String? _doneMessageKey;
@@ -31,14 +33,22 @@ class _ItemUnavailabilityCardState extends ConsumerState<ItemUnavailabilityCard>
       _error = null;
     });
     try {
-      await ref.read(ordersApiProvider).respondToItemUnavailability(widget.orderId, q.id, decision);
+      await ref
+          .read(ordersApiProvider)
+          .respondToItemUnavailability(widget.orderId, q.id, decision);
       _doneMessageKey = decision == 'CANCEL_ORDER' ? 'cancel' : 'continue';
       ref.invalidate(itemUnavailabilityProvider(widget.orderId));
       ref.invalidate(orderDetailsProvider(widget.orderId));
     } on ApiException {
-      if (mounted) setState(() => _error = AppLocalizations.of(context).itemUnavailableError);
+      if (mounted) {
+        setState(
+            () => _error = AppLocalizations.of(context).itemUnavailableError);
+      }
     } catch (_) {
-      if (mounted) setState(() => _error = AppLocalizations.of(context).itemUnavailableError);
+      if (mounted) {
+        setState(
+            () => _error = AppLocalizations.of(context).itemUnavailableError);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -52,8 +62,14 @@ class _ItemUnavailabilityCardState extends ConsumerState<ItemUnavailabilityCard>
         title: Text(l10n.itemUnavailableCancelConfirmTitle),
         content: Text(l10n.itemUnavailableCancelConfirmBody),
         actions: [
-          TextButton(key: const Key('item-unavailable-keep'), onPressed: () => Navigator.of(ctx).pop(false), child: Text(l10n.itemUnavailableKeepOrder)),
-          TextButton(key: const Key('item-unavailable-confirm-cancel'), onPressed: () => Navigator.of(ctx).pop(true), child: Text(l10n.itemUnavailableCancelConfirmAction)),
+          TextButton(
+              key: const Key('item-unavailable-keep'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.itemUnavailableKeepOrder)),
+          TextButton(
+              key: const Key('item-unavailable-confirm-cancel'),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.itemUnavailableCancelConfirmAction)),
         ],
       ),
     );
@@ -86,31 +102,49 @@ class _ItemUnavailabilityCardState extends ConsumerState<ItemUnavailabilityCard>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(children: [
-              Icon(Icons.remove_shopping_cart_outlined, color: q.needsAnswer ? p.urgent : p.link),
+              Icon(Icons.remove_shopping_cart_outlined,
+                  color: q.needsAnswer ? p.urgent : p.link),
               const SizedBox(width: HatlySpacing.ms),
-              Expanded(child: Text(l10n.itemUnavailableTitle, style: context.type.title)),
+              Expanded(
+                  child: Text(l10n.itemUnavailableTitle,
+                      style: context.type.title)),
             ]),
             const SizedBox(height: HatlySpacing.sm),
             for (final i in q.items)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Row(children: [
-                  Expanded(child: Text('${i.productName ?? '—'} × ${i.quantity}', style: context.type.body)),
-                  if (i.amountMinor != null) Text(formatMinorUnits(i.amountMinor!, context), style: context.type.small),
+                  Expanded(
+                      child: Text('${i.productName ?? '—'} × ${i.quantity}',
+                          style: context.type.body)),
+                  if (i.amountMinor != null)
+                    Text(formatMinorUnits(i.amountMinor!, context),
+                        style: context.type.small),
                 ]),
               ),
             const SizedBox(height: HatlySpacing.sm),
             if (q.needsAnswer && _doneMessageKey == null) ...[
               Text(l10n.itemUnavailableBody, style: context.type.small),
               const SizedBox(height: HatlySpacing.md),
-              ElevatedButton(key: const Key('item-unavailable-continue'), onPressed: _busy ? null : () => _answer(q, 'CONTINUE_WITHOUT'), child: Text(l10n.itemUnavailableContinue)),
+              ElevatedButton(
+                  key: const Key('item-unavailable-continue'),
+                  onPressed:
+                      _busy ? null : () => _answer(q, 'CONTINUE_WITHOUT'),
+                  child: Text(l10n.itemUnavailableContinue)),
               const SizedBox(height: HatlySpacing.sm),
-              OutlinedButton(key: const Key('item-unavailable-cancel'), onPressed: _busy ? null : () => _confirmCancel(q), child: Text(l10n.itemUnavailableCancel)),
+              OutlinedButton(
+                  key: const Key('item-unavailable-cancel'),
+                  onPressed: _busy ? null : () => _confirmCancel(q),
+                  child: Text(l10n.itemUnavailableCancel)),
             ] else if (status != null)
-              Text(status, key: const Key('item-unavailability-status'), style: context.type.body),
+              Text(status,
+                  key: const Key('item-unavailability-status'),
+                  style: context.type.body),
             if (_error != null) ...[
               const SizedBox(height: HatlySpacing.sm),
-              Text(_error!, key: const Key('item-unavailability-error'), style: context.type.small.copyWith(color: p.urgent)),
+              Text(_error!,
+                  key: const Key('item-unavailability-error'),
+                  style: context.type.small.copyWith(color: p.urgent)),
             ],
           ],
         ),
@@ -135,7 +169,10 @@ class RemovedItemsSection extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(l10n.orderRemovedItemsTitle, style: context.type.caption),
         for (final i in items)
-          Text('${i.productName ?? '—'} × ${i.quantity}', style: context.type.small.copyWith(decoration: TextDecoration.lineThrough, color: context.palette.textMuted)),
+          Text('${i.productName ?? '—'} × ${i.quantity}',
+              style: context.type.small.copyWith(
+                  decoration: TextDecoration.lineThrough,
+                  color: context.palette.textMuted)),
       ]),
     );
   }

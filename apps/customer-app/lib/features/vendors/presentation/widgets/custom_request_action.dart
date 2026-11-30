@@ -25,7 +25,9 @@ const int _maxCustomRequestImages = 2;
 /// this app and is untouched by this widget.
 class CustomRequestAction extends ConsumerWidget {
   const CustomRequestAction(
-      {super.key, required this.vendorBranchId, this.pickImageOverride,
+      {super.key,
+      required this.vendorBranchId,
+      this.pickImageOverride,
       this.floating = false});
   final bool floating;
 
@@ -48,13 +50,19 @@ class CustomRequestAction extends ConsumerWidget {
         context: context,
         isScrollControlled: true,
         builder: (_) => _CustomRequestSheet(
-          vendorBranchId: vendorBranchId,
-          pickImageOverride: pickImageOverride),
+            vendorBranchId: vendorBranchId,
+            pickImageOverride: pickImageOverride),
       );
       if (added == true) {
-        messenger..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(l10n.customRequestAdded), duration: const Duration(seconds: 3), behavior: SnackBarBehavior.floating));
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(
+              content: Text(l10n.customRequestAdded),
+              duration: const Duration(seconds: 3),
+              behavior: SnackBarBehavior.floating));
       }
     }
+
     if (floating) {
       final label = l10n.vendorCustomBubbleLabel;
       return Tooltip(
@@ -76,8 +84,9 @@ class CustomRequestAction extends ConsumerWidget {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   Icon(Icons.add_shopping_cart_outlined, color: p.accentOn),
                   const SizedBox(width: HatlySpacing.xs),
-                  Text(label, style: context.type.small.copyWith(
-                    color: p.accentOn, fontWeight: FontWeight.w700)),
+                  Text(label,
+                      style: context.type.small.copyWith(
+                          color: p.accentOn, fontWeight: FontWeight.w700)),
                 ]),
               ),
             ),
@@ -97,9 +106,9 @@ class CustomRequestAction extends ConsumerWidget {
         ),
         const SizedBox(height: HatlySpacing.xs),
         Text(l10n.customRequestEntryHint,
-          key: const Key('custom-request-hint'),
-          textAlign: TextAlign.center,
-          style: context.type.caption.copyWith(color: p.textMuted)),
+            key: const Key('custom-request-hint'),
+            textAlign: TextAlign.center,
+            style: context.type.caption.copyWith(color: p.textMuted)),
       ],
     );
   }
@@ -126,7 +135,9 @@ class _CustomRequestSheetState extends ConsumerState<_CustomRequestSheet> {
 
   // UAT VN-02: a store's custom request takes a voice note too — text, photos and voice each optional, any one is enough.
   bool get _isValid =>
-      _textController.text.trim().isNotEmpty || _selectedImages.isNotEmpty || _voice != null;
+      _textController.text.trim().isNotEmpty ||
+      _selectedImages.isNotEmpty ||
+      _voice != null;
 
   @override
   void dispose() {
@@ -181,7 +192,8 @@ class _CustomRequestSheetState extends ConsumerState<_CustomRequestSheet> {
       final voice = _voice;
       final voiceNoteUrl = voice == null
           ? null
-          : await uploadsApi.uploadAudio(await ref.read(voiceNoteEngineProvider).readBytes(voice.path));
+          : await uploadsApi.uploadAudio(
+              await ref.read(voiceNoteEngineProvider).readBytes(voice.path));
 
       final error =
           await ref.read(cartControllerProvider.notifier).addVendorCustomItem(
@@ -312,7 +324,10 @@ class _CustomRequestSheetState extends ConsumerState<_CustomRequestSheet> {
           const SizedBox(height: HatlySpacing.md),
           Text(l10n.voiceNoteSection, style: context.type.small),
           const SizedBox(height: HatlySpacing.xs),
-          VoiceNoteField(key: const Key('custom-request-voice'), value: _voice, onChanged: (v) => setState(() => _voice = v)),
+          VoiceNoteField(
+              key: const Key('custom-request-voice'),
+              value: _voice,
+              onChanged: (v) => setState(() => _voice = v)),
           if (_errorMessage != null) ...[
             const SizedBox(height: HatlySpacing.sm),
             HatlyErrorBanner(message: _errorMessage!),

@@ -9,7 +9,8 @@ String statusLabel(BuildContext context, String status) {
     case 'PENDING':
     case 'CONFIRMED':
     case 'PREPARING':
-      return context.t('Being prepared — head to the store', 'قيد التحضير — توجّه إلى المتجر');
+      return context.t('Being prepared — head to the store',
+          'قيد التحضير — توجّه إلى المتجر');
     case 'PICKED_UP':
       return context.t('Picked up', 'تم الاستلام');
     case 'ON_THE_WAY':
@@ -51,8 +52,12 @@ class StatusChip extends StatelessWidget {
     final color = statusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(20)),
-      child: Text(statusLabel(context, status), style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12.5)),
+      decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(20)),
+      child: Text(statusLabel(context, status),
+          style: TextStyle(
+              color: color, fontWeight: FontWeight.w700, fontSize: 12.5)),
     );
   }
 }

@@ -34,7 +34,8 @@ class _FakeWalletApi implements WalletApi {
   }
 
   @override
-  Future<WalletTransactionPage> getTransactions({int page = 1, int limit = 20}) async {
+  Future<WalletTransactionPage> getTransactions(
+      {int page = 1, int limit = 20}) async {
     getTransactionsCalls.add((page: page, limit: limit));
     if (transactionsFailure != null) throw transactionsFailure!;
     final start = (page - 1) * limit;
@@ -80,7 +81,9 @@ Future<void> _pump(WidgetTester tester, _FakeWalletApi api) async {
 
 void main() {
   group('WalletScreen — balance', () {
-    testWidgets('renders exactly the server-returned balance, formatted with the app-wide money formatter', (tester) async {
+    testWidgets(
+        'renders exactly the server-returned balance, formatted with the app-wide money formatter',
+        (tester) async {
       final api = _FakeWalletApi(balanceMinor: 123456);
       await _pump(tester, api);
 
@@ -88,7 +91,9 @@ void main() {
       expect(find.text('1234.56 EGP'), findsOneWidget);
     });
 
-    testWidgets('a balance-fetch failure shows the generic error text, not a fabricated balance', (tester) async {
+    testWidgets(
+        'a balance-fetch failure shows the generic error text, not a fabricated balance',
+        (tester) async {
       final api = _FakeWalletApi()..balanceFailure = Exception('down');
       await _pump(tester, api);
 
@@ -98,7 +103,8 @@ void main() {
   });
 
   group('WalletScreen — history: empty / error / rendering', () {
-    testWidgets('empty history state when there are no transactions', (tester) async {
+    testWidgets('empty history state when there are no transactions',
+        (tester) async {
       final api = _FakeWalletApi(balanceMinor: 0, transactions: []);
       await _pump(tester, api);
 
@@ -113,7 +119,9 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
 
-    testWidgets('a credit (positive amount) renders with a "+" and the success color, never the debit styling', (tester) async {
+    testWidgets(
+        'a credit (positive amount) renders with a "+" and the success color, never the debit styling',
+        (tester) async {
       final api = _FakeWalletApi(transactions: [
         _tx('t1', amountDeltaMinor: 5000, type: 'ORDER_REFUND'),
       ]);
@@ -123,9 +131,12 @@ void main() {
       expect(find.text('Order refund'), findsOneWidget);
     });
 
-    testWidgets('a debit (negative amount) renders with a "−" and never a plain negative sign or the raw type string', (tester) async {
+    testWidgets(
+        'a debit (negative amount) renders with a "−" and never a plain negative sign or the raw type string',
+        (tester) async {
       final api = _FakeWalletApi(transactions: [
-        _tx('t1', amountDeltaMinor: -2000, type: 'ORDER_PAYMENT', orderId: 'order-9'),
+        _tx('t1',
+            amountDeltaMinor: -2000, type: 'ORDER_PAYMENT', orderId: 'order-9'),
       ]);
       await _pump(tester, api);
 
@@ -135,9 +146,13 @@ void main() {
       expect(find.text('ORDER_PAYMENT'), findsNothing);
     });
 
-    testWidgets('an admin credit with a reason shows that reason', (tester) async {
+    testWidgets('an admin credit with a reason shows that reason',
+        (tester) async {
       final api = _FakeWalletApi(transactions: [
-        _tx('t1', amountDeltaMinor: 10000, type: 'ADMIN_CREDIT', reason: 'Goodwill credit'),
+        _tx('t1',
+            amountDeltaMinor: 10000,
+            type: 'ADMIN_CREDIT',
+            reason: 'Goodwill credit'),
       ]);
       await _pump(tester, api);
 
@@ -147,15 +162,18 @@ void main() {
   });
 
   group('WalletScreen — pagination', () {
-    testWidgets('requests page 1 with the default limit on first load', (tester) async {
+    testWidgets('requests page 1 with the default limit on first load',
+        (tester) async {
       final api = _FakeWalletApi(
-          transactions: List.generate(5, (i) => _tx('t$i', amountDeltaMinor: 100)));
+          transactions:
+              List.generate(5, (i) => _tx('t$i', amountDeltaMinor: 100)));
       await _pump(tester, api);
 
       expect(api.getTransactionsCalls.first, (page: 1, limit: 20));
     });
 
-    testWidgets('scrolling near the bottom loads the next page and appends it', (tester) async {
+    testWidgets('scrolling near the bottom loads the next page and appends it',
+        (tester) async {
       final api = _FakeWalletApi(
         transactions:
             List.generate(45, (i) => _tx('t$i', amountDeltaMinor: 100 + i)),

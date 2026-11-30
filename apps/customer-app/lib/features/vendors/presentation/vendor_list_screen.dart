@@ -57,7 +57,10 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
     final sectorId = widget.category;
     final sectors = ref.watch(sectorsProvider).valueOrNull ?? const [];
     final match = sectors.where((s) => s.id == sectorId);
-    final bannerUrl = match.isEmpty ? null : match.first.localizedBanner(arabic: Localizations.localeOf(context).languageCode == 'ar');
+    final bannerUrl = match.isEmpty
+        ? null
+        : match.first.localizedBanner(
+            arabic: Localizations.localeOf(context).languageCode == 'ar');
 
     // No sector to scope a paginated/sortable/searchable query to —
     // falls back to the original simple unfiltered preview shape
@@ -105,142 +108,181 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
             .clamp(0.0, constraints.maxHeight * 0.42)
             .toDouble();
         return Column(
-        children: [
-          ClipRRect(
-            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
-            child: SizedBox(
-              height: heroHeight,
-              width: double.infinity,
-              child: Stack(fit: StackFit.expand, children: [
-                ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
-                if (bannerUrl != null)
-                  HatlySoftImage(url: bannerUrl, width: double.infinity, height: heroHeight,
-                    radius: 0, placeholderIcon: Icons.storefront_outlined),
-                const DecoratedBox(decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-                    stops: [0, 0.45, 1],
-                    colors: [Color(0x66000000), Color(0x00000000), Color(0x88000000)]))),
-                PositionedDirectional(
-                  start: 12, top: 6,
-                  child: Material(color: const Color(0xAA000000), shape: const CircleBorder(),
-                    child: IconButton(
-                      key: const Key('sector-hero-back'), tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                      icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                    )),
-                ),
-                PositionedDirectional(start: 20, end: 20, bottom: 16,
-                  child: Text(title, maxLines: 2, overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800, color: Colors.white))),
-              ]),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: HatlySpacing.xs),
-            child: SubcategoryChipRow(
-              sectorId: sectorId,
-              selectedSubcategoryId: _selectedSubcategoryId,
-              onChanged: (subcategoryId) =>
-                  setState(() => _selectedSubcategoryId = subcategoryId),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(HatlySpacing.md, HatlySpacing.ms,
-                HatlySpacing.md, HatlySpacing.sm),
-            child: Row(
-              children: [
-                Expanded(
-                  child: HatlyTextField(
-                    isSearch: true,
-                    hintText: Localizations.localeOf(context).languageCode == 'ar' ? 'ابحث عن متجر' : 'Search stores',
-                    onChanged: (value) => setState(() => _searchQuery = value),
+          children: [
+            ClipRRect(
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(14)),
+              child: SizedBox(
+                height: heroHeight,
+                width: double.infinity,
+                child: Stack(fit: StackFit.expand, children: [
+                  ColoredBox(color: Theme.of(context).scaffoldBackgroundColor),
+                  if (bannerUrl != null)
+                    HatlySoftImage(
+                        url: bannerUrl,
+                        width: double.infinity,
+                        height: heroHeight,
+                        radius: 0,
+                        placeholderIcon: Icons.storefront_outlined),
+                  const DecoratedBox(
+                      decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: [
+                        0,
+                        0.45,
+                        1
+                      ],
+                              colors: [
+                        Color(0x66000000),
+                        Color(0x00000000),
+                        Color(0x88000000)
+                      ]))),
+                  PositionedDirectional(
+                    start: 12,
+                    top: 6,
+                    child: Material(
+                        color: const Color(0xAA000000),
+                        shape: const CircleBorder(),
+                        child: IconButton(
+                          key: const Key('sector-hero-back'),
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          icon: const Icon(Icons.arrow_back_rounded,
+                              color: Colors.white),
+                          onPressed: () => Navigator.of(context).maybePop(),
+                        )),
                   ),
-                ),
-                const SizedBox(width: HatlySpacing.sm),
-                FilterActionButton(
-                  key: const Key('vendor-filter-action'),
-                  label: l10n.filterAction,
-                  activeCount: _filters.activeCount,
-                  onTap: () async {
-                    final result = await showModalBottomSheet<VendorFilters>(
-                      context: context,
-                      isScrollControlled: true,
-                      builder: (_) =>
-                          VendorFilterSheet(initialFilters: _filters),
-                    );
-                    // A null result means Cancel/dismiss — the previous active
-                    // filter state is left completely untouched.
-                    if (result != null) setState(() => _filters = result);
-                  },
-                ),
-                const SizedBox(width: HatlySpacing.sm),
-                SortMenuButton(
-                  value: _sortOption,
-                  label: l10n.sortNewest,
-                  onChanged: (sort) => setState(() => _sortOption = sort),
-                  options: [
-                    ('newest', l10n.sortNewest),
-                    ('highestRated', l10n.sortHighestRated),
-                    ('offers', l10n.sortOffers),
-                  ],
-                ),
-              ],
+                  PositionedDirectional(
+                      start: 20,
+                      end: 20,
+                      bottom: 16,
+                      child: Text(title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context)
+                              .textTheme
+                              .headlineSmall
+                              ?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.white))),
+                ]),
+              ),
             ),
-          ),
-          Expanded(
-            child: vendorsAsync.when(
-              loading: () => ListView.builder(
-                padding: const EdgeInsets.symmetric(vertical: HatlySpacing.sm),
-                itemCount: 5,
-                itemBuilder: (context, index) => const VendorCardSkeleton(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: HatlySpacing.xs),
+              child: SubcategoryChipRow(
+                sectorId: sectorId,
+                selectedSubcategoryId: _selectedSubcategoryId,
+                onChanged: (subcategoryId) =>
+                    setState(() => _selectedSubcategoryId = subcategoryId),
               ),
-              error: (error, stackTrace) => HatlyStateView(
-                icon: Icons.wifi_off_rounded,
-                title: l10n.somethingWentWrong,
-                retryLabel: l10n.retry,
-                onRetry: () => ref
-                    .read(vendorListControllerProvider(key).notifier)
-                    .refresh(),
-              ),
-              data: (vendors) {
-                if (vendors.isEmpty) {
-                  return _SectorEmptyState(hasFilters: _searchQuery.trim().isNotEmpty || _selectedSubcategoryId != null || _filters.activeCount > 0);
-                }
-                return RefreshIndicator(
-                  onRefresh: () => ref
-                      .read(vendorListControllerProvider(key).notifier)
-                      .refresh(),
-                  child: NotificationListener<ScrollNotification>(
-                    onNotification: (notification) {
-                      final nearBottom = notification.metrics.pixels >=
-                          notification.metrics.maxScrollExtent - 200;
-                      if (nearBottom) {
-                        ref
-                            .read(vendorListControllerProvider(key).notifier)
-                            .loadMore();
-                      }
-                      return false;
-                    },
-                    child: ListView.separated(
-                      padding: const EdgeInsets.all(HatlySpacing.md),
-                      itemCount: vendors.length,
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: HatlySpacing.xs),
-                      itemBuilder: (context, index) {
-                        final vendor = vendors[index];
-                        return VendorCard(
-                          vendor: vendor,
-                          onTap: () => context.push('/vendors/${vendor.id}'),
-                        );
-                      },
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
+                  HatlySpacing.ms, HatlySpacing.md, HatlySpacing.sm),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: HatlyTextField(
+                      isSearch: true,
+                      hintText:
+                          Localizations.localeOf(context).languageCode == 'ar'
+                              ? 'ابحث عن متجر'
+                              : 'Search stores',
+                      onChanged: (value) =>
+                          setState(() => _searchQuery = value),
                     ),
                   ),
-                );
-              },
+                  const SizedBox(width: HatlySpacing.sm),
+                  FilterActionButton(
+                    key: const Key('vendor-filter-action'),
+                    label: l10n.filterAction,
+                    activeCount: _filters.activeCount,
+                    onTap: () async {
+                      final result = await showModalBottomSheet<VendorFilters>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) =>
+                            VendorFilterSheet(initialFilters: _filters),
+                      );
+                      // A null result means Cancel/dismiss — the previous active
+                      // filter state is left completely untouched.
+                      if (result != null) setState(() => _filters = result);
+                    },
+                  ),
+                  const SizedBox(width: HatlySpacing.sm),
+                  SortMenuButton(
+                    value: _sortOption,
+                    label: l10n.sortNewest,
+                    onChanged: (sort) => setState(() => _sortOption = sort),
+                    options: [
+                      ('newest', l10n.sortNewest),
+                      ('highestRated', l10n.sortHighestRated),
+                      ('offers', l10n.sortOffers),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+            Expanded(
+              child: vendorsAsync.when(
+                loading: () => ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(vertical: HatlySpacing.sm),
+                  itemCount: 5,
+                  itemBuilder: (context, index) => const VendorCardSkeleton(),
+                ),
+                error: (error, stackTrace) => HatlyStateView(
+                  icon: Icons.wifi_off_rounded,
+                  title: l10n.somethingWentWrong,
+                  retryLabel: l10n.retry,
+                  onRetry: () => ref
+                      .read(vendorListControllerProvider(key).notifier)
+                      .refresh(),
+                ),
+                data: (vendors) {
+                  if (vendors.isEmpty) {
+                    return _SectorEmptyState(
+                        hasFilters: _searchQuery.trim().isNotEmpty ||
+                            _selectedSubcategoryId != null ||
+                            _filters.activeCount > 0);
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () => ref
+                        .read(vendorListControllerProvider(key).notifier)
+                        .refresh(),
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        final nearBottom = notification.metrics.pixels >=
+                            notification.metrics.maxScrollExtent - 200;
+                        if (nearBottom) {
+                          ref
+                              .read(vendorListControllerProvider(key).notifier)
+                              .loadMore();
+                        }
+                        return false;
+                      },
+                      child: ListView.separated(
+                        padding: const EdgeInsets.all(HatlySpacing.md),
+                        itemCount: vendors.length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(height: HatlySpacing.xs),
+                        itemBuilder: (context, index) {
+                          final vendor = vendors[index];
+                          return VendorCard(
+                            vendor: vendor,
+                            onTap: () => context.push('/vendors/${vendor.id}'),
+                          );
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
         );
       }),
     );
@@ -259,7 +301,9 @@ class _SectorEmptyState extends StatelessWidget {
     final p = context.palette;
     final title = hasFilters
         ? (ar ? 'مفيش متاجر مطابقة لبحثك' : 'No matching stores')
-        : (ar ? 'ملقتش المحل اللي بتدور عليه؟' : "Can't find the store you're looking for?");
+        : (ar
+            ? 'ملقتش المحل اللي بتدور عليه؟'
+            : "Can't find the store you're looking for?");
     final description = hasFilters
         ? (ar
             ? 'جرّب تغيير البحث أو الفلاتر، أو اطلب احتياجاتك بخدمة هاتلي.'
@@ -269,7 +313,8 @@ class _SectorEmptyState extends StatelessWidget {
             : "No worries! With Hatly Service, you can request what you need from another place, and we'll get it for you.");
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.md, vertical: HatlySpacing.lg),
+        padding: const EdgeInsets.symmetric(
+            horizontal: HatlySpacing.md, vertical: HatlySpacing.lg),
         child: Container(
           key: const Key('sector-hatly-empty-state'),
           width: double.infinity,
@@ -287,21 +332,27 @@ class _SectorEmptyState extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: p.surface, shape: BoxShape.circle),
+              decoration:
+                  BoxDecoration(color: p.surface, shape: BoxShape.circle),
               child: Icon(Icons.storefront_outlined, size: 40, color: p.accent),
             ),
             const SizedBox(height: HatlySpacing.md),
-            Text(title, textAlign: TextAlign.center,
-              style: context.type.title.copyWith(fontWeight: FontWeight.w800)),
+            Text(title,
+                textAlign: TextAlign.center,
+                style:
+                    context.type.title.copyWith(fontWeight: FontWeight.w800)),
             const SizedBox(height: HatlySpacing.sm),
-            Text(description, textAlign: TextAlign.center,
-              style: context.type.body.copyWith(color: p.textMuted)),
+            Text(description,
+                textAlign: TextAlign.center,
+                style: context.type.body.copyWith(color: p.textMuted)),
             const SizedBox(height: HatlySpacing.md),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(24)),
+              decoration: BoxDecoration(
+                  color: p.accent, borderRadius: BorderRadius.circular(24)),
               child: Text(ar ? 'خدمة هاتلي ↓' : 'Hatly Service ↓',
-                style: context.type.small.copyWith(color: p.accentOn, fontWeight: FontWeight.w800)),
+                  style: context.type.small.copyWith(
+                      color: p.accentOn, fontWeight: FontWeight.w800)),
             ),
           ]),
         ),

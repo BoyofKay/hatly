@@ -67,7 +67,9 @@ class ExcludedOrder {
   const ExcludedOrder({required this.orderNumber, required this.reason});
   final String orderNumber;
   final String reason;
-  factory ExcludedOrder.fromJson(Map<String, dynamic> j) => ExcludedOrder(orderNumber: j['orderNumber'] as String? ?? '', reason: j['reason'] as String? ?? '');
+  factory ExcludedOrder.fromJson(Map<String, dynamic> j) => ExcludedOrder(
+      orderNumber: j['orderNumber'] as String? ?? '',
+      reason: j['reason'] as String? ?? '');
 }
 
 class OpenPeriod {
@@ -95,31 +97,43 @@ class OpenPeriod {
   final int inProgress;
 
   factory OpenPeriod.fromJson(Map<String, dynamic> j) => OpenPeriod(
-        periodStart: j['periodStart'] == null ? null : DateTime.tryParse(j['periodStart'] as String),
+        periodStart: j['periodStart'] == null
+            ? null
+            : DateTime.tryParse(j['periodStart'] as String),
         deliveries: _i(j['deliveries']),
         earningsMinor: _i(j['earningsMinor']),
         commissionMinor: _i(j['commissionMinor']),
         reimbursementsMinor: _i(j['reimbursementsMinor']),
         netMinor: _i(j['netMinor']),
         breakdown: MoneyBreakdown.maybe(j['breakdown']),
-        excluded: ((j['excluded'] as List?) ?? const []).map((e) => ExcludedOrder.fromJson(e as Map<String, dynamic>)).toList(),
+        excluded: ((j['excluded'] as List?) ?? const [])
+            .map((e) => ExcludedOrder.fromJson(e as Map<String, dynamic>))
+            .toList(),
         inProgress: _i(j['inProgress']),
       );
 }
 
 class SettlementPayment {
-  const SettlementPayment({required this.direction, required this.amountMinor, required this.method, required this.paidOn, required this.status});
+  const SettlementPayment(
+      {required this.direction,
+      required this.amountMinor,
+      required this.method,
+      required this.paidOn,
+      required this.status});
   final String direction;
   final int amountMinor;
   final String method;
   final DateTime? paidOn;
   final String status;
 
-  factory SettlementPayment.fromJson(Map<String, dynamic> j) => SettlementPayment(
+  factory SettlementPayment.fromJson(Map<String, dynamic> j) =>
+      SettlementPayment(
         direction: j['direction'] as String? ?? '',
         amountMinor: _i(j['amountMinor']),
         method: j['method'] as String? ?? '',
-        paidOn: j['paidOn'] == null ? null : DateTime.tryParse(j['paidOn'] as String),
+        paidOn: j['paidOn'] == null
+            ? null
+            : DateTime.tryParse(j['paidOn'] as String),
         status: j['status'] as String? ?? '',
       );
 }
@@ -168,7 +182,9 @@ class ClosedPeriod {
         commissionMinor: _i(j['commissionMinor']),
         reimbursementsMinor: _i(j['reimbursementsMinor']),
         netMinor: _i(j['netMinor']),
-        payments: ((j['payments'] as List?) ?? const []).map((e) => SettlementPayment.fromJson(e as Map<String, dynamic>)).toList(),
+        payments: ((j['payments'] as List?) ?? const [])
+            .map((e) => SettlementPayment.fromJson(e as Map<String, dynamic>))
+            .toList(),
         reference: j['reference'] as String?,
         methodVersion: _i(j['methodVersion']) == 2 ? 2 : 1,
         breakdown: MoneyBreakdown.maybe(j['breakdown']),
@@ -178,7 +194,10 @@ class ClosedPeriod {
 }
 
 class DriverEarnings {
-  const DriverEarnings({required this.open, required this.deliveredToday, required this.closedPeriods});
+  const DriverEarnings(
+      {required this.open,
+      required this.deliveredToday,
+      required this.closedPeriods});
   final OpenPeriod open;
   final int deliveredToday;
   final List<ClosedPeriod> closedPeriods;
@@ -186,7 +205,9 @@ class DriverEarnings {
   factory DriverEarnings.fromJson(Map<String, dynamic> j) => DriverEarnings(
         open: OpenPeriod.fromJson(j['open'] as Map<String, dynamic>),
         deliveredToday: _i(j['deliveredToday']),
-        closedPeriods: ((j['closedPeriods'] as List?) ?? const []).map((e) => ClosedPeriod.fromJson(e as Map<String, dynamic>)).toList(),
+        closedPeriods: ((j['closedPeriods'] as List?) ?? const [])
+            .map((e) => ClosedPeriod.fromJson(e as Map<String, dynamic>))
+            .toList(),
       );
 }
 
@@ -235,9 +256,11 @@ class DriverTransaction {
   final String? excludedReason;
   final MoneyBreakdown? breakdown;
 
-  factory DriverTransaction.fromJson(Map<String, dynamic> j) => DriverTransaction(
+  factory DriverTransaction.fromJson(Map<String, dynamic> j) =>
+      DriverTransaction(
         id: j['id'] as String,
-        at: DateTime.tryParse((j['at'] ?? j['deliveredAt'] ?? '') as String) ?? DateTime.fromMillisecondsSinceEpoch(0),
+        at: DateTime.tryParse((j['at'] ?? j['deliveredAt'] ?? '') as String) ??
+            DateTime.fromMillisecondsSinceEpoch(0),
         orderId: j['orderId'] as String,
         orderNumber: j['orderNumber'] as String? ?? '',
         paymentMethod: j['paymentMethod'] as String? ?? '',
@@ -257,7 +280,11 @@ class DriverTransaction {
 }
 
 class TransactionsPage {
-  const TransactionsPage({required this.items, required this.page, required this.limit, required this.total});
+  const TransactionsPage(
+      {required this.items,
+      required this.page,
+      required this.limit,
+      required this.total});
   final List<DriverTransaction> items;
   final int page;
   final int limit;

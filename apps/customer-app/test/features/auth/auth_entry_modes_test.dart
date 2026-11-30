@@ -213,26 +213,36 @@ void main() {
         'a number with ANOTHER country code (e.g. a Saudi +966) is refused with a plain "Egyptian numbers only" message — nothing is sent, nothing is accepted',
         (tester) async {
       await _pump(tester);
-      for (final foreign in ['+966501234567', '00966501234567', '+971501234567', '+٩٦٦٥٠١٢٣٤٥٦٧']) {
+      for (final foreign in [
+        '+966501234567',
+        '00966501234567',
+        '+971501234567',
+        '+٩٦٦٥٠١٢٣٤٥٦٧'
+      ]) {
         await _fillLogin(tester, phone: foreign, password: 'secret-pass');
         await _submit(tester);
-        expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'), findsOneWidget, reason: foreign);
+        expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'),
+            findsOneWidget,
+            reason: foreign);
         expect(find.text('رقم الهاتف غير صحيح'), findsNothing, reason: foreign);
       }
       await _showRegister(tester);
       await _fillRegister(tester, phone: '+966501234567');
       await _submit(tester);
-      expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'), findsOneWidget);
+      expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'),
+          findsOneWidget);
       expect(_api.calls, isEmpty);
     });
 
-    testWidgets('a local number without any country code that is simply wrong keeps the generic message (it is not mistaken for foreign)',
+    testWidgets(
+        'a local number without any country code that is simply wrong keeps the generic message (it is not mistaken for foreign)',
         (tester) async {
       await _pump(tester);
       await _fillLogin(tester, phone: '0501234567', password: 'secret-pass');
       await _submit(tester);
       expect(find.text('رقم الهاتف غير صحيح'), findsOneWidget);
-      expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'), findsNothing);
+      expect(find.text('هاتلي تقبل حاليًا أرقام الموبايل المصرية فقط (+20).'),
+          findsNothing);
       expect(_api.calls, isEmpty);
     });
 

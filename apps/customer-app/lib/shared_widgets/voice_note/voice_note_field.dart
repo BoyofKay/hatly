@@ -16,10 +16,15 @@ class VoiceNoteDraft {
 
 /// Record (up to 5 minutes, stops by itself at the limit), listen, delete. Optional — text, photos and voice are each optional.
 class VoiceNoteField extends ConsumerStatefulWidget {
-  const VoiceNoteField({super.key, required this.value, required this.onChanged, this.maxDuration});
+  const VoiceNoteField(
+      {super.key,
+      required this.value,
+      required this.onChanged,
+      this.maxDuration});
 
   final VoiceNoteDraft? value;
   final ValueChanged<VoiceNoteDraft?> onChanged;
+
   /// Fixed limit (tests); null = the limit set in Admin → Settings.
   final Duration? maxDuration;
 
@@ -37,7 +42,10 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
 
   VoiceNoteEngine get _engine => ref.read(voiceNoteEngineProvider);
 
-  Duration get _max => widget.maxDuration ?? ref.read(voiceNoteLimitProvider).valueOrNull ?? voiceNoteMaxDuration;
+  Duration get _max =>
+      widget.maxDuration ??
+      ref.read(voiceNoteLimitProvider).valueOrNull ??
+      voiceNoteMaxDuration;
 
   @override
   void initState() {
@@ -94,7 +102,8 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
         setState(() => _error = l10n.voiceNoteTooShort);
         return;
       }
-      widget.onChanged(VoiceNoteDraft(path: path, duration: _elapsed > _max ? _max : _elapsed));
+      widget.onChanged(VoiceNoteDraft(
+          path: path, duration: _elapsed > _max ? _max : _elapsed));
     } catch (_) {
       if (mounted) setState(() => _error = l10n.voiceNoteFailed);
     }
@@ -108,7 +117,8 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
     }
     setState(() => _playing = true);
     try {
-      await _engine.play(note.path, onDone: () => mounted ? setState(() => _playing = false) : null);
+      await _engine.play(note.path,
+          onDone: () => mounted ? setState(() => _playing = false) : null);
     } catch (_) {
       if (mounted) setState(() => _playing = false);
     }
@@ -132,8 +142,10 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
         Icon(Icons.fiber_manual_record, color: p.urgent, size: 18),
         const SizedBox(width: HatlySpacing.sm),
         Expanded(
-          child: Text('${l10n.voiceNoteRecording} ${formatVoiceDuration(_elapsed)} / ${formatVoiceDuration(_max)}',
-              key: const Key('voice-note-elapsed'), style: context.type.small),
+          child: Text(
+              '${l10n.voiceNoteRecording} ${formatVoiceDuration(_elapsed)} / ${formatVoiceDuration(_max)}',
+              key: const Key('voice-note-elapsed'),
+              style: context.type.small),
         ),
         FilledButton.icon(
           key: const Key('voice-note-stop'),
@@ -148,9 +160,15 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
           key: const Key('voice-note-play'),
           tooltip: _playing ? l10n.voiceNoteStopPlaying : l10n.voiceNotePlay,
           onPressed: () => _togglePlay(note),
-          icon: Icon(_playing ? Icons.stop_circle_outlined : Icons.play_circle_outline, size: 32),
+          icon: Icon(
+              _playing ? Icons.stop_circle_outlined : Icons.play_circle_outline,
+              size: 32),
         ),
-        Expanded(child: Text('${l10n.voiceNoteAttached} · ${formatVoiceDuration(note.duration)}', key: const Key('voice-note-attached'), style: context.type.small)),
+        Expanded(
+            child: Text(
+                '${l10n.voiceNoteAttached} · ${formatVoiceDuration(note.duration)}',
+                key: const Key('voice-note-attached'),
+                style: context.type.small)),
         IconButton(
           key: const Key('voice-note-delete'),
           tooltip: l10n.voiceNoteDelete,
@@ -172,10 +190,13 @@ class _VoiceNoteFieldState extends ConsumerState<VoiceNoteField> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       body,
       const SizedBox(height: HatlySpacing.xs),
-      Text(l10n.voiceNoteLimitHint(formatVoiceDuration(_max)), style: context.type.caption),
+      Text(l10n.voiceNoteLimitHint(formatVoiceDuration(_max)),
+          style: context.type.caption),
       if (_error != null) ...[
         const SizedBox(height: HatlySpacing.xs),
-        Text(_error!, key: const Key('voice-note-error'), style: context.type.small.copyWith(color: p.urgent)),
+        Text(_error!,
+            key: const Key('voice-note-error'),
+            style: context.type.small.copyWith(color: p.urgent)),
       ],
     ]);
   }
@@ -187,7 +208,8 @@ class VoiceNotePlayButton extends ConsumerStatefulWidget {
   final String url;
 
   @override
-  ConsumerState<VoiceNotePlayButton> createState() => _VoiceNotePlayButtonState();
+  ConsumerState<VoiceNotePlayButton> createState() =>
+      _VoiceNotePlayButtonState();
 }
 
 class _VoiceNotePlayButtonState extends ConsumerState<VoiceNotePlayButton> {
@@ -208,7 +230,8 @@ class _VoiceNotePlayButtonState extends ConsumerState<VoiceNotePlayButton> {
     }
     setState(() => _playing = true);
     try {
-      await engine.play(widget.url, onDone: () => mounted ? setState(() => _playing = false) : null);
+      await engine.play(widget.url,
+          onDone: () => mounted ? setState(() => _playing = false) : null);
     } catch (_) {
       if (mounted) setState(() => _playing = false);
     }
@@ -220,7 +243,8 @@ class _VoiceNotePlayButtonState extends ConsumerState<VoiceNotePlayButton> {
     return TextButton.icon(
       key: const Key('voice-note-play-remote'),
       onPressed: _toggle,
-      icon: Icon(_playing ? Icons.stop_circle_outlined : Icons.play_circle_outline),
+      icon: Icon(
+          _playing ? Icons.stop_circle_outlined : Icons.play_circle_outline),
       label: Text(_playing ? l10n.voiceNoteStopPlaying : l10n.voiceNotePlay),
     );
   }

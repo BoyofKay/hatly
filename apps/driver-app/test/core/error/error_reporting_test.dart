@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hatly_driver/core/error/error_reporting.dart';
@@ -27,7 +26,9 @@ void main() {
     expect(seen.single, contains('boom'));
   });
 
-  test('an unawaited async error inside runGuarded reaches the sink, tagged "zone", and does not escape', () async {
+  test(
+      'an unawaited async error inside runGuarded reaches the sink, tagged "zone", and does not escape',
+      () async {
     final seen = <String>[];
     final done = Completer<void>();
     ErrorReporting.sink = (e, s, {required source}) {
@@ -35,16 +36,20 @@ void main() {
       if (!done.isCompleted) done.complete();
     };
     ErrorReporting.runGuarded(() async {
-      Future<void>.delayed(Duration.zero, () => throw StateError('late failure'));
+      Future<void>.delayed(
+          Duration.zero, () => throw StateError('late failure'));
     });
     await done.future.timeout(const Duration(seconds: 2));
     expect(seen.single, startsWith('zone:'));
     expect(seen.single, contains('late failure'));
   });
 
-  test('the default sink never throws (release builds stay silent, debug builds print)', () {
+  test(
+      'the default sink never throws (release builds stay silent, debug builds print)',
+      () {
     expect(() => ErrorSink, returnsNormally);
     ErrorReporting.sink = original;
-    expect(() => original(StateError('x'), StackTrace.current, source: 'test'), returnsNormally);
+    expect(() => original(StateError('x'), StackTrace.current, source: 'test'),
+        returnsNormally);
   });
 }

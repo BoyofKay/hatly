@@ -63,140 +63,160 @@ class HomeScreen extends ConsumerWidget {
               padding: EdgeInsets.only(top: 6, bottom: 8),
               child: HomeSearchEntry(),
             ),
-          Expanded(child: RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(homeCategoriesProvider);
-            ref.invalidate(homeBannersProvider);
-            ref.invalidate(homeSnapshotProvider);
-            ref.invalidate(unreadNotificationsCountProvider);
-            await ref
-                .read(homeSnapshotProvider.future)
-                .catchError((_) => const HomeSnapshot(
-                      popularVendors: [],
-                      productEntries: [],
-                      offers: [],
-                      promos: [],
-                    ));
-          },
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) {
-              if (pinned && n.depth == 0 && n.metrics.axis == Axis.vertical) {
-                final scrolled = n.metrics.pixels > 1;
-                if (ref.read(homeHeroScrolledProvider) != scrolled) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (context.mounted) ref.read(homeHeroScrolledProvider.notifier).state = scrolled;
-                  });
-                }
-              }
-              return false;
-            },
-          child: ListView(
-            padding: EdgeInsets.only(top: pinned && !extended ? kHomePinnedHeaderHeight : 0, bottom: HatlySpacing.lg),
-            children: [
-              if (!extended) const PhoneVerificationBanner(),
-              // 3. Rotating promo carousel — INDEPENDENT of the product rows below: its own request starts with the screen, and a slow
-              // or failed product load can never hold it back. Admin banners when there are any, otherwise the offer-derived promos
-              // (available once the snapshot is); nothing → no space.
-              HomeBannerSection(
-                fallbackPromos: snapshotAsync.valueOrNull?.promos ?? const [],
-                onPromoAction: (promo) =>
-                    handlePromoAction(context, ref, promo),
-              ),
-              if (extended) const PhoneVerificationBanner(),
-              // 4. Shop by category — needs only the sectors request, so it appears as soon as that answers.
-              const HomeCategorySection(),
-              const SizedBox(height: _sectionGap),
-              // Hatly Service entry point — additive, not part of the category grid (see hatly_service_entry_card.dart).
-              const HatlyServiceEntryCard(),
-              const SizedBox(height: _sectionGap),
-              // Everything below is composed from the vendor/product listings (several sequential requests): it loads on its own, shows
-              // its own skeleton while loading, and a failure there is a retry card — never a blank or broken Home above it.
-              ...snapshotAsync.when(
-                loading: () => const [_HomeSectionsSkeleton()],
-                error: (error, stackTrace) => [
-                  // A failed SECTORS call also fails the snapshot; the category section already shows that error with its retry.
-                  if (!ref.watch(homeCategoriesProvider).hasError)
-                    SizedBox(
-                      height: 200,
-                      child: HatlyStateView(
-                        icon: Icons.wifi_off_rounded,
-                        title: l10n.somethingWentWrong,
-                        retryLabel: l10n.retry,
-                        onRetry: () => ref.invalidate(homeSnapshotProvider),
-                      ),
-                    ),
-                ],
-                data: (snapshot) => [
-                  // Featured stores — the real ranked vendors (same row as Explore).
-                  if (snapshot.popularVendors.isNotEmpty) ...[
-                    KeyedSubtree(
-                      key: const Key('home-featured-stores'),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+          Expanded(
+              child: RefreshIndicator(
+                  onRefresh: () async {
+                    ref.invalidate(homeCategoriesProvider);
+                    ref.invalidate(homeBannersProvider);
+                    ref.invalidate(homeSnapshotProvider);
+                    ref.invalidate(unreadNotificationsCountProvider);
+                    await ref
+                        .read(homeSnapshotProvider.future)
+                        .catchError((_) => const HomeSnapshot(
+                              popularVendors: [],
+                              productEntries: [],
+                              offers: [],
+                              promos: [],
+                            ));
+                  },
+                  child: NotificationListener<ScrollNotification>(
+                      onNotification: (n) {
+                        if (pinned &&
+                            n.depth == 0 &&
+                            n.metrics.axis == Axis.vertical) {
+                          final scrolled = n.metrics.pixels > 1;
+                          if (ref.read(homeHeroScrolledProvider) != scrolled) {
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (context.mounted) {
+                                ref
+                                    .read(homeHeroScrolledProvider.notifier)
+                                    .state = scrolled;
+                              }
+                            });
+                          }
+                        }
+                        return false;
+                      },
+                      child: ListView(
+                        padding: EdgeInsets.only(
+                            top: pinned && !extended
+                                ? kHomePinnedHeaderHeight
+                                : 0,
+                            bottom: HatlySpacing.lg),
                         children: [
-                          HatlySectionHeader(
-                              title: l10n.exploreSectionFeaturedVendors),
-                          const SizedBox(height: HatlySpacing.xs),
-                          VendorRow(
-                              vendors: snapshot.popularVendors,
-                              onTap: (v) => context.push(vendorRoute(v.id))),
+                          if (!extended) const PhoneVerificationBanner(),
+                          // 3. Rotating promo carousel — INDEPENDENT of the product rows below: its own request starts with the screen, and a slow
+                          // or failed product load can never hold it back. Admin banners when there are any, otherwise the offer-derived promos
+                          // (available once the snapshot is); nothing → no space.
+                          HomeBannerSection(
+                            fallbackPromos:
+                                snapshotAsync.valueOrNull?.promos ?? const [],
+                            onPromoAction: (promo) =>
+                                handlePromoAction(context, ref, promo),
+                          ),
+                          if (extended) const PhoneVerificationBanner(),
+                          // 4. Shop by category — needs only the sectors request, so it appears as soon as that answers.
+                          const HomeCategorySection(),
+                          const SizedBox(height: _sectionGap),
+                          // Hatly Service entry point — additive, not part of the category grid (see hatly_service_entry_card.dart).
+                          const HatlyServiceEntryCard(),
+                          const SizedBox(height: _sectionGap),
+                          // Everything below is composed from the vendor/product listings (several sequential requests): it loads on its own, shows
+                          // its own skeleton while loading, and a failure there is a retry card — never a blank or broken Home above it.
+                          ...snapshotAsync.when(
+                            loading: () => const [_HomeSectionsSkeleton()],
+                            error: (error, stackTrace) => [
+                              // A failed SECTORS call also fails the snapshot; the category section already shows that error with its retry.
+                              if (!ref.watch(homeCategoriesProvider).hasError)
+                                SizedBox(
+                                  height: 200,
+                                  child: HatlyStateView(
+                                    icon: Icons.wifi_off_rounded,
+                                    title: l10n.somethingWentWrong,
+                                    retryLabel: l10n.retry,
+                                    onRetry: () =>
+                                        ref.invalidate(homeSnapshotProvider),
+                                  ),
+                                ),
+                            ],
+                            data: (snapshot) => [
+                              // Featured stores — the real ranked vendors (same row as Explore).
+                              if (snapshot.popularVendors.isNotEmpty) ...[
+                                KeyedSubtree(
+                                  key: const Key('home-featured-stores'),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      HatlySectionHeader(
+                                          title: l10n
+                                              .exploreSectionFeaturedVendors),
+                                      const SizedBox(height: HatlySpacing.xs),
+                                      VendorRow(
+                                          vendors: snapshot.popularVendors,
+                                          onTap: (v) =>
+                                              context.push(vendorRoute(v.id))),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: _sectionGap),
+                              ],
+                              // 5. Offers — products with a valid offer. "See all" opens the full list of the SAME definition.
+                              if (snapshot.failedSections
+                                  .contains(HomeSectionKind.offers))
+                                HomeSectionError(
+                                  kind: HomeSectionKind.offers,
+                                  title: l10n.homeSectionOffers,
+                                  retrying: snapshotAsync.isRefreshing,
+                                  onRetry: () =>
+                                      ref.invalidate(homeSnapshotProvider),
+                                )
+                              else
+                                HomeOffersSection(
+                                  offers: snapshot.offers,
+                                  onSeeAll: () => context.push(
+                                      homeSectionRoute(HomeSectionKind.offers)),
+                                  onOfferTap: (offer) =>
+                                      context.push(offerRoute(offer)),
+                                  onQuickAdd: (offer) => handleQuickAdd(
+                                      context, ref, offer.targetId!),
+                                ),
+                              if (snapshot.offers.isNotEmpty &&
+                                  !snapshot.failedSections
+                                      .contains(HomeSectionKind.offers))
+                                const SizedBox(height: _sectionGap),
+                              // 6. Most ordered — only products that have really been delivered (never an arbitrary product).
+                              ..._productSection(
+                                context,
+                                ref,
+                                title: l10n.homeSectionMostOrdered,
+                                kind: HomeSectionKind.mostOrdered,
+                                failed: snapshot.failedSections
+                                    .contains(HomeSectionKind.mostOrdered),
+                                retrying: snapshotAsync.isRefreshing,
+                                entries: [
+                                  for (final e in snapshot.productEntries)
+                                    if (e.tag == HomeProductTag.popular) e
+                                ],
+                              ),
+                              // 7. New — products created in the last 30 days.
+                              ..._productSection(
+                                context,
+                                ref,
+                                title: l10n.homeSectionNew,
+                                kind: HomeSectionKind.newest,
+                                failed: snapshot.failedSections
+                                    .contains(HomeSectionKind.newest),
+                                retrying: snapshotAsync.isRefreshing,
+                                entries: [
+                                  for (final e in snapshot.productEntries)
+                                    if (e.tag == HomeProductTag.newItem) e
+                                ],
+                              ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ),
-                    const SizedBox(height: _sectionGap),
-                  ],
-                  // 5. Offers — products with a valid offer. "See all" opens the full list of the SAME definition.
-                  if (snapshot.failedSections.contains(HomeSectionKind.offers))
-                    HomeSectionError(
-                      kind: HomeSectionKind.offers,
-                      title: l10n.homeSectionOffers,
-                      retrying: snapshotAsync.isRefreshing,
-                      onRetry: () => ref.invalidate(homeSnapshotProvider),
-                    )
-                  else
-                    HomeOffersSection(
-                      offers: snapshot.offers,
-                      onSeeAll: () => context
-                          .push(homeSectionRoute(HomeSectionKind.offers)),
-                      onOfferTap: (offer) => context.push(offerRoute(offer)),
-                      onQuickAdd: (offer) =>
-                          handleQuickAdd(context, ref, offer.targetId!),
-                    ),
-                  if (snapshot.offers.isNotEmpty &&
-                      !snapshot.failedSections.contains(HomeSectionKind.offers))
-                    const SizedBox(height: _sectionGap),
-                  // 6. Most ordered — only products that have really been delivered (never an arbitrary product).
-                  ..._productSection(
-                    context,
-                    ref,
-                    title: l10n.homeSectionMostOrdered,
-                    kind: HomeSectionKind.mostOrdered,
-                    failed: snapshot.failedSections
-                        .contains(HomeSectionKind.mostOrdered),
-                    retrying: snapshotAsync.isRefreshing,
-                    entries: [
-                      for (final e in snapshot.productEntries)
-                        if (e.tag == HomeProductTag.popular) e
-                    ],
-                  ),
-                  // 7. New — products created in the last 30 days.
-                  ..._productSection(
-                    context,
-                    ref,
-                    title: l10n.homeSectionNew,
-                    kind: HomeSectionKind.newest,
-                    failed: snapshot.failedSections
-                        .contains(HomeSectionKind.newest),
-                    retrying: snapshotAsync.isRefreshing,
-                    entries: [
-                      for (final e in snapshot.productEntries)
-                        if (e.tag == HomeProductTag.newItem) e
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          )))),
+                      )))),
         ]),
       ),
     );

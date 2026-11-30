@@ -28,6 +28,7 @@ class Vendor {
 
   /// Branch id used for navigation, cart and product loading. */
   final String id;
+
   /// Owning vendor id used only for vendor-level favorites. */
   final String? vendorId;
   final String name;

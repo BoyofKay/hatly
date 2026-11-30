@@ -23,7 +23,10 @@ class HomeBanner {
   final String imageUrl;
   final String? imageUrlAr;
 
-  String localizedImage(bool arabic) => arabic && imageUrlAr != null && imageUrlAr!.trim().isNotEmpty ? imageUrlAr! : imageUrl;
+  String localizedImage(bool arabic) =>
+      arabic && imageUrlAr != null && imageUrlAr!.trim().isNotEmpty
+          ? imageUrlAr!
+          : imageUrl;
   final HomeBannerAction action;
   final String? targetId;
   final String? sectorId;
@@ -66,7 +69,9 @@ class HomeBanner {
       titleAr:
           raw['titleAr'] is String ? (raw['titleAr'] as String).trim() : null,
       imageUrl: imageUrl.trim(),
-      imageUrlAr: raw['imageUrlAr'] is String ? (raw['imageUrlAr'] as String).trim() : null,
+      imageUrlAr: raw['imageUrlAr'] is String
+          ? (raw['imageUrlAr'] as String).trim()
+          : null,
       action: action,
       // A destination type this app version does not know, or one without a target, simply makes the banner non-tappable.
       targetId: target is String && target.isNotEmpty ? target : null,

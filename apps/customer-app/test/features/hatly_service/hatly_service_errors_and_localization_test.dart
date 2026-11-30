@@ -206,9 +206,13 @@ void main() {
     });
   });
 
-  testWidgets('a saved GPS address while distance pricing is off tells the customer what to do, not the generic blocker', (tester) async {
-    final gps = await inContext(tester, (c) => checkoutBlockerMessage(c, 'DISTANCE_PRICING_UNAVAILABLE'));
-    expect(gps, 'التوصيل إلى موقع GPS غير متاح حاليًا. اختر عنوانًا بمنطقة توصيل أو أضف عنوانًا جديدًا.');
+  testWidgets(
+      'a saved GPS address while distance pricing is off tells the customer what to do, not the generic blocker',
+      (tester) async {
+    final gps = await inContext(tester,
+        (c) => checkoutBlockerMessage(c, 'DISTANCE_PRICING_UNAVAILABLE'));
+    expect(gps,
+        'التوصيل إلى موقع GPS غير متاح حاليًا. اختر عنوانًا بمنطقة توصيل أو أضف عنوانًا جديدًا.');
     expect(gps, isNot('لا يمكن إتمام الطلب حاليًا. راجع سلتك وحاول مرة أخرى.'));
   });
 

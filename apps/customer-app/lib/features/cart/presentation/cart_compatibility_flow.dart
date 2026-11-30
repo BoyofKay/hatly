@@ -6,7 +6,8 @@ import '../domain/cart_compatibility.dart';
 
 /// The customer-facing sentence for a server compatibility code. The wording for the codes `POST /cart/items` already answers with is reused;
 /// anything the app does not know falls back to the server's own message (never a blank dialog).
-String localizedCompatibilityMessage(AppLocalizations l10n, CartCompatibility c) {
+String localizedCompatibilityMessage(
+    AppLocalizations l10n, CartCompatibility c) {
   switch (c.code) {
     case 'PRODUCT_UNAVAILABLE':
       return l10n.cartErrorProductUnavailable;
@@ -31,7 +32,8 @@ String localizedCompatibilityMessage(AppLocalizations l10n, CartCompatibility c)
 /// way out the server offered (switch to delivery / start a new cart) and it worked. Returns false when the customer keeps their cart or
 /// there is nothing they can do (the dialog says why). If the server cannot be asked, returns true: the add itself is still validated by the
 /// server, so nothing can slip through — the customer just learns about a conflict one step later.
-Future<bool> ensureCartCompatible(BuildContext context, WidgetRef ref, String productId) async {
+Future<bool> ensureCartCompatible(
+    BuildContext context, WidgetRef ref, String productId) async {
   final controller = ref.read(cartControllerProvider.notifier);
   final verdict = await controller.checkAdd(productId);
   if (verdict == null || verdict.compatible) return true;
@@ -49,22 +51,30 @@ Future<bool> ensureCartCompatible(BuildContext context, WidgetRef ref, String pr
         TextButton(
           key: const Key('cart-compat-keep'),
           onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(resolution == null ? l10n.cartCompatOk : l10n.cartCompatKeepCart),
+          child: Text(
+              resolution == null ? l10n.cartCompatOk : l10n.cartCompatKeepCart),
         ),
         if (resolution != null)
           FilledButton(
             key: const Key('cart-compat-resolve'),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(resolution == 'SWITCH_TO_DELIVERY' ? l10n.cartCompatSwitchToDelivery : l10n.cartCompatStartNewCart),
+            child: Text(resolution == 'SWITCH_TO_DELIVERY'
+                ? l10n.cartCompatSwitchToDelivery
+                : l10n.cartCompatStartNewCart),
           ),
       ],
     ),
   );
   if (choice != true) return false;
 
-  final error = resolution == 'SWITCH_TO_DELIVERY' ? await controller.setFulfillmentType('DELIVERY') : await controller.clearCart();
+  final error = resolution == 'SWITCH_TO_DELIVERY'
+      ? await controller.setFulfillmentType('DELIVERY')
+      : await controller.clearCart();
   if (error != null) {
-    if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error.message)));
+    if (context.mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.message)));
+    }
     return false;
   }
   return true;

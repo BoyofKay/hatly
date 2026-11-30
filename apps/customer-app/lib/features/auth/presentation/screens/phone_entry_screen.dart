@@ -144,7 +144,13 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                           : TextInputAction.done,
                       onSubmitted: _registering ? null : (_) => _submit(l10n),
                       style: context.type.body.copyWith(color: p.textPrimary),
-                      decoration: InputDecoration(hintText: l10n.passwordHint, suffixIcon: _visibilityButton(_showPassword, () => setState(() => _showPassword = !_showPassword), 'entry-password-visibility')),
+                      decoration: InputDecoration(
+                          hintText: l10n.passwordHint,
+                          suffixIcon: _visibilityButton(
+                              _showPassword,
+                              () => setState(
+                                  () => _showPassword = !_showPassword),
+                              'entry-password-visibility')),
                     ),
                     if (_registering) ...[
                       const SizedBox(height: HatlySpacing.md),
@@ -157,8 +163,13 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                         textInputAction: TextInputAction.done,
                         onSubmitted: (_) => _submit(l10n),
                         style: context.type.body.copyWith(color: p.textPrimary),
-                        decoration:
-                            InputDecoration(hintText: l10n.passwordHint, suffixIcon: _visibilityButton(_showConfirm, () => setState(() => _showConfirm = !_showConfirm), 'entry-confirm-visibility')),
+                        decoration: InputDecoration(
+                            hintText: l10n.passwordHint,
+                            suffixIcon: _visibilityButton(
+                                _showConfirm,
+                                () => setState(
+                                    () => _showConfirm = !_showConfirm),
+                                'entry-confirm-visibility')),
                       ),
                     ],
                     const SizedBox(height: HatlySpacing.sm),
@@ -174,11 +185,13 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                           child: Text(l10n.forgotPasswordLink),
                         ),
                       ),
-                    Center(child: TextButton(
+                    Center(
+                        child: TextButton(
                       onPressed: flowState.isSubmitting
                           ? null
                           : () => _switchTo(_form == _EntryForm.login
-                              ? _EntryForm.register : _EntryForm.login),
+                              ? _EntryForm.register
+                              : _EntryForm.login),
                       child: Text(_form == _EntryForm.login
                           ? l10n.passwordCreateAccountInstead
                           : l10n.passwordHaveAccountInstead),
@@ -206,9 +219,15 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
 
   Widget _visibilityButton(bool visible, VoidCallback toggle, String key) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    return IconButton(key: Key(key), onPressed: toggle,
-      tooltip: visible ? (ar ? 'إخفاء كلمة المرور' : 'Hide password') : (ar ? 'إظهار كلمة المرور' : 'Show password'),
-      icon: Icon(visible ? Icons.visibility_off_outlined : Icons.visibility_outlined));
+    return IconButton(
+        key: Key(key),
+        onPressed: toggle,
+        tooltip: visible
+            ? (ar ? 'إخفاء كلمة المرور' : 'Hide password')
+            : (ar ? 'إظهار كلمة المرور' : 'Show password'),
+        icon: Icon(visible
+            ? Icons.visibility_off_outlined
+            : Icons.visibility_outlined));
   }
 
   /// Switches form. Typed passwords are dropped (never carried between forms) and stale errors cleared; the phone is kept.

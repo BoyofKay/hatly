@@ -209,8 +209,9 @@ class _AddressSelectionScreenState
                         // the backend so any change appears in this
                         // list, using the same invalidation convention
                         // already used by create/delete.
-                        if (context.mounted)
+                        if (context.mounted) {
                           ref.invalidate(savedAddressesProvider);
+                        }
                       },
                     ),
                     isDeleting

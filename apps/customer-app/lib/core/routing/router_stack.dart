@@ -40,7 +40,8 @@ class CustomerBackButtonDispatcher extends RootBackButtonDispatcher {
   @override
   Future<bool> didPopRoute() async {
     if (await super.didPopRoute()) return true;
-    if (router.routerDelegate.currentConfiguration.matches.isNotEmpty && router.topLocation != '/') {
+    if (router.routerDelegate.currentConfiguration.matches.isNotEmpty &&
+        router.topLocation != '/') {
       router.go('/');
     }
     // Home itself owns the deliberate two-gesture exit via PopScope.

@@ -31,7 +31,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObserver {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   bool _legacyOverview = false;
 
   @override
@@ -41,7 +42,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     _startPolling();
     // The switch shows the server's state, not a default "offline" (2026-11-15).
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(driverOnlineStateProvider.notifier).syncFromServer();
+      if (mounted) {
+        ref.read(driverOnlineStateProvider.notifier).syncFromServer();
+      }
     });
   }
 
@@ -84,7 +87,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
     final isOnline = onlineAsync.valueOrNull ?? false;
     final shiftState = ref.watch(shiftStateProvider).valueOrNull;
     // Money is secondary here: if it cannot be read the orders still work, so a failure is simply "no figure".
-    final deliveredToday = ref.watch(earningsProvider).valueOrNull?.deliveredToday;
+    final deliveredToday =
+        ref.watch(earningsProvider).valueOrNull?.deliveredToday;
     final orange = Theme.of(context).colorScheme.primary;
 
     return Scaffold(
@@ -95,114 +99,180 @@ class _HomeScreenState extends ConsumerState<HomeScreen> with WidgetsBindingObse
           if (shiftState != null)
             ShiftCard(state: shiftState)
           else
-          // Online card: the one switch that decides whether orders can be assigned to you.
-          Container(
-            key: const Key('online-card'),
-            margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            decoration: BoxDecoration(
-              color: isOnline ? const Color(0xFFE8F5E9) : Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: isOnline ? const Color(0xFF81C784) : const Color(0xFFE0E0E0)),
-            ),
-            child: Row(
-              children: [
-                Icon(isOnline ? Icons.radio_button_checked : Icons.radio_button_unchecked, color: isOnline ? const Color(0xFF2E7D32) : Colors.grey),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        isOnline ? context.t('You are ONLINE', 'أنت متصل') : context.t('You are OFFLINE', 'أنت غير متصل'),
-                        style: TextStyle(fontWeight: FontWeight.w800, color: isOnline ? const Color(0xFF1B5E20) : const Color(0xFF424242)),
-                      ),
-                      Text(
-                        isOnline ? context.t('You can receive new orders.', 'يمكن إسناد طلبات جديدة إليك.') : context.t('Go online to receive orders.', 'اتصل لتستقبل الطلبات.'),
-                        style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B)),
-                      ),
-                    ],
+            // Online card: the one switch that decides whether orders can be assigned to you.
+            Container(
+              key: const Key('online-card'),
+              margin: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              decoration: BoxDecoration(
+                color: isOnline ? const Color(0xFFE8F5E9) : Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                    color: isOnline
+                        ? const Color(0xFF81C784)
+                        : const Color(0xFFE0E0E0)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                      isOnline
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      color: isOnline ? const Color(0xFF2E7D32) : Colors.grey),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isOnline
+                              ? context.t('You are ONLINE', 'أنت متصل')
+                              : context.t('You are OFFLINE', 'أنت غير متصل'),
+                          style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: isOnline
+                                  ? const Color(0xFF1B5E20)
+                                  : const Color(0xFF424242)),
+                        ),
+                        Text(
+                          isOnline
+                              ? context.t('You can receive new orders.',
+                                  'يمكن إسناد طلبات جديدة إليك.')
+                              : context.t('Go online to receive orders.',
+                                  'اتصل لتستقبل الطلبات.'),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF6B6B6B)),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Switch(
-                  key: const Key('online-switch'),
-                  value: isOnline,
-                  onChanged: onlineAsync.isLoading ? null : (value) => ref.read(driverOnlineStateProvider.notifier).setOnline(value),
-                ),
-              ],
+                  Switch(
+                    key: const Key('online-switch'),
+                    value: isOnline,
+                    onChanged: onlineAsync.isLoading
+                        ? null
+                        : (value) => ref
+                            .read(driverOnlineStateProvider.notifier)
+                            .setOnline(value),
+                  ),
+                ],
+              ),
             ),
-          ),
           if (onlineAsync.hasError)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(context.t('Could not update status. Please try again.', 'تعذّر تحديث حالتك. حاول مرة أخرى.'), style: TextStyle(color: Colors.red.shade700)),
+              child: Text(
+                  context.t('Could not update status. Please try again.',
+                      'تعذّر تحديث حالتك. حاول مرة أخرى.'),
+                  style: TextStyle(color: Colors.red.shade700)),
             ),
           if (shiftState != null && !_legacyOverview && shiftState.onDuty)
-            Expanded(child: ShiftOrdersList(tab: 'today', onUnavailable: () { if (mounted) setState(() => _legacyOverview = true); }, activeCard: (row) {
-              if (!row.canOpen || ['DELIVERED','FAILED_DELIVERY','CANCELLED','REASSIGNED'].contains(row.status)) return null;
-              for (final delivery in deliveriesAsync.valueOrNull ?? <Delivery>[]) {
-                if (delivery.id == row.deliveryId) return _DeliveryCard(delivery: delivery);
-              }
-              return null;
-            }))
-          else if (shiftState != null && !_legacyOverview && !shiftState.onDuty && (deliveriesAsync.valueOrNull?.isEmpty ?? false))
-            Expanded(child: Center(child: Text(context.t('Start a shift to receive orders.', 'ابدأ وردية لاستقبال الطلبات.'))))
+            Expanded(
+                child: ShiftOrdersList(
+                    tab: 'today',
+                    onUnavailable: () {
+                      if (mounted) setState(() => _legacyOverview = true);
+                    },
+                    activeCard: (row) {
+                      if (!row.canOpen ||
+                          [
+                            'DELIVERED',
+                            'FAILED_DELIVERY',
+                            'CANCELLED',
+                            'REASSIGNED'
+                          ].contains(row.status)) {
+                        return null;
+                      }
+                      for (final delivery
+                          in deliveriesAsync.valueOrNull ?? <Delivery>[]) {
+                        if (delivery.id == row.deliveryId) {
+                          return _DeliveryCard(delivery: delivery);
+                        }
+                      }
+                      return null;
+                    }))
+          else if (shiftState != null &&
+              !_legacyOverview &&
+              !shiftState.onDuty &&
+              (deliveriesAsync.valueOrNull?.isEmpty ?? false))
+            Expanded(
+                child: Center(
+                    child: Text(context.t('Start a shift to receive orders.',
+                        'ابدأ وردية لاستقبال الطلبات.'))))
           else ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Row(
-              children: [
-                KpiTile(label: context.t('Active orders', 'طلبات نشطة'), value: deliveriesAsync.valueOrNull == null ? '—' : '${deliveriesAsync.valueOrNull!.length}', emphasis: true),
-                const SizedBox(width: 10),
-                KpiTile(label: context.t('Delivered today', 'سُلّم اليوم'), value: deliveredToday == null ? '—' : '$deliveredToday'),
-              ],
-            ),
-          ),
-          Expanded(
-            child: deliveriesAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (error, stackTrace) => MessageView(
-                icon: Icons.cloud_off_outlined,
-                message: context.t('Could not load deliveries.', 'تعذّر تحميل الطلبات.'),
-                hint: context.t('Check your connection.', 'تحقق من الاتصال بالإنترنت.'),
-                onRetry: () => ref.invalidate(deliveriesProvider),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Row(
+                children: [
+                  KpiTile(
+                      label: context.t('Active orders', 'طلبات نشطة'),
+                      value: deliveriesAsync.valueOrNull == null
+                          ? '—'
+                          : '${deliveriesAsync.valueOrNull!.length}',
+                      emphasis: true),
+                  const SizedBox(width: 10),
+                  KpiTile(
+                      label: context.t('Delivered today', 'سُلّم اليوم'),
+                      value: deliveredToday == null ? '—' : '$deliveredToday'),
+                ],
               ),
-              data: (deliveries) {
-                if (deliveries.isEmpty) {
+            ),
+            Expanded(
+              child: deliveriesAsync.when(
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (error, stackTrace) => MessageView(
+                  icon: Icons.cloud_off_outlined,
+                  message: context.t(
+                      'Could not load deliveries.', 'تعذّر تحميل الطلبات.'),
+                  hint: context.t(
+                      'Check your connection.', 'تحقق من الاتصال بالإنترنت.'),
+                  onRetry: () => ref.invalidate(deliveriesProvider),
+                ),
+                data: (deliveries) {
+                  if (deliveries.isEmpty) {
+                    return RefreshIndicator(
+                      onRefresh: () async {
+                        ref.invalidate(earningsProvider);
+                        ref.invalidate(deliveriesProvider);
+                        await ref.read(deliveriesProvider.future);
+                      },
+                      child: ListView(children: [
+                        SizedBox(
+                          height: 320,
+                          child: MessageView(
+                            icon: Icons.inbox_outlined,
+                            message: context.t(
+                                'No deliveries assigned right now.',
+                                'لا توجد طلبات مُسندة إليك الآن.'),
+                            hint: isOnline
+                                ? context.t(
+                                    'New orders appear here as soon as they are assigned.',
+                                    'تظهر الطلبات الجديدة هنا فور إسنادها.')
+                                : context.t(
+                                    'You are offline — go online to receive orders.',
+                                    'أنت غير متصل — اتصل لتستقبل الطلبات.'),
+                          ),
+                        ),
+                      ]),
+                    );
+                  }
                   return RefreshIndicator(
+                    color: orange,
                     onRefresh: () async {
                       ref.invalidate(earningsProvider);
                       ref.invalidate(deliveriesProvider);
-                    await ref.read(deliveriesProvider.future);
+                      await ref.read(deliveriesProvider.future);
                     },
-                    child: ListView(children: [
-                      SizedBox(
-                        height: 320,
-                        child: MessageView(
-                          icon: Icons.inbox_outlined,
-                          message: context.t('No deliveries assigned right now.', 'لا توجد طلبات مُسندة إليك الآن.'),
-                          hint: isOnline ? context.t('New orders appear here as soon as they are assigned.', 'تظهر الطلبات الجديدة هنا فور إسنادها.') : context.t('You are offline — go online to receive orders.', 'أنت غير متصل — اتصل لتستقبل الطلبات.'),
-                        ),
-                      ),
-                    ]),
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: deliveries.length,
+                      itemBuilder: (context, index) =>
+                          _DeliveryCard(delivery: deliveries[index]),
+                    ),
                   );
-                }
-                return RefreshIndicator(
-                  color: orange,
-                  onRefresh: () async {
-                    ref.invalidate(earningsProvider);
-                    ref.invalidate(deliveriesProvider);
-                    await ref.read(deliveriesProvider.future);
-                  },
-                  child: ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                    itemCount: deliveries.length,
-                    itemBuilder: (context, index) => _DeliveryCard(delivery: deliveries[index]),
-                  ),
-                );
-              },
+                },
+              ),
             ),
-          ),
           ],
         ],
       ),
@@ -218,7 +288,11 @@ class _DeliveryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pickups = delivery.segments.map((s) => s.vendorBranchName ?? s.adHocPlaceNameSnapshot).whereType<String>().toSet().toList();
+    final pickups = delivery.segments
+        .map((s) => s.vendorBranchName ?? s.adHocPlaceNameSnapshot)
+        .whereType<String>()
+        .toSet()
+        .toList();
     final area = delivery.deliveryAddress.areaLabel;
     return DriverCard(
       key: Key('delivery-${delivery.id}'),
@@ -228,22 +302,56 @@ class _DeliveryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(delivery.displayNumber, textDirection: TextDirection.ltr, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))),
+              Expanded(
+                  child: Text(delivery.displayNumber,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w800, fontSize: 16))),
               StatusChip(delivery.orderStatus),
             ],
           ),
           const SizedBox(height: 8),
-          Row(children: [const Icon(Icons.person_outline, size: 18, color: Color(0xFF6B6B6B)), const SizedBox(width: 6), Expanded(child: Text(delivery.customerName, style: const TextStyle(fontWeight: FontWeight.w600)))]),
-          if (area != null) Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [const Icon(Icons.place_outlined, size: 18, color: Color(0xFF6B6B6B)), const SizedBox(width: 6), Expanded(child: Text(area))])),
+          Row(children: [
+            const Icon(Icons.person_outline,
+                size: 18, color: Color(0xFF6B6B6B)),
+            const SizedBox(width: 6),
+            Expanded(
+                child: Text(delivery.customerName,
+                    style: const TextStyle(fontWeight: FontWeight.w600)))
+          ]),
+          if (area != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.place_outlined,
+                      size: 18, color: Color(0xFF6B6B6B)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(area))
+                ])),
           if (pickups.isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [const Icon(Icons.storefront_outlined, size: 18, color: Color(0xFF6B6B6B)), const SizedBox(width: 6), Expanded(child: Text(pickups.join('، ')))])),
-          if (delivery.hasCollectionOnDelivery && delivery.amountDueMinor != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(children: [
+                  const Icon(Icons.storefront_outlined,
+                      size: 18, color: Color(0xFF6B6B6B)),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(pickups.join('، ')))
+                ])),
+          if (delivery.hasCollectionOnDelivery &&
+              delivery.amountDueMinor != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(color: const Color(0xFFFFF3E8), borderRadius: BorderRadius.circular(10)),
-                child: Text(context.t('Collect ${formatMinor(delivery.amountDueMinor)}', 'حصّل ${formatMinor(delivery.amountDueMinor, arabic: true)}'), style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFFE0650A))),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E8),
+                    borderRadius: BorderRadius.circular(10)),
+                child: Text(
+                    context.t('Collect ${formatMinor(delivery.amountDueMinor)}',
+                        'حصّل ${formatMinor(delivery.amountDueMinor, arabic: true)}'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFFE0650A))),
               ),
             ),
         ],

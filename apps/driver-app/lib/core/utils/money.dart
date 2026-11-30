@@ -6,7 +6,8 @@ String formatMinor(int? minor, {bool arabic = false}) {
   if (minor == null) return '—';
   final negative = minor < 0;
   final abs = negative ? -minor : minor;
-  final text = '${negative ? '-' : ''}${abs ~/ 100}.${(abs % 100).toString().padLeft(2, '0')}';
+  final text =
+      '${negative ? '-' : ''}${abs ~/ 100}.${(abs % 100).toString().padLeft(2, '0')}';
   return arabic ? '$text ج.م' : '$text EGP';
 }
 
@@ -25,7 +26,8 @@ int? parseEgpToMinor(String input) {
   s = b.toString();
   final m = RegExp(r'^(\d{1,9})(?:\.(\d{1,2}))?$').firstMatch(s);
   if (m == null) return null;
-  final minor = int.parse(m.group(1)!) * 100 + int.parse((m.group(2) ?? '').padRight(2, '0'));
+  final minor = int.parse(m.group(1)!) * 100 +
+      int.parse((m.group(2) ?? '').padRight(2, '0'));
   return minor > 0 ? minor : null;
 }
 
@@ -33,7 +35,10 @@ int? parseEgpToMinor(String input) {
 String formatGrams(int grams, {bool arabic = false}) {
   if (grams < 1000) return arabic ? '$grams جم' : '$grams g';
   final whole = grams ~/ 1000;
-  final frac = (grams % 1000).toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '');
+  final frac = (grams % 1000)
+      .toString()
+      .padLeft(3, '0')
+      .replaceFirst(RegExp(r'0+$'), '');
   final kg = frac.isEmpty ? '$whole' : '$whole.$frac';
   return arabic ? '$kg كجم' : '$kg kg';
 }
@@ -52,6 +57,7 @@ int? parseKgToGrams(String input) {
   s = b.toString();
   final m = RegExp(r'^(\d{1,4})(?:\.(\d{1,3}))?$').firstMatch(s);
   if (m == null) return null;
-  final grams = int.parse(m.group(1)!) * 1000 + int.parse((m.group(2) ?? '0').padRight(3, '0'));
+  final grams = int.parse(m.group(1)!) * 1000 +
+      int.parse((m.group(2) ?? '0').padRight(3, '0'));
   return grams > 0 ? grams : null;
 }

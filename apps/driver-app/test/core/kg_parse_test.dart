@@ -3,7 +3,8 @@ import 'package:hatly_driver/core/utils/money.dart';
 
 /// UAT 2026-11-28 (VN-13): the driver types the weight in kilograms.
 void main() {
-  test('kilograms to exact grams, Arabic digits and comma too; junk is refused', () {
+  test('kilograms to exact grams, Arabic digits and comma too; junk is refused',
+      () {
     expect(parseKgToGrams('1.25'), 1250);
     expect(parseKgToGrams('1'), 1000);
     expect(parseKgToGrams('0.5'), 500);

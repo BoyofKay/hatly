@@ -7,7 +7,9 @@ import '../../support/order_fixtures.dart';
 
 void main() {
   group('OrderDetails.fromJson — the new lifecycle fields', () {
-    test('parses the address snapshot, breakdown, coupon, wallet split, ETA, timeline and the cancel verdict', () {
+    test(
+        'parses the address snapshot, breakdown, coupon, wallet split, ETA, timeline and the cancel verdict',
+        () {
       final o = OrderDetails.fromJson(orderDetailsJson(
         paymentMethod: 'PAY_AT_DELIVERY',
         electronicMethod: 'INSTAPAY',
@@ -42,14 +44,17 @@ void main() {
       expect(o.payment!.awaitingApproval, isFalse);
     });
 
-    test('a pickup order has no address snapshot and no delivery breakdown', () {
+    test('a pickup order has no address snapshot and no delivery breakdown',
+        () {
       final o = OrderDetails.fromJson(orderDetailsJson(pickup: true));
       expect(o.isPickup, isTrue);
       expect(o.deliveryAddress, isNull);
       expect(o.deliveryBreakdown, isNull);
     });
 
-    test('a legacy order (none of the new fields) still parses, with safe defaults', () {
+    test(
+        'a legacy order (none of the new fields) still parses, with safe defaults',
+        () {
       final json = orderDetailsJson();
       for (final k in [
         'deliveryAddressSnapshot',
@@ -64,7 +69,8 @@ void main() {
       ]) {
         json.remove(k);
       }
-      (json['payment'] as Map).removeWhere((k, v) => k != 'method' && k != 'status' && k != 'amountMinor');
+      (json['payment'] as Map).removeWhere(
+          (k, v) => k != 'method' && k != 'status' && k != 'amountMinor');
       final o = OrderDetails.fromJson(json);
       expect(o.deliveryAddress, isNull);
       expect(o.walletAmountMinor, 0);
@@ -77,8 +83,16 @@ void main() {
 
   group('OrderEta', () {
     test('estimated / unavailable / terminal states', () {
-      expect(OrderEta.fromJson({'state': 'ESTIMATED', 'estimatedAt': '2026-09-01T12:35:00.000Z'}).isEstimated, isTrue);
-      final unavailable = OrderEta.fromJson({'state': 'UNAVAILABLE', 'reason': 'PREPARATION_TIME_NOT_CONFIGURED'});
+      expect(
+          OrderEta.fromJson({
+            'state': 'ESTIMATED',
+            'estimatedAt': '2026-09-01T12:35:00.000Z'
+          }).isEstimated,
+          isTrue);
+      final unavailable = OrderEta.fromJson({
+        'state': 'UNAVAILABLE',
+        'reason': 'PREPARATION_TIME_NOT_CONFIGURED'
+      });
       expect(unavailable.isEstimated, isFalse);
       expect(unavailable.reason, 'PREPARATION_TIME_NOT_CONFIGURED');
       expect(OrderEta.fromJson({'state': 'COMPLETED'}).isEstimated, isFalse);
@@ -101,15 +115,18 @@ void main() {
     });
 
     test('tab wire values match what the server expects', () {
-      expect(OrderListTab.values.map((t) => t.apiValue), ['active', 'completed', 'cancelled']);
+      expect(OrderListTab.values.map((t) => t.apiValue),
+          ['active', 'completed', 'cancelled']);
     });
   });
 
   group('OrderTracking.fromJson', () {
     test('parses status, ETA, timeline, per-vendor progress and payment', () {
-      final t = OrderTracking.fromJson(trackingJson(awaiting: true, paymentMethod: 'MANUAL_TRANSFER'));
+      final t = OrderTracking.fromJson(
+          trackingJson(awaiting: true, paymentMethod: 'MANUAL_TRANSFER'));
       expect(t.status, 'PREPARING');
-      expect(t.timeline.map((e) => e.status), ['PENDING', 'CONFIRMED', 'PREPARING']);
+      expect(t.timeline.map((e) => e.status),
+          ['PENDING', 'CONFIRMED', 'PREPARING']);
       expect(t.segments, hasLength(2));
       expect(t.segments.first.preparationEstimateMinutes, 25);
       expect(t.segments.last.expectedReadyAt, isNull);

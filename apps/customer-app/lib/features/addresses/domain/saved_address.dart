@@ -38,7 +38,8 @@ class AddressCapabilities {
   final String? gpsUnavailableReason;
   final bool supportsModes;
 
-  static const legacyBackend = AddressCapabilities(manualAvailable: true, gpsAvailable: false, supportsModes: false);
+  static const legacyBackend = AddressCapabilities(
+      manualAvailable: true, gpsAvailable: false, supportsModes: false);
 
   factory AddressCapabilities.fromJson(Map<String, dynamic> json) {
     final manual = json['manual'];
@@ -52,7 +53,8 @@ class AddressCapabilities {
 }
 
 /// The text shown for a GPS address, which has no typed line: its coordinates (language-neutral; the list also says "GPS location").
-String gpsAddressText(double latitude, double longitude) => '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
+String gpsAddressText(double latitude, double longitude) =>
+    '${latitude.toStringAsFixed(5)}, ${longitude.toStringAsFixed(5)}';
 
 /// Where a saved address stands with respect to Delivery Zones (PD-009), as reported by the server.
 enum AddressZoneStatus {
@@ -109,7 +111,8 @@ class SavedAddress {
   /// Owner 2026-11-29: where this address sits on a Hatly / Wasally route — its pin, else its neighborhood's centre point (server).
   final double? routeLatitude;
   final double? routeLongitude;
-  bool get hasRoutePoint => (routeLatitude != null && routeLongitude != null) || hasPin;
+  bool get hasRoutePoint =>
+      (routeLatitude != null && routeLongitude != null) || hasPin;
   double? get routeLat => routeLatitude ?? latitude;
   double? get routeLng => routeLongitude ?? longitude;
 
@@ -136,6 +139,7 @@ class SavedAddress {
   final String? deliveryZoneId;
   final DeliveryZone? deliveryZone;
   final AddressZoneStatus zoneStatus;
+
   /// Server-derived reason a saved manual address cannot be selected for new orders.
   final String? zoneUnavailableReason;
 
@@ -149,8 +153,10 @@ class SavedAddress {
     final lng = (json['longitude'] as num?)?.toDouble();
     final zone = json['deliveryZone'];
     final route = json['routePoint'];
-    final routeLat = route is Map ? (route['latitude'] as num?)?.toDouble() : null;
-    final routeLng = route is Map ? (route['longitude'] as num?)?.toDouble() : null;
+    final routeLat =
+        route is Map ? (route['latitude'] as num?)?.toDouble() : null;
+    final routeLng =
+        route is Map ? (route['longitude'] as num?)?.toDouble() : null;
     return SavedAddress(
       routeLatitude: routeLat != null && routeLng != null ? routeLat : null,
       routeLongitude: routeLat != null && routeLng != null ? routeLng : null,
@@ -161,7 +167,10 @@ class SavedAddress {
           ? json['line1'] as String
           : (lat != null && lng != null
               // A GPS address has no typed text: show the map provider's resolved address when there is one, else the coordinates.
-              ? (((json['formattedAddress'] as String?)?.trim().isNotEmpty ?? false) ? (json['formattedAddress'] as String).trim() : gpsAddressText(lat, lng))
+              ? (((json['formattedAddress'] as String?)?.trim().isNotEmpty ??
+                      false)
+                  ? (json['formattedAddress'] as String).trim()
+                  : gpsAddressText(lat, lng))
               : ''),
       latitude: lat != null && lng != null ? lat : null,
       longitude: lat != null && lng != null ? lng : null,
@@ -176,12 +185,15 @@ class SavedAddress {
       formattedAddress: json['formattedAddress'] as String?,
       isDefault: json['isDefault'] as bool? ?? false,
       deliveryZoneId: json['deliveryZoneId'] as String?,
-      deliveryZone: zone is Map<String, dynamic> ? DeliveryZone.fromJson(zone) : null,
+      deliveryZone:
+          zone is Map<String, dynamic> ? DeliveryZone.fromJson(zone) : null,
       // An older server without zones reports nothing: a zone-less address is then MISSING, never assumed OK.
       zoneUnavailableReason: json['zoneUnavailableReason'] as String?,
       zoneStatus: json.containsKey('zoneStatus')
           ? AddressZoneStatus.fromWire(json['zoneStatus'] as String?)
-          : (json['deliveryZoneId'] == null ? AddressZoneStatus.missing : AddressZoneStatus.ok),
+          : (json['deliveryZoneId'] == null
+              ? AddressZoneStatus.missing
+              : AddressZoneStatus.ok),
     );
   }
 }
@@ -209,8 +221,10 @@ class AddressInput {
     this.sendPin = false,
   })  : mode = AddressMode.manual,
         // Owner 2026-11-29: an OPTIONAL map pin (both or neither); sent only when [sendPin] (null clears a saved pin).
-        latitude = pinLatitude != null && pinLongitude != null ? pinLatitude : null,
-        longitude = pinLatitude != null && pinLongitude != null ? pinLongitude : null,
+        latitude =
+            pinLatitude != null && pinLongitude != null ? pinLatitude : null,
+        longitude =
+            pinLatitude != null && pinLongitude != null ? pinLongitude : null,
         formattedAddress = null;
 
   const AddressInput.gps({

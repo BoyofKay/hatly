@@ -57,7 +57,8 @@ class OrderHistoryController
   Future<void> reload() async {
     if (state.isLoading) return;
     try {
-      final result = await _api.getOrders(page: 1, limit: _limit, status: _statusFilter, tab: tab);
+      final result = await _api.getOrders(
+          page: 1, limit: _limit, status: _statusFilter, tab: tab);
       _page = 1;
       _hasMore = result.hasMore;
       if (mounted) state = AsyncValue.data(result.orders);
@@ -126,7 +127,8 @@ void invalidateOrderCaches(void Function(ProviderOrFamily) invalidate,
 }
 
 /// The open "an item is unavailable" question of an order (PD-016), or null. Never blocks the rest of Order Details: a failure simply shows nothing.
-final itemUnavailabilityProvider = FutureProvider.autoDispose.family<ItemUnavailability?, String>((ref, orderId) async {
+final itemUnavailabilityProvider = FutureProvider.autoDispose
+    .family<ItemUnavailability?, String>((ref, orderId) async {
   try {
     return await ref.watch(ordersApiProvider).getItemUnavailability(orderId);
   } catch (_) {

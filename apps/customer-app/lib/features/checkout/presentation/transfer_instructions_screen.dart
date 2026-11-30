@@ -72,11 +72,13 @@ class _TransferInstructionsScreenState
     // Coming back to this page after sending: the button stays locked (owner UAT 2026-11-28).
     Future.microtask(() async {
       try {
-        final order = await ref.read(orderDetailsProvider(widget.orderId).future);
+        final order =
+            await ref.read(orderDetailsProvider(widget.orderId).future);
         final status = order.payment?.status;
         if (!mounted) return;
         setState(() {
-          _method ??= order.payment?.electronicMethod ?? order.electronicPaymentMethod;
+          _method ??=
+              order.payment?.electronicMethod ?? order.electronicPaymentMethod;
           if (status != null && status != 'PENDING') _claimed = true;
         });
       } catch (_) {/* offline: the server stays the source of truth */}
@@ -86,7 +88,8 @@ class _TransferInstructionsScreenState
   Future<String> _orderNumber() async {
     if (widget.orderNumber != null) return widget.orderNumber!;
     try {
-      return (await ref.read(orderDetailsProvider(widget.orderId).future)).orderNumber;
+      return (await ref.read(orderDetailsProvider(widget.orderId).future))
+          .orderNumber;
     } catch (_) {
       return widget.orderId;
     }
@@ -101,11 +104,16 @@ class _TransferInstructionsScreenState
       if (!mounted) return;
       final message = buildTransferProofMessage(
         orderNumber: number,
-        paymentMethodLabel: _method == null ? widget.paymentMethodLabel : electronicMethodLabel(context, _method!),
-        formattedAmount: widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—',
+        paymentMethodLabel: _method == null
+            ? widget.paymentMethodLabel
+            : electronicMethodLabel(context, _method!),
+        formattedAmount: widget.totalMinor != null
+            ? formatMinorUnits(widget.totalMinor!, context)
+            : '—',
         hatlyNumber: config.numberFor(_method),
       );
-      await openWhatsAppWithMessage(phoneNumber: config.whatsappNumber, message: message);
+      await openWhatsAppWithMessage(
+          phoneNumber: config.whatsappNumber, message: message);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -123,7 +131,10 @@ class _TransferInstructionsScreenState
       ref.invalidate(orderDetailsProvider(widget.orderId));
       if (mounted) setState(() => _claimed = true);
     } catch (_) {
-      if (mounted) setState(() => _error = AppLocalizations.of(context).somethingWentWrong);
+      if (mounted) {
+        setState(
+            () => _error = AppLocalizations.of(context).somethingWentWrong);
+      }
     } finally {
       if (mounted) setState(() => _claiming = false);
     }
@@ -135,25 +146,34 @@ class _TransferInstructionsScreenState
       context: context,
       showDragHandle: true,
       builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.md), child: Text(l10n.transferChangeMethodTitle, style: ctx.type.title)),
-          const SizedBox(height: HatlySpacing.sm),
-          for (final code in config.electronicMethods.where((m) => m != _method))
-            ListTile(
-              key: Key('transfer-method-$code'),
-              leading: _AppBadge(app: _appFor(code), size: 36),
-              title: Text(electronicMethodLabel(ctx, code)),
-              onTap: () => Navigator.of(ctx).pop(code),
-            ),
-          ListTile(
-            key: const Key('transfer-method-COD'),
-            leading: const CircleAvatar(radius: 18, child: Icon(Icons.payments_outlined)),
-            title: Text(l10n.transferSwitchToCod),
-            subtitle: Text(l10n.transferSwitchToCodHint),
-            onTap: () => Navigator.of(ctx).pop('COD'),
-          ),
-          const SizedBox(height: HatlySpacing.sm),
-        ]),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: HatlySpacing.md),
+                  child: Text(l10n.transferChangeMethodTitle,
+                      style: ctx.type.title)),
+              const SizedBox(height: HatlySpacing.sm),
+              for (final code
+                  in config.electronicMethods.where((m) => m != _method))
+                ListTile(
+                  key: Key('transfer-method-$code'),
+                  leading: _AppBadge(app: _appFor(code), size: 36),
+                  title: Text(electronicMethodLabel(ctx, code)),
+                  onTap: () => Navigator.of(ctx).pop(code),
+                ),
+              ListTile(
+                key: const Key('transfer-method-COD'),
+                leading: const CircleAvatar(
+                    radius: 18, child: Icon(Icons.payments_outlined)),
+                title: Text(l10n.transferSwitchToCod),
+                subtitle: Text(l10n.transferSwitchToCodHint),
+                onTap: () => Navigator.of(ctx).pop('COD'),
+              ),
+              const SizedBox(height: HatlySpacing.sm),
+            ]),
       ),
     );
     if (choice == null || !mounted) return;
@@ -162,11 +182,14 @@ class _TransferInstructionsScreenState
       _error = null;
     });
     try {
-      await ref.read(manualTransferApiProvider).changePaymentMethod(widget.orderId, choice == 'COD' ? null : choice);
+      await ref
+          .read(manualTransferApiProvider)
+          .changePaymentMethod(widget.orderId, choice == 'COD' ? null : choice);
       ref.invalidate(orderDetailsProvider(widget.orderId));
       if (!mounted) return;
       if (choice == 'COD') {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.transferSwitchedToCod)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.transferSwitchedToCod)));
         GoRouter.of(context).replaceFlowWith('/orders/${widget.orderId}');
         return;
       }
@@ -183,7 +206,9 @@ class _TransferInstructionsScreenState
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final configAsync = ref.watch(manualTransferConfigProvider);
-    final amount = widget.totalMinor != null ? formatMinorUnits(widget.totalMinor!, context) : '—';
+    final amount = widget.totalMinor != null
+        ? formatMinorUnits(widget.totalMinor!, context)
+        : '—';
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.transferInstructionsTitle)),
@@ -215,50 +240,69 @@ class _TransferInstructionsScreenState
                 number: 2,
                 title: l10n.transferStep2Title(amount),
                 body: l10n.transferStep2Body,
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(HatlySpacing.ms),
-                      child: Row(children: [
-                        // Owner UAT 2026-11-28 (MT-01 point 2): the number of the chosen app.
-                        Expanded(child: LtrText(config.numberFor(_method), key: const Key('transfer-number'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
-                        IconButton(
-                          key: const Key('transfer-copy-number'),
-                          tooltip: l10n.transferCopyNumber,
-                          icon: const Icon(Icons.copy),
-                          onPressed: () async {
-                            await Clipboard.setData(ClipboardData(text: config.numberFor(_method)));
-                            if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.transferNumberCopied)));
-                          },
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(HatlySpacing.ms),
+                          child: Row(children: [
+                            // Owner UAT 2026-11-28 (MT-01 point 2): the number of the chosen app.
+                            Expanded(
+                                child: LtrText(config.numberFor(_method),
+                                    key: const Key('transfer-number'),
+                                    style: const TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700))),
+                            IconButton(
+                              key: const Key('transfer-copy-number'),
+                              tooltip: l10n.transferCopyNumber,
+                              icon: const Icon(Icons.copy),
+                              onPressed: () async {
+                                await Clipboard.setData(ClipboardData(
+                                    text: config.numberFor(_method)));
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                          content:
+                                              Text(l10n.transferNumberCopied)));
+                                }
+                              },
+                            ),
+                          ]),
                         ),
-                      ]),
-                    ),
-                  ),
-                  // Owner UAT 2026-11-28 (MT-01 point 1): the chosen app, big, in this step; tapping it opens the app itself.
-                  if (app != null) ...[
-                    const SizedBox(height: HatlySpacing.md),
-                    Center(
-                      child: InkWell(
-                        key: const Key('transfer-open-app'),
-                        borderRadius: BorderRadius.circular(24),
-                        onTap: () => _openApp(app),
-                        child: _AppBadge(app: app, size: 96),
                       ),
-                    ),
-                    const SizedBox(height: HatlySpacing.xs),
-                    Text(electronicMethodLabel(context, app.code), textAlign: TextAlign.center, style: context.type.title),
-                    Text(l10n.transferTapToOpenApp, textAlign: TextAlign.center, style: context.type.caption),
-                  ],
-                  Center(
-                    child: TextButton.icon(
-                      key: const Key('transfer-change-method'),
-                      onPressed: _changing || _claimed ? null : () => _changeMethod(config),
-                      icon: const Icon(Icons.swap_horiz),
-                      label: Text(l10n.transferChangeMethod),
-                    ),
-                  ),
-                ]),
+                      // Owner UAT 2026-11-28 (MT-01 point 1): the chosen app, big, in this step; tapping it opens the app itself.
+                      if (app != null) ...[
+                        const SizedBox(height: HatlySpacing.md),
+                        Center(
+                          child: InkWell(
+                            key: const Key('transfer-open-app'),
+                            borderRadius: BorderRadius.circular(24),
+                            onTap: () => _openApp(app),
+                            child: _AppBadge(app: app, size: 96),
+                          ),
+                        ),
+                        const SizedBox(height: HatlySpacing.xs),
+                        Text(electronicMethodLabel(context, app.code),
+                            textAlign: TextAlign.center,
+                            style: context.type.title),
+                        Text(l10n.transferTapToOpenApp,
+                            textAlign: TextAlign.center,
+                            style: context.type.caption),
+                      ],
+                      Center(
+                        child: TextButton.icon(
+                          key: const Key('transfer-change-method'),
+                          onPressed: _changing || _claimed
+                              ? null
+                              : () => _changeMethod(config),
+                          icon: const Icon(Icons.swap_horiz),
+                          label: Text(l10n.transferChangeMethod),
+                        ),
+                      ),
+                    ]),
               ),
               _Step(
                 number: 3,
@@ -281,20 +325,27 @@ class _TransferInstructionsScreenState
                   width: double.infinity,
                   child: FilledButton.icon(
                     key: const Key('transfer-step3-sent'),
-                    icon: Icon(_claimed ? Icons.check_circle : Icons.send_outlined),
-                    label: Text(_claimed ? l10n.transferSentForReview : l10n.transferIveSent),
+                    icon: Icon(
+                        _claimed ? Icons.check_circle : Icons.send_outlined),
+                    label: Text(_claimed
+                        ? l10n.transferSentForReview
+                        : l10n.transferIveSent),
                     onPressed: _claimed || _claiming ? null : _claim,
                   ),
                 ),
               ),
               if (_claiming) const HatlyLoadingView(inline: true),
               if (_claimed)
-                Text(l10n.transferAwaitingVerification, key: const Key('transfer-awaiting'), style: TextStyle(color: p.textMuted)),
-              if (_error != null) Text(_error!, style: TextStyle(color: p.urgent)),
+                Text(l10n.transferAwaitingVerification,
+                    key: const Key('transfer-awaiting'),
+                    style: TextStyle(color: p.textMuted)),
+              if (_error != null)
+                Text(_error!, style: TextStyle(color: p.urgent)),
               const SizedBox(height: HatlySpacing.lg),
               OutlinedButton(
                 key: const Key('transfer-view-order'),
-                onPressed: () => GoRouter.of(context).replaceFlowWith('/orders/${widget.orderId}'),
+                onPressed: () => GoRouter.of(context)
+                    .replaceFlowWith('/orders/${widget.orderId}'),
                 child: Text(l10n.transferViewOrder),
               ),
             ],
@@ -315,24 +366,32 @@ class _TransferApp {
 
   Uri get storeUri {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return Uri.parse('https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
+      return Uri.parse(
+          'https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
     }
     return androidId != null
         ? Uri.parse('https://play.google.com/store/apps/details?id=$androidId')
-        : Uri.parse('https://play.google.com/store/search?q=${Uri.encodeComponent(storeQuery)}&c=apps');
+        : Uri.parse(
+            'https://play.google.com/store/search?q=${Uri.encodeComponent(storeQuery)}&c=apps');
   }
 }
 
 const _transferApps = [
-  _TransferApp('INSTAPAY', 'InstaPay Egypt', Color(0xFF4B2C82), androidId: 'com.egyptianbanks.instapay'),
-  _TransferApp('VODAFONE_CASH', 'Ana Vodafone', Color(0xFFE60000), androidId: 'com.emeint.android.myservices'),
-  _TransferApp('ORANGE_CASH', 'Orange Cash', Color(0xFFFF7900), androidId: 'com.orange.mobinilandme'),
-  _TransferApp('WE_PAY', 'WE Pay', Color(0xFF5C2D91), androidId: 'com.TE.WEWallet'),
-  _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651), androidId: 'com.etisalat.flous'),
+  _TransferApp('INSTAPAY', 'InstaPay Egypt', Color(0xFF4B2C82),
+      androidId: 'com.egyptianbanks.instapay'),
+  _TransferApp('VODAFONE_CASH', 'Ana Vodafone', Color(0xFFE60000),
+      androidId: 'com.emeint.android.myservices'),
+  _TransferApp('ORANGE_CASH', 'Orange Cash', Color(0xFFFF7900),
+      androidId: 'com.orange.mobinilandme'),
+  _TransferApp('WE_PAY', 'WE Pay', Color(0xFF5C2D91),
+      androidId: 'com.TE.WEWallet'),
+  _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651),
+      androidId: 'com.etisalat.flous'),
 ];
 
 _TransferApp _appFor(String code) =>
-    _transferApps.firstWhere((a) => a.code == code, orElse: () => _TransferApp(code, code, const Color(0xFF6B6B6B)));
+    _transferApps.firstWhere((a) => a.code == code,
+        orElse: () => _TransferApp(code, code, const Color(0xFF6B6B6B)));
 
 /// Native side: MainActivity ("hatly/apps" → launchApp), Android's own launch intent for the package.
 const _appsChannel = MethodChannel('hatly/apps');
@@ -340,9 +399,14 @@ const _appsChannel = MethodChannel('hatly/apps');
 /// Owner UAT 2026-11-28 (MT-04): open the transfer app itself; only when it is not installed, its store page. (The earlier plugin check
 /// only matched "default" activities, which launcher screens are not, so it always fell back to the store.)
 Future<void> _openApp(_TransferApp app) async {
-  if (defaultTargetPlatform == TargetPlatform.android && app.androidId != null) {
+  if (defaultTargetPlatform == TargetPlatform.android &&
+      app.androidId != null) {
     try {
-      if (await _appsChannel.invokeMethod<bool>('launchApp', {'package': app.androidId}) == true) return;
+      if (await _appsChannel
+              .invokeMethod<bool>('launchApp', {'package': app.androidId}) ==
+          true) {
+        return;
+      }
     } catch (_) {/* fall back to the store page */}
   }
   await launchUrl(app.storeUri, mode: LaunchMode.externalApplication);
@@ -358,15 +422,26 @@ class _AppBadge extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: app.color, borderRadius: BorderRadius.circular(size * 0.24), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))]),
+      decoration: BoxDecoration(
+          color: app.color,
+          borderRadius: BorderRadius.circular(size * 0.24),
+          boxShadow: const [
+            BoxShadow(
+                color: Colors.black26, blurRadius: 6, offset: Offset(0, 2))
+          ]),
       alignment: Alignment.center,
-      child: Icon(electronicMethodIcon(app.code), color: Colors.white, size: size * 0.5),
+      child: Icon(electronicMethodIcon(app.code),
+          color: Colors.white, size: size * 0.5),
     );
   }
 }
 
 class _Step extends StatelessWidget {
-  const _Step({required this.number, required this.title, required this.body, required this.child});
+  const _Step(
+      {required this.number,
+      required this.title,
+      required this.body,
+      required this.child});
   final int number;
   final String title;
   final String body;
@@ -381,13 +456,22 @@ class _Step extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: HatlySpacing.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          CircleAvatar(radius: 14, backgroundColor: p.accent, child: Text('$number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+          CircleAvatar(
+              radius: 14,
+              backgroundColor: p.accent,
+              child: Text('$number',
+                  style: const TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700))),
           const SizedBox(width: HatlySpacing.ms),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style:
+                      context.type.body.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
-              Text(body, style: context.type.small.copyWith(color: p.textMuted)),
+              Text(body,
+                  style: context.type.small.copyWith(color: p.textMuted)),
             ]),
           ),
         ]),

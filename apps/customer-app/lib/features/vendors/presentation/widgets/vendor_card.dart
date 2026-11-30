@@ -83,7 +83,9 @@ class VendorCard extends StatelessWidget {
                         child: StoreCoverImage(
                           coverUrl: vendor.coverImageUrl,
                           logoUrl: vendor.logoUrl,
-                          width: 92, height: 92, radius: 14,
+                          width: 92,
+                          height: 92,
+                          radius: 14,
                           fillWithLogo: true,
                         ),
                       ),
@@ -148,7 +150,7 @@ class VendorCard extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Icon(Icons.access_time_rounded,
-                                  size: 15, color: p.textMuted),
+                                    size: 15, color: p.textMuted),
                                 const SizedBox(width: 4),
                                 Text(hoursLabel, style: context.type.caption),
                               ],
@@ -158,7 +160,8 @@ class VendorCard extends StatelessWidget {
                     ],
                   ),
                 ),
-                _FavoriteHeartButton(vendorId: vendor.vendorId, branchId: vendor.id),
+                _FavoriteHeartButton(
+                    vendorId: vendor.vendorId, branchId: vendor.id),
               ],
             ),
           ),
@@ -224,11 +227,17 @@ class _FavoriteHeartButton extends ConsumerWidget {
               // results without vendorId, resolve the owner before mutating.
               String id;
               try {
-                id = vendorId ?? (await ref.read(vendorRepositoryProvider)
-                    .getVendorDetails(branchId)).vendor.id;
+                id = vendorId ??
+                    (await ref
+                            .read(vendorRepositoryProvider)
+                            .getVendorDetails(branchId))
+                        .vendor
+                        .id;
               } catch (_) {
-                if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(l10n.somethingWentWrong)));
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.somethingWentWrong)));
+                }
                 return;
               }
               final error = controller.isFavorited(id)
@@ -242,7 +251,10 @@ class _FavoriteHeartButton extends ConsumerWidget {
               // hold.
               if (error != null && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.message.isNotEmpty ? error.message : l10n.somethingWentWrong)),
+                  SnackBar(
+                      content: Text(error.message.isNotEmpty
+                          ? error.message
+                          : l10n.somethingWentWrong)),
                 );
               }
             },

@@ -296,10 +296,12 @@ void main() {
           reason: 'the pushed /search route keeps autofocus by default');
     });
 
-    testWidgets('Explore renders all sectors in three rows and scrolls in RTL', (tester) async {
+    testWidgets('Explore renders all sectors in three rows and scrolls in RTL',
+        (tester) async {
       _phone(tester, height: 6000);
       final visited = <String>[];
-      await _open(tester, _app(overrides: _overrides(categories: _cats(15)), visited: visited));
+      await _open(tester,
+          _app(overrides: _overrides(categories: _cats(15)), visited: visited));
       final cards = find.byType(CategoryCard);
       expect(cards, findsNWidgets(15));
       expect(find.text('عرض الكل'), findsNothing);
@@ -308,7 +310,8 @@ void main() {
       final second = tester.getRect(cards.at(3));
       expect(first.left, greaterThan(second.left));
       expect(tester.getRect(cards.at(1)).top, greaterThan(first.top));
-      expect(tester.getRect(cards.at(2)).top, greaterThan(tester.getRect(cards.at(1)).top));
+      expect(tester.getRect(cards.at(2)).top,
+          greaterThan(tester.getRect(cards.at(1)).top));
       final scroll = find.byKey(const Key('explore-all-sectors'));
       await tester.drag(scroll, const Offset(600, 0));
       await tester.pumpAndSettle();
@@ -602,8 +605,7 @@ void main() {
 
       await tester.tap(find.byType(CategoryCard));
       await tester.pumpAndSettle();
-      expect(visited.single,
-          startsWith('/vendors?sectorId=r&sectorName='));
+      expect(visited.single, startsWith('/vendors?sectorId=r&sectorName='));
     });
 
     testWidgets(

@@ -65,7 +65,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     if (!mounted) return;
     final order = outcome.order;
     if (order != null) {
-      ref.read(serviceRouteAddressIdProvider.notifier).state = null; // the next request starts from the default address again
+      ref.read(serviceRouteAddressIdProvider.notifier).state =
+          null; // the next request starts from the default address again
       // Home stays underneath; the success screen replaces the whole checkout flow.
       context.go('/');
       context.push('/checkout/success/${order.id}');
@@ -165,7 +166,8 @@ class _Content extends ConsumerWidget {
     // the route below (Hatly's To, Wasally's From unless another place was chosen) and is changed right there. The address card is shown
     // only while there is no usable address yet.
     final isServiceRoute = quote.delivery?.route != null;
-    final addressNeeded = quote.address?.snapshot == null || quote.eligibility?.serviceable == false;
+    final addressNeeded = quote.address?.snapshot == null ||
+        quote.eligibility?.serviceable == false;
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
@@ -201,8 +203,13 @@ class _Content extends ConsumerWidget {
                 key: const Key('checkout-route'),
                 origin: quote.delivery!.route!.origin,
                 destination: quote.delivery!.route!.destination,
-                onChangeOrigin: quote.delivery!.route!.origin.isAddress ? onPickAddress : null,
-                onChangeDestination: quote.delivery!.route!.destination.isAddress ? onPickAddress : null,
+                onChangeOrigin: quote.delivery!.route!.origin.isAddress
+                    ? onPickAddress
+                    : null,
+                onChangeDestination:
+                    quote.delivery!.route!.destination.isAddress
+                        ? onPickAddress
+                        : null,
               ),
             ),
           ),

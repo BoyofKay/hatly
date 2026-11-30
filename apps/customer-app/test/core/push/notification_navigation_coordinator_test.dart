@@ -31,7 +31,8 @@ void main() {
     });
   });
 
-  group('NotificationNavigationCoordinator — terminated cold start / auth race', () {
+  group('NotificationNavigationCoordinator — terminated cold start / auth race',
+      () {
     test(
         'a tap that arrives before the session is authenticated is held, not navigated, and applied once auth is ready (Phase 5-B/D)',
         () {
@@ -47,7 +48,8 @@ void main() {
       // straight back to /splash or /phone (app_router.dart's own
       // redirect), silently losing the tapped notification.
       coordinator.handleTappedPayload(_validPayload);
-      expect(navigated, isEmpty, reason: 'must not navigate before auth is ready');
+      expect(navigated, isEmpty,
+          reason: 'must not navigate before auth is ready');
 
       // The session becomes ready — e.g. session restore finishes, or
       // the user logs in after tapping a protected notification.
@@ -83,7 +85,9 @@ void main() {
       expect(navigated, isEmpty);
     });
 
-    test('only the most recent pending tap is kept if two arrive before auth is ready', () {
+    test(
+        'only the most recent pending tap is kept if two arrive before auth is ready',
+        () {
       var authenticated = false;
       final navigated = <String>[];
       final coordinator = NotificationNavigationCoordinator(
@@ -103,8 +107,11 @@ void main() {
     });
   });
 
-  group('NotificationNavigationCoordinator — duplicate tap protection (Phase 5-F)', () {
-    test('tapping the same notification twice in a row navigates only once', () {
+  group(
+      'NotificationNavigationCoordinator — duplicate tap protection (Phase 5-F)',
+      () {
+    test('tapping the same notification twice in a row navigates only once',
+        () {
       final navigated = <String>[];
       final coordinator =
           NotificationNavigationCoordinator(isAuthenticated: () => true)
@@ -128,13 +135,17 @@ void main() {
         'orderId': '00000000-0000-0000-0000-000000000000',
       });
 
-      expect(navigated,
-          ['/orders/$_orderId', '/orders/00000000-0000-0000-0000-000000000000']);
+      expect(navigated, [
+        '/orders/$_orderId',
+        '/orders/00000000-0000-0000-0000-000000000000'
+      ]);
     });
   });
 
   test('navigate being unset yet (router not built yet) never throws', () {
-    final coordinator = NotificationNavigationCoordinator(isAuthenticated: () => true);
-    expect(() => coordinator.handleTappedPayload(_validPayload), returnsNormally);
+    final coordinator =
+        NotificationNavigationCoordinator(isAuthenticated: () => true);
+    expect(
+        () => coordinator.handleTappedPayload(_validPayload), returnsNormally);
   });
 }

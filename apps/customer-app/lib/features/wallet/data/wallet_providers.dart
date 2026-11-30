@@ -11,8 +11,7 @@ final walletApiProvider =
 /// locally-accumulated pages). Auto-disposed so re-opening Wallet (or
 /// Profile) always shows the current balance, same convention as
 /// `orderDetailsProvider`.
-final walletBalanceProvider =
-    FutureProvider.autoDispose<WalletBalance>((ref) {
+final walletBalanceProvider = FutureProvider.autoDispose<WalletBalance>((ref) {
   return ref.watch(walletApiProvider).getBalance();
 });
 
@@ -23,8 +22,7 @@ final walletBalanceProvider =
 /// keep the already-loaded page visible" discipline).
 class WalletTransactionsController
     extends StateNotifier<AsyncValue<List<CustomerWalletTransaction>>> {
-  WalletTransactionsController(this._api)
-      : super(const AsyncValue.loading()) {
+  WalletTransactionsController(this._api) : super(const AsyncValue.loading()) {
     refresh();
   }
 
@@ -57,8 +55,7 @@ class WalletTransactionsController
     _isLoadingMore = true;
     try {
       final nextPage = _page + 1;
-      final result =
-          await _api.getTransactions(page: nextPage, limit: _limit);
+      final result = await _api.getTransactions(page: nextPage, limit: _limit);
       _page = nextPage;
       _hasMore = result.hasMore;
       state = AsyncValue.data([...current, ...result.transactions]);
@@ -72,7 +69,6 @@ class WalletTransactionsController
 }
 
 final walletTransactionsControllerProvider = StateNotifierProvider<
-    WalletTransactionsController,
-    AsyncValue<List<CustomerWalletTransaction>>>(
+    WalletTransactionsController, AsyncValue<List<CustomerWalletTransaction>>>(
   (ref) => WalletTransactionsController(ref.watch(walletApiProvider)),
 );

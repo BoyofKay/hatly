@@ -3,7 +3,10 @@
 library;
 
 class DeliveryOptionSnapshot {
-  const DeliveryOptionSnapshot({required this.name, required this.valueName, required this.priceDeltaMinor});
+  const DeliveryOptionSnapshot(
+      {required this.name,
+      required this.valueName,
+      required this.priceDeltaMinor});
 
   final String name;
   final String valueName;
@@ -69,11 +72,15 @@ class DeliverySegmentItem {
       productNameSnapshot: json['productNameSnapshot'] as String?,
       quantity: json['quantity'] as int,
       optionsSnapshot: (json['optionsSnapshot'] as List)
-          .map((e) => DeliveryOptionSnapshot.fromJson(e as Map<String, dynamic>))
+          .map(
+              (e) => DeliveryOptionSnapshot.fromJson(e as Map<String, dynamic>))
           .toList(),
       notes: json['notes'] as String?,
-      freeTextDescriptionSnapshot: json['freeTextDescriptionSnapshot'] as String?,
-      imageUrlsSnapshot: (json['imageUrlsSnapshot'] as List? ?? []).map((e) => e as String).toList(),
+      freeTextDescriptionSnapshot:
+          json['freeTextDescriptionSnapshot'] as String?,
+      imageUrlsSnapshot: (json['imageUrlsSnapshot'] as List? ?? [])
+          .map((e) => e as String)
+          .toList(),
       voiceNoteUrlSnapshot: json['voiceNoteUrlSnapshot'] as String?,
       pricingUnitSnapshot: json['pricingUnitSnapshot'] as String?,
       requestedWeightGrams: json['requestedWeightGrams'] as int?,
@@ -131,15 +138,22 @@ class DeliverySegment {
       vendorBranchName: json['vendorBranchName'] as String?,
       vendorBranchAddress: json['vendorBranchAddress'] as String?,
       vendorBranchLatitude: (json['vendorBranchLatitude'] as num?)?.toDouble(),
-      vendorBranchLongitude: (json['vendorBranchLongitude'] as num?)?.toDouble(),
+      vendorBranchLongitude:
+          (json['vendorBranchLongitude'] as num?)?.toDouble(),
       adHocPlaceNameSnapshot: json['adHocPlaceNameSnapshot'] as String?,
       adHocServiceTypeSnapshot: json['adHocServiceTypeSnapshot'] as String?,
-      adHocPickupLatitudeSnapshot: (json['adHocPickupLatitudeSnapshot'] as num?)?.toDouble(),
-      adHocPickupLongitudeSnapshot: (json['adHocPickupLongitudeSnapshot'] as num?)?.toDouble(),
-      adHocDestinationLatitudeSnapshot: (json['adHocDestinationLatitudeSnapshot'] as num?)?.toDouble(),
-      adHocDestinationLongitudeSnapshot: (json['adHocDestinationLongitudeSnapshot'] as num?)?.toDouble(),
+      adHocPickupLatitudeSnapshot:
+          (json['adHocPickupLatitudeSnapshot'] as num?)?.toDouble(),
+      adHocPickupLongitudeSnapshot:
+          (json['adHocPickupLongitudeSnapshot'] as num?)?.toDouble(),
+      adHocDestinationLatitudeSnapshot:
+          (json['adHocDestinationLatitudeSnapshot'] as num?)?.toDouble(),
+      adHocDestinationLongitudeSnapshot:
+          (json['adHocDestinationLongitudeSnapshot'] as num?)?.toDouble(),
       vendorNoteSnapshot: json['vendorNoteSnapshot'] as String?,
-      items: (json['items'] as List).map((e) => DeliverySegmentItem.fromJson(e as Map<String, dynamic>)).toList(),
+      items: (json['items'] as List)
+          .map((e) => DeliverySegmentItem.fromJson(e as Map<String, dynamic>))
+          .toList(),
     );
   }
 }
@@ -219,8 +233,10 @@ class DeliveryAddress {
 /// as a plain English map (matching this screen's own existing convention — no l10n is wired into
 /// this screen's other strings yet) rather than introducing localization for one isolated widget.
 enum DriverFailedDeliveryReason {
-  customerUnreachable('CUSTOMER_UNREACHABLE', 'Customer unreachable', 'لا يمكن الوصول للعميل'),
-  customerRefused('CUSTOMER_REFUSED', 'Customer refused delivery', 'العميل رفض الاستلام'),
+  customerUnreachable(
+      'CUSTOMER_UNREACHABLE', 'Customer unreachable', 'لا يمكن الوصول للعميل'),
+  customerRefused(
+      'CUSTOMER_REFUSED', 'Customer refused delivery', 'العميل رفض الاستلام'),
   addressNotFound('ADDRESS_NOT_FOUND', 'Address not found', 'لم أجد العنوان'),
   unsafeLocation('UNSAFE_LOCATION', 'Unsafe location', 'مكان غير آمن'),
   vehicleIssue('VEHICLE_ISSUE', 'Vehicle issue', 'عطل في المركبة'),
@@ -242,7 +258,13 @@ enum DriverFailedDeliveryReason {
 /// One end of a Hatly / Wasally route as the customer's order froze it (PD-012): a point, the label the customer saw, and whether the
 /// customer chose it or it was the service's default. The driver goes to the ORIGIN first, then the DESTINATION.
 class RoutePoint {
-  const RoutePoint({required this.latitude, required this.longitude, required this.label, required this.isDefault, this.isAddress = false, this.address});
+  const RoutePoint(
+      {required this.latitude,
+      required this.longitude,
+      required this.label,
+      required this.isDefault,
+      this.isAddress = false,
+      this.address});
 
   /// Owner UAT 2026-11-29: the customer's address details when this end is one of their addresses (else null).
   final DeliveryAddress? address;
@@ -264,16 +286,21 @@ class RoutePoint {
     return RoutePoint(
       latitude: lat.toDouble(),
       longitude: lng.toDouble(),
-      label: label is String && label.trim().isNotEmpty ? label.trim() : 'GPS ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+      label: label is String && label.trim().isNotEmpty
+          ? label.trim()
+          : 'GPS ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
       isDefault: json['source'] == 'DEFAULT',
       isAddress: json['source'] == 'ADDRESS',
-      address: json['address'] is Map<String, dynamic> ? DeliveryAddress.fromJson(json['address'] as Map<String, dynamic>) : null,
+      address: json['address'] is Map<String, dynamic>
+          ? DeliveryAddress.fromJson(json['address'] as Map<String, dynamic>)
+          : null,
     );
   }
 }
 
 class ServiceRoute {
-  const ServiceRoute({required this.service, required this.origin, required this.destination});
+  const ServiceRoute(
+      {required this.service, required this.origin, required this.destination});
 
   /// `HATLY` / `WASALLY` / null.
   final String? service;
@@ -285,7 +312,10 @@ class ServiceRoute {
     final origin = RoutePoint.tryParse(json['origin']);
     final destination = RoutePoint.tryParse(json['destination']);
     if (origin == null || destination == null) return null;
-    return ServiceRoute(service: json['service'] as String?, origin: origin, destination: destination);
+    return ServiceRoute(
+        service: json['service'] as String?,
+        origin: origin,
+        destination: destination);
   }
 }
 
@@ -328,10 +358,20 @@ class Delivery {
 
   /// Order states in which the order still needs the driver. Everything else (delivered, cancelled, failed, collected, or released back to
   /// "waiting for a driver") is not active — whatever any vendor part's own status says (a multi-store order is one order for the driver).
-  static const activeStatuses = {'ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY', 'PENDING', 'CONFIRMED', 'PREPARING'};
+  static const activeStatuses = {
+    'ASSIGNED_TO_DRIVER',
+    'PICKED_UP',
+    'ON_THE_WAY',
+    'PENDING',
+    'CONFIRMED',
+    'PREPARING'
+  };
 
   /// Early dispatch: the driver is attached while the store prepares the order.
-  bool get isBeingPrepared => orderStatus == 'PENDING' || orderStatus == 'CONFIRMED' || orderStatus == 'PREPARING';
+  bool get isBeingPrepared =>
+      orderStatus == 'PENDING' ||
+      orderStatus == 'CONFIRMED' ||
+      orderStatus == 'PREPARING';
   bool get isActive => activeStatuses.contains(orderStatus);
   final String fulfillmentType;
   final String? orderNote;
@@ -357,6 +397,7 @@ class Delivery {
   final String? customerPhone;
   final DeliveryAddress deliveryAddress;
   final DateTime? assignedAt;
+
   /// R16: acknowledge the assignment by this time (Operations are alerted after it — nothing is taken away automatically).
   final DateTime? acceptDeadlineAt;
 
@@ -367,7 +408,9 @@ class Delivery {
   final List<DeliverySegment> segments;
 
   /// R16: an assigned order the driver has not confirmed yet — the only action offered is the acknowledgement.
-  bool get needsAcknowledgement => (orderStatus == 'ASSIGNED_TO_DRIVER' || isBeingPrepared) && acknowledgedAt == null;
+  bool get needsAcknowledgement =>
+      (orderStatus == 'ASSIGNED_TO_DRIVER' || isBeingPrepared) &&
+      acknowledgedAt == null;
 
   /// Hatly / Wasally orders only: where to go first and where to deliver (the customer's address is then only who to contact). Null for
   /// every other order and for one placed before PD-012.
@@ -375,9 +418,11 @@ class Delivery {
 
   /// Whether this delivery has cash/electronic money still owed to be collected at the door.
   /// What the driver and customer call this order: its number, or (older backend) a short id.
-  String get displayNumber => orderNumber ?? (orderId.length > 8 ? orderId.substring(0, 8) : orderId);
+  String get displayNumber =>
+      orderNumber ?? (orderId.length > 8 ? orderId.substring(0, 8) : orderId);
 
-  bool get hasCollectionOnDelivery => paymentMethod == 'COD' || paymentMethod == 'PAY_AT_DELIVERY';
+  bool get hasCollectionOnDelivery =>
+      paymentMethod == 'COD' || paymentMethod == 'PAY_AT_DELIVERY';
 
   factory Delivery.fromJson(Map<String, dynamic> json) {
     return Delivery(
@@ -393,14 +438,29 @@ class Delivery {
       totalMinor: (json['totalMinor'] as num?)?.toInt(),
       amountDueMinor: json['amountDueMinor'] as int?,
       customerName: json['customerName'] as String,
-      customerPhone: (json['customerPhone'] as String?)?.trim().isEmpty ?? true ? null : (json['customerPhone'] as String).trim(),
-      deliveryAddress: DeliveryAddress.fromJson(json['deliveryAddress'] as Map<String, dynamic>),
-      assignedAt: json['assignedAt'] != null ? DateTime.parse(json['assignedAt'] as String) : null,
-      acceptDeadlineAt: json['acceptDeadlineAt'] != null ? DateTime.parse(json['acceptDeadlineAt'] as String) : null,
-      acknowledgedAt: json['acknowledgedAt'] != null ? DateTime.parse(json['acknowledgedAt'] as String) : null,
-      pickedUpAt: json['pickedUpAt'] != null ? DateTime.parse(json['pickedUpAt'] as String) : null,
-      deliveredAt: json['deliveredAt'] != null ? DateTime.parse(json['deliveredAt'] as String) : null,
-      segments: (json['segments'] as List).map((e) => DeliverySegment.fromJson(e as Map<String, dynamic>)).toList(),
+      customerPhone: (json['customerPhone'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (json['customerPhone'] as String).trim(),
+      deliveryAddress: DeliveryAddress.fromJson(
+          json['deliveryAddress'] as Map<String, dynamic>),
+      assignedAt: json['assignedAt'] != null
+          ? DateTime.parse(json['assignedAt'] as String)
+          : null,
+      acceptDeadlineAt: json['acceptDeadlineAt'] != null
+          ? DateTime.parse(json['acceptDeadlineAt'] as String)
+          : null,
+      acknowledgedAt: json['acknowledgedAt'] != null
+          ? DateTime.parse(json['acknowledgedAt'] as String)
+          : null,
+      pickedUpAt: json['pickedUpAt'] != null
+          ? DateTime.parse(json['pickedUpAt'] as String)
+          : null,
+      deliveredAt: json['deliveredAt'] != null
+          ? DateTime.parse(json['deliveredAt'] as String)
+          : null,
+      segments: (json['segments'] as List)
+          .map((e) => DeliverySegment.fromJson(e as Map<String, dynamic>))
+          .toList(),
       serviceRoute: ServiceRoute.tryParse(json['serviceRoute']),
     );
   }

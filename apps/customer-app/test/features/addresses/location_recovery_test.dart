@@ -35,10 +35,15 @@ class _Location implements DeviceLocationService {
   }
 }
 
-Future<List<(double, double)>> _mount(WidgetTester t, _Location location, {Locale locale = const Locale('en')}) async {
+Future<List<(double, double)>> _mount(WidgetTester t, _Location location,
+    {Locale locale = const Locale('en')}) async {
   final fixes = <(double, double)>[];
   await t.pumpWidget(hatlyTestApp(
-    SingleChildScrollView(child: AddressPinPicker(mapEnabled: false, showSearch: false, onChanged: (a, b) => fixes.add((a, b)))),
+    SingleChildScrollView(
+        child: AddressPinPicker(
+            mapEnabled: false,
+            showSearch: false,
+            onChanged: (a, b) => fixes.add((a, b)))),
     locale: locale,
     overrides: [deviceLocationServiceProvider.overrideWithValue(location)],
   ));
@@ -57,14 +62,18 @@ void main() {
     expect(find.byKey(const Key('address-picker-message')), findsNothing);
   });
 
-  testWidgets('location services OFF: says so, offers the device location switch, and retries by itself when the customer comes back', (t) async {
+  testWidgets(
+      'location services OFF: says so, offers the device location switch, and retries by itself when the customer comes back',
+      (t) async {
     final loc = _Location([LocationUnavailableReason.servicesDisabled, null]);
     final fixes = await _mount(t, loc);
     await t.tap(find.byKey(useLocation));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('address-picker-message')), findsOneWidget);
-    expect(find.byKey(const Key('address-open-location-settings')), findsOneWidget);
-    expect(find.byKey(const Key('address-open-settings')), findsNothing, reason: 'the app-permission page is the wrong place for this');
+    expect(find.byKey(const Key('address-open-location-settings')),
+        findsOneWidget);
+    expect(find.byKey(const Key('address-open-settings')), findsNothing,
+        reason: 'the app-permission page is the wrong place for this');
 
     await t.tap(find.byKey(const Key('address-open-location-settings')));
     await t.pump();
@@ -77,16 +86,20 @@ void main() {
     expect(loc.calls, 2);
     expect(fixes, [(30.42, 31.56)]);
     expect(find.byKey(const Key('address-picker-message')), findsNothing);
-    expect(find.byKey(const Key('address-open-location-settings')), findsNothing);
+    expect(
+        find.byKey(const Key('address-open-location-settings')), findsNothing);
   });
 
-  testWidgets('permission permanently denied: offers the app settings page and retries when the customer returns', (t) async {
+  testWidgets(
+      'permission permanently denied: offers the app settings page and retries when the customer returns',
+      (t) async {
     final loc = _Location([LocationUnavailableReason.permanentlyDenied, null]);
     final fixes = await _mount(t, loc);
     await t.tap(find.byKey(useLocation));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('address-open-settings')), findsOneWidget);
-    expect(find.byKey(const Key('address-open-location-settings')), findsNothing);
+    expect(
+        find.byKey(const Key('address-open-location-settings')), findsNothing);
     await t.tap(find.byKey(const Key('address-open-settings')));
     await t.pump();
     expect(loc.appSettings, 1);
@@ -95,8 +108,14 @@ void main() {
     expect(fixes, [(30.42, 31.56)]);
   });
 
-  testWidgets('a plain denial or a missing fix can simply be retried; returning from the background does NOT retry on its own', (t) async {
-    final loc = _Location([LocationUnavailableReason.denied, LocationUnavailableReason.positionUnavailable, null]);
+  testWidgets(
+      'a plain denial or a missing fix can simply be retried; returning from the background does NOT retry on its own',
+      (t) async {
+    final loc = _Location([
+      LocationUnavailableReason.denied,
+      LocationUnavailableReason.positionUnavailable,
+      null
+    ]);
     final fixes = await _mount(t, loc);
     await t.tap(find.byKey(useLocation));
     await t.pumpAndSettle();
@@ -104,7 +123,8 @@ void main() {
     expect(find.byKey(const Key('address-open-settings')), findsNothing);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
-    expect(loc.calls, 1, reason: 'no settings screen was opened, so nothing retries by itself');
+    expect(loc.calls, 1,
+        reason: 'no settings screen was opened, so nothing retries by itself');
 
     await t.tap(find.byKey(useLocation));
     await t.pumpAndSettle();
@@ -114,7 +134,8 @@ void main() {
     expect(fixes, [(30.42, 31.56)]);
   });
 
-  testWidgets('Arabic: the location-services recovery is offered in Arabic', (t) async {
+  testWidgets('Arabic: the location-services recovery is offered in Arabic',
+      (t) async {
     final loc = _Location([LocationUnavailableReason.servicesDisabled]);
     await _mount(t, loc, locale: const Locale('ar'));
     await t.tap(find.byKey(useLocation));

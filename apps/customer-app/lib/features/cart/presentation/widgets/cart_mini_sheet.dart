@@ -74,11 +74,13 @@ class _CartMiniSheetState extends ConsumerState<_CartMiniSheet> {
       }
     });
   }
+
   @override
   void dispose() {
     _dismiss?.cancel();
     super.dispose();
   }
+
   @override
   Widget build(BuildContext context) {
     final item = widget.item;

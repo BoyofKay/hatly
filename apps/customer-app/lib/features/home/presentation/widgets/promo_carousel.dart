@@ -16,6 +16,7 @@ import 'promo_cta_button.dart';
 /// The hero banner's proportions: each card is about 1.6 : 1 (it used to be ~2 : 1, a thin strip), within a sane range so a
 /// tablet does not get a giant banner and a small phone still gets a full-size one.
 const double kPromoBannerAspect = 2.05;
+
 /// Each banner page spans the FULL width and insets its card by the page margin, so the card's edges line up with the rest of the Home
 /// content (owner, 2026-11-13: the former 0.92 viewport made a narrower, centred card with neighbours peeking in at both sides).
 const double kHeroBannerSideMargin = HatlySpacing.screenPadding;
@@ -54,7 +55,6 @@ class PromoCarousel extends StatefulWidget {
 }
 
 class _PromoCarouselState extends State<PromoCarousel> {
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -83,8 +83,7 @@ class _PromoCarouselState extends State<PromoCarousel> {
                 autoPlayGlide: const Duration(milliseconds: 900),
                 autoPlayCurve: Curves.easeInOutCubic,
                 itemBuilder: (context, index) => Padding(
-                  padding: EdgeInsets.symmetric(
-                      horizontal: 0),
+                  padding: EdgeInsets.symmetric(horizontal: 0),
                   child: _PromoCard(
                       promo: promos[index],
                       onAction: () => widget.onAction(promos[index])),

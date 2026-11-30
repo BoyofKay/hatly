@@ -63,15 +63,19 @@ class HatlyDriverApp extends ConsumerWidget {
       theme: HatlyTheme.light(),
       routerConfig: router,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.white),
-        child: Column(children: [
-        const ColoredBox(color: Colors.white, child: SafeArea(bottom: false, child: DriverGlobalHeader())),
-        Expanded(child: MediaQuery.removePadding(
-          context: context,
-          removeTop: true,
-          child: child ?? const SizedBox.shrink(),
-        )),
-      ])),
+          value:
+              SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.white),
+          child: Column(children: [
+            const ColoredBox(
+                color: Colors.white,
+                child: SafeArea(bottom: false, child: DriverGlobalHeader())),
+            Expanded(
+                child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child ?? const SizedBox.shrink(),
+            )),
+          ])),
       locale: ref.watch(localeProvider),
       supportedLocales: const [Locale('ar'), Locale('en')],
       localizationsDelegates: const [

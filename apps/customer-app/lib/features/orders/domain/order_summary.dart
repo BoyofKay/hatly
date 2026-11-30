@@ -64,7 +64,9 @@ class OrderSummary {
   /// The store names in the app's language (Arabic when there is one).
   List<String> vendorNamesFor(String languageCode) => [
         for (var i = 0; i < vendorBranchNames.length; i++)
-          (languageCode == 'ar' && i < vendorBranchNamesAr.length && (vendorBranchNamesAr[i] ?? '').isNotEmpty)
+          (languageCode == 'ar' &&
+                  i < vendorBranchNamesAr.length &&
+                  (vendorBranchNamesAr[i] ?? '').isNotEmpty)
               ? vendorBranchNamesAr[i]!
               : vendorBranchNames[i],
       ];
@@ -79,8 +81,12 @@ class OrderSummary {
       paymentMethod: json['paymentMethod'] as String,
       vendorBranchNames:
           (json['vendorBranchNames'] as List).map((e) => e as String).toList(),
-      vendorBranchNamesAr: ((json['vendorBranchNamesAr'] as List?) ?? const []).map((e) => e is String ? e : null).toList(),
-      serviceRequestNames: ((json['serviceRequestNames'] as List?) ?? const []).whereType<String>().toList(),
+      vendorBranchNamesAr: ((json['vendorBranchNamesAr'] as List?) ?? const [])
+          .map((e) => e is String ? e : null)
+          .toList(),
+      serviceRequestNames: ((json['serviceRequestNames'] as List?) ?? const [])
+          .whereType<String>()
+          .toList(),
       electronicPaymentMethod: json['electronicPaymentMethod'] as String?,
       awaitingPaymentApproval:
           json['awaitingPaymentApproval'] as bool? ?? false,

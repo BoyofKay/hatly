@@ -25,8 +25,7 @@ final loyaltyBalanceProvider =
 /// keep the already-loaded page visible" discipline).
 class LoyaltyTransactionsController
     extends StateNotifier<AsyncValue<List<CustomerLoyaltyTransaction>>> {
-  LoyaltyTransactionsController(this._api)
-      : super(const AsyncValue.loading()) {
+  LoyaltyTransactionsController(this._api) : super(const AsyncValue.loading()) {
     refresh();
   }
 
@@ -59,8 +58,7 @@ class LoyaltyTransactionsController
     _isLoadingMore = true;
     try {
       final nextPage = _page + 1;
-      final result =
-          await _api.getTransactions(page: nextPage, limit: _limit);
+      final result = await _api.getTransactions(page: nextPage, limit: _limit);
       _page = nextPage;
       _hasMore = result.hasMore;
       state = AsyncValue.data([...current, ...result.transactions]);

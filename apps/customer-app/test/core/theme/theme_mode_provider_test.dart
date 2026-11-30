@@ -66,8 +66,7 @@ void main() {
       expect(storage.saveCalls, [ThemeMode.dark]);
     });
 
-    test('picking the already-active mode again does not re-persist',
-        () async {
+    test('picking the already-active mode again does not re-persist', () async {
       final storage = _FakeThemePreferenceStorage();
       final container = ProviderContainer(overrides: [
         themePreferenceStorageProvider.overrideWithValue(storage),
@@ -82,8 +81,7 @@ void main() {
       expect(storage.saveCalls, isEmpty);
     });
 
-    test('every mode round-trips through setThemeMode + persistence',
-        () async {
+    test('every mode round-trips through setThemeMode + persistence', () async {
       final storage = _FakeThemePreferenceStorage();
       final container = ProviderContainer(overrides: [
         themePreferenceStorageProvider.overrideWithValue(storage),

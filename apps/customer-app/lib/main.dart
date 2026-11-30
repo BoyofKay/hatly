@@ -77,7 +77,8 @@ Future<void> _start() async {
   ));
 }
 
-final _customerBackDispatcherProvider = Provider<RootBackButtonDispatcher>((ref) => CustomerBackButtonDispatcher(ref.watch(appRouterProvider)));
+final _customerBackDispatcherProvider = Provider<RootBackButtonDispatcher>(
+    (ref) => CustomerBackButtonDispatcher(ref.watch(appRouterProvider)));
 
 class HatlyCustomerApp extends ConsumerWidget {
   const HatlyCustomerApp({super.key});
@@ -128,32 +129,46 @@ class HatlyCustomerApp extends ConsumerWidget {
           final dark = Theme.of(context).brightness == Brightness.dark;
           final topInset = MediaQuery.viewPaddingOf(context).top;
           final routeContent = MediaQuery.removePadding(
-            context: context, removeTop: true,
+            context: context,
+            removeTop: true,
             child: HomePinnedSearchScope(
-              pinned: onHome, hasArtwork: banners.isNotEmpty,
+              pinned: onHome,
+              hasArtwork: banners.isNotEmpty,
               child: child ?? const SizedBox.shrink(),
             ),
           );
           final header = Column(mainAxisSize: MainAxisSize.min, children: [
             CustomerGlobalHeader(router: router),
-            if (onHome) Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 8),
-              child: HomeSearchEntry(onTap: () => router.push('/search')),
-            ),
+            if (onHome)
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 8),
+                child: HomeSearchEntry(onTap: () => router.push('/search')),
+              ),
           ]);
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(statusBarColor: surface),
+            value:
+                (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                    .copyWith(statusBarColor: surface),
             child: Column(children: [
-              ColoredBox(color: surface, child: SizedBox(width: double.infinity, height: topInset)),
-              Expanded(child: Stack(children: [
+              ColoredBox(
+                  color: surface,
+                  child: SizedBox(width: double.infinity, height: topInset)),
+              Expanded(
+                  child: Stack(children: [
                 Positioned.fill(top: onHome ? 0 : 52, child: routeContent),
-                Positioned(top: 0, left: 0, right: 0, child: Material(
-                  type: MaterialType.transparency,
-                  child: ColoredBox(
-                    color: onHome && banners.isNotEmpty && !homeScrolled ? Colors.transparent : surface,
-                    child: header,
-                  ),
-                )),
+                Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: ColoredBox(
+                        color: onHome && banners.isNotEmpty && !homeScrolled
+                            ? Colors.transparent
+                            : surface,
+                        child: header,
+                      ),
+                    )),
               ])),
             ]),
           );

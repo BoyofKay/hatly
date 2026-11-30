@@ -80,15 +80,20 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
         bottomNavigationBar: const CartSummaryBar(),
         body: LayoutBuilder(builder: (context, constraints) {
           // Overlay never becomes a menu sliver: lazy paging and cached pages survive.
-          final maxTop = (constraints.maxHeight - 80).clamp(0.0, double.infinity).toDouble();
+          final maxTop = (constraints.maxHeight - 80)
+              .clamp(0.0, double.infinity)
+              .toDouble();
           final minTop = maxTop < 80 ? 0.0 : 80.0;
           final top = (_customBubbleY ?? constraints.maxHeight * 0.50)
-              .clamp(minTop, maxTop).toDouble();
+              .clamp(minTop, maxTop)
+              .toDouble();
           return Stack(children: [
-            Positioned.fill(child: _VendorDetailsContent(
+            Positioned.fill(
+                child: _VendorDetailsContent(
               details: details,
               selectedCategoryId: _selectedCategoryId,
-              onCategorySelected: (id) => setState(() => _selectedCategoryId = id),
+              onCategorySelected: (id) =>
+                  setState(() => _selectedCategoryId = id),
               sortOption: _sortOption,
               onSortChanged: (sort) => setState(() => _sortOption = sort),
               searchQuery: _searchQuery,
@@ -101,8 +106,8 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
                 end: HatlySpacing.sm,
                 top: top,
                 child: GestureDetector(
-                  onVerticalDragUpdate: (d) => setState(() =>
-                    _customBubbleY = (top + d.delta.dy).clamp(minTop, maxTop).toDouble()),
+                  onVerticalDragUpdate: (d) => setState(() => _customBubbleY =
+                      (top + d.delta.dy).clamp(minTop, maxTop).toDouble()),
                   child: CustomRequestAction(
                     vendorBranchId: details.branch.id,
                     floating: true,
@@ -321,16 +326,22 @@ class _VendorHeader extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Stack(clipBehavior: Clip.none, children: [
         ClipRRect(
-          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(14)),
+          borderRadius:
+              const BorderRadius.vertical(bottom: Radius.circular(14)),
           child: StoreCoverImage(
             coverUrl: details.vendor.coverImageUrl,
             logoUrl: details.vendor.logoUrl,
-            width: double.infinity, height: MediaQuery.sizeOf(context).width * 9 / 16, radius: 0,
+            width: double.infinity,
+            height: MediaQuery.sizeOf(context).width * 9 / 16,
+            radius: 0,
           ),
         ),
         PositionedDirectional(
-          start: 12, top: 6,
-          child: Material(color: const Color(0xAA000000), shape: const CircleBorder(),
+          start: 12,
+          top: 6,
+          child: Material(
+            color: const Color(0xAA000000),
+            shape: const CircleBorder(),
             child: IconButton(
               key: const Key('store-hero-back'),
               icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
@@ -340,44 +351,68 @@ class _VendorHeader extends StatelessWidget {
           ),
         ),
         PositionedDirectional(
-          end: 12, top: 6,
-          child: Material(color: const Color(0xAA000000), shape: const CircleBorder(),
-            child: _FavoriteHeartButton(vendorId: details.vendor.id)),
+          end: 12,
+          top: 6,
+          child: Material(
+              color: const Color(0xAA000000),
+              shape: const CircleBorder(),
+              child: _FavoriteHeartButton(vendorId: details.vendor.id)),
         ),
         PositionedDirectional(
-          start: 112, end: 12, bottom: 8,
-          child: Align(alignment: AlignmentDirectional.centerEnd,
+          start: 112,
+          end: 12,
+          bottom: 8,
+          child: Align(
+            alignment: AlignmentDirectional.centerEnd,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: .84), borderRadius: BorderRadius.circular(8)),
-              child: Text(vendorName, maxLines: 2, overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(color: Colors.black, fontWeight: FontWeight.w800)),
+              decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: .84),
+                  borderRadius: BorderRadius.circular(8)),
+              child: Text(vendorName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      color: Colors.black, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
         PositionedDirectional(
-          start: 20, bottom: -40,
+          start: 20,
+          bottom: -40,
           child: Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: p.surface, shape: BoxShape.circle,
-              boxShadow: const [BoxShadow(color: Color(0x30000000), blurRadius: 10)]),
+            decoration: BoxDecoration(
+                color: p.surface,
+                shape: BoxShape.circle,
+                boxShadow: const [
+                  BoxShadow(color: Color(0x30000000), blurRadius: 10)
+                ]),
             child: HatlySoftImage(
-              url: details.vendor.logoUrl, width: 78, height: 78,
-              circular: true, placeholderIcon: Icons.store_outlined),
+                url: details.vendor.logoUrl,
+                width: 78,
+                height: 78,
+                circular: true,
+                placeholderIcon: Icons.store_outlined),
           ),
         ),
       ]),
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(112, 4, 12, 0),
-        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: _BranchInfoSection(branch: details.branch)),
+        child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: _BranchInfoSection(branch: details.branch)),
       ),
       Padding(
         padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 6),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (details.ratingCount > 0)
-            Padding(padding: const EdgeInsets.only(top: 5), child: HatlyRatingInline(
-              key: const Key('vendor-details-rating'),
-              average: details.ratingAverage, count: details.ratingCount)),
+            Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: HatlyRatingInline(
+                    key: const Key('vendor-details-rating'),
+                    average: details.ratingAverage,
+                    count: details.ratingCount)),
         ]),
       ),
     ]);
@@ -507,7 +542,9 @@ class _ProductSearchAndSortBar extends StatelessWidget {
     final searchField = HatlyTextField(
       isSearch: true,
       onChanged: onSearchChanged,
-      hintText: Localizations.localeOf(context).languageCode == 'ar' ? 'ابحث عن منتج' : 'Search items',
+      hintText: Localizations.localeOf(context).languageCode == 'ar'
+          ? 'ابحث عن منتج'
+          : 'Search items',
     );
     final filterButton = FilterActionButton(
       key: const Key('product-filter-action'),
@@ -688,7 +725,10 @@ class _FavoriteHeartButton extends ConsumerWidget {
                   : await controller.add(vendorId);
               if (error != null && context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(error.message.isNotEmpty ? error.message : l10n.somethingWentWrong)),
+                  SnackBar(
+                      content: Text(error.message.isNotEmpty
+                          ? error.message
+                          : l10n.somethingWentWrong)),
                 );
               }
             },
