@@ -103,7 +103,9 @@ Future<void> _pump(WidgetTester tester, _FakeAddressesApi api) async {
 
 void main() {
   group('MyAddressesScreen — list / empty / error', () {
-    testWidgets('renders every saved address with the default badge on the right one', (tester) async {
+    testWidgets(
+        'renders every saved address with the default badge on the right one',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: [
         _address('a1', line1: 'Nasr City', isDefault: true),
         _address('a2', line1: 'Maadi'),
@@ -116,7 +118,8 @@ void main() {
       expect(find.text('Maadi'), findsOneWidget);
     });
 
-    testWidgets('empty state when there are no saved addresses', (tester) async {
+    testWidgets('empty state when there are no saved addresses',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: []);
       await _pump(tester, api);
 
@@ -141,8 +144,11 @@ void main() {
   });
 
   group('MyAddressesScreen — add / edit', () {
-    testWidgets('"Add new address" navigates to the existing /addresses/add screen and refreshes on return', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
+    testWidgets(
+        '"Add new address" navigates to the existing /addresses/add screen and refreshes on return',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('my-addresses-add')));
@@ -151,8 +157,11 @@ void main() {
       expect(find.byKey(const Key('fake-add-address-screen')), findsOneWidget);
     });
 
-    testWidgets('tapping an address tile opens the existing edit screen (extra: the address)', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
+    testWidgets(
+        'tapping an address tile opens the existing edit screen (extra: the address)',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('my-address-tile-a1')));
@@ -161,8 +170,10 @@ void main() {
       expect(find.byKey(const Key('fake-add-address-screen')), findsOneWidget);
     });
 
-    testWidgets('the edit pencil also opens the existing edit screen', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
+    testWidgets('the edit pencil also opens the existing edit screen',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
       await _pump(tester, api);
 
       await tester.tap(find.byIcon(Icons.edit_outlined));
@@ -173,7 +184,9 @@ void main() {
   });
 
   group('MyAddressesScreen — delete', () {
-    testWidgets('confirming delete calls deactivateAddress and removes the address from the list', (tester) async {
+    testWidgets(
+        'confirming delete calls deactivateAddress and removes the address from the list',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: [
         _address('a1', isDefault: true),
         _address('a2'),
@@ -189,8 +202,10 @@ void main() {
       expect(find.byKey(const Key('my-address-tile-a2')), findsNothing);
     });
 
-    testWidgets('cancelling the confirm dialog deletes nothing', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
+    testWidgets('cancelling the confirm dialog deletes nothing',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
       await _pump(tester, api);
 
       await tester.tap(find.byIcon(Icons.delete_outline));
@@ -202,8 +217,10 @@ void main() {
       expect(find.byKey(const Key('my-address-tile-a1')), findsOneWidget);
     });
 
-    testWidgets('a delete failure keeps the address visible and shows an error', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)])
+    testWidgets('a delete failure keeps the address visible and shows an error',
+        (tester) async {
+      final api = _FakeAddressesApi(
+          addresses: [_address('a1', isDefault: true)])
         ..deactivateFailure = const ApiException(code: 'ERR', message: 'nope');
       await _pump(tester, api);
 
@@ -216,9 +233,12 @@ void main() {
       expect(find.byType(SnackBar), findsOneWidget);
     });
 
-    testWidgets('double-tapping delete-confirm only submits one deactivate call', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)])
-        ..gate = Completer<void>();
+    testWidgets(
+        'double-tapping delete-confirm only submits one deactivate call',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)])
+            ..gate = Completer<void>();
       await _pump(tester, api);
 
       await tester.tap(find.byIcon(Icons.delete_outline));
@@ -238,14 +258,18 @@ void main() {
   });
 
   group('MyAddressesScreen — set default', () {
-    testWidgets('the default address shows no "Set as default" action', (tester) async {
-      final api = _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
+    testWidgets('the default address shows no "Set as default" action',
+        (tester) async {
+      final api =
+          _FakeAddressesApi(addresses: [_address('a1', isDefault: true)]);
       await _pump(tester, api);
 
       expect(find.byKey(const Key('address-set-default-a1')), findsNothing);
     });
 
-    testWidgets('setting a non-default address as default changes only isDefault (nothing else is sent)', (tester) async {
+    testWidgets(
+        'setting a non-default address as default changes only isDefault (nothing else is sent)',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: [
         _address('a1', line1: 'Nasr City', isDefault: true),
         _address('a2', line1: 'Maadi', label: 'Work'),
@@ -263,7 +287,9 @@ void main() {
       expect(find.byKey(const Key('address-set-default-a1')), findsOneWidget);
     });
 
-    testWidgets('a set-default failure shows an error and leaves the previous default unchanged', (tester) async {
+    testWidgets(
+        'a set-default failure shows an error and leaves the previous default unchanged',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: [
         _address('a1', isDefault: true),
         _address('a2'),
@@ -278,7 +304,8 @@ void main() {
       expect(find.byKey(const Key('address-set-default-a2')), findsOneWidget);
     });
 
-    testWidgets('double-tapping "Set as default" only submits once', (tester) async {
+    testWidgets('double-tapping "Set as default" only submits once',
+        (tester) async {
       final api = _FakeAddressesApi(addresses: [
         _address('a1', isDefault: true),
         _address('a2'),

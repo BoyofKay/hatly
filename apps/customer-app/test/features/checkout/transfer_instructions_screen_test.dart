@@ -35,7 +35,9 @@ class _FakeManualTransferApi implements ManualTransferApi {
   final List<String?> changes = [];
 
   @override
-  Future<void> changePaymentMethod(String orderId, String? electronicMethod) async => changes.add(electronicMethod);
+  Future<void> changePaymentMethod(
+          String orderId, String? electronicMethod) async =>
+      changes.add(electronicMethod);
 
   @override
   Future<void> claimTransfer(String orderId) async {
@@ -118,7 +120,8 @@ void main() {
 
     expect(api.getConfigCalls, 2);
     // The real destination content is now showing — the error state is gone.
-    expect(find.text('01000000000'), findsOneWidget); // owner UAT 2026-11-28: the number card shows only the number
+    expect(find.text('01000000000'),
+        findsOneWidget); // owner UAT 2026-11-28: the number card shows only the number
   });
 
   testWidgets(
@@ -147,7 +150,9 @@ void main() {
     expect(tester.widget<ButtonStyleButton>(sent).onPressed, isNull);
   });
 
-  testWidgets('step 1 opens WhatsApp once on a double tap and never marks the transfer as sent', (tester) async {
+  testWidgets(
+      'step 1 opens WhatsApp once on a double tap and never marks the transfer as sent',
+      (tester) async {
     final fakeLauncher = _FakeUrlLauncherPlatform()..gate = Completer<void>();
     UrlLauncherPlatform.instance = fakeLauncher;
     final api = _FakeManualTransferApi();
@@ -162,14 +167,23 @@ void main() {
     expect(api.claimCalls, 0);
   });
 
-  testWidgets('the chosen app is shown big; "Change payment method" offers the other apps and cash on delivery', (tester) async {
-    final api = _FakeManualTransferApi(getConfigImpl: () async => const ManualTransferConfig(
-          destination: ManualTransferDestination(label: 'Hatly', phoneOrAccountNumber: '01000000000'),
-          whatsappNumber: '+201000000000',
-          electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
-        ));
+  testWidgets(
+      'the chosen app is shown big; "Change payment method" offers the other apps and cash on delivery',
+      (tester) async {
+    final api = _FakeManualTransferApi(
+        getConfigImpl: () async => const ManualTransferConfig(
+              destination: ManualTransferDestination(
+                  label: 'Hatly', phoneOrAccountNumber: '01000000000'),
+              whatsappNumber: '+201000000000',
+              electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
+            ));
     await tester.pumpWidget(hatlyTestApp(
-      const TransferInstructionsScreen(orderId: 'o-1', totalMinor: 10000, paymentMethodLabel: 'InstaPay', orderNumber: 'HT-100001', paymentMethodCode: 'INSTAPAY'),
+      const TransferInstructionsScreen(
+          orderId: 'o-1',
+          totalMinor: 10000,
+          paymentMethodLabel: 'InstaPay',
+          orderNumber: 'HT-100001',
+          paymentMethodCode: 'INSTAPAY'),
       locale: const Locale('en'),
       overrides: [manualTransferApiProvider.overrideWithValue(api)],
     ));
@@ -177,26 +191,40 @@ void main() {
     expect(find.byKey(const Key('transfer-open-app')), findsOneWidget);
     await tester.tap(find.byKey(const Key('transfer-change-method')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('transfer-method-VODAFONE_CASH')), findsOneWidget);
-    expect(find.byKey(const Key('transfer-method-INSTAPAY')), findsNothing); // the current one is not offered again
+    expect(
+        find.byKey(const Key('transfer-method-VODAFONE_CASH')), findsOneWidget);
+    expect(find.byKey(const Key('transfer-method-INSTAPAY')),
+        findsNothing); // the current one is not offered again
     expect(find.byKey(const Key('transfer-method-COD')), findsOneWidget);
     await tester.tap(find.byKey(const Key('transfer-method-VODAFONE_CASH')));
     await tester.pumpAndSettle();
     expect(api.changes, ['VODAFONE_CASH']);
   });
 
-  testWidgets('owner UAT 2026-11-28 (MT-01 point 2): the number shown is the chosen app\'s own Hatly number', (tester) async {
-    final api = _FakeManualTransferApi(getConfigImpl: () async => const ManualTransferConfig(
-          destination: ManualTransferDestination(label: 'Hatly', phoneOrAccountNumber: '01000000000'),
-          whatsappNumber: '+201000000000',
-          electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
-          methodNumbers: {'INSTAPAY': '01111111111', 'VODAFONE_CASH': '01022222222'},
-        ));
+  testWidgets(
+      'owner UAT 2026-11-28 (MT-01 point 2): the number shown is the chosen app\'s own Hatly number',
+      (tester) async {
+    final api = _FakeManualTransferApi(
+        getConfigImpl: () async => const ManualTransferConfig(
+              destination: ManualTransferDestination(
+                  label: 'Hatly', phoneOrAccountNumber: '01000000000'),
+              whatsappNumber: '+201000000000',
+              electronicMethods: ['INSTAPAY', 'VODAFONE_CASH'],
+              methodNumbers: {
+                'INSTAPAY': '01111111111',
+                'VODAFONE_CASH': '01022222222'
+              },
+            ));
     tester.view.physicalSize = const Size(400, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(hatlyTestApp(
-      const TransferInstructionsScreen(orderId: 'o-1', totalMinor: 10000, paymentMethodLabel: 'Vodafone Cash', orderNumber: 'HT-100001', paymentMethodCode: 'VODAFONE_CASH'),
+      const TransferInstructionsScreen(
+          orderId: 'o-1',
+          totalMinor: 10000,
+          paymentMethodLabel: 'Vodafone Cash',
+          orderNumber: 'HT-100001',
+          paymentMethodCode: 'VODAFONE_CASH'),
       locale: const Locale('en'),
       overrides: [manualTransferApiProvider.overrideWithValue(api)],
     ));
@@ -204,7 +232,14 @@ void main() {
     expect(find.text('01022222222'), findsOneWidget);
     expect(find.text('01000000000'), findsNothing);
     // the big app icon sits in step 2, below the number (not at the top of the page)
-    expect(tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy, greaterThan(tester.getTopLeft(find.byKey(const Key('transfer-number'))).dy));
-    expect(tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy, greaterThan(tester.getTopLeft(find.byKey(const Key('transfer-step1-whatsapp'))).dy));
+    expect(
+        tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy,
+        greaterThan(
+            tester.getTopLeft(find.byKey(const Key('transfer-number'))).dy));
+    expect(
+        tester.getTopLeft(find.byKey(const Key('transfer-open-app'))).dy,
+        greaterThan(tester
+            .getTopLeft(find.byKey(const Key('transfer-step1-whatsapp')))
+            .dy));
   });
 }

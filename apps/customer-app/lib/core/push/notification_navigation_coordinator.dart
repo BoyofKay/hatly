@@ -55,7 +55,9 @@ class NotificationNavigationCoordinator {
   /// through the same `FcmService.onNotificationTapped` callback).
   void handleTappedPayload(Map<String, dynamic> data) {
     final link = parseNotificationDeepLink(data);
-    if (link == null) return; // malformed / unknown type / missing id — do nothing, never a partial navigation.
+    if (link == null) {
+      return; // malformed / unknown type / missing id — do nothing, never a partial navigation.
+    }
 
     if (isAuthenticated()) {
       _navigate(link);

@@ -43,41 +43,57 @@ Future<void> _open(
 }
 
 void main() {
-  testWidgets('starts with the given initial filters reflected in the toggles/price fields', (tester) async {
+  testWidgets(
+      'starts with the given initial filters reflected in the toggles/price fields',
+      (tester) async {
     await _open(
       tester,
       onResult: (_) {},
-      initial: const ProductFilters(availableOnly: true, minPriceMinor: 1000, maxPriceMinor: 5000),
+      initial: const ProductFilters(
+          availableOnly: true, minPriceMinor: 1000, maxPriceMinor: 5000),
     );
-    final availableSwitch = tester.widget<SwitchListTile>(find.byKey(const Key('product-filter-available-only')));
+    final availableSwitch = tester.widget<SwitchListTile>(
+        find.byKey(const Key('product-filter-available-only')));
     expect(availableSwitch.value, isTrue);
-    final minField = tester.widget<TextField>(find.byKey(const Key('product-filter-price-min')));
+    final minField = tester
+        .widget<TextField>(find.byKey(const Key('product-filter-price-min')));
     expect(minField.controller!.text, '10');
-    final maxField = tester.widget<TextField>(find.byKey(const Key('product-filter-price-max')));
+    final maxField = tester
+        .widget<TextField>(find.byKey(const Key('product-filter-price-max')));
     expect(maxField.controller!.text, '50');
   });
 
-  testWidgets('toggling Available Only and Offers, entering a price range, then Apply returns the updated draft',
+  testWidgets(
+      'toggling Available Only and Offers, entering a price range, then Apply returns the updated draft',
       (tester) async {
     ProductFilters? applied;
     await _open(tester, onResult: (r) => applied = r);
 
     await tester.tap(find.byKey(const Key('product-filter-available-only')));
     await tester.tap(find.byKey(const Key('product-filter-has-offers')));
-    await tester.enterText(find.byKey(const Key('product-filter-price-min')), '20');
-    await tester.enterText(find.byKey(const Key('product-filter-price-max')), '100');
+    await tester.enterText(
+        find.byKey(const Key('product-filter-price-min')), '20');
+    await tester.enterText(
+        find.byKey(const Key('product-filter-price-max')), '100');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply'));
     await tester.pumpAndSettle();
 
     expect(
       applied,
-      const ProductFilters(availableOnly: true, hasOffers: true, minPriceMinor: 2000, maxPriceMinor: 10000),
+      const ProductFilters(
+          availableOnly: true,
+          hasOffers: true,
+          minPriceMinor: 2000,
+          maxPriceMinor: 10000),
     );
   });
 
-  testWidgets('Cancel returns null — the sheet never mutates anything on its own', (tester) async {
-    ProductFilters? result = const ProductFilters(availableOnly: true); // sentinel non-null
+  testWidgets(
+      'Cancel returns null — the sheet never mutates anything on its own',
+      (tester) async {
+    ProductFilters? result =
+        const ProductFilters(availableOnly: true); // sentinel non-null
     await _open(tester, onResult: (r) => result = r);
 
     await tester.tap(find.byKey(const Key('product-filter-available-only')));
@@ -88,21 +104,28 @@ void main() {
     expect(result, isNull);
   });
 
-  testWidgets('Clear All resets every toggle and clears the price fields, still requires Apply to take effect',
+  testWidgets(
+      'Clear All resets every toggle and clears the price fields, still requires Apply to take effect',
       (tester) async {
     ProductFilters? applied;
     await _open(
       tester,
       onResult: (r) => applied = r,
-      initial: const ProductFilters(availableOnly: true, hasOffers: true, minPriceMinor: 1000, maxPriceMinor: 5000),
+      initial: const ProductFilters(
+          availableOnly: true,
+          hasOffers: true,
+          minPriceMinor: 1000,
+          maxPriceMinor: 5000),
     );
 
     await tester.tap(find.byKey(const Key('product-filter-clear-all')));
     await tester.pumpAndSettle();
 
-    final availableSwitch = tester.widget<SwitchListTile>(find.byKey(const Key('product-filter-available-only')));
+    final availableSwitch = tester.widget<SwitchListTile>(
+        find.byKey(const Key('product-filter-available-only')));
     expect(availableSwitch.value, isFalse);
-    final minField = tester.widget<TextField>(find.byKey(const Key('product-filter-price-min')));
+    final minField = tester
+        .widget<TextField>(find.byKey(const Key('product-filter-price-min')));
     expect(minField.controller!.text, isEmpty);
 
     await tester.tap(find.text('Apply'));
@@ -110,11 +133,14 @@ void main() {
     expect(applied, ProductFilters.empty);
   });
 
-  testWidgets('an empty min/max field is treated as "no bound", never a fabricated 0', (tester) async {
+  testWidgets(
+      'an empty min/max field is treated as "no bound", never a fabricated 0',
+      (tester) async {
     ProductFilters? applied;
     await _open(tester, onResult: (r) => applied = r);
 
-    await tester.enterText(find.byKey(const Key('product-filter-price-min')), '20');
+    await tester.enterText(
+        find.byKey(const Key('product-filter-price-min')), '20');
     // max left empty
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apply'));
@@ -124,12 +150,18 @@ void main() {
     expect(applied!.maxPriceMinor, isNull);
   });
 
-  testWidgets('shows the real derived min/max available price as field hints, never a hardcoded limit',
+  testWidgets(
+      'shows the real derived min/max available price as field hints, never a hardcoded limit',
       (tester) async {
-    await _open(tester, onResult: (_) {}, minAvailablePriceMinor: 500, maxAvailablePriceMinor: 15000);
+    await _open(tester,
+        onResult: (_) {},
+        minAvailablePriceMinor: 500,
+        maxAvailablePriceMinor: 15000);
 
-    final minField = tester.widget<TextField>(find.byKey(const Key('product-filter-price-min')));
-    final maxField = tester.widget<TextField>(find.byKey(const Key('product-filter-price-max')));
+    final minField = tester
+        .widget<TextField>(find.byKey(const Key('product-filter-price-min')));
+    final maxField = tester
+        .widget<TextField>(find.byKey(const Key('product-filter-price-max')));
     expect(minField.decoration?.hintText, isNotNull);
     expect(maxField.decoration?.hintText, isNotNull);
   });

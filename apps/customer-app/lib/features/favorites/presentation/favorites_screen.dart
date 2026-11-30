@@ -101,7 +101,9 @@ class _FavoriteVendorCard extends StatelessWidget {
         // Reuses the existing real Vendor Details route exactly as
         // VendorCard itself does — no new route, no duplicated
         // Vendor Details logic.
-        onTap: favorite.branchId == null ? null : () => context.push('/vendors/${favorite.branchId}'),
+        onTap: favorite.branchId == null
+            ? null
+            : () => context.push('/vendors/${favorite.branchId}'),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

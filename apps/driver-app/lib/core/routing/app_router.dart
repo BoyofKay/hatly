@@ -20,21 +20,39 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final changing = state.matchedLocation == '/change-password';
       if (!authState.isAuthenticated && !loggingIn) return '/login';
       // A temporary password set by Hatly: nothing but "choose a new password" until it is changed.
-      if (authState.isAuthenticated && authState.mustChangePassword) return changing ? null : '/change-password';
+      if (authState.isAuthenticated && authState.mustChangePassword) {
+        return changing ? null : '/change-password';
+      }
       if (authState.isAuthenticated && (loggingIn || changing)) return '/';
       return null;
     },
     routes: [
       GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
-      GoRoute(path: '/change-password', builder: (context, state) => const ForcedPasswordChangeScreen()),
+      GoRoute(
+          path: '/change-password',
+          builder: (context, state) => const ForcedPasswordChangeScreen()),
       // Orders / History / Earnings / Profile share one navigation bar.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => DriverShell(shell: shell),
         branches: [
-          StatefulShellBranch(routes: [GoRoute(path: '/', builder: (context, state) => const HomeScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/history', builder: (context, state) => const OrdersScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/earnings', builder: (context, state) => const EarningsTabsScreen())]),
-          StatefulShellBranch(routes: [GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen())]),
+          StatefulShellBranch(routes: [
+            GoRoute(path: '/', builder: (context, state) => const HomeScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/history',
+                builder: (context, state) => const OrdersScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/earnings',
+                builder: (context, state) => const EarningsTabsScreen())
+          ]),
+          StatefulShellBranch(routes: [
+            GoRoute(
+                path: '/profile',
+                builder: (context, state) => const ProfileScreen())
+          ]),
         ],
       ),
       GoRoute(

@@ -88,11 +88,16 @@ class FakeAuthApi implements AuthApi {
   ApiException? completeResetError;
 
   @override
-  Future<void> requestPasswordReset({required String phone}) async => resetRequests.add(phone);
+  Future<void> requestPasswordReset({required String phone}) async =>
+      resetRequests.add(phone);
 
   @override
-  Future<void> completePasswordReset({required String phone, required String tempPassword, required String newPassword}) async {
-    resetCompletions.add({'phone': phone, 'temp': tempPassword, 'new': newPassword});
+  Future<void> completePasswordReset(
+      {required String phone,
+      required String tempPassword,
+      required String newPassword}) async {
+    resetCompletions
+        .add({'phone': phone, 'temp': tempPassword, 'new': newPassword});
     if (completeResetError != null) throw completeResetError!;
   }
 

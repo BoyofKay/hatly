@@ -158,7 +158,9 @@ class PlaceOrderOutcome {
 class CheckoutController extends StateNotifier<CheckoutState> {
   CheckoutController(this._checkoutApi, this._ordersApi, this._ref,
       {bool autoLoad = true})
-      : super(CheckoutState(selection: CheckoutSelection(addressId: _ref.read(serviceRouteAddressIdProvider)))) {
+      : super(CheckoutState(
+            selection: CheckoutSelection(
+                addressId: _ref.read(serviceRouteAddressIdProvider)))) {
     if (autoLoad) unawaited(refresh());
   }
 

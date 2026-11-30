@@ -278,7 +278,9 @@ void main() {
       expect(rec.calls, hasLength(1));
       final text = rec.calls.single.queryParameters['text']!;
       expect(text, contains('HT-100001'));
-      expect(text, isNot(contains(_orderId)), reason: 'customers and staff use the HT- number, not the internal id');
+      expect(text, isNot(contains(_orderId)),
+          reason:
+              'customers and staff use the HT- number, not the internal id');
       expect(text, 'مرحبًا Hatly، أحتاج إلى مساعدة بخصوص الطلب رقم HT-100001.');
       // Support message only — never the manual-transfer payment-proof wording.
       expect(text, isNot(contains('transfer proof')));

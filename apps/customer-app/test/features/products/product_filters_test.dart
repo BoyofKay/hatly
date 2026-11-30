@@ -8,13 +8,16 @@ void main() {
       expect(ProductFilters.empty.isEmpty, isTrue);
     });
 
-    test('a price range (min and/or max) counts as ONE active filter, not two', () {
+    test('a price range (min and/or max) counts as ONE active filter, not two',
+        () {
       const filters = ProductFilters(minPriceMinor: 1000, maxPriceMinor: 5000);
       expect(filters.activeCount, 1);
     });
 
-    test('activeCount counts availableOnly/hasOffers/price range independently', () {
-      const filters = ProductFilters(availableOnly: true, hasOffers: true, minPriceMinor: 1000);
+    test('activeCount counts availableOnly/hasOffers/price range independently',
+        () {
+      const filters = ProductFilters(
+          availableOnly: true, hasOffers: true, minPriceMinor: 1000);
       expect(filters.activeCount, 3);
     });
 

@@ -47,7 +47,9 @@ class OrdersApi {
         (dio) => dio.get('/orders/$orderId/item-unavailability'),
         (data) {
           final raw = data['data'];
-          return raw is Map<String, dynamic> ? ItemUnavailability.fromJson(raw) : null;
+          return raw is Map<String, dynamic>
+              ? ItemUnavailability.fromJson(raw)
+              : null;
         },
       );
     } on ApiException catch (e) {
@@ -58,18 +60,23 @@ class OrdersApi {
 
   /// VN-09: accept the price Hatly entered — the order continues (store, preparation, driver).
   Future<void> acceptPrice(String orderId) {
-    return _client.request<void>((dio) => dio.post('/orders/$orderId/price/accept'), (data) {});
+    return _client.request<void>(
+        (dio) => dio.post('/orders/$orderId/price/accept'), (data) {});
   }
 
   /// VN-09: decline the price — the order is cancelled.
   Future<void> declinePrice(String orderId) {
-    return _client.request<void>((dio) => dio.post('/orders/$orderId/price/decline'), (data) {});
+    return _client.request<void>(
+        (dio) => dio.post('/orders/$orderId/price/decline'), (data) {});
   }
 
   /// The customer's one answer: `CONTINUE_WITHOUT` or `CANCEL_ORDER`. The server records it; a cancel request is carried out by Hatly staff.
-  Future<void> respondToItemUnavailability(String orderId, String exceptionId, String decision) {
+  Future<void> respondToItemUnavailability(
+      String orderId, String exceptionId, String decision) {
     return _client.request<void>(
-      (dio) => dio.post('/orders/$orderId/item-unavailability/$exceptionId/respond', data: {'decision': decision}),
+      (dio) => dio.post(
+          '/orders/$orderId/item-unavailability/$exceptionId/respond',
+          data: {'decision': decision}),
       (data) {},
     );
   }

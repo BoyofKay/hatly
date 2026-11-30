@@ -55,8 +55,8 @@ void main() {
               matching: find.byType(DecoratedBox))
           .first);
       final decoration = box.decoration as BoxDecoration;
-      expect(
-          decoration.borderRadius, BorderRadius.circular(HatlyRadius.searchBar));
+      expect(decoration.borderRadius,
+          BorderRadius.circular(HatlyRadius.searchBar));
       expect(decoration.border, isNotNull);
       expect(tester.getSize(find.byType(HatlySearchBar)).height,
           greaterThanOrEqualTo(44));

@@ -14,7 +14,8 @@ class EgyptPhoneNumber {
   /// Returns the normalized E.164 form, or null if the input can't be
   /// parsed into a plausible Egyptian mobile number.
   static String? normalize(String rawInput) {
-    var digits = asciiDigits(rawInput).trim().replaceAll(RegExp(r'[^0-9+]'), '');
+    var digits =
+        asciiDigits(rawInput).trim().replaceAll(RegExp(r'[^0-9+]'), '');
 
     if (digits.startsWith('+20')) {
       digits = digits.substring(3);

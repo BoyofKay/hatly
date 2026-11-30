@@ -71,42 +71,45 @@ class HomeSectionProductsScreen extends ConsumerWidget {
               );
             }
             return RefreshIndicator(
-                onRefresh: () async {
-                  ref.invalidate(homeSectionProductsProvider(kind));
-                  await ref
-                      .read(homeSectionProductsProvider(kind).future)
-                      .catchError((_) => <HomeProductEntry>[]);
-                },
-                child: SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.all(HatlySpacing.screenPadding),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Reference board ("العروض والكوبونات"): the admin's promotion banners lead the offers page, stacked as large
-                      // cards; nothing is shown when there are none (never a placeholder banner).
-                      for (final banner in banners) ...[
-                        _OfferBannerCard(banner: banner),
-                        const SizedBox(height: HatlySpacing.md),
-                      ],
-                      TwoColumnRows(
-                        children: [
-                          for (final entry in entries)
-                            ProductGridCard(
-                              key: Key('home-section-product-${entry.product.id}'),
-                              product: entry.product,
-                              extraBadge: entry.tag == HomeProductTag.newItem
-                                  ? HatlyBadgeKind.newItem : null,
-                              onTap: () => context.push(productRoute(entry.product.id)),
-                              onQuickAdd: () => handleQuickAdd(
-                                context, ref, entry.product.id),
-                            ),
-                        ],
-                      ),
+              onRefresh: () async {
+                ref.invalidate(homeSectionProductsProvider(kind));
+                await ref
+                    .read(homeSectionProductsProvider(kind).future)
+                    .catchError((_) => <HomeProductEntry>[]);
+              },
+              child: SingleChildScrollView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.all(HatlySpacing.screenPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Reference board ("العروض والكوبونات"): the admin's promotion banners lead the offers page, stacked as large
+                    // cards; nothing is shown when there are none (never a placeholder banner).
+                    for (final banner in banners) ...[
+                      _OfferBannerCard(banner: banner),
+                      const SizedBox(height: HatlySpacing.md),
                     ],
-                  ),
+                    TwoColumnRows(
+                      children: [
+                        for (final entry in entries)
+                          ProductGridCard(
+                            key:
+                                Key('home-section-product-${entry.product.id}'),
+                            product: entry.product,
+                            extraBadge: entry.tag == HomeProductTag.newItem
+                                ? HatlyBadgeKind.newItem
+                                : null,
+                            onTap: () =>
+                                context.push(productRoute(entry.product.id)),
+                            onQuickAdd: () =>
+                                handleQuickAdd(context, ref, entry.product.id),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              );
+              ),
+            );
           },
         ),
       ),

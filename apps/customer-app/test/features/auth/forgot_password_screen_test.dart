@@ -13,19 +13,26 @@ void main() {
 
   Future<void> pump(WidgetTester tester) async {
     api = FakeAuthApi();
-    await tester.pumpWidget(hatlyTestApp(const ForgotPasswordScreen(initialPhone: '01012345678'), overrides: authOverrides(api, FakeAuthTokenStorage())));
+    await tester.pumpWidget(hatlyTestApp(
+        const ForgotPasswordScreen(initialPhone: '01012345678'),
+        overrides: authOverrides(api, FakeAuthTokenStorage())));
     await tester.pumpAndSettle();
   }
 
   Future<void> type(WidgetTester tester, String key, String text) =>
-      tester.enterText(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)), text);
+      tester.enterText(
+          find.descendant(
+              of: find.byKey(Key(key)), matching: find.byType(TextField)),
+          text);
   Future<void> tap(WidgetTester tester, String key) async {
     await tester.ensureVisible(find.byKey(Key(key)));
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('send request → enter the temporary password and a new one → done', (tester) async {
+  testWidgets(
+      'send request → enter the temporary password and a new one → done',
+      (tester) async {
     await pump(tester);
     await tap(tester, 'forgot-send');
     expect(api.resetRequests, ['+201012345678']);
@@ -33,14 +40,21 @@ void main() {
     await type(tester, 'forgot-new', 'my-new-pass');
     await type(tester, 'forgot-confirm', 'my-new-pass');
     await tap(tester, 'forgot-complete');
-    expect(api.resetCompletions.single, {'phone': '+201012345678', 'temp': 'abcd-2345x', 'new': 'my-new-pass'});
+    expect(api.resetCompletions.single,
+        {'phone': '+201012345678', 'temp': 'abcd-2345x', 'new': 'my-new-pass'});
     expect(find.byKey(const Key('forgot-done')), findsOneWidget);
   });
 
-  testWidgets('a wrong temporary password shows the tries left; an expired one sends them back to request again', (tester) async {
+  testWidgets(
+      'a wrong temporary password shows the tries left; an expired one sends them back to request again',
+      (tester) async {
     await pump(tester);
     await tap(tester, 'forgot-have-temp');
-    api.completeResetError = ApiException(code: 'BAD_REQUEST', message: 'x', details: {'code': 'TEMP_PASSWORD_INVALID', 'attemptsLeft': 3}, statusCode: 400);
+    api.completeResetError = ApiException(
+        code: 'BAD_REQUEST',
+        message: 'x',
+        details: {'code': 'TEMP_PASSWORD_INVALID', 'attemptsLeft': 3},
+        statusCode: 400);
     await type(tester, 'forgot-temp', 'wrong');
     await type(tester, 'forgot-new', 'my-new-pass');
     await type(tester, 'forgot-confirm', 'my-new-pass');
@@ -48,7 +62,11 @@ void main() {
     expect(find.textContaining('3'), findsWidgets);
     expect(find.byKey(const Key('forgot-error')), findsOneWidget);
 
-    api.completeResetError = ApiException(code: 'BAD_REQUEST', message: 'x', details: {'code': 'TEMP_PASSWORD_EXPIRED'}, statusCode: 400);
+    api.completeResetError = ApiException(
+        code: 'BAD_REQUEST',
+        message: 'x',
+        details: {'code': 'TEMP_PASSWORD_EXPIRED'},
+        statusCode: 400);
     await tap(tester, 'forgot-complete');
     expect(find.byKey(const Key('forgot-send')), findsOneWidget);
   });

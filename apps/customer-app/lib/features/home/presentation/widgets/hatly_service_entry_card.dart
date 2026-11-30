@@ -35,7 +35,9 @@ class HatlyServiceEntryCard extends StatelessWidget {
             '${l10n.hatlyServiceEntryTitle}. ${l10n.hatlyServiceEntrySubtitle}',
         excludeSemantics: true,
         child: InkWell(
-          key: Key(buyFromPlaceOnly ? 'sector-hatly-service-entry' : 'home-hatly-service-entry'),
+          key: Key(buyFromPlaceOnly
+              ? 'sector-hatly-service-entry'
+              : 'home-hatly-service-entry'),
           borderRadius: BorderRadius.circular(HatlyRadius.card),
           onTap: () => context.push(buyFromPlaceOnly
               ? '/hatly-service?entry=sector'

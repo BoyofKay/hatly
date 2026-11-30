@@ -41,7 +41,8 @@ import 'widgets/route_summary.dart';
 const int hatlyServiceMaxImages = 2;
 
 class HatlyServiceScreen extends ConsumerStatefulWidget {
-  const HatlyServiceScreen({super.key, this.pickImageOverride, this.buyFromPlaceOnly = false});
+  const HatlyServiceScreen(
+      {super.key, this.pickImageOverride, this.buyFromPlaceOnly = false});
 
   /// Sector-listing entry: present only Hatly/Buys From Place. Never alters cart rules.
   final bool buyFromPlaceOnly;
@@ -67,6 +68,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
     super.initState();
     if (widget.buyFromPlaceOnly) _serviceType = HatlyServiceType.buyFromPlace;
   }
+
   final _placeNameController = TextEditingController();
   final _descriptionController = TextEditingController();
   final List<XFile> _images = [];
@@ -80,11 +82,14 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   RouteEndpoint? _destinationChoice;
 
   RouteEndpoint? _effectiveOrigin(RouteDefaults d) =>
-      _originChoice ?? (_serviceType == HatlyServiceType.buyFromPlace ? d.hatlyOrigin : null);
+      _originChoice ??
+      (_serviceType == HatlyServiceType.buyFromPlace ? d.hatlyOrigin : null);
 
-  RouteEndpoint? _effectiveDestination(RouteDefaults d) => switch (_serviceType) {
+  RouteEndpoint? _effectiveDestination(RouteDefaults d) =>
+      switch (_serviceType) {
         HatlyServiceType.buyFromPlace => null, // the delivery address
-        HatlyServiceType.deliverToPlace => _destinationChoice ?? d.wasallyDestination,
+        HatlyServiceType.deliverToPlace =>
+          _destinationChoice ?? d.wasallyDestination,
         _ => null,
       };
 
@@ -117,7 +122,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   /// configured default). Wasally's origin has no default, so it is always the customer's. The server re-resolves and validates the
   /// route at quote and order time; gating here only keeps the customer from reaching Submit without a usable route.
   /// Owner decision 2026-11-27: what to buy / deliver may be written, shown in a photo or said in a voice note — any one is enough.
-  bool get _hasContent => _descriptionController.text.trim().isNotEmpty || _images.isNotEmpty || _voice != null;
+  bool get _hasContent =>
+      _descriptionController.text.trim().isNotEmpty ||
+      _images.isNotEmpty ||
+      _voice != null;
 
   bool _isValid(RouteDefaults defaults) => _existingGroupIdCache != null
       ? _hasContent
@@ -182,27 +190,34 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       final voice = _voice;
       final voiceNoteUrl = voice == null
           ? null
-          : await uploadsApi.uploadAudio(await ref.read(voiceNoteEngineProvider).readBytes(voice.path));
+          : await uploadsApi.uploadAudio(
+              await ref.read(voiceNoteEngineProvider).readBytes(voice.path));
 
-      final error =
-          await ref.read(cartControllerProvider.notifier).addAdHocItem(
-                cartVendorGroupId: existingGroupId,
-                adHocPlaceName: existingGroupId == null
-                    ? _placeNameController.text.trim()
-                    : null,
-                adHocServiceType: existingGroupId == null ? _serviceType : null,
-                // Only what the customer chose is sent; an end left on "default" stays null and the server resolves it.
-                pickupLatitude: existingGroupId == null ? _originChoice?.latitude : null,
-                pickupLongitude: existingGroupId == null ? _originChoice?.longitude : null,
-                pickupLabel: existingGroupId == null ? _originChoice?.label : null,
-                destinationLatitude: existingGroupId == null ? _destinationChoice?.latitude : null,
-                destinationLongitude: existingGroupId == null ? _destinationChoice?.longitude : null,
-                destinationLabel: existingGroupId == null ? _destinationChoice?.label : null,
-                freeTextDescription: _descriptionController.text.trim(),
-                quantity: 1,
-                imageUrls: imageUrls.isEmpty ? null : imageUrls,
-                voiceNoteUrl: voiceNoteUrl,
-              );
+      final error = await ref
+          .read(cartControllerProvider.notifier)
+          .addAdHocItem(
+            cartVendorGroupId: existingGroupId,
+            adHocPlaceName: existingGroupId == null
+                ? _placeNameController.text.trim()
+                : null,
+            adHocServiceType: existingGroupId == null ? _serviceType : null,
+            // Only what the customer chose is sent; an end left on "default" stays null and the server resolves it.
+            pickupLatitude:
+                existingGroupId == null ? _originChoice?.latitude : null,
+            pickupLongitude:
+                existingGroupId == null ? _originChoice?.longitude : null,
+            pickupLabel: existingGroupId == null ? _originChoice?.label : null,
+            destinationLatitude:
+                existingGroupId == null ? _destinationChoice?.latitude : null,
+            destinationLongitude:
+                existingGroupId == null ? _destinationChoice?.longitude : null,
+            destinationLabel:
+                existingGroupId == null ? _destinationChoice?.label : null,
+            freeTextDescription: _descriptionController.text.trim(),
+            quantity: 1,
+            imageUrls: imageUrls.isEmpty ? null : imageUrls,
+            voiceNoteUrl: voiceNoteUrl,
+          );
 
       if (!mounted) return;
       if (error != null) {
@@ -224,21 +239,41 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
 
   /// The ends in effect for the request being edited: an existing cart group's own (its customer-chosen ends, else the service default)
   /// or the new request's choices. Null on the address end (Hatly's To, Wasally's From when not chosen) = the delivery address.
-  ({RouteEndpoint? origin, RouteEndpoint? destination}) _routeFor(CartGroup? existing, RouteDefaults d) {
-    if (existing == null) return (origin: _effectiveOrigin(d), destination: _effectiveDestination(d));
+  ({RouteEndpoint? origin, RouteEndpoint? destination}) _routeFor(
+      CartGroup? existing, RouteDefaults d) {
+    if (existing == null) {
+      return (
+        origin: _effectiveOrigin(d),
+        destination: _effectiveDestination(d)
+      );
+    }
     final isBuy = existing.adHocServiceType == HatlyServiceType.buyFromPlace;
-    RouteEndpoint? chosen(double? lat, double? lng, String? label) => lat == null || lng == null
-        ? null
-        : RouteEndpoint(latitude: lat, longitude: lng, label: label ?? '', source: RouteEndpointSource.customer);
+    RouteEndpoint? chosen(double? lat, double? lng, String? label) =>
+        lat == null || lng == null
+            ? null
+            : RouteEndpoint(
+                latitude: lat,
+                longitude: lng,
+                label: label ?? '',
+                source: RouteEndpointSource.customer);
     return (
-      origin: chosen(existing.adHocPickupLatitude, existing.adHocPickupLongitude, existing.adHocPickupLabel) ?? (isBuy ? d.hatlyOrigin : null),
+      origin: chosen(existing.adHocPickupLatitude,
+              existing.adHocPickupLongitude, existing.adHocPickupLabel) ??
+          (isBuy ? d.hatlyOrigin : null),
       destination: isBuy
           ? null
-          : chosen(existing.adHocDestinationLatitude, existing.adHocDestinationLongitude, existing.adHocDestinationLabel) ?? d.wasallyDestination,
+          : chosen(
+                  existing.adHocDestinationLatitude,
+                  existing.adHocDestinationLongitude,
+                  existing.adHocDestinationLabel) ??
+              d.wasallyDestination,
     );
   }
 
-  Future<void> _editEndpoint({required bool isOrigin, required CartGroup? existing, required RouteDefaults defaults}) async {
+  Future<void> _editEndpoint(
+      {required bool isOrigin,
+      required CartGroup? existing,
+      required RouteDefaults defaults}) async {
     final type = existing?.adHocServiceType ?? _serviceType;
     final isBuy = type == HatlyServiceType.buyFromPlace;
     final route = _routeFor(existing, defaults);
@@ -246,7 +281,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       context,
       isOrigin: isOrigin,
       current: isOrigin ? route.origin : route.destination,
-      defaultEndpoint: isOrigin ? (isBuy ? defaults.hatlyOrigin : null) : (isBuy ? null : defaults.wasallyDestination),
+      defaultEndpoint: isOrigin
+          ? (isBuy ? defaults.hatlyOrigin : null)
+          : (isBuy ? null : defaults.wasallyDestination),
       offerDeliveryAddress: isOrigin && !isBuy,
       // Owner UAT 2026-11-27: the two ends cannot be the same place; Hatly's destination and Wasaly's pickup list saved addresses first.
       otherEnd: isOrigin ? route.destination : route.origin,
@@ -255,18 +292,21 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
     if (choice == null || !mounted) return;
     // Owner UAT 2026-11-29: a saved address chosen for Wasally's From IS the delivery address (with its building, floor…), not a bare point.
     if (choice.address != null) {
-      ref.read(serviceRouteAddressIdProvider.notifier).state = choice.address!.id;
+      ref.read(serviceRouteAddressIdProvider.notifier).state =
+          choice.address!.id;
     }
     if (existing != null) {
       // The request is already in the cart: store the new end there (each end independently; "default" clears the customer's choice).
-      final error = await ref.read(cartControllerProvider.notifier).updateAdHocRoute(
-            origin: isOrigin ? choice.endpoint : null,
-            clearOrigin: isOrigin && choice.useDefault,
-            destination: isOrigin ? null : choice.endpoint,
-            clearDestination: !isOrigin && choice.useDefault,
-          );
+      final error =
+          await ref.read(cartControllerProvider.notifier).updateAdHocRoute(
+                origin: isOrigin ? choice.endpoint : null,
+                clearOrigin: isOrigin && choice.useDefault,
+                destination: isOrigin ? null : choice.endpoint,
+                clearDestination: !isOrigin && choice.useDefault,
+              );
       if (!mounted) return;
-      setState(() => _errorMessage = error == null ? null : localizedCartErrorMessage(context, error));
+      setState(() => _errorMessage =
+          error == null ? null : localizedCartErrorMessage(context, error));
       return;
     }
     setState(() {
@@ -288,23 +328,35 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       builder: (ctx) {
         final l10n = AppLocalizations.of(ctx);
         return Padding(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-          child: ListView(shrinkWrap: true, padding: const EdgeInsets.all(HatlySpacing.md), children: [
-            Text(l10n.routeDeliveryAddressSheetTitle, key: const Key('delivery-address-sheet-title'), style: ctx.type.title),
-            const SizedBox(height: HatlySpacing.md),
-            SavedAddressPicker(key: const Key('delivery-address-picker'), selectedId: selectedId, onSelected: (a) => Navigator.of(ctx).pop(a)),
-          ]),
+          padding:
+              EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(HatlySpacing.md),
+              children: [
+                Text(l10n.routeDeliveryAddressSheetTitle,
+                    key: const Key('delivery-address-sheet-title'),
+                    style: ctx.type.title),
+                const SizedBox(height: HatlySpacing.md),
+                SavedAddressPicker(
+                    key: const Key('delivery-address-picker'),
+                    selectedId: selectedId,
+                    onSelected: (a) => Navigator.of(ctx).pop(a)),
+              ]),
         );
       },
     );
-    if (picked != null && mounted) ref.read(serviceRouteAddressIdProvider.notifier).state = picked.id;
+    if (picked != null && mounted) {
+      ref.read(serviceRouteAddressIdProvider.notifier).state = picked.id;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final existingGroup = _existingGroup(ref);
-    final savedAddresses = ref.watch(savedAddressesProvider).valueOrNull ?? const <SavedAddress>[];
+    final savedAddresses =
+        ref.watch(savedAddressesProvider).valueOrNull ?? const <SavedAddress>[];
     final chosenAddressId = ref.watch(serviceRouteAddressIdProvider);
     SavedAddress? deliveryAddress;
     for (final a in savedAddresses) {
@@ -317,7 +369,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
     }
     final addressLabel = deliveryAddress == null
         ? null
-        : ((deliveryAddress.label?.trim().isNotEmpty ?? false) ? '${deliveryAddress.label!.trim()} — ${deliveryAddress.line1}' : deliveryAddress.line1);
+        : ((deliveryAddress.label?.trim().isNotEmpty ?? false)
+            ? '${deliveryAddress.label!.trim()} — ${deliveryAddress.line1}'
+            : deliveryAddress.line1);
     _existingGroupIdCache = existingGroup?.id;
     // An existing Wasaly cart group cannot be silently changed or extended by
     // a sector-only Hatly entry. The established cart remains untouched.
@@ -326,25 +380,29 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       final l10n = AppLocalizations.of(context);
       return Scaffold(
         appBar: AppBar(title: Text(l10n.hatlyServiceScreenTitle)),
-        body: Center(child: Padding(
+        body: Center(
+            child: Padding(
           padding: const EdgeInsets.all(HatlySpacing.lg),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.info_outline_rounded, size: 42),
             const SizedBox(height: HatlySpacing.md),
             Text(l10n.sectorHatlyExistingWasaly,
-              textAlign: TextAlign.center, style: context.type.body),
+                textAlign: TextAlign.center, style: context.type.body),
             const SizedBox(height: HatlySpacing.md),
-            TextButton.icon(onPressed: () => context.push('/cart'),
-              icon: const Icon(Icons.shopping_cart_outlined),
-              label: Text(l10n.cartSummaryViewCart)),
+            TextButton.icon(
+                onPressed: () => context.push('/cart'),
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: Text(l10n.cartSummaryViewCart)),
           ]),
         )),
       );
     }
     // While the defaults load (or if they cannot be read) nothing is configured: the customer simply chooses the ends themselves.
-    final defaults = ref.watch(routeDefaultsProvider).valueOrNull ?? RouteDefaults.none;
+    final defaults =
+        ref.watch(routeDefaultsProvider).valueOrNull ?? RouteDefaults.none;
     final route = _routeFor(existingGroup, defaults);
-    final isBuy = (existingGroup?.adHocServiceType ?? _serviceType) == HatlyServiceType.buyFromPlace;
+    final isBuy = (existingGroup?.adHocServiceType ?? _serviceType) ==
+        HatlyServiceType.buyFromPlace;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.hatlyServiceScreenTitle)),
@@ -374,13 +432,21 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 destination: route.destination,
                 originHint: l10n.routeDefaultMissingHint,
                 destinationHint: l10n.routeDefaultMissingHint,
-                originIsAddress: !isBuy && (existingGroup?.adHocServiceType ?? _serviceType) != null && route.origin == null,
+                originIsAddress: !isBuy &&
+                    (existingGroup?.adHocServiceType ?? _serviceType) != null &&
+                    route.origin == null,
                 destinationIsAddress: isBuy,
-                onEditOrigin: () => _editEndpoint(isOrigin: true, existing: existingGroup, defaults: defaults),
+                onEditOrigin: () => _editEndpoint(
+                    isOrigin: true,
+                    existing: existingGroup,
+                    defaults: defaults),
                 // Hatly's To is the delivery address: changed from the saved addresses.
                 onEditDestination: isBuy
                     ? () => _pickDeliveryAddress(deliveryAddress?.id)
-                    : () => _editEndpoint(isOrigin: false, existing: existingGroup, defaults: defaults),
+                    : () => _editEndpoint(
+                        isOrigin: false,
+                        existing: existingGroup,
+                        defaults: defaults),
                 addressLabel: addressLabel,
                 errorMessage: _errorMessage,
                 onChanged: () => setState(() {}),
@@ -499,10 +565,10 @@ class _FormPhase extends StatelessWidget {
                   const SizedBox(height: HatlySpacing.sm),
                   _ServiceTypeTile(
                     key: const Key('hatly-service-type-deliver'),
-                  title: l10n.hatlyServiceTypeDeliverToPlace,
-                  subtitle: l10n.hatlyServiceTypeDeliverToPlaceHint,
-                  icon: Icons.delivery_dining_outlined,
-                  selected: serviceType == HatlyServiceType.deliverToPlace,
+                    title: l10n.hatlyServiceTypeDeliverToPlace,
+                    subtitle: l10n.hatlyServiceTypeDeliverToPlaceHint,
+                    icon: Icons.delivery_dining_outlined,
+                    selected: serviceType == HatlyServiceType.deliverToPlace,
                     onTap: () =>
                         onServiceTypeChanged(HatlyServiceType.deliverToPlace),
                   ),
@@ -527,7 +593,9 @@ class _FormPhase extends StatelessWidget {
           ),
           const SizedBox(height: HatlySpacing.lg),
         ],
-        Text(l10n.hatlyServiceContentHint, key: const Key('hatly-service-content-hint'), style: context.type.small),
+        Text(l10n.hatlyServiceContentHint,
+            key: const Key('hatly-service-content-hint'),
+            style: context.type.small),
         const SizedBox(height: HatlySpacing.sm),
         HatlySection(
           title: l10n.hatlyServiceDescriptionLabel,
@@ -613,7 +681,10 @@ class _FormPhase extends StatelessWidget {
         const SizedBox(height: HatlySpacing.lg),
         HatlySection(
           title: l10n.voiceNoteSection,
-          child: VoiceNoteField(key: const Key('hatly-service-voice'), value: voice, onChanged: onVoiceChanged),
+          child: VoiceNoteField(
+              key: const Key('hatly-service-voice'),
+              value: voice,
+              onChanged: onVoiceChanged),
         ),
         if (effectiveType != null) ...[
           const SizedBox(height: HatlySpacing.lg),
@@ -640,7 +711,9 @@ class _FormPhase extends StatelessWidget {
                 ),
                 if (errorMessage != null) ...[
                   const SizedBox(height: HatlySpacing.sm),
-                  HatlyErrorBanner(key: const Key('hatly-service-route-error'), message: errorMessage!),
+                  HatlyErrorBanner(
+                      key: const Key('hatly-service-route-error'),
+                      message: errorMessage!),
                 ],
               ],
             ),

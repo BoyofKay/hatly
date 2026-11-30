@@ -10,11 +10,14 @@ const List<int> kQuickWeightsGrams = [250, 500, 1000, 1500, 2000, 3000];
 const int kWeightStepGrams = 250;
 
 /// The next quarter kilo above [grams].
-int weightStepUp(int grams) => (grams ~/ kWeightStepGrams + 1) * kWeightStepGrams;
+int weightStepUp(int grams) =>
+    (grams ~/ kWeightStepGrams + 1) * kWeightStepGrams;
 
 /// The quarter kilo below [grams] (never below one quarter — the caller disables "−" at ¼ kg or less).
 int weightStepDown(int grams) {
-  final down = grams % kWeightStepGrams == 0 ? grams - kWeightStepGrams : (grams ~/ kWeightStepGrams) * kWeightStepGrams;
+  final down = grams % kWeightStepGrams == 0
+      ? grams - kWeightStepGrams
+      : (grams ~/ kWeightStepGrams) * kWeightStepGrams;
   return down < kWeightStepGrams ? kWeightStepGrams : down;
 }
 
@@ -49,7 +52,8 @@ String weightShortLabel(int grams, AppLocalizations l10n) {
   if (grams % 250 == 0) {
     const fractions = {250: '¼', 500: '½', 750: '¾'};
     final whole = grams ~/ 1000;
-    return l10n.weightKgShort('${whole == 0 ? '' : whole}${fractions[grams % 1000]}');
+    return l10n
+        .weightKgShort('${whole == 0 ? '' : whole}${fractions[grams % 1000]}');
   }
   if (grams < 1000 && grams % 100 != 0) return l10n.weightGramsShort(grams);
   final kg = (grams / 1000).toStringAsFixed(3).replaceFirst(RegExp(r'0+$'), '');

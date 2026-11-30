@@ -103,7 +103,9 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
           if (insideServiceAreas(
               ref.read(serviceAreasProvider).valueOrNull ?? const [],
               r.latitude,
-              r.longitude)) _moveTo(r.latitude, r.longitude);
+              r.longitude)) {
+            _moveTo(r.latitude, r.longitude);
+          }
         } catch (_) {/* stay over the served area */}
       });
     }
@@ -165,8 +167,9 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
       setState(() => _me = LatLng(r.latitude, r.longitude));
       _moveTo(r.latitude, r.longitude);
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         setState(() => _message = l10n.addressLocationPositionUnavailable);
+      }
     } finally {
       if (mounted) setState(() => _locating = false);
     }

@@ -18,7 +18,8 @@ class HomeSearchEntry extends StatelessWidget {
       padding:
           const EdgeInsets.symmetric(horizontal: HatlySpacing.screenPadding),
       child: HatlySearchBar(
-          hintText: l10n.homeSearchHint, onTap: onTap ?? () => context.push('/search')),
+          hintText: l10n.homeSearchHint,
+          onTap: onTap ?? () => context.push('/search')),
     );
   }
 }

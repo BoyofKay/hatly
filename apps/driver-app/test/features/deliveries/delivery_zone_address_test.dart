@@ -27,7 +27,8 @@ Future<void> _pump(WidgetTester tester, Delivery delivery) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [driverApiProvider.overrideWithValue(FakeDriverApi(delivery))],
-      child: const MaterialApp(home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
+      child: const MaterialApp(
+          home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
     ),
   );
   await tester.pumpAndSettle();
@@ -39,7 +40,13 @@ void main() {
       final a = DeliveryAddress.fromJson({
         'line1': 'شارع أبو نصيب جنب جامع الكردي، منزل 15',
         'deliveryZoneId': 'zone-1',
-        'deliveryZone': {'id': 'zone-1', 'name': 'Abu Naseeb', 'nameAr': 'أبو نصيب', 'city': 'Belbeis', 'cityAr': 'بلبيس'},
+        'deliveryZone': {
+          'id': 'zone-1',
+          'name': 'Abu Naseeb',
+          'nameAr': 'أبو نصيب',
+          'city': 'Belbeis',
+          'cityAr': 'بلبيس'
+        },
         'floor': '2',
         'landmark': 'جنب جامع الكردي',
       });
@@ -49,8 +56,10 @@ void main() {
       expect(a.floor, '2');
     });
 
-    test('a pinned legacy address still parses exactly as before (no zone)', () {
-      final a = DeliveryAddress.fromJson({'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31});
+    test('a pinned legacy address still parses exactly as before (no zone)',
+        () {
+      final a = DeliveryAddress.fromJson(
+          {'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31});
       expect(a.hasPin, isTrue);
       expect(a.longitude, 31.0);
       expect(a.areaLabel, isNull);
@@ -66,13 +75,19 @@ void main() {
   test('a classified child prints parent | village, not city | village', () {
     final a = DeliveryAddress.fromJson({
       'line1': 'شارع أبو نصيب',
-      'deliveryZone': {'nameAr': 'أبو نصيب', 'zoneNameAr': 'وسط بلبيس', 'cityAr': 'بلبيس'},
+      'deliveryZone': {
+        'nameAr': 'أبو نصيب',
+        'zoneNameAr': 'وسط بلبيس',
+        'cityAr': 'بلبيس'
+      },
     });
     expect(a.areaLabel, 'وسط بلبيس | أبو نصيب');
   });
 
   group('DeliveryDetailScreen', () {
-    testWidgets('a pin-less order shows the area + written details and NO Maps button', (tester) async {
+    testWidgets(
+        'a pin-less order shows the area + written details and NO Maps button',
+        (tester) async {
       await _pump(
         tester,
         _delivery(const DeliveryAddress(
@@ -86,7 +101,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('delivery-area')), findsOneWidget);
       expect(find.text('بلبيس | أبو نصيب'), findsOneWidget);
-      expect(find.text('شارع أبو نصيب جنب جامع الكردي، منزل 15'), findsOneWidget);
+      expect(
+          find.text('شارع أبو نصيب جنب جامع الكردي، منزل 15'), findsOneWidget);
       expect(find.textContaining('Floor 2'), findsOneWidget);
       expect(find.byKey(const Key('delivery-no-pin')), findsOneWidget);
       // the only "Open in Maps" buttons left would be vendor pickups; this delivery has none
@@ -94,13 +110,17 @@ void main() {
     });
 
     testWidgets('a pinned order keeps its Maps button', (tester) async {
-      await _pump(tester, _delivery(const DeliveryAddress(line1: '12 Market St', latitude: 30.1, longitude: 31.2)));
+      await _pump(
+          tester,
+          _delivery(const DeliveryAddress(
+              line1: '12 Market St', latitude: 30.1, longitude: 31.2)));
       expect(find.text('Open in Maps'), findsOneWidget);
       expect(find.byKey(const Key('delivery-no-pin')), findsNothing);
     });
   });
 
-  group('PD-009 amended — a pin-less, not-yet-priced Hatly Service delivery', () {
+  group('PD-009 amended — a pin-less, not-yet-priced Hatly Service delivery',
+      () {
     // Exactly what GET /driver/deliveries/:id sends for such an order (totalMinor / amountDueMinor are null until the price
     // is confirmed; the customer address has a zone and no pin).
     Map<String, dynamic> payload() => {
@@ -118,7 +138,13 @@ void main() {
           'deliveryAddress': {
             'line1': 'شارع أبو نصيب جنب جامع الكردي، منزل 15',
             'deliveryZoneId': 'zone-1',
-            'deliveryZone': {'id': 'zone-1', 'name': 'Abu Naseeb', 'nameAr': 'أبو نصيب', 'city': 'Belbeis', 'cityAr': 'بلبيس'},
+            'deliveryZone': {
+              'id': 'zone-1',
+              'name': 'Abu Naseeb',
+              'nameAr': 'أبو نصيب',
+              'city': 'Belbeis',
+              'cityAr': 'بلبيس'
+            },
           },
           'assignedAt': null,
           'acceptDeadlineAt': null,
@@ -139,7 +165,9 @@ void main() {
           ],
         };
 
-    test('a withheld customer phone (absent, null or blank) parses as null — never a crash (installed apps must survive server-side redaction)', () {
+    test(
+        'a withheld customer phone (absent, null or blank) parses as null — never a crash (installed apps must survive server-side redaction)',
+        () {
       for (final phone in <Object?>[null, '', '   ']) {
         final json = payload()..['customerPhone'] = phone;
         expect(Delivery.fromJson(json).customerPhone, isNull);
@@ -149,7 +177,9 @@ void main() {
       expect(Delivery.fromJson(payload()).customerPhone, '+201000000099');
     });
 
-    test('parses without a crash: null total is kept as "unknown", never 0; the address has no pin', () {
+    test(
+        'parses without a crash: null total is kept as "unknown", never 0; the address has no pin',
+        () {
       final d = Delivery.fromJson(payload());
       expect(d.totalMinor, isNull);
       expect(d.amountDueMinor, isNull);
@@ -157,17 +187,22 @@ void main() {
       expect(d.deliveryAddress.areaLabel, 'بلبيس | أبو نصيب');
     });
 
-    testWidgets('the detail screen renders it: price pending (no fake 0), the area, and no fake location for the customer', (tester) async {
+    testWidgets(
+        'the detail screen renders it: price pending (no fake 0), the area, and no fake location for the customer',
+        (tester) async {
       await _pump(tester, Delivery.fromJson(payload()));
       expect(tester.takeException(), isNull);
-      expect(find.text('Total: price pending (confirmed during preparation)'), findsOneWidget);
+      expect(find.text('Total: price pending (confirmed during preparation)'),
+          findsOneWidget);
       expect(find.textContaining('Total: 0'), findsNothing);
       expect(find.text('بلبيس | أبو نصيب'), findsOneWidget);
       expect(find.byKey(const Key('delivery-no-pin')), findsOneWidget);
     });
   });
 
-  testWidgets('without a customer phone the detail screen shows the customer but no number and no call button', (tester) async {
+  testWidgets(
+      'without a customer phone the detail screen shows the customer but no number and no call button',
+      (tester) async {
     final d = Delivery(
       id: 'delivery-1',
       orderId: 'order-1',
@@ -176,7 +211,8 @@ void main() {
       paymentMethod: 'COD',
       totalMinor: 10000,
       customerName: 'Jane Customer',
-      deliveryAddress: DeliveryAddress.fromJson({'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31}),
+      deliveryAddress: DeliveryAddress.fromJson(
+          {'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31}),
       segments: const [],
     );
     await _pump(tester, d);
@@ -185,8 +221,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('with a phone the call button is there as before', (tester) async {
-    await _pump(tester, _delivery(DeliveryAddress.fromJson({'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31})));
+  testWidgets('with a phone the call button is there as before',
+      (tester) async {
+    await _pump(
+        tester,
+        _delivery(DeliveryAddress.fromJson(
+            {'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31})));
     expect(find.byKey(const Key('call-customer')), findsOneWidget);
     expect(find.text('+201000000099'), findsOneWidget);
   });

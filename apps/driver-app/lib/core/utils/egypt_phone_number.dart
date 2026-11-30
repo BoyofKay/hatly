@@ -16,7 +16,8 @@ class EgyptPhoneNumber {
   /// Returns the normalized E.164 form, or null if the input can't be
   /// parsed into a plausible Egyptian mobile number.
   static String? normalize(String rawInput) {
-    var digits = asciiDigits(rawInput).trim().replaceAll(RegExp(r'[^0-9+]'), '');
+    var digits =
+        asciiDigits(rawInput).trim().replaceAll(RegExp(r'[^0-9+]'), '');
 
     if (digits.startsWith('+20')) {
       digits = digits.substring(3);
@@ -43,7 +44,10 @@ class EgyptPhoneNumber {
     if (eg != null) return eg;
     var value = asciiDigits(rawInput).trim().replaceAll(RegExp(r'[^0-9+]'), '');
     if (value.startsWith('00')) value = '+${value.substring(2)}';
-    return !value.startsWith('+20') && RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(value) ? value : null;
+    return !value.startsWith('+20') &&
+            RegExp(r'^\+[1-9]\d{6,14}$').hasMatch(value)
+        ? value
+        : null;
   }
 
   static bool isValid(String rawInput) => normalize(rawInput) != null;
@@ -78,11 +82,17 @@ class EgyptPhoneNumber {
 class DriverNationalPhoneFormatter extends TextInputFormatter {
   const DriverNationalPhoneFormatter();
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    var text = EgyptPhoneNumber.asciiDigits(newValue.text).replaceAll(RegExp(r'[^0-9+]'), '');
-    if (text.startsWith('+20')) text = text.substring(3);
-    else if (text.startsWith('0020')) text = text.substring(4);
-    else if (text.startsWith('20') && text.length == 12) text = text.substring(2);
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    var text = EgyptPhoneNumber.asciiDigits(newValue.text)
+        .replaceAll(RegExp(r'[^0-9+]'), '');
+    if (text.startsWith('+20')) {
+      text = text.substring(3);
+    } else if (text.startsWith('0020'))
+      text = text.substring(4);
+    else if (text.startsWith('20') && text.length == 12)
+      text = text.substring(2);
+    return TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
   }
 }

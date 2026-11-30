@@ -14,7 +14,8 @@ class ShiftDurationLabel extends ConsumerStatefulWidget {
   ConsumerState<ShiftDurationLabel> createState() => _ShiftDurationLabelState();
 }
 
-class _ShiftDurationLabelState extends ConsumerState<ShiftDurationLabel> with WidgetsBindingObserver {
+class _ShiftDurationLabelState extends ConsumerState<ShiftDurationLabel>
+    with WidgetsBindingObserver {
   Timer? _ticker;
 
   @override
@@ -30,7 +31,9 @@ class _ShiftDurationLabelState extends ConsumerState<ShiftDurationLabel> with Wi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (mounted && widget.compact && state == AppLifecycleState.resumed) ref.invalidate(shiftStateProvider);
+    if (mounted && widget.compact && state == AppLifecycleState.resumed) {
+      ref.invalidate(shiftStateProvider);
+    }
   }
 
   @override
@@ -54,15 +57,32 @@ class _ShiftDurationLabelState extends ConsumerState<ShiftDurationLabel> with Wi
     final hours = minutes ~/ 60;
     final mins = minutes % 60;
     final since = shift.startedAt!.toLocal();
-    final sinceText = '${since.day.toString().padLeft(2, '0')}/${since.month.toString().padLeft(2, '0')}/${(since.year % 100).toString().padLeft(2, '0')} ${since.hour.toString().padLeft(2, '0')}:${since.minute.toString().padLeft(2, '0')}';
+    final sinceText =
+        '${since.day.toString().padLeft(2, '0')}/${since.month.toString().padLeft(2, '0')}/${(since.year % 100).toString().padLeft(2, '0')} ${since.hour.toString().padLeft(2, '0')}:${since.minute.toString().padLeft(2, '0')}';
     return Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(minutes >= 840 ? Icons.warning_amber_rounded : Icons.schedule_outlined, size: 16, color: color),
+      Icon(
+          minutes >= 840
+              ? Icons.warning_amber_rounded
+              : Icons.schedule_outlined,
+          size: 16,
+          color: color),
       const SizedBox(width: 5),
-      Flexible(child: FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart,
-        child: Text(widget.compact ? context.t('${hours}h ${mins}m', '${hours}س ${mins}د') : context.t('Since $sinceText · ${hours}h ${mins}m',
-          'منذ $sinceText · ${hours}س ${mins}د'),
-          key: const Key('shift-duration'), maxLines: 1,
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: color, decoration: TextDecoration.none)))),
+      Flexible(
+          child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                  widget.compact
+                      ? context.t('${hours}h ${mins}m', '${hours}س ${mins}د')
+                      : context.t('Since $sinceText · ${hours}h ${mins}m',
+                          'منذ $sinceText · ${hours}س ${mins}د'),
+                  key: const Key('shift-duration'),
+                  maxLines: 1,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                      decoration: TextDecoration.none)))),
     ]);
   }
 }
@@ -70,8 +90,20 @@ class _ShiftDurationLabelState extends ConsumerState<ShiftDurationLabel> with Wi
 int elapsedShiftMinutes(ShiftState shift, {DateTime? now}) {
   final at = now ?? DateTime.now();
   final base = shift.serverElapsedMinutes;
-  final passed = shift.readAt == null ? 0 : at.difference(shift.readAt!).inMinutes.clamp(0, 10000000);
-  return (base == null ? (shift.startedAt == null ? 0 : at.difference(shift.startedAt!).inMinutes) : base + passed).clamp(0, 10000000).toInt();
+  final passed = shift.readAt == null
+      ? 0
+      : at.difference(shift.readAt!).inMinutes.clamp(0, 10000000);
+  return (base == null
+          ? (shift.startedAt == null
+              ? 0
+              : at.difference(shift.startedAt!).inMinutes)
+          : base + passed)
+      .clamp(0, 10000000)
+      .toInt();
 }
-Color shiftWarningColor(int minutes) => minutes >= 1080 ? const Color(0xFFB52A2A)
-    : minutes >= 840 ? const Color(0xFF9B650A) : const Color(0xFF1B5E20);
+
+Color shiftWarningColor(int minutes) => minutes >= 1080
+    ? const Color(0xFFB52A2A)
+    : minutes >= 840
+        ? const Color(0xFF9B650A)
+        : const Color(0xFF1B5E20);

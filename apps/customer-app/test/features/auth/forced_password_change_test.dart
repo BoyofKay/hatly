@@ -20,7 +20,8 @@ void main() {
     await tester.pumpAndSettle();
     final c = ProviderScope.containerOf(
         tester.element(find.byType(ForcedPasswordChangeScreen)));
-    c.read(sessionControllerProvider); // let the stored-session check finish first
+    c.read(
+        sessionControllerProvider); // let the stored-session check finish first
     await tester.pumpAndSettle();
     c
         .read(sessionControllerProvider.notifier)

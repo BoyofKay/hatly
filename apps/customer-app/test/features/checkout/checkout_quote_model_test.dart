@@ -6,11 +6,24 @@ import '../../support/checkout_fixtures.dart';
 
 void main() {
   group('CheckoutQuote.fromJson', () {
-    test('Hatly promotions: list and delivery-fee discount (absent on an older server = none)', () {
+    test(
+        'Hatly promotions: list and delivery-fee discount (absent on an older server = none)',
+        () {
       final json = quoteJson(discount: 1000)
         ..['promotions'] = [
-          {'name': 'Free delivery week', 'nameAr': 'أسبوع توصيل مجاني', 'code': null, 'target': 'DELIVERY_FEE', 'discountMinor': 1500},
-          {'name': 'Welcome', 'code': 'WELCOME', 'target': 'ITEMS', 'discountMinor': 1000},
+          {
+            'name': 'Free delivery week',
+            'nameAr': 'أسبوع توصيل مجاني',
+            'code': null,
+            'target': 'DELIVERY_FEE',
+            'discountMinor': 1500
+          },
+          {
+            'name': 'Welcome',
+            'code': 'WELCOME',
+            'target': 'ITEMS',
+            'discountMinor': 1000
+          },
         ]
         ..['deliveryFeeDiscountMinor'] = 1500;
       final q = CheckoutQuote.fromJson(json);
@@ -58,7 +71,9 @@ void main() {
       expect(q.summary!.amountDueMinor, isNull);
     });
 
-    test('the minimal blocked response (empty cart) parses without the sections it does not carry', () {
+    test(
+        'the minimal blocked response (empty cart) parses without the sections it does not carry',
+        () {
       final q = CheckoutQuote.fromJson({
         'canPlaceOrder': false,
         'blockers': [
@@ -76,12 +91,22 @@ void main() {
 
     test('coupon states', () {
       final applied = CheckoutQuote.fromJson(quoteJson(overrides: {
-        'coupon': {'status': 'APPLIED', 'code': 'SAVE10', 'discountMinor': 1000, 'vendorName': 'X'},
+        'coupon': {
+          'status': 'APPLIED',
+          'code': 'SAVE10',
+          'discountMinor': 1000,
+          'vendorName': 'X'
+        },
       }));
       expect(applied.coupon.isApplied, isTrue);
       expect(applied.coupon.discountMinor, 1000);
       final rejected = CheckoutQuote.fromJson(quoteJson(overrides: {
-        'coupon': {'status': 'REJECTED', 'code': 'OLD', 'reasonCode': 'COUPON_EXPIRED', 'message': 'expired'},
+        'coupon': {
+          'status': 'REJECTED',
+          'code': 'OLD',
+          'reasonCode': 'COUPON_EXPIRED',
+          'message': 'expired'
+        },
       }));
       expect(rejected.coupon.isRejected, isTrue);
       expect(rejected.coupon.reasonCode, 'COUPON_EXPIRED');
@@ -94,7 +119,10 @@ void main() {
           'source': 'FRESH',
           'vendorCount': 1,
           'vendors': [],
-          'eta': {'available': false, 'reason': 'PREPARATION_TIME_NOT_CONFIGURED'},
+          'eta': {
+            'available': false,
+            'reason': 'PREPARATION_TIME_NOT_CONFIGURED'
+          },
         },
       }));
       expect(q.delivery!.eta.available, isFalse);
@@ -108,7 +136,11 @@ void main() {
         'fulfillment': {
           'type': 'PICKUP',
           'pickupAvailable': true,
-          'pickupBranch': {'vendorBranchId': 'b1', 'name': 'الفرع', 'address': 'شارع البحر'},
+          'pickupBranch': {
+            'vendorBranchId': 'b1',
+            'name': 'الفرع',
+            'address': 'شارع البحر'
+          },
         },
       }));
       expect(q.fulfillment!.isPickup, isTrue);
@@ -117,7 +149,9 @@ void main() {
   });
 
   group('QuoteAddressSnapshot.detailLines', () {
-    test('lists the address, building/floor/apartment, landmark and city/governorate — skipping blanks', () {
+    test(
+        'lists the address, building/floor/apartment, landmark and city/governorate — skipping blanks',
+        () {
       final full = CheckoutQuote.fromJson(quoteJson()).address!.snapshot!;
       expect(full.detailLines, [
         'شارع الجمهورية، بلبيس',
@@ -125,13 +159,15 @@ void main() {
         'بجوار الصيدلية',
         'بلبيس، الشرقية',
       ]);
-      const sparse = QuoteAddressSnapshot(line1: 'شارع', latitude: 1, longitude: 2);
+      const sparse =
+          QuoteAddressSnapshot(line1: 'شارع', latitude: 1, longitude: 2);
       expect(sparse.detailLines, ['شارع']);
     });
   });
 
   group('CheckoutRequest.toJson', () {
-    test('carries only the customer\'s choices — never an amount, fee or ETA', () {
+    test('carries only the customer\'s choices — never an amount, fee or ETA',
+        () {
       const r = CheckoutRequest(
         addressId: 'a1',
         paymentMethod: 'MANUAL_TRANSFER',
@@ -147,11 +183,16 @@ void main() {
         'couponCode': 'SAVE10',
       });
       expect(r.toJson(includeToken: true)['quoteToken'], 't');
-      expect(r.toJson().keys.where((k) => k.toLowerCase().contains('fee') || k.toLowerCase().contains('total')), isEmpty);
+      expect(
+          r.toJson().keys.where((k) =>
+              k.toLowerCase().contains('fee') ||
+              k.toLowerCase().contains('total')),
+          isEmpty);
     });
 
     test('a wallet cap is only sent while the wallet is on', () {
-      const on = CheckoutRequest(paymentMethod: 'COD', useWallet: true, walletAmountMinor: 500);
+      const on = CheckoutRequest(
+          paymentMethod: 'COD', useWallet: true, walletAmountMinor: 500);
       const off = CheckoutRequest(paymentMethod: 'COD', walletAmountMinor: 500);
       expect(on.toJson()['walletAmountMinor'], 500);
       expect(off.toJson().containsKey('walletAmountMinor'), isFalse);

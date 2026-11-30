@@ -22,7 +22,9 @@ class DriverApi {
 
   /// Repeats [op] after a short pause when the CONNECTION failed. Used only for reads and for status changes — the server treats a repeated
   /// status change as a no-op, so repeating can never apply it twice. Weight and purchase amounts are NOT retried this way.
-  Future<T> retryTransient<T>(Future<T> Function() op, {int attempts = 3, Duration pause = const Duration(milliseconds: 800)}) async {
+  Future<T> retryTransient<T>(Future<T> Function() op,
+      {int attempts = 3,
+      Duration pause = const Duration(milliseconds: 800)}) async {
     for (var i = 1;; i++) {
       try {
         return await op();
@@ -38,7 +40,8 @@ class DriverApi {
   Future<bool?> getOnlineStatus() async {
     try {
       final response = await _apiClient.dio.get('/driver/online-status');
-      final value = (response.data['data'] as Map<String, dynamic>?)?['isOnline'];
+      final value =
+          (response.data['data'] as Map<String, dynamic>?)?['isOnline'];
       return value is bool ? value : null;
     } catch (_) {
       return null;
@@ -46,23 +49,33 @@ class DriverApi {
   }
 
   Future<void> setOnlineStatus(bool isOnline) async {
-    await _apiClient.dio.patch('/driver/online-status', data: {'isOnline': isOnline});
+    await _apiClient.dio
+        .patch('/driver/online-status', data: {'isOnline': isOnline});
   }
 
-  Future<void> updateLocation({required double latitude, required double longitude}) async {
-    await _apiClient.dio.patch('/driver/location', data: {'latitude': latitude, 'longitude': longitude});
+  Future<void> updateLocation(
+      {required double latitude, required double longitude}) async {
+    await _apiClient.dio.patch('/driver/location',
+        data: {'latitude': latitude, 'longitude': longitude});
   }
 
   Future<DriverEarnings> getEarnings() async {
-    final response = await retryTransient(() => _apiClient.dio.get('/driver/earnings'));
-    return DriverEarnings.fromJson(response.data['data'] as Map<String, dynamic>);
+    final response =
+        await retryTransient(() => _apiClient.dio.get('/driver/earnings'));
+    return DriverEarnings.fromJson(
+        response.data['data'] as Map<String, dynamic>);
   }
 
-  Future<TransactionsPage> getTransactions({int page = 1, int limit = 20}) async {
-    final response = await retryTransient(() => _apiClient.dio.get('/driver/transactions', queryParameters: {'page': page, 'limit': limit}));
+  Future<TransactionsPage> getTransactions(
+      {int page = 1, int limit = 20}) async {
+    final response = await retryTransient(() => _apiClient.dio.get(
+        '/driver/transactions',
+        queryParameters: {'page': page, 'limit': limit}));
     final meta = response.data['meta'] as Map<String, dynamic>;
     return TransactionsPage(
-      items: (response.data['data'] as List).map((e) => DriverTransaction.fromJson(e as Map<String, dynamic>)).toList(),
+      items: (response.data['data'] as List)
+          .map((e) => DriverTransaction.fromJson(e as Map<String, dynamic>))
+          .toList(),
       page: (meta['page'] as num).toInt(),
       limit: (meta['limit'] as num).toInt(),
       total: (meta['total'] as num).toInt(),
@@ -72,25 +85,33 @@ class DriverApi {
   /// The orders that still need the driver (`scope=active`, decided by the server). The result is also filtered to the active order states
   /// on the phone — an older backend ignores `scope` and returns finished orders too, which must never appear as active.
   Future<List<Delivery>> listDeliveries() async {
-    final response = await retryTransient(() => _apiClient.dio.get('/driver/deliveries', queryParameters: {'scope': 'active'}));
-    return (response.data['data'] as List).map((e) => Delivery.fromJson(e as Map<String, dynamic>)).where((d) => d.isActive).toList();
+    final response = await retryTransient(() => _apiClient.dio
+        .get('/driver/deliveries', queryParameters: {'scope': 'active'}));
+    return (response.data['data'] as List)
+        .map((e) => Delivery.fromJson(e as Map<String, dynamic>))
+        .where((d) => d.isActive)
+        .toList();
   }
 
   Future<Delivery> getDelivery(String id) async {
-    final response = await retryTransient(() => _apiClient.dio.get('/driver/deliveries/$id'));
+    final response = await retryTransient(
+        () => _apiClient.dio.get('/driver/deliveries/$id'));
     return Delivery.fromJson(response.data['data'] as Map<String, dynamic>);
   }
 
   /// R16: the driver confirms having seen the assignment (no accept/reject exists). Safe to repeat: the first confirmation is kept.
   Future<Delivery> acknowledgeDelivery(String id) async {
-    final response = await retryTransient(() => _apiClient.dio.post('/driver/deliveries/$id/acknowledge'));
+    final response = await retryTransient(
+        () => _apiClient.dio.post('/driver/deliveries/$id/acknowledge'));
     return Delivery.fromJson(response.data['data'] as Map<String, dynamic>);
   }
 
   /// R17: the Operations phone number drivers call with a problem (null = not configured; the app hides the button).
   Future<String?> getOperationsPhone() async {
-    final response = await retryTransient(() => _apiClient.dio.get('/driver/support-contact'));
-    final phone = (response.data['data'] as Map<String, dynamic>?)?['operationsPhone'] as String?;
+    final response = await retryTransient(
+        () => _apiClient.dio.get('/driver/support-contact'));
+    final phone = (response.data['data']
+        as Map<String, dynamic>?)?['operationsPhone'] as String?;
     return phone == null || phone.trim().isEmpty ? null : phone.trim();
   }
 
@@ -117,7 +138,8 @@ class DriverApi {
     String? proofPhotoUrl,
     String? recipientName,
   }) async {
-    await retryTransient(() => _apiClient.dio.patch('/driver/deliveries/$deliveryId/status', data: {
+    await retryTransient(() =>
+        _apiClient.dio.patch('/driver/deliveries/$deliveryId/status', data: {
           'status': status,
           if (failureReason != null) 'failureReason': failureReason.wireValue,
           if (proofPhotoUrl != null) 'proofPhotoUrl': proofPhotoUrl,
@@ -126,11 +148,14 @@ class DriverApi {
   }
 
   Future<void> recordWeight(String orderItemId, int weightGrams) async {
-    await _apiClient.dio.post('/driver/order-items/$orderItemId/weight', data: {'weightGrams': weightGrams});
+    await _apiClient.dio.post('/driver/order-items/$orderItemId/weight',
+        data: {'weightGrams': weightGrams});
   }
 
   Future<void> recordPurchaseAmount(String orderItemId, int amountMinor) async {
-    await _apiClient.dio.post('/driver/order-items/$orderItemId/purchase-amount', data: {'amountMinor': amountMinor});
+    await _apiClient.dio.post(
+        '/driver/order-items/$orderItemId/purchase-amount',
+        data: {'amountMinor': amountMinor});
   }
 
   /// M4 — Proof of Delivery. Uploads a photo through the existing, generic Hatly
@@ -151,8 +176,10 @@ class DriverApi {
   /// with no real remainder (`NO_REMAINDER`), so the UI (see `CashCollectionSheet`)
   /// never calls this for exact change. Idempotent server-side per delivery/order —
   /// a retried submission (e.g. a flaky connection) safely returns the same claim.
-  Future<void> submitCashRemainder(String deliveryId, int cashReceivedMinor) async {
-    await _apiClient.dio.post('/driver/deliveries/$deliveryId/cash-remainder', data: {
+  Future<void> submitCashRemainder(
+      String deliveryId, int cashReceivedMinor) async {
+    await _apiClient.dio
+        .post('/driver/deliveries/$deliveryId/cash-remainder', data: {
       'cashReceivedMinor': cashReceivedMinor,
     });
   }

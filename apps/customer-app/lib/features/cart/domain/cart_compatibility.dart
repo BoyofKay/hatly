@@ -17,7 +17,8 @@ class CartCompatibility {
   final String? resolution;
   final bool alreadyInCart;
 
-  factory CartCompatibility.fromJson(Map<String, dynamic> json) => CartCompatibility(
+  factory CartCompatibility.fromJson(Map<String, dynamic> json) =>
+      CartCompatibility(
         compatible: json['compatible'] == true,
         code: json['code'] as String?,
         message: json['message'] as String?,

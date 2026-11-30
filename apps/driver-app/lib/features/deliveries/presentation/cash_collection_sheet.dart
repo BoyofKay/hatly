@@ -30,11 +30,13 @@ class CashCollectionSheet extends StatefulWidget {
 }
 
 class _CashCollectionSheetState extends State<CashCollectionSheet> {
-  late final TextEditingController _controller = TextEditingController(text: _plain(widget.amountDueMinor));
+  late final TextEditingController _controller =
+      TextEditingController(text: _plain(widget.amountDueMinor));
   String? _error;
 
   /// "40.00" — a plain amount with no currency, for the input box.
-  static String _plain(int minor) => '${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
+  static String _plain(int minor) =>
+      '${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
 
   // Integer money: what was typed is read exactly (no floating point), or rejected.
   int? get _cashReceivedMinor => parseEgpToMinor(_controller.text);
@@ -49,14 +51,18 @@ class _CashCollectionSheetState extends State<CashCollectionSheet> {
   void _confirm() {
     final received = _cashReceivedMinor;
     if (received == null || received <= 0) {
-      setState(() => _error = context.t('Enter a valid amount.', 'أدخل مبلغًا صحيحًا.'));
+      setState(() =>
+          _error = context.t('Enter a valid amount.', 'أدخل مبلغًا صحيحًا.'));
       return;
     }
     if (received < widget.amountDueMinor) {
-      setState(() => _error = context.t('Cash received cannot be less than the amount due.', 'النقد المستلم لا يمكن أن يقل عن المبلغ المستحق.'));
+      setState(() => _error = context.t(
+          'Cash received cannot be less than the amount due.',
+          'النقد المستلم لا يمكن أن يقل عن المبلغ المستحق.'));
       return;
     }
-    Navigator.of(context).pop(CashCollectionResult(cashReceivedMinor: received));
+    Navigator.of(context)
+        .pop(CashCollectionResult(cashReceivedMinor: received));
   }
 
   @override
@@ -68,20 +74,28 @@ class _CashCollectionSheetState extends State<CashCollectionSheet> {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(left: 16, right: 16, top: 16, bottom: MediaQuery.of(context).viewInsets.bottom + 16),
+      padding: EdgeInsets.only(
+          left: 16,
+          right: 16,
+          top: 16,
+          bottom: MediaQuery.of(context).viewInsets.bottom + 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.t('Cash Collection', 'تحصيل النقد'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(context.t('Cash Collection', 'تحصيل النقد'),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
           const SizedBox(height: 4),
-          Text('${context.t('Amount due', 'المبلغ المستحق')}: ${_plain(widget.amountDueMinor)}'),
+          Text(
+              '${context.t('Amount due', 'المبلغ المستحق')}: ${_plain(widget.amountDueMinor)}'),
           const SizedBox(height: 12),
           TextField(
             key: const Key('cash-received-input'),
             controller: _controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(labelText: context.t('Cash received', 'النقد المستلم'), border: const OutlineInputBorder()),
+            decoration: InputDecoration(
+                labelText: context.t('Cash received', 'النقد المستلم'),
+                border: const OutlineInputBorder()),
             onChanged: (_) => setState(() {}),
           ),
           if (_changeMinor > 0)
@@ -90,7 +104,8 @@ class _CashCollectionSheetState extends State<CashCollectionSheet> {
               child: Text(
                 '${context.t('Change to record', 'الباقي المسجَّل')}: ${_plain(_changeMinor)}',
                 key: const Key('cash-change-amount'),
-                style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.deepOrange),
+                style: const TextStyle(
+                    fontWeight: FontWeight.bold, color: Colors.deepOrange),
               ),
             ),
           if (_error != null)

@@ -78,9 +78,10 @@ class _DeleteAccountDialogState extends ConsumerState<_DeleteAccountDialog> {
       await ref
           .read(sessionControllerProvider.notifier)
           .deleteAccount(password: _password.text);
-      if (mounted)
+      if (mounted) {
         Navigator.of(context)
             .pop(); // the router's redirect takes the signed-out customer to sign-in
+      }
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {

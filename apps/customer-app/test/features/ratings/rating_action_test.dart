@@ -15,7 +15,11 @@ void main() {
     Locale locale = const Locale('en'),
   }) =>
       hatlyTestApp(
-        RatingAction(label: 'Rate Abu Aly Grills', alreadyRated: alreadyRated, existingRating: existing, onSubmit: onSubmit),
+        RatingAction(
+            label: 'Rate Abu Aly Grills',
+            alreadyRated: alreadyRated,
+            existingRating: existing,
+            onSubmit: onSubmit),
         locale: locale,
       );
 
@@ -24,7 +28,9 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('submitting without choosing stars shows the prompt and sends nothing', (tester) async {
+  testWidgets(
+      'submitting without choosing stars shows the prompt and sends nothing',
+      (tester) async {
     var calls = 0;
     await tester.pumpWidget(host(onSubmit: (_, __) async => calls++));
     await openSheet(tester);
@@ -34,7 +40,9 @@ void main() {
     expect(calls, 0);
   });
 
-  testWidgets('stars + comment are submitted once, trimmed; the sheet closes and a confirmation shows', (tester) async {
+  testWidgets(
+      'stars + comment are submitted once, trimmed; the sheet closes and a confirmation shows',
+      (tester) async {
     final sent = <(int, String?)>[];
     await tester.pumpWidget(host(onSubmit: (s, c) async => sent.add((s, c))));
     await openSheet(tester);
@@ -47,7 +55,8 @@ void main() {
     expect(find.text('Rating submitted'), findsOneWidget);
   });
 
-  testWidgets('a blank comment is sent as null, not as an empty string', (tester) async {
+  testWidgets('a blank comment is sent as null, not as an empty string',
+      (tester) async {
     final sent = <(int, String?)>[];
     await tester.pumpWidget(host(onSubmit: (s, c) async => sent.add((s, c))));
     await openSheet(tester);
@@ -58,7 +67,9 @@ void main() {
     expect(sent, [(5, null)]);
   });
 
-  testWidgets('a failed submit keeps the sheet open with a generic error and lets the customer try again (no raw error text)', (tester) async {
+  testWidgets(
+      'a failed submit keeps the sheet open with a generic error and lets the customer try again (no raw error text)',
+      (tester) async {
     var attempts = 0;
     await tester.pumpWidget(host(onSubmit: (_, __) async {
       attempts++;
@@ -70,15 +81,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Something went wrong'), findsOneWidget);
     expect(find.textContaining('SQLSTATE'), findsNothing);
-    expect(find.text('Submit rating'), findsOneWidget); // still open, button enabled again
+    expect(find.text('Submit rating'),
+        findsOneWidget); // still open, button enabled again
     await tester.tap(find.text('Submit rating'));
     await tester.pumpAndSettle();
     expect(attempts, 2);
     expect(find.text('Rating submitted'), findsOneWidget);
   });
 
-  testWidgets('an already-rated item shows the rating read-only: no rate button, \u2605 n/5 and the comment are displayed', (tester) async {
-    await tester.pumpWidget(host(onSubmit: (_, __) async {}, alreadyRated: true, existing: const SubmittedRating(stars: 4, comment: 'Lovely')));
+  testWidgets(
+      'an already-rated item shows the rating read-only: no rate button, \u2605 n/5 and the comment are displayed',
+      (tester) async {
+    await tester.pumpWidget(host(
+        onSubmit: (_, __) async {},
+        alreadyRated: true,
+        existing: const SubmittedRating(stars: 4, comment: 'Lovely')));
     expect(find.text('Rate'), findsNothing);
     expect(find.text('Your rating'), findsOneWidget);
     expect(find.text('Lovely'), findsOneWidget);
@@ -88,9 +105,15 @@ void main() {
     expect(find.byIcon(Icons.star_border), findsNothing);
   });
 
-  testWidgets('the rating sheet lays out in Arabic (RTL) at 2x text without overflow', (tester) async {
+  testWidgets(
+      'the rating sheet lays out in Arabic (RTL) at 2x text without overflow',
+      (tester) async {
     await tester.pumpWidget(hatlyTestApp(
-      RatingAction(label: 'قيّم المتجر', alreadyRated: false, existingRating: null, onSubmit: (_, __) async {}),
+      RatingAction(
+          label: 'قيّم المتجر',
+          alreadyRated: false,
+          existingRating: null,
+          onSubmit: (_, __) async {}),
       textScale: 2.0,
     ));
     await tester.tap(find.byType(TextButton));

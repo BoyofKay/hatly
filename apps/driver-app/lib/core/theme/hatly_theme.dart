@@ -33,7 +33,8 @@ class HatlyTheme {
           backgroundColor: HatlyColors.primaryOrange,
           foregroundColor: HatlyColors.surfaceWhite,
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 20),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
       ),
       textTheme: const TextTheme(

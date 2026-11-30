@@ -41,10 +41,12 @@ class _FakeAddressesApi implements AddressesApi {
   final created = <AddressInput>[];
   final updated = <({String id, AddressInput input})>[];
   String? suggestion = 'شارع الجمهورية، بلبيس، الشرقية';
-  ({double latitude, double longitude})? searchResult = (latitude: 30.42, longitude: 31.56);
+  ({double latitude, double longitude})? searchResult =
+      (latitude: 30.42, longitude: 31.56);
   List<SavedAddress> saved = [];
   Object? createFailure;
-  AddressCapabilities capabilities = const AddressCapabilities(manualAvailable: true, gpsAvailable: true);
+  AddressCapabilities capabilities =
+      const AddressCapabilities(manualAvailable: true, gpsAvailable: true);
   final reverseCalls = <(double, double)>[];
   final searchCalls = <String>[];
 
@@ -79,10 +81,16 @@ class _FakeAddressesApi implements AddressesApi {
   }
 
   @override
-  Future<SavedAddress> updateAddress(String addressId, AddressInput input) async {
+  Future<SavedAddress> updateAddress(
+      String addressId, AddressInput input) async {
     updated.add((id: addressId, input: input));
     return SavedAddress(
-        id: addressId, mode: input.mode, line1: input.line1 ?? '', latitude: input.latitude, longitude: input.longitude, deliveryZoneId: input.deliveryZoneId);
+        id: addressId,
+        mode: input.mode,
+        line1: input.line1 ?? '',
+        latitude: input.latitude,
+        longitude: input.longitude,
+        deliveryZoneId: input.deliveryZoneId);
   }
 
   @override
@@ -92,14 +100,16 @@ class _FakeAddressesApi implements AddressesApi {
   }
 
   @override
-  Future<({double latitude, double longitude})?> searchAddress(String query) async {
+  Future<({double latitude, double longitude})?> searchAddress(
+      String query) async {
     searchCalls.add(query);
     return searchResult;
   }
 }
 
 class _FakeLocation implements DeviceLocationService {
-  _FakeLocation({this.fails = false, this.reason = LocationUnavailableReason.denied});
+  _FakeLocation(
+      {this.fails = false, this.reason = LocationUnavailableReason.denied});
   final bool fails;
   final LocationUnavailableReason reason;
 
@@ -120,7 +130,8 @@ Future<({_FakeAddressesApi api, List<Object?> popped})> _pump(
   WidgetTester tester, {
   SavedAddress? existing,
   bool locationFails = false,
-  LocationUnavailableReason locationFailureReason = LocationUnavailableReason.denied,
+  LocationUnavailableReason locationFailureReason =
+      LocationUnavailableReason.denied,
   bool dark = false,
   Locale locale = const Locale('ar'),
   double scale = 1.0,
@@ -149,7 +160,8 @@ Future<({_FakeAddressesApi api, List<Object?> popped})> _pump(
           body: Center(
             child: ElevatedButton(
               key: const Key('open'),
-              onPressed: () async => popped.add(await c.push<SavedAddress>('/form')),
+              onPressed: () async =>
+                  popped.add(await c.push<SavedAddress>('/form')),
               child: const Text('open'),
             ),
           ),
@@ -158,7 +170,8 @@ Future<({_FakeAddressesApi api, List<Object?> popped})> _pump(
       GoRoute(
         path: '/form',
         // `mapEnabled: false` — no native map exists in a widget test; this is the no-key fallback build.
-        builder: (c, s) => AddAddressScreen(existing: existing, mapEnabled: false),
+        builder: (c, s) =>
+            AddAddressScreen(existing: existing, mapEnabled: false),
       ),
     ],
   ));
@@ -169,7 +182,9 @@ Future<({_FakeAddressesApi api, List<Object?> popped})> _pump(
   // address_methods_test.dart). `choose: null` stays on the chooser.
   // Owner UAT 2026-11-29: a new address opens straight on the one form (no chooser); only the GPS journey is gone from here.
   if (existing == null && choose == AddressMode.gps) {
-    await tester.tap(find.byKey(Key(choose == AddressMode.gps ? 'address-method-gps' : 'address-method-manual')));
+    await tester.tap(find.byKey(Key(choose == AddressMode.gps
+        ? 'address-method-gps'
+        : 'address-method-manual')));
     await tester.pumpAndSettle();
   }
   return (api: fake, popped: popped);
@@ -181,10 +196,13 @@ Future<void> _enter(WidgetTester tester, String key, String text) async {
 }
 
 /// The zone dropdown (governorate / city are preselected when the backend offers only one of each).
-Finder get _zoneDropdown => find.byWidgetPredicate(
-    (w) => w is DropdownButtonFormField<String> && w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('address-zone-'));
+Finder get _zoneDropdown => find.byWidgetPredicate((w) =>
+    w is DropdownButtonFormField<String> &&
+    w.key is ValueKey<String> &&
+    (w.key as ValueKey<String>).value.startsWith('address-zone-'));
 
-Future<void> _selectZone(WidgetTester tester, {String nameAr = 'أبو نصيب'}) async {
+Future<void> _selectZone(WidgetTester tester,
+    {String nameAr = 'أبو نصيب'}) async {
   await tester.ensureVisible(_zoneDropdown);
   await tester.tap(_zoneDropdown);
   await tester.pumpAndSettle();
@@ -199,8 +217,12 @@ Future<void> _save(WidgetTester tester) async {
 }
 
 void main() {
-  group('Delivery Zones (PD-009): the zone locates the address, the map pin is optional', () {
-    testWidgets('zones come from the backend: governorate and city are preselected, the area must be chosen', (tester) async {
+  group(
+      'Delivery Zones (PD-009): the zone locates the address, the map pin is optional',
+      () {
+    testWidgets(
+        'zones come from the backend: governorate and city are preselected, the area must be chosen',
+        (tester) async {
       final r = await _pump(tester);
       expect(r.api.zoneCalls, 1);
       expect(find.text('الشرقية'), findsWidgets);
@@ -212,18 +234,26 @@ void main() {
       expect(find.text('منطقة تانية'), findsWidgets);
     });
 
-    testWidgets('saving WITHOUT a map pin works when an area is chosen — a non-geocodable address is fine', (tester) async {
+    testWidgets(
+        'saving WITHOUT a map pin works when an area is chosen — a non-geocodable address is fine',
+        (tester) async {
       final r = await _pump(tester);
       await _selectZone(tester);
-      await _enter(tester, 'address-line1', 'شارع أبو نصيب جنب جامع الكردي، منزل 15');
+      await _enter(
+          tester, 'address-line1', 'شارع أبو نصيب جنب جامع الكردي، منزل 15');
       await _save(tester);
       final json = r.api.created.single.toJson();
-      expect(json, {'mode': 'MANUAL', 'line1': 'شارع أبو نصيب جنب جامع الكردي، منزل 15', 'deliveryZoneId': 'zone-1'});
+      expect(json, {
+        'mode': 'MANUAL',
+        'line1': 'شارع أبو نصيب جنب جامع الكردي، منزل 15',
+        'deliveryZoneId': 'zone-1'
+      });
       expect(r.api.reverseCalls, isEmpty, reason: 'no geocoding was needed');
       expect((r.popped.single as SavedAddress).id, 'new-1');
     });
 
-    testWidgets('the area is required — nothing is sent without one', (tester) async {
+    testWidgets('the area is required — nothing is sent without one',
+        (tester) async {
       final r = await _pump(tester);
       await _enter(tester, 'address-line1', 'شارع الجمهورية');
       await _save(tester);
@@ -231,18 +261,34 @@ void main() {
       expect(r.api.created, isEmpty);
     });
 
-    testWidgets('a city with exactly ONE active zone: it is selected for the customer (data-driven), shown as selected, and saved', (tester) async {
+    testWidgets(
+        'a city with exactly ONE active zone: it is selected for the customer (data-driven), shown as selected, and saved',
+        (tester) async {
       final api = _FakeAddressesApi()..zones = const [_abuNaseeb];
       final r = await _pump(tester, api: api);
-      expect(find.byKey(const Key('address-zone-auto-selected')), findsOneWidget);
-      expect(find.text('أبو نصيب'), findsWidgets, reason: 'the selected zone is visible in the field');
-      await _enter(tester, 'address-line1', 'شارع أبو نصيب جنب جامع الكردي، منزل 15');
+      expect(
+          find.byKey(const Key('address-zone-auto-selected')), findsOneWidget);
+      expect(find.text('أبو نصيب'), findsWidgets,
+          reason: 'the selected zone is visible in the field');
+      await _enter(
+          tester, 'address-line1', 'شارع أبو نصيب جنب جامع الكردي، منزل 15');
       await _save(tester);
-      expect(r.api.created.single.deliveryZoneId, 'zone-1', reason: 'saved without touching the dropdown');
+      expect(r.api.created.single.deliveryZoneId, 'zone-1',
+          reason: 'saved without touching the dropdown');
     });
 
-    testWidgets('the single-zone shortcut is data-driven: a different single zone from the backend is selected the same way', (tester) async {
-      const other = DeliveryZone(id: 'zone-x', name: 'X', nameAr: 'منطقة إكس', city: 'Zagazig', cityAr: 'الزقازيق', governorate: 'Sharqia', governorateAr: 'الشرقية', deliveryFeeMinor: 999);
+    testWidgets(
+        'the single-zone shortcut is data-driven: a different single zone from the backend is selected the same way',
+        (tester) async {
+      const other = DeliveryZone(
+          id: 'zone-x',
+          name: 'X',
+          nameAr: 'منطقة إكس',
+          city: 'Zagazig',
+          cityAr: 'الزقازيق',
+          governorate: 'Sharqia',
+          governorateAr: 'الشرقية',
+          deliveryFeeMinor: 999);
       final api = _FakeAddressesApi()..zones = const [other];
       final r = await _pump(tester, api: api);
       await _enter(tester, 'address-line1', 'شارع');
@@ -250,7 +296,9 @@ void main() {
       expect(r.api.created.single.deliveryZoneId, 'zone-x');
     });
 
-    testWidgets('a city with SEVERAL zones: nothing is preselected and every active zone of that city is offered', (tester) async {
+    testWidgets(
+        'a city with SEVERAL zones: nothing is preselected and every active zone of that city is offered',
+        (tester) async {
       await _pump(tester);
       expect(find.byKey(const Key('address-zone-auto-selected')), findsNothing);
       await tester.tap(_zoneDropdown);
@@ -259,27 +307,51 @@ void main() {
       expect(find.byKey(const Key('address-zone-option-zone-2')), findsWidgets);
     });
 
-    testWidgets('switching city re-applies the rule: a one-zone city gets its zone, a several-zone city asks', (tester) async {
-      const zag = DeliveryZone(id: 'zone-z', name: 'Z', nameAr: 'منطقة الزقازيق', city: 'Zagazig', cityAr: 'الزقازيق', governorate: 'Sharqia', governorateAr: 'الشرقية', deliveryFeeMinor: 1000);
-      final api = _FakeAddressesApi()..zones = const [_abuNaseeb, _secondZone, zag];
+    testWidgets(
+        'switching city re-applies the rule: a one-zone city gets its zone, a several-zone city asks',
+        (tester) async {
+      const zag = DeliveryZone(
+          id: 'zone-z',
+          name: 'Z',
+          nameAr: 'منطقة الزقازيق',
+          city: 'Zagazig',
+          cityAr: 'الزقازيق',
+          governorate: 'Sharqia',
+          governorateAr: 'الشرقية',
+          deliveryFeeMinor: 1000);
+      final api = _FakeAddressesApi()
+        ..zones = const [_abuNaseeb, _secondZone, zag];
       final r = await _pump(tester, api: api);
-      final city = find.byWidgetPredicate((w) => w is DropdownButtonFormField<String> && w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('address-city-'));
+      final city = find.byWidgetPredicate((w) =>
+          w is DropdownButtonFormField<String> &&
+          w.key is ValueKey<String> &&
+          (w.key as ValueKey<String>).value.startsWith('address-city-'));
       await tester.tap(city);
       await tester.pumpAndSettle();
       await tester.tap(find.text('الزقازيق').last);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('address-zone-auto-selected')), findsOneWidget);
+      expect(
+          find.byKey(const Key('address-zone-auto-selected')), findsOneWidget);
       await _enter(tester, 'address-line1', 'شارع');
       await _save(tester);
       expect(r.api.created.single.deliveryZoneId, 'zone-z');
     });
 
-    testWidgets("an address whose city now has NO active zone says so, and can't be saved without a zone", (tester) async {
+    testWidgets(
+        "an address whose city now has NO active zone says so, and can't be saved without a zone",
+        (tester) async {
       const gone = SavedAddress(
         id: 'a7',
         line1: 'شارع',
         deliveryZoneId: 'zone-old',
-        deliveryZone: DeliveryZone(id: 'zone-old', name: 'Old', nameAr: 'قديمة', city: 'Minya', cityAr: 'المنيا', governorate: 'Minya', governorateAr: 'المنيا'),
+        deliveryZone: DeliveryZone(
+            id: 'zone-old',
+            name: 'Old',
+            nameAr: 'قديمة',
+            city: 'Minya',
+            cityAr: 'المنيا',
+            governorate: 'Minya',
+            governorateAr: 'المنيا'),
         zoneStatus: AddressZoneStatus.unavailable,
       );
       final r = await _pump(tester, existing: gone);
@@ -288,20 +360,30 @@ void main() {
       expect(r.api.updated, isEmpty);
     });
 
-    testWidgets('a LEGACY address is never assigned a zone on its behalf — even when its city has a single zone', (tester) async {
-      const legacy = SavedAddress(id: 'old-2', line1: 'شارع قديم', city: 'بلبيس', governorate: 'الشرقية', zoneStatus: AddressZoneStatus.missing);
+    testWidgets(
+        'a LEGACY address is never assigned a zone on its behalf — even when its city has a single zone',
+        (tester) async {
+      const legacy = SavedAddress(
+          id: 'old-2',
+          line1: 'شارع قديم',
+          city: 'بلبيس',
+          governorate: 'الشرقية',
+          zoneStatus: AddressZoneStatus.missing);
       final api = _FakeAddressesApi()..zones = const [_abuNaseeb];
       final r = await _pump(tester, existing: legacy, api: api);
       expect(find.byKey(const Key('address-zone-auto-selected')), findsNothing);
       expect(find.byKey(const Key('address-zone-banner')), findsOneWidget);
       await _save(tester);
-      expect(r.api.updated, isEmpty, reason: 'the customer must confirm the zone explicitly');
+      expect(r.api.updated, isEmpty,
+          reason: 'the customer must confirm the zone explicitly');
       await _selectZone(tester);
       await _save(tester);
       expect(r.api.updated.single.input.deliveryZoneId, 'zone-1');
     });
 
-    testWidgets("choosing an area shows that area's fee as information (the quote stays authoritative)", (tester) async {
+    testWidgets(
+        "choosing an area shows that area's fee as information (the quote stays authoritative)",
+        (tester) async {
       await _pump(tester);
       expect(find.byKey(const Key('address-zone-fee')), findsNothing);
       await _selectZone(tester, nameAr: 'منطقة تانية');
@@ -321,7 +403,8 @@ void main() {
       expect(api.zoneCalls, 2);
     });
 
-    testWidgets('no zones offered: says so, and the form cannot be saved', (tester) async {
+    testWidgets('no zones offered: says so, and the form cannot be saved',
+        (tester) async {
       final api = _FakeAddressesApi()..zones = const [];
       final r = await _pump(tester, api: api);
       expect(find.byKey(const Key('address-zones-empty')), findsOneWidget);
@@ -330,7 +413,9 @@ void main() {
       expect(r.api.created, isEmpty);
     });
 
-    testWidgets('an address saved before zones is NOT guessed into one: a banner asks, and saving sends the chosen zone', (tester) async {
+    testWidgets(
+        'an address saved before zones is NOT guessed into one: a banner asks, and saving sends the chosen zone',
+        (tester) async {
       const legacy = SavedAddress(
         id: 'old-1',
         line1: 'شارع البحر',
@@ -353,33 +438,55 @@ void main() {
       expect(r.api.updated.single.input.mode, AddressMode.manual);
     });
 
-    testWidgets('an address whose zone was deactivated must choose another (the old zone is not offered)', (tester) async {
+    testWidgets(
+        'an address whose zone was deactivated must choose another (the old zone is not offered)',
+        (tester) async {
       const stale = SavedAddress(
         id: 'a9',
         line1: 'شارع',
         deliveryZoneId: 'zone-gone',
-        deliveryZone: DeliveryZone(id: 'zone-gone', name: 'Gone', nameAr: 'قديمة', city: 'Belbeis', cityAr: 'بلبيس', governorate: 'Sharqia', governorateAr: 'الشرقية'),
+        deliveryZone: DeliveryZone(
+            id: 'zone-gone',
+            name: 'Gone',
+            nameAr: 'قديمة',
+            city: 'Belbeis',
+            cityAr: 'بلبيس',
+            governorate: 'Sharqia',
+            governorateAr: 'الشرقية'),
         zoneStatus: AddressZoneStatus.unavailable,
       );
       final r = await _pump(tester, existing: stale);
-      expect(find.text('منطقة التوصيل بتاعة العنوان ده مش متاحة دلوقتي. اختار منطقة تانية.'), findsOneWidget);
+      expect(
+          find.text(
+              'منطقة التوصيل بتاعة العنوان ده مش متاحة دلوقتي. اختار منطقة تانية.'),
+          findsOneWidget);
       await _save(tester);
       expect(r.api.updated, isEmpty);
     });
 
-    testWidgets('a server zone rejection is shown in plain words', (tester) async {
+    testWidgets('a server zone rejection is shown in plain words',
+        (tester) async {
       final api = _FakeAddressesApi()
-        ..createFailure = const ApiException(code: 'BAD_REQUEST', message: 'x', details: {'code': 'DELIVERY_ZONE_UNAVAILABLE'}, statusCode: 400);
+        ..createFailure = const ApiException(
+            code: 'BAD_REQUEST',
+            message: 'x',
+            details: {'code': 'DELIVERY_ZONE_UNAVAILABLE'},
+            statusCode: 400);
       await _pump(tester, api: api);
       await _selectZone(tester);
       await _enter(tester, 'address-line1', 'شارع');
       await _save(tester);
-      expect(find.text('هاتلي مش بيوصّل للمنطقة دي دلوقتي. اختار منطقة أو عنوان تاني.'), findsOneWidget);
+      expect(
+          find.text(
+              'هاتلي مش بيوصّل للمنطقة دي دلوقتي. اختار منطقة أو عنوان تاني.'),
+          findsOneWidget);
     });
   });
 
   group('manual details and saving', () {
-    testWidgets('sends every structured field the customer typed, trimmed; blanks are dropped; returns the saved address', (tester) async {
+    testWidgets(
+        'sends every structured field the customer typed, trimmed; blanks are dropped; returns the saved address',
+        (tester) async {
       final r = await _pump(tester);
       await _enter(tester, 'address-line1', '  شارع الجمهورية  ');
       await _selectZone(tester);
@@ -421,7 +528,8 @@ void main() {
       expect(r.api.created, isEmpty);
     });
 
-    testWidgets('a save failure is reported and the form stays', (tester) async {
+    testWidgets('a save failure is reported and the form stays',
+        (tester) async {
       final api = _FakeAddressesApi()..createFailure = Exception('boom');
       await _pump(tester, api: api);
       await _enter(tester, 'address-line1', 'شارع');
@@ -433,7 +541,9 @@ void main() {
       expect(find.byKey(const Key('address-save')), findsOneWidget);
     });
 
-    testWidgets('editing pre-fills every manual field and updates in place — keeping its optional map pin', (tester) async {
+    testWidgets(
+        'editing pre-fills every manual field and updates in place — keeping its optional map pin',
+        (tester) async {
       const existing = SavedAddress(
         id: 'a1',
         label: 'العمل',
@@ -453,16 +563,25 @@ void main() {
         isDefault: true,
       );
       final r = await _pump(tester, existing: existing);
-      expect(find.byKey(const Key('address-gps-detected')), findsNothing, reason: 'a manual address shows no GPS section at all');
-      expect(find.text('أبو نصيب'), findsWidgets, reason: "the address's own zone is preselected");
-      expect(tester.widget<Switch>(find.descendant(of: find.byKey(const Key('address-default')), matching: find.byType(Switch))).value, isTrue);
+      expect(find.byKey(const Key('address-gps-detected')), findsNothing,
+          reason: 'a manual address shows no GPS section at all');
+      expect(find.text('أبو نصيب'), findsWidgets,
+          reason: "the address's own zone is preselected");
+      expect(
+          tester
+              .widget<Switch>(find.descendant(
+                  of: find.byKey(const Key('address-default')),
+                  matching: find.byType(Switch)))
+              .value,
+          isTrue);
       await _enter(tester, 'address-floor', '5');
       await tester.ensureVisible(find.byKey(const Key('address-save')));
       await tester.tap(find.byKey(const Key('address-save')));
       await tester.pumpAndSettle();
       final u = r.api.updated.single;
       expect(u.id, 'a1');
-      expect(u.input.latitude, 30.41); // owner 2026-11-29: the optional pin is kept
+      expect(u.input.latitude,
+          30.41); // owner 2026-11-29: the optional pin is kept
       expect(u.input.floor, '5');
       expect(u.input.deliveryZoneId, 'zone-1');
     });
@@ -472,10 +591,18 @@ void main() {
     for (final dark in [false, true]) {
       for (final locale in [const Locale('ar'), const Locale('en')]) {
         for (final scale in [1.0, 2.0]) {
-          testWidgets('no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x', (tester) async {
-            await _pump(tester, dark: dark, locale: locale, scale: scale, width: 320);
+          testWidgets(
+              'no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x',
+              (tester) async {
+            await _pump(tester,
+                dark: dark, locale: locale, scale: scale, width: 320);
             expect(tester.takeException(), isNull);
-            await _pump(tester, dark: dark, locale: locale, scale: scale, width: 320, choose: null); // the method chooser
+            await _pump(tester,
+                dark: dark,
+                locale: locale,
+                scale: scale,
+                width: 320,
+                choose: null); // the method chooser
             expect(tester.takeException(), isNull);
           });
         }
@@ -484,10 +611,19 @@ void main() {
   });
 
   group('address list', () {
-    testWidgets('marks the default address and returns the tapped one', (tester) async {
+    testWidgets('marks the default address and returns the tapped one',
+        (tester) async {
       final api = _FakeAddressesApi()
         ..saved = const [
-          SavedAddress(id: 'a1', label: 'المنزل', line1: 'شارع 1', latitude: 1, longitude: 2, city: 'بلبيس', governorate: 'الشرقية', isDefault: true),
+          SavedAddress(
+              id: 'a1',
+              label: 'المنزل',
+              line1: 'شارع 1',
+              latitude: 1,
+              longitude: 2,
+              city: 'بلبيس',
+              governorate: 'الشرقية',
+              isDefault: true),
           SavedAddress(id: 'a2', line1: 'شارع 2', latitude: 1, longitude: 2),
         ];
       final popped = <Object?>[];
@@ -499,12 +635,14 @@ void main() {
             builder: (c, s) => Scaffold(
               body: ElevatedButton(
                 key: const Key('open'),
-                onPressed: () async => popped.add(await c.push<SavedAddress>('/list')),
+                onPressed: () async =>
+                    popped.add(await c.push<SavedAddress>('/list')),
                 child: const Text('open'),
               ),
             ),
           ),
-          GoRoute(path: '/list', builder: (c, s) => const AddressSelectionScreen()),
+          GoRoute(
+              path: '/list', builder: (c, s) => const AddressSelectionScreen()),
         ],
       ));
       await tester.pumpAndSettle();
@@ -517,11 +655,22 @@ void main() {
       expect((popped.single as SavedAddress).id, 'a2');
     });
 
-    testWidgets('PD-009: the zone is shown; an address that NEEDS a zone opens the editor instead of being returned half-usable', (tester) async {
+    testWidgets(
+        'PD-009: the zone is shown; an address that NEEDS a zone opens the editor instead of being returned half-usable',
+        (tester) async {
       final api = _FakeAddressesApi()
         ..saved = const [
-          SavedAddress(id: 'z1', line1: 'شارع أبو نصيب', deliveryZoneId: 'zone-1', deliveryZone: _abuNaseeb),
-          SavedAddress(id: 'old', line1: 'شارع قديم', latitude: 1, longitude: 2, zoneStatus: AddressZoneStatus.missing),
+          SavedAddress(
+              id: 'z1',
+              line1: 'شارع أبو نصيب',
+              deliveryZoneId: 'zone-1',
+              deliveryZone: _abuNaseeb),
+          SavedAddress(
+              id: 'old',
+              line1: 'شارع قديم',
+              latitude: 1,
+              longitude: 2,
+              zoneStatus: AddressZoneStatus.missing),
         ];
       final popped = <Object?>[];
       final openedEditorFor = <String>[];
@@ -533,12 +682,14 @@ void main() {
             builder: (c, s) => Scaffold(
               body: ElevatedButton(
                 key: const Key('open'),
-                onPressed: () async => popped.add(await c.push<SavedAddress>('/list')),
+                onPressed: () async =>
+                    popped.add(await c.push<SavedAddress>('/list')),
                 child: const Text('open'),
               ),
             ),
           ),
-          GoRoute(path: '/list', builder: (c, s) => const AddressSelectionScreen()),
+          GoRoute(
+              path: '/list', builder: (c, s) => const AddressSelectionScreen()),
           GoRoute(
             path: '/addresses/add',
             builder: (c, s) {
@@ -558,7 +709,8 @@ void main() {
       await tester.tap(find.byKey(const Key('address-tile-old')));
       await tester.pumpAndSettle();
       expect(openedEditorFor, ['old']);
-      expect(popped, isEmpty, reason: 'never returned to checkout without a zone');
+      expect(popped, isEmpty,
+          reason: 'never returned to checkout without a zone');
     });
   });
 }

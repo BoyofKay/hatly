@@ -39,7 +39,10 @@ Map<String, dynamic> partialRejectionJson({
       'items': [],
     },
   ];
-  json['partialRejection'] = {'rejectedSegmentCount': 1, 'activeSegmentCount': 1};
+  json['partialRejection'] = {
+    'rejectedSegmentCount': 1,
+    'activeSegmentCount': 1
+  };
   json['refundSummary'] = {
     'walletRefundedMinor': wallet,
     'transferRefundRecordedMinor': transferRecorded,
@@ -77,7 +80,9 @@ Future<void> _pump(WidgetTester tester, Map<String, dynamic> json,
 
 void main() {
   group('model', () {
-    test('partial rejection, refund summary and the rejection reason are read from the server', () {
+    test(
+        'partial rejection, refund summary and the rejection reason are read from the server',
+        () {
       final order = OrderDetails.fromJson(partialRejectionJson(wallet: 8500));
       expect(order.partialRejection!.rejectedSegmentCount, 1);
       expect(order.partialRejection!.totalSegmentCount, 2);
@@ -88,58 +93,91 @@ void main() {
       expect(rejected.rejectionReason, 'نفدت الكمية');
     });
 
-    test('an order with no rejection has no partial-rejection block and an empty refund summary (older servers too)', () {
+    test(
+        'an order with no rejection has no partial-rejection block and an empty refund summary (older servers too)',
+        () {
       final order = OrderDetails.fromJson(orderDetailsJson());
       expect(order.partialRejection, isNull);
       expect(order.refundSummary.isEmpty, isTrue);
     });
 
-    test('a transfer refund is "awaiting" until the server reports it sent', () {
-      final recorded = OrderDetails.fromJson(partialRejectionJson(transferRecorded: 8500));
+    test('a transfer refund is "awaiting" until the server reports it sent',
+        () {
+      final recorded =
+          OrderDetails.fromJson(partialRejectionJson(transferRecorded: 8500));
       expect(recorded.refundSummary.transferRefundAwaitingMinor, 8500);
-      final sent = OrderDetails.fromJson(partialRejectionJson(transferRecorded: 8500, transferSent: 8500));
+      final sent = OrderDetails.fromJson(
+          partialRejectionJson(transferRecorded: 8500, transferSent: 8500));
       expect(sent.refundSummary.transferRefundAwaitingMinor, 0);
     });
   });
 
   group('order details screen', () {
-    testWidgets('Arabic: the card says part of the order was cancelled, the rejected vendor shows its reason, COD says nothing is charged for it', (tester) async {
+    testWidgets(
+        'Arabic: the card says part of the order was cancelled, the rejected vendor shows its reason, COD says nothing is charged for it',
+        (tester) async {
       await _pump(tester, partialRejectionJson());
       expect(find.byKey(const Key('order-partial-rejection')), findsOneWidget);
       expect(find.text('تم إلغاء جزء من طلبك'), findsOneWidget);
       expect(find.textContaining('تعذّر على 1 من 2'), findsOneWidget);
-      expect(find.textContaining('لن يتم تحصيل مبلغ الجزء الملغي'), findsOneWidget);
+      expect(find.textContaining('لن يتم تحصيل مبلغ الجزء الملغي'),
+          findsOneWidget);
       expect(find.byKey(const Key('segment-rejection-s2')), findsOneWidget);
       expect(find.text('السبب: نفدت الكمية'), findsOneWidget);
     });
 
-    testWidgets('English: a wallet refund is stated with its amount', (tester) async {
-      await _pump(tester, partialRejectionJson(wallet: 8500), locale: const Locale('en'));
+    testWidgets('English: a wallet refund is stated with its amount',
+        (tester) async {
+      await _pump(tester, partialRejectionJson(wallet: 8500),
+          locale: const Locale('en'));
       expect(find.text('Part of your order was cancelled'), findsOneWidget);
-      expect(find.textContaining('was returned to your wallet'), findsOneWidget);
+      expect(
+          find.textContaining('was returned to your wallet'), findsOneWidget);
       expect(find.text('Reason: نفدت الكمية'), findsOneWidget);
       expect(find.textContaining('You will not be charged'), findsNothing);
     });
 
-    testWidgets('a Manual Transfer refund is NOT called sent until the server says so', (tester) async {
-      await _pump(tester, partialRejectionJson(paymentMethod: 'MANUAL_TRANSFER', transferRecorded: 8500), locale: const Locale('en'));
-      expect(find.textContaining('will be sent back to you by Hatly'), findsOneWidget);
+    testWidgets(
+        'a Manual Transfer refund is NOT called sent until the server says so',
+        (tester) async {
+      await _pump(
+          tester,
+          partialRejectionJson(
+              paymentMethod: 'MANUAL_TRANSFER', transferRecorded: 8500),
+          locale: const Locale('en'));
+      expect(find.textContaining('will be sent back to you by Hatly'),
+          findsOneWidget);
       expect(find.textContaining('was sent back to you'), findsNothing);
     });
 
-    testWidgets('a Manual Transfer refund marked sent is shown as sent', (tester) async {
-      await _pump(tester, partialRejectionJson(paymentMethod: 'MANUAL_TRANSFER', transferRecorded: 8500, transferSent: 8500), locale: const Locale('en'));
+    testWidgets('a Manual Transfer refund marked sent is shown as sent',
+        (tester) async {
+      await _pump(
+          tester,
+          partialRejectionJson(
+              paymentMethod: 'MANUAL_TRANSFER',
+              transferRecorded: 8500,
+              transferSent: 8500),
+          locale: const Locale('en'));
       expect(find.textContaining('was sent back to you'), findsOneWidget);
       expect(find.textContaining('will be sent back'), findsNothing);
     });
 
-    testWidgets('an unverified transfer shows the amount that will be settled after review, never as refunded', (tester) async {
-      await _pump(tester, partialRejectionJson(paymentMethod: 'MANUAL_TRANSFER', pending: 8500), locale: const Locale('en'));
-      expect(find.textContaining('will be settled once your payment has been reviewed'), findsOneWidget);
+    testWidgets(
+        'an unverified transfer shows the amount that will be settled after review, never as refunded',
+        (tester) async {
+      await _pump(tester,
+          partialRejectionJson(paymentMethod: 'MANUAL_TRANSFER', pending: 8500),
+          locale: const Locale('en'));
+      expect(
+          find.textContaining(
+              'will be settled once your payment has been reviewed'),
+          findsOneWidget);
       expect(find.textContaining('returned to your wallet'), findsNothing);
     });
 
-    testWidgets('an order without a rejection shows no such card', (tester) async {
+    testWidgets('an order without a rejection shows no such card',
+        (tester) async {
       await _pump(tester, orderDetailsJson());
       expect(find.byKey(const Key('order-partial-rejection')), findsNothing);
     });
@@ -157,7 +195,9 @@ void main() {
           createdAt: DateTime.utc(2026, 10, 30),
         );
 
-    testWidgets('ORDER_PART_CANCELLED is localized in both languages with the order number', (tester) async {
+    testWidgets(
+        'ORDER_PART_CANCELLED is localized in both languages with the order number',
+        (tester) async {
       late AppLocalizations ar;
       late AppLocalizations en;
       await tester.pumpWidget(Builder(builder: (context) {

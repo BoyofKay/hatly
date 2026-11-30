@@ -16,14 +16,32 @@ class _Api implements OverviewApi {
   final calls = <String>[];
   bool unavailable = false;
   @override
-  Future<OrdersOverview> orders({required String tab, String? from, String? to, String? status, String? search, int page = 1}) async {
+  Future<OrdersOverview> orders(
+      {required String tab,
+      String? from,
+      String? to,
+      String? status,
+      String? search,
+      int page = 1}) async {
     calls.add('orders:$tab:${status ?? '-'}:${search ?? ''}');
     if (unavailable) throw OverviewUnavailable();
     final today = tab == 'today';
     return OrdersOverview(
-      kpis: OrdersKpis(completed: today ? 3 : 12, cancelled: 1, ignored: 1, accepted: 3, acceptanceRatePercent: 75),
+      kpis: OrdersKpis(
+          completed: today ? 3 : 12,
+          cancelled: 1,
+          ignored: 1,
+          accepted: 3,
+          acceptanceRatePercent: 75),
       items: [
-        OrderRow(deliveryId: 'd1', orderNumber: today ? 'HT-100' : 'HT-090', status: 'DELIVERED', vendors: 'Tarweqa', at: DateTime(2026, 11, 23, 13, 5), earnedMinor: 2500, settlementState: today ? 'PENDING' : 'SETTLED'),
+        OrderRow(
+            deliveryId: 'd1',
+            orderNumber: today ? 'HT-100' : 'HT-090',
+            status: 'DELIVERED',
+            vendors: 'Tarweqa',
+            at: DateTime(2026, 11, 23, 13, 5),
+            earnedMinor: 2500,
+            settlementState: today ? 'PENDING' : 'SETTLED'),
       ],
       page: 1,
       total: 1,
@@ -51,7 +69,18 @@ class _Api implements OverviewApi {
           orderNumber: 'HT-100',
           earnedMinor: 2500,
           netMinor: 3000,
-          breakdown: MoneyBreakdown(paymentFlow: null, feeEntitlementMinor: 3000, commissionMinor: 500, courierCompensationMinor: 2500, goodsPaidToStoresMinor: 0, goodsPassThroughMinor: 0, goodsReimbursementMinor: 500, cashCollectedMinor: 0, cashHeldMinor: 0, changeKeptMinor: 0, netToCourierMinor: 3000),
+          breakdown: MoneyBreakdown(
+              paymentFlow: null,
+              feeEntitlementMinor: 3000,
+              commissionMinor: 500,
+              courierCompensationMinor: 2500,
+              goodsPaidToStoresMinor: 0,
+              goodsPassThroughMinor: 0,
+              goodsReimbursementMinor: 500,
+              cashCollectedMinor: 0,
+              cashHeldMinor: 0,
+              changeKeptMinor: 0,
+              netToCourierMinor: 3000),
         ),
       ],
       held: const [],
@@ -59,46 +88,69 @@ class _Api implements OverviewApi {
   }
 
   @override
-  Future<PreviousEarnings> previousEarnings({String? from, String? to, String? status}) async {
+  Future<PreviousEarnings> previousEarnings(
+      {String? from, String? to, String? status}) async {
     calls.add('previous:${status ?? '-'}');
     return const PreviousEarnings(
       revenueMinor: 30000,
       orders: 12,
       minutesWorked: 545,
       range: DateRange('2026-11-21', '2026-11-27'),
-      items: [ClosingRow(id: 'p1', reference: 'CS-20261122-ABC123', orders: 12, minutesWorked: 545, revenueMinor: 30000, netMinor: 1000, allowanceReturnedMinor: 50000, remainingMinor: 0, paymentStatus: 'PAID')],
+      items: [
+        ClosingRow(
+            id: 'p1',
+            reference: 'CS-20261122-ABC123',
+            orders: 12,
+            minutesWorked: 545,
+            revenueMinor: 30000,
+            netMinor: 1000,
+            allowanceReturnedMinor: 50000,
+            remainingMinor: 0,
+            paymentStatus: 'PAID')
+      ],
     );
   }
 
   @override
   Future<void> requestPasswordReset(String phone) async {}
   @override
-  Future<void> completePasswordReset(String phone, String tempPassword, String newPassword) async {}
+  Future<void> completePasswordReset(
+      String phone, String tempPassword, String newPassword) async {}
 }
 
 Future<void> _pump(WidgetTester tester, _Api api, Widget screen) async {
   tester.view.physicalSize = const Size(420, 1400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(ProviderScope(overrides: [overviewApiProvider.overrideWithValue(api), shiftStateProvider.overrideWith((ref) async => null)], child: MaterialApp(home: screen)));
+  await tester.pumpWidget(ProviderScope(overrides: [
+    overviewApiProvider.overrideWithValue(api),
+    shiftStateProvider.overrideWith((ref) async => null)
+  ], child: MaterialApp(home: screen)));
   await tester.pumpAndSettle();
 }
 
 void main() {
-  testWidgets('Profile displays server financial position, not an earnings duplicate', (tester) async {
+  testWidgets(
+      'Profile displays server financial position, not an earnings duplicate',
+      (tester) async {
     await _pump(tester, _Api(), const ProfileScreen());
     expect(find.byKey(const Key('driver-financial-position')), findsOneWidget);
     expect(find.textContaining('Total net position: -430.00'), findsOneWidget);
-    expect(find.textContaining('Previous unpaid payouts: 50.00'), findsOneWidget);
+    expect(
+        find.textContaining('Previous unpaid payouts: 50.00'), findsOneWidget);
   });
 
-  testWidgets('Current shift quick filters and search; History has concluded shifts only', (tester) async {
+  testWidgets(
+      'Current shift quick filters and search; History has concluded shifts only',
+      (tester) async {
     final api = _Api();
-    await _pump(tester, api, Scaffold(body: ShiftOrdersList(tab: 'today', onUnavailable: () {})));
+    await _pump(tester, api,
+        Scaffold(body: ShiftOrdersList(tab: 'today', onUnavailable: () {})));
     expect(find.text('HT-100'), findsOneWidget);
     expect(find.text('3 / 1 · 75%'), findsNothing);
     expect(find.text('25.00 EGP'), findsOneWidget);
-    await tester.enterText(find.byKey(const Key('orders-search-today')), 'tarw');
+    await tester.enterText(
+        find.byKey(const Key('orders-search-today')), 'tarw');
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pumpAndSettle();
     expect(api.calls, contains('orders:today:-:tarw'));
@@ -111,9 +163,11 @@ void main() {
     expect(find.byKey(const Key('orders-tab-today')), findsNothing);
   });
 
-  testWidgets('Current shift: status filter reaches the server', (tester) async {
+  testWidgets('Current shift: status filter reaches the server',
+      (tester) async {
     final api = _Api();
-    await _pump(tester, api, Scaffold(body: ShiftOrdersList(tab: 'today', onUnavailable: () {})));
+    await _pump(tester, api,
+        Scaffold(body: ShiftOrdersList(tab: 'today', onUnavailable: () {})));
     await tester.tap(find.byKey(const Key('orders-filter-today')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('orders-status-cancelled')));
@@ -124,7 +178,9 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Earnings: current shift KPIs (allowance, balance, unsettled) and an expandable order; previous closings', (tester) async {
+  testWidgets(
+      'Earnings: current shift KPIs (allowance, balance, unsettled) and an expandable order; previous closings',
+      (tester) async {
     final api = _Api();
     await _pump(tester, api, const EarningsTabsScreen());
     expect(find.text('500.00 EGP'), findsNothing); // collapsed by default
@@ -147,12 +203,18 @@ void main() {
     expect(find.text('9 h 5 min'), findsWidgets);
   });
 
-  testWidgets('older server (no overview endpoints) → the previous screens are shown, not an error', (tester) async {
+  testWidgets(
+      'older server (no overview endpoints) → the previous screens are shown, not an error',
+      (tester) async {
     final api = _Api()..unavailable = true;
-    await tester.pumpWidget(ProviderScope(overrides: [overviewApiProvider.overrideWithValue(api), shiftStateProvider.overrideWith((ref) async => null)], child: const MaterialApp(home: OrdersScreen())));
+    await tester.pumpWidget(ProviderScope(overrides: [
+      overviewApiProvider.overrideWithValue(api),
+      shiftStateProvider.overrideWith((ref) async => null)
+    ], child: const MaterialApp(home: OrdersScreen())));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('orders-tab-today')), findsNothing); // the previous History screen took over
+    expect(find.byKey(const Key('orders-tab-today')),
+        findsNothing); // the previous History screen took over
     expect(find.byType(OrdersScreen), findsOneWidget);
   });
 }

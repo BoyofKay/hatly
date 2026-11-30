@@ -19,7 +19,8 @@ class PriceConfirmationCard extends ConsumerStatefulWidget {
   final OrderDetails order;
 
   @override
-  ConsumerState<PriceConfirmationCard> createState() => _PriceConfirmationCardState();
+  ConsumerState<PriceConfirmationCard> createState() =>
+      _PriceConfirmationCardState();
 }
 
 class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
@@ -51,8 +52,13 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
           title: Text(l10n.orderPriceDeclineConfirmTitle),
           content: Text(l10n.orderPriceDeclineConfirmBody),
           actions: [
-            TextButton(onPressed: () => Navigator.of(c).pop(false), child: Text(MaterialLocalizations.of(c).cancelButtonLabel)),
-            TextButton(key: const Key('order-price-decline-confirm'), onPressed: () => Navigator.of(c).pop(true), child: Text(l10n.orderPriceDecline)),
+            TextButton(
+                onPressed: () => Navigator.of(c).pop(false),
+                child: Text(MaterialLocalizations.of(c).cancelButtonLabel)),
+            TextButton(
+                key: const Key('order-price-decline-confirm'),
+                onPressed: () => Navigator.of(c).pop(true),
+                child: Text(l10n.orderPriceDecline)),
           ],
         ),
       );
@@ -64,9 +70,14 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
     });
     try {
       final api = ref.read(ordersApiProvider);
-      accept ? await api.acceptPrice(widget.order.id) : await api.declinePrice(widget.order.id);
+      accept
+          ? await api.acceptPrice(widget.order.id)
+          : await api.declinePrice(widget.order.id);
       if (!mounted) return;
-      if (accept) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.orderPriceAccepted)));
+      if (accept) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.orderPriceAccepted)));
+      }
     } catch (_) {
       if (mounted) setState(() => _error = l10n.orderPriceActionFailed);
     } finally {
@@ -84,13 +95,19 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
       return Container(
         key: const Key('order-price-pricing'),
         padding: const EdgeInsets.all(HatlySpacing.ms),
-        decoration: BoxDecoration(color: p.warning.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(HatlyRadius.card), border: Border.all(color: p.warning)),
+        decoration: BoxDecoration(
+            color: p.warning.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(HatlyRadius.card),
+            border: Border.all(color: p.warning)),
         child: Row(children: [
           Icon(Icons.hourglass_top, color: p.warning),
           const SizedBox(width: HatlySpacing.sm),
           Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(l10n.orderBeingPricedTitle, style: context.type.body.copyWith(fontWeight: FontWeight.w700)),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(l10n.orderBeingPricedTitle,
+                  style:
+                      context.type.body.copyWith(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(l10n.orderPricingBody, style: context.type.small),
             ]),
@@ -108,20 +125,31 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
     return Container(
       key: const Key('order-price-confirmation'),
       padding: const EdgeInsets.all(HatlySpacing.ms),
-      decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(HatlyRadius.card), border: Border.all(color: p.accent, width: 1.5)),
+      decoration: BoxDecoration(
+          color: p.accent.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(HatlyRadius.card),
+          border: Border.all(color: p.accent, width: 1.5)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Icon(Icons.price_check, color: p.accent),
           const SizedBox(width: HatlySpacing.sm),
-          Expanded(child: Text(l10n.orderPriceReadyTitle, style: context.type.body.copyWith(fontWeight: FontWeight.w700))),
+          Expanded(
+              child: Text(l10n.orderPriceReadyTitle,
+                  style:
+                      context.type.body.copyWith(fontWeight: FontWeight.w700))),
         ]),
         const SizedBox(height: 4),
         Text(
-          l10n.orderPriceReadyBody(total != null ? formatMinorUnits(total, context) : '—', due != null ? DateFormat.jm(locale).format(due) : '—'),
+          l10n.orderPriceReadyBody(
+              total != null ? formatMinorUnits(total, context) : '—',
+              due != null ? DateFormat.jm(locale).format(due) : '—'),
           style: context.type.small,
         ),
         const SizedBox(height: 4),
-        Text(l10n.orderPriceTimeLeft('$mm:$ss'), key: const Key('order-price-time-left'), style: context.type.small.copyWith(color: p.urgent, fontWeight: FontWeight.w600)),
+        Text(l10n.orderPriceTimeLeft('$mm:$ss'),
+            key: const Key('order-price-time-left'),
+            style: context.type.small
+                .copyWith(color: p.urgent, fontWeight: FontWeight.w600)),
         if (_error != null) ...[
           const SizedBox(height: 4),
           Text(_error!, style: context.type.small.copyWith(color: p.urgent)),
@@ -130,13 +158,15 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
         ElevatedButton(
           key: const Key('order-price-accept'),
           style: hatlyAccentButtonStyle(context),
-          onPressed: _busy || safeLeft == Duration.zero ? null : () => _answer(true),
+          onPressed:
+              _busy || safeLeft == Duration.zero ? null : () => _answer(true),
           child: Text(l10n.orderPriceAccept),
         ),
         TextButton(
           key: const Key('order-price-decline'),
           onPressed: _busy ? null : () => _answer(false),
-          child: Text(l10n.orderPriceDecline, style: TextStyle(color: p.urgent)),
+          child:
+              Text(l10n.orderPriceDecline, style: TextStyle(color: p.urgent)),
         ),
       ]),
     );

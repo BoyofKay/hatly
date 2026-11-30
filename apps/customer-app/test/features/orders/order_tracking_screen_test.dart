@@ -21,21 +21,24 @@ Future<void> _pump(
   tester.view.physicalSize = Size(width * 3, 2400 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(hatlyTestApp(const OrderTrackingScreen(orderId: orderId),
+  await tester.pumpWidget(hatlyTestApp(
+      const OrderTrackingScreen(orderId: orderId),
       dark: dark,
       locale: locale,
       textScale: scale,
       overrides: [
         ordersApiProvider.overrideWithValue(api),
-        supportContactProvider.overrideWith((ref) async => SupportContact(
-            whatsappNumber: support ? '+201000000000' : null)),
+        supportContactProvider.overrideWith((ref) async =>
+            SupportContact(whatsappNumber: support ? '+201000000000' : null)),
       ]));
   await tester.pumpAndSettle();
 }
 
 void main() {
   // UAT 2026-11-28: the stores and the payment method are on the order details, not repeated in tracking.
-  testWidgets('shows status, ETA and the vertical timeline; no store or payment section', (tester) async {
+  testWidgets(
+      'shows status, ETA and the vertical timeline; no store or payment section',
+      (tester) async {
     await _pump(tester, FakeOrdersReadApi());
     expect(find.byKey(const Key('order-status-title')), findsOneWidget);
     expect(find.text('جارٍ التحضير'), findsWidgets);
@@ -61,20 +64,32 @@ void main() {
   });
 
   testWidgets('a transfer awaiting review is flagged', (tester) async {
-    await _pump(tester, FakeOrdersReadApi(tracking: trackingJson(awaiting: true, paymentMethod: 'MANUAL_TRANSFER')));
+    await _pump(
+        tester,
+        FakeOrdersReadApi(
+            tracking: trackingJson(
+                awaiting: true, paymentMethod: 'MANUAL_TRANSFER')));
     expect(find.byKey(const Key('order-payment-awaiting')), findsOneWidget);
   });
 
-  testWidgets('offers support, pre-filled with the order; hidden when no number is configured', (tester) async {
+  testWidgets(
+      'offers support, pre-filled with the order; hidden when no number is configured',
+      (tester) async {
     await _pump(tester, FakeOrdersReadApi());
     expect(find.byKey(const Key('tracking-support-contact')), findsOneWidget);
     await _pump(tester, FakeOrdersReadApi(), support: false);
     expect(find.text('تواصل مع Hatly بخصوص الطلب'), findsNothing);
   });
 
-  testWidgets('a cancelled order shows its terminal state and no ETA', (tester) async {
+  testWidgets('a cancelled order shows its terminal state and no ETA',
+      (tester) async {
     final t = trackingJson(status: 'CANCELLED')
-      ..['eta'] = {'state': 'CANCELLED', 'estimatedAt': null, 'estimatedUntil': null, 'delayed': false}
+      ..['eta'] = {
+        'state': 'CANCELLED',
+        'estimatedAt': null,
+        'estimatedUntil': null,
+        'delayed': false
+      }
       ..['cancellationReason'] = 'Vendor closed';
     await _pump(tester, FakeOrdersReadApi(tracking: t));
     expect(find.byKey(const Key('order-eta')), findsNothing);
@@ -92,8 +107,11 @@ void main() {
     for (final dark in [false, true]) {
       for (final locale in [const Locale('ar'), const Locale('en')]) {
         for (final scale in [1.0, 2.0]) {
-          testWidgets('no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x', (tester) async {
-            await _pump(tester, FakeOrdersReadApi(), dark: dark, locale: locale, scale: scale, width: 320);
+          testWidgets(
+              'no overflow: ${locale.languageCode} ${dark ? 'dark' : 'light'} 320 ${scale}x',
+              (tester) async {
+            await _pump(tester, FakeOrdersReadApi(),
+                dark: dark, locale: locale, scale: scale, width: 320);
             expect(tester.takeException(), isNull);
           });
         }

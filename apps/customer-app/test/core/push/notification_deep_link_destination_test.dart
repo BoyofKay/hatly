@@ -29,10 +29,10 @@ void main() {
       initialLocation: '/orders/$orderId',
       overrides: [
         ordersApiProvider.overrideWithValue(api),
-        orderRatingStateProvider.overrideWith(
-            (ref, id) => Future.error(Exception('none'))),
-        supportContactProvider.overrideWith(
-            (ref) async => const SupportContact(whatsappNumber: '+201000000000')),
+        orderRatingStateProvider
+            .overrideWith((ref, id) => Future.error(Exception('none'))),
+        supportContactProvider.overrideWith((ref) async =>
+            const SupportContact(whatsappNumber: '+201000000000')),
       ],
       routes: [
         GoRoute(
@@ -45,15 +45,19 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  test('the route built from a valid deep link is the existing /orders/:id path', () {
-    const link = NotificationDeepLink(type: 'ORDER_CONFIRMED', orderId: orderId);
+  test(
+      'the route built from a valid deep link is the existing /orders/:id path',
+      () {
+    const link =
+        NotificationDeepLink(type: 'ORDER_CONFIRMED', orderId: orderId);
     expect(notificationDeepLinkRoute(link), '/orders/$orderId');
   });
 
   testWidgets(
       'a valid order notification renders the real Order Details screen with the order\'s data',
       (tester) async {
-    final api = FakeOrdersReadApi(details: orderDetailsJson(status: 'CONFIRMED'));
+    final api =
+        FakeOrdersReadApi(details: orderDetailsJson(status: 'CONFIRMED'));
     await pump(tester, api);
 
     expect(find.byType(OrderDetailsScreen), findsOneWidget);
@@ -76,10 +80,12 @@ void main() {
     expect(find.byIcon(Icons.error_outline), findsOneWidget);
   });
 
-  testWidgets('a genuinely nonexistent order behaves the same way (safe error, no data leak)',
+  testWidgets(
+      'a genuinely nonexistent order behaves the same way (safe error, no data leak)',
       (tester) async {
     final api = FakeOrdersReadApi()
-      ..detailsFailure = const ApiException(code: 'NOT_FOUND', message: 'No such order.');
+      ..detailsFailure =
+          const ApiException(code: 'NOT_FOUND', message: 'No such order.');
     await pump(tester, api);
 
     expect(find.byIcon(Icons.error_outline), findsOneWidget);

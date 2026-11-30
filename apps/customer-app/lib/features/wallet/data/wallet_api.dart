@@ -21,7 +21,8 @@ class WalletApi {
     );
   }
 
-  Future<WalletTransactionPage> getTransactions({int page = 1, int limit = 20}) {
+  Future<WalletTransactionPage> getTransactions(
+      {int page = 1, int limit = 20}) {
     return _client.request(
       (dio) => dio.get(
         '/customer/wallet/transactions',

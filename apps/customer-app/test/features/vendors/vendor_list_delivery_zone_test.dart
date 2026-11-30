@@ -20,7 +20,9 @@ class _FakeSectorsApi implements SectorsApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<List<MarketplaceSubcategory>> getSubcategories(String sectorId) async => const [];
+  Future<List<MarketplaceSubcategory>> getSubcategories(
+          String sectorId) async =>
+      const [];
 }
 
 class _Repo implements VendorRepository {
@@ -45,7 +47,8 @@ class _Repo implements VendorRepository {
     double? minRating,
   }) async {
     calls.add((lat: latitude, lng: longitude, zone: deliveryZoneId));
-    return VendorListPage(data: const <Vendor>[], page: 1, limit: limit, total: 0);
+    return VendorListPage(
+        data: const <Vendor>[], page: 1, limit: limit, total: 0);
   }
 }
 
@@ -65,13 +68,17 @@ Future<_Repo> _pump(WidgetTester tester, SavedAddress? address) async {
 }
 
 void main() {
-  testWidgets('sector page keeps Hatly Service visible even when no stores exist', (tester) async {
+  testWidgets(
+      'sector page keeps Hatly Service visible even when no stores exist',
+      (tester) async {
     await _pump(tester, null); // Fake sector contains zero vendors.
     expect(find.byKey(const Key('sector-hatly-service-entry')), findsOneWidget);
     expect(find.text('Hatly Service'), findsOneWidget);
   });
 
-  testWidgets('short, wide sector viewport retains the search and fixed Hatly Service action without overflow', (tester) async {
+  testWidgets(
+      'short, wide sector viewport retains the search and fixed Hatly Service action without overflow',
+      (tester) async {
     tester.view.physicalSize = const Size(800, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -82,10 +89,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a manual address (zone, no coordinates) sends its delivery zone and no coordinates', (tester) async {
+  testWidgets(
+      'a manual address (zone, no coordinates) sends its delivery zone and no coordinates',
+      (tester) async {
     final repo = await _pump(
       tester,
-      const SavedAddress(id: 'a1', mode: AddressMode.manual, line1: 'شارع الجمهورية', deliveryZoneId: 'zone-7'),
+      const SavedAddress(
+          id: 'a1',
+          mode: AddressMode.manual,
+          line1: 'شارع الجمهورية',
+          deliveryZoneId: 'zone-7'),
     );
     expect(repo.calls.first, (lat: null, lng: null, zone: 'zone-7'));
   });
@@ -93,14 +106,20 @@ void main() {
   testWidgets('a GPS address keeps sending its coordinates', (tester) async {
     final repo = await _pump(
       tester,
-      const SavedAddress(id: 'a2', mode: AddressMode.gps, line1: '30.4,31.5', latitude: 30.4, longitude: 31.5),
+      const SavedAddress(
+          id: 'a2',
+          mode: AddressMode.gps,
+          line1: '30.4,31.5',
+          latitude: 30.4,
+          longitude: 31.5),
     );
     expect(repo.calls.first.lat, 30.4);
     expect(repo.calls.first.lng, 31.5);
     expect(repo.calls.first.zone, isNull);
   });
 
-  testWidgets('no address sends neither (the unfiltered pre-existing listing)', (tester) async {
+  testWidgets('no address sends neither (the unfiltered pre-existing listing)',
+      (tester) async {
     final repo = await _pump(tester, null);
     expect(repo.calls.first, (lat: null, lng: null, zone: null));
   });

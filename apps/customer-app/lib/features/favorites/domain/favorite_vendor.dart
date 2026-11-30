@@ -23,6 +23,7 @@ class FavoriteVendor {
   });
 
   final String vendorId;
+
   /// Branch route is distinct from vendor-level favorite identity. */
   final String? branchId;
   final String name;

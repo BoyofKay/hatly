@@ -34,6 +34,7 @@ class ShiftState {
 
   /// UAT 2026-11-29: on duty but switched offline because the app was closed / silent for 30 minutes — "Take new orders" brings him back.
   final bool offlineWhileOnDuty;
+
   /// The backend already computes shift.minutes from its authoritative UTC clock.
   final int? serverElapsedMinutes;
   final DateTime? readAt;
@@ -103,8 +104,9 @@ class ShiftApi {
 
   static String? _code(DioException e) {
     final data = e.response?.data;
-    if (data is Map && data['error'] is Map)
+    if (data is Map && data['error'] is Map) {
       return ((data['error'] as Map)['details'] as Map?)?['code'] as String?;
+    }
     return null;
   }
 }

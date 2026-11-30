@@ -40,7 +40,8 @@ class _FakeWalletApi implements WalletApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<WalletBalance> getBalance() async => WalletBalance(balanceMinor: balanceMinor);
+  Future<WalletBalance> getBalance() async =>
+      WalletBalance(balanceMinor: balanceMinor);
 }
 
 class _FakeAuthRepository implements AuthRepository {
@@ -89,29 +90,41 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('shows the real default address label, not a placeholder', (tester) async {
-    await _pump(tester, addresses: [
-      const SavedAddress(
-          id: 'a1', line1: 'Nasr City', latitude: 30, longitude: 31, isDefault: true, label: 'Home'),
-    ], balanceMinor: 0);
+  testWidgets('shows the real default address label, not a placeholder',
+      (tester) async {
+    await _pump(tester,
+        addresses: [
+          const SavedAddress(
+              id: 'a1',
+              line1: 'Nasr City',
+              latitude: 30,
+              longitude: 31,
+              isDefault: true,
+              label: 'Home'),
+        ],
+        balanceMinor: 0);
 
     expect(find.text('Home'), findsOneWidget);
   });
 
-  testWidgets('shows "no default address yet" when nothing is set as default', (tester) async {
+  testWidgets('shows "no default address yet" when nothing is set as default',
+      (tester) async {
     await _pump(tester, addresses: [], balanceMinor: 0);
 
     expect(find.text('No default address yet'), findsOneWidget);
   });
 
-  testWidgets('shows the real, server-authoritative wallet balance', (tester) async {
+  testWidgets('shows the real, server-authoritative wallet balance',
+      (tester) async {
     await _pump(tester, addresses: [], balanceMinor: 25000);
 
     expect(find.byKey(const Key('profile-wallet-balance')), findsOneWidget);
     expect(find.text('250 EGP'), findsOneWidget);
   });
 
-  testWidgets('tapping the address card navigates to My Addresses (the existing management screen)', (tester) async {
+  testWidgets(
+      'tapping the address card navigates to My Addresses (the existing management screen)',
+      (tester) async {
     final visited = <String>[];
     await _pump(tester, addresses: [], balanceMinor: 0, visited: visited);
 
@@ -131,13 +144,17 @@ void main() {
     expect(visited, contains('/profile/wallet'));
   });
 
-  testWidgets('support entry is present and still wired to the existing WhatsApp support action', (tester) async {
+  testWidgets(
+      'support entry is present and still wired to the existing WhatsApp support action',
+      (tester) async {
     await _pump(tester, addresses: [], balanceMinor: 0);
 
     expect(find.byKey(const Key('profile-support-contact')), findsOneWidget);
   });
 
-  testWidgets('logout regression: tapping logout calls the existing AuthRepository.logout()', (tester) async {
+  testWidgets(
+      'logout regression: tapping logout calls the existing AuthRepository.logout()',
+      (tester) async {
     final authRepo = _FakeAuthRepository();
     await tester.pumpWidget(hatlyRouterApp(
       locale: const Locale('en'),
@@ -145,8 +162,8 @@ void main() {
         addressesApiProvider.overrideWithValue(_FakeAddressesApi(const [])),
         walletApiProvider.overrideWithValue(_FakeWalletApi(0)),
         authRepositoryProvider.overrideWithValue(authRepo),
-        supportContactProvider.overrideWith(
-            (ref) async => const SupportContact(whatsappNumber: '+201000000000')),
+        supportContactProvider.overrideWith((ref) async =>
+            const SupportContact(whatsappNumber: '+201000000000')),
       ],
       routes: [
         GoRoute(path: '/', builder: (c, s) => const ProfileScreen()),
@@ -172,8 +189,8 @@ void main() {
         addressesApiProvider.overrideWithValue(_FakeAddressesApi(const [])),
         walletApiProvider.overrideWithValue(_FakeWalletApi(0)),
         authRepositoryProvider.overrideWithValue(authRepo),
-        supportContactProvider.overrideWith(
-            (ref) async => const SupportContact(whatsappNumber: '+201000000000')),
+        supportContactProvider.overrideWith((ref) async =>
+            const SupportContact(whatsappNumber: '+201000000000')),
       ],
       routes: [
         GoRoute(path: '/', builder: (c, s) => const ProfileScreen()),

@@ -9,7 +9,8 @@ void main() {
       expect(formatMinor(-250), '-2.50 EGP');
       expect(formatMinor(1999, arabic: true), '19.99 ج.م');
     });
-    test('a missing amount is a dash, not zero', () => expect(formatMinor(null), '—'));
+    test('a missing amount is a dash, not zero',
+        () => expect(formatMinor(null), '—'));
   });
 
   group('parseEgpToMinor', () {
@@ -27,7 +28,16 @@ void main() {
       expect(parseEgpToMinor('40,50'), 4050);
     });
     test('anything else is rejected, never rounded', () {
-      for (final bad in ['', 'abc', '0', '-5', '1.234', '1.2.3', '12 EGP', '1e3']) {
+      for (final bad in [
+        '',
+        'abc',
+        '0',
+        '-5',
+        '1.234',
+        '1.2.3',
+        '12 EGP',
+        '1e3'
+      ]) {
         expect(parseEgpToMinor(bad), isNull, reason: bad);
       }
     });

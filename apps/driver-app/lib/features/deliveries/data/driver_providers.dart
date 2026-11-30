@@ -90,7 +90,8 @@ class DriverOnlineStateNotifier extends StateNotifier<AsyncValue<bool>> {
   void _startLocation() {
     _locationService.start((position) {
       _driverApi
-          .updateLocation(latitude: position.latitude, longitude: position.longitude)
+          .updateLocation(
+              latitude: position.latitude, longitude: position.longitude)
           .catchError((_) {});
     });
   }
@@ -144,4 +145,5 @@ final driverPollingServiceProvider =
 });
 
 /// The driver's recorded money (open-period preview + closed periods). Re-read when the screen is opened or refreshed.
-final earningsProvider = FutureProvider.autoDispose<DriverEarnings>((ref) => ref.watch(driverApiProvider).getEarnings());
+final earningsProvider = FutureProvider.autoDispose<DriverEarnings>(
+    (ref) => ref.watch(driverApiProvider).getEarnings());

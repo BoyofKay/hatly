@@ -132,7 +132,9 @@ void main() {
         'hatlyService': {'zoneDeliveryFeeMinor': 1800, 'multiplier': 1.5}
       };
       final hs = CheckoutQuote.fromJson(json).delivery!.hatlyService!;
-      expect(hs.baseFeeMinor, 1800, reason: 'an older server sends only the zone fee: that was the base fee');
+      expect(hs.baseFeeMinor, 1800,
+          reason:
+              'an older server sends only the zone fee: that was the base fee');
       expect(hs.multiplierText, '1.5');
       expect(
           const QuoteHatlyServiceFee(baseFeeMinor: 1, multiplier: 2)
@@ -144,11 +146,19 @@ void main() {
           '1.25');
     });
 
-    test('a GPS Hatly / Wasally fee carries the road-distance BASE fee, the method and the distance — and no zone fee', () {
+    test(
+        'a GPS Hatly / Wasally fee carries the road-distance BASE fee, the method and the distance — and no zone fee',
+        () {
       final json = quoteJson(fee: 3000);
       json['delivery'] = {
         ...(json['delivery'] as Map<String, dynamic>),
-        'hatlyService': {'baseFeeMinor': 2000, 'zoneDeliveryFeeMinor': null, 'multiplier': 1.5, 'pricingSource': 'DISTANCE', 'distanceMeters': 1800}
+        'hatlyService': {
+          'baseFeeMinor': 2000,
+          'zoneDeliveryFeeMinor': null,
+          'multiplier': 1.5,
+          'pricingSource': 'DISTANCE',
+          'distanceMeters': 1800
+        }
       };
       final hs = CheckoutQuote.fromJson(json).delivery!.hatlyService!;
       expect(hs.baseFeeMinor, 2000);

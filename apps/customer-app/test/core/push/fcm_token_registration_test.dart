@@ -17,7 +17,8 @@ import 'package:hatly_customer/core/storage/token_storage.dart';
 /// port nothing listens on, so the POST genuinely fails at the
 /// network layer, not a mocked exception.
 void main() {
-  test('a device-token registration failure (real network error) never throws', () async {
+  test('a device-token registration failure (real network error) never throws',
+      () async {
     final container = ProviderContainer(overrides: [
       apiClientProvider.overrideWithValue(ApiClient(
         baseUrl: 'http://127.0.0.1:1/api/v1',
@@ -35,7 +36,8 @@ void main() {
     // reach the app is as an unhandled async error, which this test
     // would surface via tester/zone error reporting.
     expect(() => fcmService.onTokenReceived('a-device-token'), returnsNormally);
-    expect(() => fcmService.onTokenRefreshed('a-rotated-device-token'), returnsNormally);
+    expect(() => fcmService.onTokenRefreshed('a-rotated-device-token'),
+        returnsNormally);
 
     // Give the fire-and-forget network call a chance to actually fail
     // and hit its own try/catch (providers.dart's `register` closure)

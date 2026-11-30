@@ -353,7 +353,9 @@ class OrderSegmentDetails {
   final String? vendorBranchNameAr;
 
   String? vendorNameFor(String languageCode) =>
-      languageCode == 'ar' && (vendorBranchNameAr ?? '').isNotEmpty ? vendorBranchNameAr : vendorBranchName;
+      languageCode == 'ar' && (vendorBranchNameAr ?? '').isNotEmpty
+          ? vendorBranchNameAr
+          : vendorBranchName;
   final String status;
   final int? subtotalMinor;
   final List<OrderItemDetails> items;
@@ -605,7 +607,10 @@ class OrderDetails {
           : null,
       cancellationReason: json['cancellationReason'] as String?,
       cancelledByRole: json['cancelledByRole'] as String?,
-      priceConfirmation: json['priceConfirmation'] is Map<String, dynamic> ? OrderPriceConfirmation.fromJson(json['priceConfirmation'] as Map<String, dynamic>) : null,
+      priceConfirmation: json['priceConfirmation'] is Map<String, dynamic>
+          ? OrderPriceConfirmation.fromJson(
+              json['priceConfirmation'] as Map<String, dynamic>)
+          : null,
       failureReason: json['failureReason'] as String?,
       failedAt: json['failedAt'] != null
           ? DateTime.parse(json['failedAt'] as String)
@@ -638,14 +643,16 @@ class OrderDetails {
       customerCanCancel: json['customerCanCancel'] as bool? ?? false,
       refundSummary: OrderRefundSummary.fromJson(
           json['refundSummary'] as Map<String, dynamic>?),
-      partialRejection: OrderPartialRejection.tryParse(json['partialRejection']),
+      partialRejection:
+          OrderPartialRejection.tryParse(json['partialRejection']),
     );
   }
 }
 
 /// VN-09: `PRICING` (Hatly is pricing the request), `AWAITING_CUSTOMER` (accept before [dueAt]) or `ACCEPTED`.
 class OrderPriceConfirmation {
-  const OrderPriceConfirmation({required this.status, this.dueAt, this.confirmedAt});
+  const OrderPriceConfirmation(
+      {required this.status, this.dueAt, this.confirmedAt});
 
   final String status;
   final DateTime? dueAt;
@@ -654,9 +661,14 @@ class OrderPriceConfirmation {
   bool get awaitingCustomer => status == 'AWAITING_CUSTOMER';
   bool get pricing => status == 'PRICING';
 
-  factory OrderPriceConfirmation.fromJson(Map<String, dynamic> json) => OrderPriceConfirmation(
+  factory OrderPriceConfirmation.fromJson(Map<String, dynamic> json) =>
+      OrderPriceConfirmation(
         status: json['status'] as String? ?? 'PRICING',
-        dueAt: json['dueAt'] is String ? DateTime.tryParse(json['dueAt'] as String) : null,
-        confirmedAt: json['confirmedAt'] is String ? DateTime.tryParse(json['confirmedAt'] as String) : null,
+        dueAt: json['dueAt'] is String
+            ? DateTime.tryParse(json['dueAt'] as String)
+            : null,
+        confirmedAt: json['confirmedAt'] is String
+            ? DateTime.tryParse(json['confirmedAt'] as String)
+            : null,
       );
 }

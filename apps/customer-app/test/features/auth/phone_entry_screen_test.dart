@@ -6,7 +6,9 @@ import 'package:hatly_customer/features/auth/presentation/widgets/egypt_phone_fi
 import '../../support/test_app.dart';
 
 void main() {
-  testWidgets('sign-in password visibility is off initially and toggles independently', (tester) async {
+  testWidgets(
+      'sign-in password visibility is off initially and toggles independently',
+      (tester) async {
     await tester.pumpWidget(hatlyTestApp(const PhoneEntryScreen()));
     final password = find.byType(TextField).at(1);
     expect(tester.widget<TextField>(password).obscureText, isTrue);

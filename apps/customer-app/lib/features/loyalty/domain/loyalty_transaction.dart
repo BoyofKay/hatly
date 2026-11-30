@@ -84,8 +84,8 @@ class LoyaltyTransactionPage {
     final meta = json['meta'] as Map<String, dynamic>;
     return LoyaltyTransactionPage(
       transactions: (json['data'] as List)
-          .map((e) => CustomerLoyaltyTransaction.fromJson(
-              e as Map<String, dynamic>))
+          .map((e) =>
+              CustomerLoyaltyTransaction.fromJson(e as Map<String, dynamic>))
           .toList(),
       page: meta['page'] as int,
       limit: meta['limit'] as int,

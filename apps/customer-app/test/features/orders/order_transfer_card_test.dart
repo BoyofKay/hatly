@@ -14,7 +14,8 @@ import '../../support/router_test_app.dart';
 
 /// Owner UAT 2026-11-27 (MT-01): leaving the payment page never loses it — an unconfirmed manual transfer shows what to do on the order.
 void main() {
-  Future<List<String>> pump(WidgetTester tester, Map<String, dynamic> json) async {
+  Future<List<String>> pump(
+      WidgetTester tester, Map<String, dynamic> json) async {
     tester.view.physicalSize = const Size(390 * 3, 4000 * 3);
     tester.view.devicePixelRatio = 3;
     addTearDown(tester.view.reset);
@@ -23,11 +24,15 @@ void main() {
       locale: const Locale('en'),
       overrides: [
         ordersApiProvider.overrideWithValue(FakeOrdersReadApi(details: json)),
-        orderRatingStateProvider.overrideWith((ref, id) => Future<OrderRatingState>.error(Exception('none'))),
-        supportContactProvider.overrideWith((ref) async => const SupportContact(whatsappNumber: '+201104949903')),
+        orderRatingStateProvider.overrideWith(
+            (ref, id) => Future<OrderRatingState>.error(Exception('none'))),
+        supportContactProvider.overrideWith((ref) async =>
+            const SupportContact(whatsappNumber: '+201104949903')),
       ],
       routes: [
-        GoRoute(path: '/', builder: (c, s) => const OrderDetailsScreen(orderId: orderId)),
+        GoRoute(
+            path: '/',
+            builder: (c, s) => const OrderDetailsScreen(orderId: orderId)),
         probeRoute('/checkout/transfer/:orderId', visited: visited),
       ],
     ));
@@ -35,16 +40,31 @@ void main() {
     return visited;
   }
 
-  testWidgets('a transfer not sent yet: a warning card reopens the payment steps', (tester) async {
-    final visited = await pump(tester, orderDetailsJson(paymentMethod: 'MANUAL_TRANSFER', electronicMethod: 'INSTAPAY', paymentStatus: 'PENDING', awaiting: true));
+  testWidgets(
+      'a transfer not sent yet: a warning card reopens the payment steps',
+      (tester) async {
+    final visited = await pump(
+        tester,
+        orderDetailsJson(
+            paymentMethod: 'MANUAL_TRANSFER',
+            electronicMethod: 'INSTAPAY',
+            paymentStatus: 'PENDING',
+            awaiting: true));
     expect(find.byKey(const Key('order-transfer-needed')), findsOneWidget);
     await tester.tap(find.byKey(const Key('order-transfer-open')));
     await tester.pumpAndSettle();
     expect(visited.last, '/checkout/transfer/$orderId?m=INSTAPAY');
   });
 
-  testWidgets('a transfer under review says so; a paid one shows no card', (tester) async {
-    await pump(tester, orderDetailsJson(paymentMethod: 'MANUAL_TRANSFER', electronicMethod: 'INSTAPAY', paymentStatus: 'UNDER_REVIEW', awaiting: true));
+  testWidgets('a transfer under review says so; a paid one shows no card',
+      (tester) async {
+    await pump(
+        tester,
+        orderDetailsJson(
+            paymentMethod: 'MANUAL_TRANSFER',
+            electronicMethod: 'INSTAPAY',
+            paymentStatus: 'UNDER_REVIEW',
+            awaiting: true));
     expect(find.byKey(const Key('order-transfer-review')), findsOneWidget);
     expect(find.byKey(const Key('order-transfer-needed')), findsNothing);
   });

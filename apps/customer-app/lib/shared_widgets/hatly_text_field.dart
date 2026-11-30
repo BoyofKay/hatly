@@ -54,22 +54,35 @@ class _HatlyTextFieldState extends State<HatlyTextField> {
       decoration: InputDecoration(
         hintText: widget.hintText,
         errorText: widget.errorText,
-        suffixIcon: widget.passwordVisibility ? IconButton(
-          tooltip: _visible ? (ar ? 'إخفاء كلمة المرور' : 'Hide password') : (ar ? 'إظهار كلمة المرور' : 'Show password'),
-          icon: Icon(_visible ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-          onPressed: () => setState(() => _visible = !_visible),
-        ) : null,
+        suffixIcon: widget.passwordVisibility
+            ? IconButton(
+                tooltip: _visible
+                    ? (ar ? 'إخفاء كلمة المرور' : 'Hide password')
+                    : (ar ? 'إظهار كلمة المرور' : 'Show password'),
+                icon: Icon(_visible
+                    ? Icons.visibility_off_outlined
+                    : Icons.visibility_outlined),
+                onPressed: () => setState(() => _visible = !_visible),
+              )
+            : null,
         prefixIcon: isSearch ? const Icon(Icons.search, size: 18) : null,
-        prefixIconConstraints: isSearch ? const BoxConstraints(minWidth: 36, minHeight: 36) : null,
+        prefixIconConstraints:
+            isSearch ? const BoxConstraints(minWidth: 36, minHeight: 36) : null,
         isDense: isSearch ? true : null,
         hintStyle: isSearch ? const TextStyle(fontSize: 12) : null,
-        contentPadding: isSearch ? const EdgeInsets.symmetric(vertical: 8, horizontal: 10) : null,
+        contentPadding: isSearch
+            ? const EdgeInsets.symmetric(vertical: 8, horizontal: 10)
+            : null,
         border: isSearch
             ? OutlineInputBorder(
                 borderRadius: BorderRadius.circular(999),
                 borderSide: BorderSide.none)
             : null,
-        focusedBorder: isSearch ? OutlineInputBorder(borderRadius: BorderRadius.circular(999), borderSide: BorderSide.none) : null,
+        focusedBorder: isSearch
+            ? OutlineInputBorder(
+                borderRadius: BorderRadius.circular(999),
+                borderSide: BorderSide.none)
+            : null,
         enabledBorder: isSearch
             ? OutlineInputBorder(
                 borderRadius: BorderRadius.circular(999),

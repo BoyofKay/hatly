@@ -65,13 +65,11 @@ void main() {
 
     test('blank orderId', () {
       expect(
-          parseNotificationDeepLink(
-              {'type': 'ORDER_CONFIRMED', 'orderId': ''}),
+          parseNotificationDeepLink({'type': 'ORDER_CONFIRMED', 'orderId': ''}),
           isNull);
     });
 
-    test(
-        'orderId is not a UUID — including an attempted path-injection value',
+    test('orderId is not a UUID — including an attempted path-injection value',
         () {
       for (final malformed in [
         '123',
@@ -112,22 +110,29 @@ void main() {
   });
 
   group('NotificationDeepLink equality', () {
-    test('two links with the same type and orderId are equal (dedup depends on this)', () {
+    test(
+        'two links with the same type and orderId are equal (dedup depends on this)',
+        () {
       const a = NotificationDeepLink(
-          type: 'ORDER_CONFIRMED', orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
+          type: 'ORDER_CONFIRMED',
+          orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
       const b = NotificationDeepLink(
-          type: 'ORDER_CONFIRMED', orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
+          type: 'ORDER_CONFIRMED',
+          orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
       expect(a, b);
       expect(a.hashCode, b.hashCode);
     });
 
     test('a different orderId or type is not equal', () {
       const a = NotificationDeepLink(
-          type: 'ORDER_CONFIRMED', orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
+          type: 'ORDER_CONFIRMED',
+          orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
       const b = NotificationDeepLink(
-          type: 'ORDER_CANCELLED', orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
+          type: 'ORDER_CANCELLED',
+          orderId: '3f2b8c1e-aaaa-bbbb-cccc-1234567890ab');
       const c = NotificationDeepLink(
-          type: 'ORDER_CONFIRMED', orderId: '00000000-0000-0000-0000-000000000000');
+          type: 'ORDER_CONFIRMED',
+          orderId: '00000000-0000-0000-0000-000000000000');
       expect(a == b, isFalse);
       expect(a == c, isFalse);
     });

@@ -81,28 +81,41 @@ class ExploreCategoriesSection extends ConsumerWidget {
             LayoutBuilder(builder: (context, constraints) {
               final ar = Localizations.localeOf(context).languageCode == 'ar';
               const gap = 10.0;
-              final width = (constraints.maxWidth - 2 * HatlySpacing.screenPadding - 2 * gap) / 2.35;
+              final width = (constraints.maxWidth -
+                      2 * HatlySpacing.screenPadding -
+                      2 * gap) /
+                  2.35;
               return SingleChildScrollView(
                 key: const Key('explore-all-sectors'),
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: HatlySpacing.screenPadding, vertical: 4),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  for (var col = 0; col * 3 < categories.length; col++) ...[
-                    if (col > 0) const SizedBox(width: gap),
-                    Column(mainAxisSize: MainAxisSize.min, children: [
-                      for (var row = 0; row < 3 && col * 3 + row < categories.length; row++) ...[
-                        if (row > 0) const SizedBox(height: gap),
-                        CategoryCard(
-                          width: width, large: true,
-                          label: categoryDisplayName(categories[col * 3 + row], isArabic: ar),
-                          slug: categories[col * 3 + row].slug,
-                          imageUrl: categories[col * 3 + row].imageUrl,
-                          onTap: () => context.push(categoryListingRoute(categories[col * 3 + row], isArabic: ar)),
-                        ),
+                padding: const EdgeInsets.symmetric(
+                    horizontal: HatlySpacing.screenPadding, vertical: 4),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (var col = 0; col * 3 < categories.length; col++) ...[
+                        if (col > 0) const SizedBox(width: gap),
+                        Column(mainAxisSize: MainAxisSize.min, children: [
+                          for (var row = 0;
+                              row < 3 && col * 3 + row < categories.length;
+                              row++) ...[
+                            if (row > 0) const SizedBox(height: gap),
+                            CategoryCard(
+                              width: width,
+                              large: true,
+                              label: categoryDisplayName(
+                                  categories[col * 3 + row],
+                                  isArabic: ar),
+                              slug: categories[col * 3 + row].slug,
+                              imageUrl: categories[col * 3 + row].imageUrl,
+                              onTap: () => context.push(categoryListingRoute(
+                                  categories[col * 3 + row],
+                                  isArabic: ar)),
+                            ),
+                          ],
+                        ]),
                       ],
                     ]),
-                  ],
-                ]),
               );
             }),
             if (featured.isNotEmpty) ...[

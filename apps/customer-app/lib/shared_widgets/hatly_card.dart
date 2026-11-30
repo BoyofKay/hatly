@@ -40,7 +40,10 @@ class HatlyCard extends StatelessWidget {
         // theme-aware (`p.shadow` in Light Mode is the exact same 8% black
         // as the old hardcoded `Colors.black.withOpacity(0.08)`).
         boxShadow: elevated
-            ? [BoxShadow(color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))]
+            ? [
+                BoxShadow(
+                    color: p.shadow, blurRadius: 12, offset: const Offset(0, 4))
+              ]
             : null,
       ),
       child: child,

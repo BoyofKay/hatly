@@ -12,9 +12,11 @@ class DriverGlobalHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authenticated = ref.watch(authStateProvider).isAuthenticated;
-    final name = authenticated ? ref.watch(driverProfileNameProvider).valueOrNull : null;
+    final name =
+        authenticated ? ref.watch(driverProfileNameProvider).valueOrNull : null;
     final trimmed = name?.trim() ?? '';
-    final initial = trimmed.isEmpty ? null : trimmed.characters.first.toUpperCase();
+    final initial =
+        trimmed.isEmpty ? null : trimmed.characters.first.toUpperCase();
     return Container(
       key: const Key('driver-pinned-header'),
       padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 14, 4),
@@ -28,12 +30,19 @@ class DriverGlobalHeader extends ConsumerWidget {
             width: 52,
             height: 52,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.local_shipping, size: 36),
+            errorBuilder: (_, __, ___) =>
+                const Icon(Icons.local_shipping, size: 36),
           ),
         ),
         if (authenticated)
-          const Expanded(child: Padding(padding: EdgeInsets.symmetric(horizontal: 8), child: Align(alignment: AlignmentDirectional.centerEnd, child: ShiftDurationLabel(compact: true))))
-        else const Spacer(),
+          const Expanded(
+              child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: ShiftDurationLabel(compact: true))))
+        else
+          const Spacer(),
         if (initial != null)
           Semantics(
             label: trimmed,
@@ -41,7 +50,11 @@ class DriverGlobalHeader extends ConsumerWidget {
               key: const Key('driver-header-initial'),
               radius: 20,
               backgroundColor: const Color(0xFFFFE2CD),
-              child: Text(initial, style: const TextStyle(color: Color(0xFF9F4700), fontWeight: FontWeight.w800, fontSize: 17)),
+              child: Text(initial,
+                  style: const TextStyle(
+                      color: Color(0xFF9F4700),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 17)),
             ),
           ),
       ]),

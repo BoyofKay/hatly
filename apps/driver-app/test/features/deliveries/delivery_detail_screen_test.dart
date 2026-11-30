@@ -17,8 +17,15 @@ class FakeDriverApi implements DriverApi {
   FakeDriverApi(this._delivery);
 
   Delivery _delivery;
-  final List<(String status, DriverFailedDeliveryReason? reason, String? proofPhotoUrl, String? recipientName)> statusCalls = [];
-  final List<(String deliveryId, int cashReceivedMinor)> cashRemainderCalls = [];
+  final List<
+      (
+        String status,
+        DriverFailedDeliveryReason? reason,
+        String? proofPhotoUrl,
+        String? recipientName
+      )> statusCalls = [];
+  final List<(String deliveryId, int cashReceivedMinor)> cashRemainderCalls =
+      [];
   String uploadedPhotoUrl = 'https://hatly.example/uploads/proof.jpg';
   Object? uploadPhotoError;
 
@@ -43,10 +50,15 @@ class FakeDriverApi implements DriverApi {
   Future<DriverEarnings> getEarnings() async => throw UnimplementedError();
 
   @override
-  Future<TransactionsPage> getTransactions({int page = 1, int limit = 20}) async => throw UnimplementedError();
+  Future<TransactionsPage> getTransactions(
+          {int page = 1, int limit = 20}) async =>
+      throw UnimplementedError();
 
   @override
-  Future<T> retryTransient<T>(Future<T> Function() op, {int attempts = 3, Duration pause = const Duration(milliseconds: 800)}) => op();
+  Future<T> retryTransient<T>(Future<T> Function() op,
+          {int attempts = 3,
+          Duration pause = const Duration(milliseconds: 800)}) =>
+      op();
 
   @override
   Future<List<Delivery>> listDeliveries() async => [_delivery];
@@ -66,13 +78,15 @@ class FakeDriverApi implements DriverApi {
   Future<void> setOnlineStatus(bool isOnline) async {}
 
   @override
-  Future<void> updateLocation({required double latitude, required double longitude}) async {}
+  Future<void> updateLocation(
+      {required double latitude, required double longitude}) async {}
 
   @override
   Future<void> recordWeight(String orderItemId, int weightGrams) async {}
 
   @override
-  Future<void> recordPurchaseAmount(String orderItemId, int amountMinor) async {}
+  Future<void> recordPurchaseAmount(
+      String orderItemId, int amountMinor) async {}
 
   @override
   Future<String> uploadProofPhoto(List<int> bytes, String filename) async {
@@ -81,17 +95,23 @@ class FakeDriverApi implements DriverApi {
   }
 
   @override
-  Future<void> submitCashRemainder(String deliveryId, int cashReceivedMinor) async {
+  Future<void> submitCashRemainder(
+      String deliveryId, int cashReceivedMinor) async {
     cashRemainderCalls.add((deliveryId, cashReceivedMinor));
   }
 }
 
 /// A fixed, fake camera capture — no `image_picker` platform channel exists in widget tests.
 /// A real, minimal 1x1 PNG (not arbitrary bytes) so `Image.memory`'s preview actually decodes.
-final _fakePhotoBytes = base64Decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
-Future<({Uint8List bytes, String filename})?> _fakePickPhoto() async => (bytes: _fakePhotoBytes, filename: 'proof.jpg');
+final _fakePhotoBytes = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+Future<({Uint8List bytes, String filename})?> _fakePickPhoto() async =>
+    (bytes: _fakePhotoBytes, filename: 'proof.jpg');
 
-Delivery _codDelivery({int totalMinor = 10000, int? amountDueMinor = 4000, String paymentMethod = 'COD'}) {
+Delivery _codDelivery(
+    {int totalMinor = 10000,
+    int? amountDueMinor = 4000,
+    String paymentMethod = 'COD'}) {
   return Delivery(
     id: 'delivery-1',
     orderId: 'order-1',
@@ -102,7 +122,8 @@ Delivery _codDelivery({int totalMinor = 10000, int? amountDueMinor = 4000, Strin
     amountDueMinor: amountDueMinor,
     customerName: 'Jane Customer',
     customerPhone: '+201000000099',
-    deliveryAddress: const DeliveryAddress(line1: '12 Market St', latitude: 30.1, longitude: 31.2),
+    deliveryAddress: const DeliveryAddress(
+        line1: '12 Market St', latitude: 30.1, longitude: 31.2),
     segments: const [],
   );
 }
@@ -115,7 +136,8 @@ Future<FakeDriverApi> pump(WidgetTester tester, Delivery delivery) async {
         driverApiProvider.overrideWithValue(fakeApi),
         proofOfDeliveryPhotoPickerProvider.overrideWithValue(_fakePickPhoto),
       ],
-      child: const MaterialApp(home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
+      child: const MaterialApp(
+          home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
     ),
   );
   await tester.pumpAndSettle();
@@ -124,38 +146,59 @@ Future<FakeDriverApi> pump(WidgetTester tester, Delivery delivery) async {
 
 void main() {
   ackTests();
-  testWidgets('early dispatch: an order still being prepared shows "head to the store", can be acknowledged, and offers no Picked up yet', (tester) async {
+  testWidgets(
+      'early dispatch: an order still being prepared shows "head to the store", can be acknowledged, and offers no Picked up yet',
+      (tester) async {
     final d = _codDelivery();
-    await pump(tester, Delivery(
-      id: d.id, orderId: d.orderId, orderStatus: 'PREPARING', fulfillmentType: d.fulfillmentType, paymentMethod: d.paymentMethod,
-      totalMinor: d.totalMinor, amountDueMinor: d.amountDueMinor, customerName: d.customerName, customerPhone: d.customerPhone,
-      deliveryAddress: d.deliveryAddress, segments: const [],
-    ));
+    await pump(
+        tester,
+        Delivery(
+          id: d.id,
+          orderId: d.orderId,
+          orderStatus: 'PREPARING',
+          fulfillmentType: d.fulfillmentType,
+          paymentMethod: d.paymentMethod,
+          totalMinor: d.totalMinor,
+          amountDueMinor: d.amountDueMinor,
+          customerName: d.customerName,
+          customerPhone: d.customerPhone,
+          deliveryAddress: d.deliveryAddress,
+          segments: const [],
+        ));
     expect(find.byKey(const Key('being-prepared-note')), findsOneWidget);
     expect(find.text('Picked Up'), findsNothing);
     expect(find.textContaining('head to the store'), findsWidgets);
   });
   group('Driver Core + Dispatch Foundation milestone', () {
-    testWidgets('COD: shows "Amount to collect" using amountDueMinor, distinct from Total', (tester) async {
+    testWidgets(
+        'COD: shows "Amount to collect" using amountDueMinor, distinct from Total',
+        (tester) async {
       await pump(tester, _codDelivery(totalMinor: 10000, amountDueMinor: 4000));
 
       expect(find.textContaining('Total: 100.00'), findsOneWidget);
       expect(find.textContaining('Amount to collect: 40.00'), findsOneWidget);
     });
 
-    testWidgets('a Manual Transfer delivery (already paid before dispatch) shows no amount-to-collect line', (tester) async {
-      await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER', amountDueMinor: 4000));
+    testWidgets(
+        'a Manual Transfer delivery (already paid before dispatch) shows no amount-to-collect line',
+        (tester) async {
+      await pump(tester,
+          _codDelivery(paymentMethod: 'MANUAL_TRANSFER', amountDueMinor: 4000));
 
       expect(find.textContaining('Amount to collect'), findsNothing);
     });
 
-    testWidgets('COD with no amountDueMinor (legacy order) shows no amount-to-collect line rather than throwing', (tester) async {
+    testWidgets(
+        'COD with no amountDueMinor (legacy order) shows no amount-to-collect line rather than throwing',
+        (tester) async {
       await pump(tester, _codDelivery(amountDueMinor: null));
 
       expect(find.textContaining('Amount to collect'), findsNothing);
     });
 
-    testWidgets('Failed Delivery opens a reason picker; selecting one submits that exact controlled reason', (tester) async {
+    testWidgets(
+        'Failed Delivery opens a reason picker; selecting one submits that exact controlled reason',
+        (tester) async {
       final api = await pump(tester, _codDelivery());
 
       await tester.tap(find.text('Failed Delivery'));
@@ -166,13 +209,23 @@ void main() {
         expect(find.text(r.label), findsOneWidget);
       }
 
-      await tester.tap(find.text(DriverFailedDeliveryReason.customerUnreachable.label));
+      await tester
+          .tap(find.text(DriverFailedDeliveryReason.customerUnreachable.label));
       await tester.pumpAndSettle();
 
-      expect(api.statusCalls, [('FAILED_DELIVERY', DriverFailedDeliveryReason.customerUnreachable, null, null)]);
+      expect(api.statusCalls, [
+        (
+          'FAILED_DELIVERY',
+          DriverFailedDeliveryReason.customerUnreachable,
+          null,
+          null
+        )
+      ]);
     });
 
-    testWidgets('dismissing the reason picker without a selection submits nothing', (tester) async {
+    testWidgets(
+        'dismissing the reason picker without a selection submits nothing',
+        (tester) async {
       final api = await pump(tester, _codDelivery());
 
       await tester.tap(find.text('Failed Delivery'));
@@ -183,36 +236,49 @@ void main() {
 
       expect(api.statusCalls, isEmpty);
     });
-
   });
 
   group('M4 — Proof of Delivery', () {
-    testWidgets('Delivered opens the Proof of Delivery sheet instead of submitting immediately (a non-collection delivery, no Cash Collection step)', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'Delivered opens the Proof of Delivery sheet instead of submitting immediately (a non-collection delivery, no Cash Collection step)',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
 
       expect(find.text('Proof of Delivery'), findsOneWidget);
-      expect(api.statusCalls, isEmpty); // no submission until the sheet is confirmed
+      expect(api.statusCalls,
+          isEmpty); // no submission until the sheet is confirmed
     });
 
-    testWidgets('owner decision 2026-11-13: the photo is OPTIONAL — Confirm is enabled at once and submits DELIVERED with no photo', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'owner decision 2026-11-13: the photo is OPTIONAL — Confirm is enabled at once and submits DELIVERED with no photo',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('pod-photo-optional')), findsOneWidget);
-      expect(tester.widget<FilledButton>(find.byKey(const Key('pod-confirm'))).onPressed, isNotNull);
+      expect(
+          tester
+              .widget<FilledButton>(find.byKey(const Key('pod-confirm')))
+              .onPressed,
+          isNotNull);
       await tester.tap(find.byKey(const Key('pod-confirm')));
       await tester.pumpAndSettle();
 
       expect(api.statusCalls, [('DELIVERED', null, null, null)]);
     });
 
-    testWidgets('confirming with an uploaded photo submits DELIVERED with that exact photo URL and no recipient name when left blank', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'confirming with an uploaded photo submits DELIVERED with that exact photo URL and no recipient name when left blank',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
       api.uploadedPhotoUrl = 'https://hatly.example/uploads/real-proof.jpg';
 
       await tester.tap(find.text('Delivered'));
@@ -222,25 +288,39 @@ void main() {
       await tester.tap(find.byKey(const Key('pod-confirm')));
       await tester.pumpAndSettle();
 
-      expect(api.statusCalls, [('DELIVERED', null, 'https://hatly.example/uploads/real-proof.jpg', null)]);
+      expect(api.statusCalls, [
+        (
+          'DELIVERED',
+          null,
+          'https://hatly.example/uploads/real-proof.jpg',
+          null
+        )
+      ]);
     });
 
-    testWidgets('a recipient name, when entered, is included in the DELIVERED submission', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'a recipient name, when entered, is included in the DELIVERED submission',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pod-pick-photo')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('pod-recipient-name')), 'Ahmed');
+      await tester.enterText(
+          find.byKey(const Key('pod-recipient-name')), 'Ahmed');
       await tester.tap(find.byKey(const Key('pod-confirm')));
       await tester.pumpAndSettle();
 
       expect(api.statusCalls.single.$4, 'Ahmed');
     });
 
-    testWidgets('CRITICAL: cancelling the Proof of Delivery sheet submits nothing — the delivery status is left completely untouched', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'CRITICAL: cancelling the Proof of Delivery sheet submits nothing — the delivery status is left completely untouched',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
@@ -252,8 +332,11 @@ void main() {
       expect(api.statusCalls, isEmpty);
     });
 
-    testWidgets('an upload failure shows an error; the driver can still confirm WITHOUT the photo (the failed one is never attached)', (tester) async {
-      final api = await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
+    testWidgets(
+        'an upload failure shows an error; the driver can still confirm WITHOUT the photo (the failed one is never attached)',
+        (tester) async {
+      final api =
+          await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER'));
       api.uploadPhotoError = Exception('network error');
 
       await tester.tap(find.text('Delivered'));
@@ -262,7 +345,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Could not upload'), findsOneWidget);
-      expect(api.statusCalls, isEmpty); // nothing submitted by the failure itself
+      expect(
+          api.statusCalls, isEmpty); // nothing submitted by the failure itself
       await tester.tap(find.byKey(const Key('pod-confirm')));
       await tester.pumpAndSettle();
       expect(api.statusCalls, [('DELIVERED', null, null, null)]);
@@ -270,7 +354,9 @@ void main() {
   });
 
   group('M4 — Cash Collection (COD/PAY_AT_DELIVERY over-collection)', () {
-    testWidgets('COD: Delivered opens Cash Collection FIRST, pre-filled with the amount due', (tester) async {
+    testWidgets(
+        'COD: Delivered opens Cash Collection FIRST, pre-filled with the amount due',
+        (tester) async {
       await pump(tester, _codDelivery(amountDueMinor: 4000));
 
       await tester.tap(find.text('Delivered'));
@@ -278,29 +364,36 @@ void main() {
 
       expect(find.text('Cash Collection'), findsOneWidget);
       expect(find.text('Proof of Delivery'), findsNothing); // not shown yet
-      final field = tester.widget<TextField>(find.byKey(const Key('cash-received-input')));
+      final field = tester
+          .widget<TextField>(find.byKey(const Key('cash-received-input')));
       expect(field.controller!.text, '40.00');
     });
 
-    testWidgets('exact cash: confirming proceeds straight to Proof of Delivery with no cash-remainder submission', (tester) async {
+    testWidgets(
+        'exact cash: confirming proceeds straight to Proof of Delivery with no cash-remainder submission',
+        (tester) async {
       final api = await pump(tester, _codDelivery(amountDueMinor: 4000));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('cash-confirm'))); // unchanged 40.00 == amount due
+      await tester.tap(find
+          .byKey(const Key('cash-confirm'))); // unchanged 40.00 == amount due
       await tester.pumpAndSettle();
 
       expect(api.cashRemainderCalls, isEmpty);
       expect(find.text('Proof of Delivery'), findsOneWidget);
     });
 
-    testWidgets('CRITICAL: overpayment submits a cash-remainder claim with the exact change in minor units BEFORE Proof of Delivery, then still requires a photo to complete DELIVERED', (tester) async {
+    testWidgets(
+        'CRITICAL: overpayment submits a cash-remainder claim with the exact change in minor units BEFORE Proof of Delivery, then still requires a photo to complete DELIVERED',
+        (tester) async {
       final api = await pump(tester, _codDelivery(amountDueMinor: 4000));
       api.uploadedPhotoUrl = 'https://hatly.example/uploads/real-proof.jpg';
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('cash-received-input')), '50.00');
+      await tester.enterText(
+          find.byKey(const Key('cash-received-input')), '50.00');
       await tester.pumpAndSettle();
       expect(find.text('Change to record: 10.00'), findsOneWidget);
       await tester.tap(find.byKey(const Key('cash-confirm')));
@@ -319,15 +412,25 @@ void main() {
       await tester.tap(find.byKey(const Key('pod-confirm')));
       await tester.pumpAndSettle();
 
-      expect(api.statusCalls, [('DELIVERED', null, 'https://hatly.example/uploads/real-proof.jpg', null)]);
+      expect(api.statusCalls, [
+        (
+          'DELIVERED',
+          null,
+          'https://hatly.example/uploads/real-proof.jpg',
+          null
+        )
+      ]);
     });
 
-    testWidgets('CRITICAL: cancelling Cash Collection aborts the whole flow — no cash-remainder call, no Proof of Delivery, no status change', (tester) async {
+    testWidgets(
+        'CRITICAL: cancelling Cash Collection aborts the whole flow — no cash-remainder call, no Proof of Delivery, no status change',
+        (tester) async {
       final api = await pump(tester, _codDelivery(amountDueMinor: 4000));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('cash-received-input')), '50.00');
+      await tester.enterText(
+          find.byKey(const Key('cash-received-input')), '50.00');
       await tester.tap(find.byKey(const Key('cash-cancel')));
       await tester.pumpAndSettle();
 
@@ -336,23 +439,30 @@ void main() {
       expect(api.statusCalls, isEmpty);
     });
 
-    testWidgets('entering less than the amount due shows a validation error and does not proceed to Proof of Delivery', (tester) async {
+    testWidgets(
+        'entering less than the amount due shows a validation error and does not proceed to Proof of Delivery',
+        (tester) async {
       final api = await pump(tester, _codDelivery(amountDueMinor: 4000));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('cash-received-input')), '30.00');
+      await tester.enterText(
+          find.byKey(const Key('cash-received-input')), '30.00');
       await tester.tap(find.byKey(const Key('cash-confirm')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cash received cannot be less than the amount due.'), findsOneWidget);
+      expect(find.text('Cash received cannot be less than the amount due.'),
+          findsOneWidget);
       expect(api.cashRemainderCalls, isEmpty);
       expect(find.text('Proof of Delivery'), findsNothing);
       expect(api.statusCalls, isEmpty);
     });
 
-    testWidgets('a Manual Transfer delivery (already paid, nothing to collect) skips Cash Collection entirely and goes straight to Proof of Delivery', (tester) async {
-      await pump(tester, _codDelivery(paymentMethod: 'MANUAL_TRANSFER', amountDueMinor: 4000));
+    testWidgets(
+        'a Manual Transfer delivery (already paid, nothing to collect) skips Cash Collection entirely and goes straight to Proof of Delivery',
+        (tester) async {
+      await pump(tester,
+          _codDelivery(paymentMethod: 'MANUAL_TRANSFER', amountDueMinor: 4000));
 
       await tester.tap(find.text('Delivered'));
       await tester.pumpAndSettle();
@@ -374,8 +484,10 @@ Delivery _assigned({DateTime? acknowledgedAt, DateTime? acceptDeadlineAt}) {
     amountDueMinor: 10000,
     customerName: 'Jane Customer',
     customerPhone: '+201000000099',
-    deliveryAddress: const DeliveryAddress(line1: '12 Market St', latitude: 30.1, longitude: 31.2),
-    acceptDeadlineAt: acceptDeadlineAt ?? DateTime.now().add(const Duration(minutes: 5)),
+    deliveryAddress: const DeliveryAddress(
+        line1: '12 Market St', latitude: 30.1, longitude: 31.2),
+    acceptDeadlineAt:
+        acceptDeadlineAt ?? DateTime.now().add(const Duration(minutes: 5)),
     acknowledgedAt: acknowledgedAt,
     segments: const [],
   );
@@ -383,10 +495,13 @@ Delivery _assigned({DateTime? acknowledgedAt, DateTime? acceptDeadlineAt}) {
 
 void ackTests() {
   group('R16 acknowledgement', () {
-    testWidgets('an unacknowledged assignment offers ONLY "I\'ve seen this order", with the deadline and Call Operations', (tester) async {
+    testWidgets(
+        'an unacknowledged assignment offers ONLY "I\'ve seen this order", with the deadline and Call Operations',
+        (tester) async {
       await pump(tester, _assigned());
       expect(find.byKey(const Key('acknowledge-button')), findsOneWidget);
-      expect(find.byKey(const Key('action-bar')), findsNothing); // no Picked-up step before the acknowledgement
+      expect(find.byKey(const Key('action-bar')),
+          findsNothing); // no Picked-up step before the acknowledgement
       expect(find.byKey(const Key('acknowledge-deadline')), findsOneWidget);
       expect(find.textContaining('Confirm by'), findsOneWidget);
       expect(find.byKey(const Key('call-operations')), findsOneWidget);
@@ -394,7 +509,8 @@ void ackTests() {
       expect(find.textContaining('Decline'), findsNothing);
     });
 
-    testWidgets('tapping it acknowledges once, then the normal steps appear', (tester) async {
+    testWidgets('tapping it acknowledges once, then the normal steps appear',
+        (tester) async {
       final api = await pump(tester, _assigned());
       api.afterAcknowledge = () => _assigned(acknowledgedAt: DateTime.now());
       await tester.tap(find.byKey(const Key('acknowledge-button')));
@@ -405,24 +521,37 @@ void ackTests() {
       expect(find.byKey(const Key('action-bar')), findsOneWidget);
     });
 
-    testWidgets('an overdue confirmation says Operations were told (nothing is taken away)', (tester) async {
-      await pump(tester, _assigned(acceptDeadlineAt: DateTime.now().subtract(const Duration(minutes: 1))));
+    testWidgets(
+        'an overdue confirmation says Operations were told (nothing is taken away)',
+        (tester) async {
+      await pump(
+          tester,
+          _assigned(
+              acceptDeadlineAt:
+                  DateTime.now().subtract(const Duration(minutes: 1))));
       expect(find.textContaining('Operations have been told'), findsOneWidget);
       expect(find.byKey(const Key('acknowledge-button')), findsOneWidget);
     });
 
-    testWidgets('no Operations number configured: the call button is hidden, the advice stays', (tester) async {
+    testWidgets(
+        'no Operations number configured: the call button is hidden, the advice stays',
+        (tester) async {
       final fakeApi = FakeDriverApi(_assigned())..operationsPhone = null;
       await tester.pumpWidget(ProviderScope(
-        overrides: [driverApiProvider.overrideWithValue(fakeApi), proofOfDeliveryPhotoPickerProvider.overrideWithValue(_fakePickPhoto)],
-        child: const MaterialApp(home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
+        overrides: [
+          driverApiProvider.overrideWithValue(fakeApi),
+          proofOfDeliveryPhotoPickerProvider.overrideWithValue(_fakePickPhoto)
+        ],
+        child: const MaterialApp(
+            home: DeliveryDetailScreen(deliveryId: 'delivery-1')),
       ));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('call-operations')), findsNothing);
       expect(find.textContaining('Call Operations'), findsWidgets);
     });
 
-    testWidgets('an order already picked up shows no acknowledgement card', (tester) async {
+    testWidgets('an order already picked up shows no acknowledgement card',
+        (tester) async {
       await pump(tester, _codDelivery());
       expect(find.byKey(const Key('acknowledgement-card')), findsNothing);
     });

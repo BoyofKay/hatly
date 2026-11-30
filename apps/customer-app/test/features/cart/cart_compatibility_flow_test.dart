@@ -9,7 +9,13 @@ import 'package:hatly_customer/features/cart/presentation/cart_compatibility_flo
 
 import '../../support/test_app.dart';
 
-const _empty = Cart(id: 'c', fulfillmentType: 'DELIVERY', groups: [], subtotalMinor: 0, hasUnpricedItems: false, readyForCheckout: false);
+const _empty = Cart(
+    id: 'c',
+    fulfillmentType: 'DELIVERY',
+    groups: [],
+    subtotalMinor: 0,
+    hasUnpricedItems: false,
+    readyForCheckout: false);
 
 /// A cart API whose compatibility answer is scripted; it records which way-out the customer took.
 class _Api implements CartApi {
@@ -41,11 +47,19 @@ class _Api implements CartApi {
 }
 
 /// Pumps a button that runs the flow and records its result.
-Future<({_Api api, List<bool> results})> _pump(WidgetTester t, CartCompatibility? verdict, {Locale locale = const Locale('en')}) async {
+Future<({_Api api, List<bool> results})> _pump(
+    WidgetTester t, CartCompatibility? verdict,
+    {Locale locale = const Locale('en')}) async {
   final api = _Api(verdict);
   final results = <bool>[];
   await t.pumpWidget(hatlyTestApp(
-    Consumer(builder: (context, ref, _) => Center(child: ElevatedButton(key: const Key('go'), onPressed: () async => results.add(await ensureCartCompatible(context, ref, 'p1')), child: const Text('add')))),
+    Consumer(
+        builder: (context, ref, _) => Center(
+            child: ElevatedButton(
+                key: const Key('go'),
+                onPressed: () async =>
+                    results.add(await ensureCartCompatible(context, ref, 'p1')),
+                child: const Text('add')))),
     locale: locale,
     overrides: [cartApiProvider.overrideWithValue(api)],
   ));
@@ -54,7 +68,8 @@ Future<({_Api api, List<bool> results})> _pump(WidgetTester t, CartCompatibility
 }
 
 void main() {
-  testWidgets('a product that fits is added straight away — no dialog', (t) async {
+  testWidgets('a product that fits is added straight away — no dialog',
+      (t) async {
     final h = await _pump(t, const CartCompatibility(compatible: true));
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
@@ -62,8 +77,15 @@ void main() {
     expect(h.results, [true]);
   });
 
-  testWidgets('pickup blocks it: the dialog explains and offers "switch to delivery"; choosing it switches the cart and allows the add', (t) async {
-    final h = await _pump(t, const CartCompatibility(compatible: false, code: 'PICKUP_SINGLE_VENDOR_ONLY', resolution: 'SWITCH_TO_DELIVERY'));
+  testWidgets(
+      'pickup blocks it: the dialog explains and offers "switch to delivery"; choosing it switches the cart and allows the add',
+      (t) async {
+    final h = await _pump(
+        t,
+        const CartCompatibility(
+            compatible: false,
+            code: 'PICKUP_SINGLE_VENDOR_ONLY',
+            resolution: 'SWITCH_TO_DELIVERY'));
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('cart-compat-dialog')), findsOneWidget);
@@ -74,8 +96,15 @@ void main() {
     expect(h.results, [true]);
   });
 
-  testWidgets('a mixed or full cart offers "empty the cart and add"; keeping the cart changes nothing and refuses the add', (t) async {
-    final h = await _pump(t, const CartCompatibility(compatible: false, code: 'MULTI_VENDOR_DISABLED', resolution: 'START_NEW_CART'));
+  testWidgets(
+      'a mixed or full cart offers "empty the cart and add"; keeping the cart changes nothing and refuses the add',
+      (t) async {
+    final h = await _pump(
+        t,
+        const CartCompatibility(
+            compatible: false,
+            code: 'MULTI_VENDOR_DISABLED',
+            resolution: 'START_NEW_CART'));
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
     expect(find.text('Empty the cart and add this'), findsOneWidget);
@@ -92,8 +121,12 @@ void main() {
     expect(h.results.last, true);
   });
 
-  testWidgets('an unavailable product has no way out: the dialog only says why', (t) async {
-    final h = await _pump(t, const CartCompatibility(compatible: false, code: 'PRODUCT_UNAVAILABLE'));
+  testWidgets('an unavailable product has no way out: the dialog only says why',
+      (t) async {
+    final h = await _pump(
+        t,
+        const CartCompatibility(
+            compatible: false, code: 'PRODUCT_UNAVAILABLE'));
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('cart-compat-resolve')), findsNothing);
@@ -102,7 +135,9 @@ void main() {
     expect(h.results, [false]);
   });
 
-  testWidgets('when the server cannot be asked the add is still attempted (the server stays authoritative)', (t) async {
+  testWidgets(
+      'when the server cannot be asked the add is still attempted (the server stays authoritative)',
+      (t) async {
     final h = await _pump(t, null);
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
@@ -111,11 +146,20 @@ void main() {
   });
 
   testWidgets('Arabic: the dialog reads right-to-left in Arabic', (t) async {
-    await _pump(t, const CartCompatibility(compatible: false, code: 'MULTI_VENDOR_DISABLED', resolution: 'START_NEW_CART'), locale: const Locale('ar'));
+    await _pump(
+        t,
+        const CartCompatibility(
+            compatible: false,
+            code: 'MULTI_VENDOR_DISABLED',
+            resolution: 'START_NEW_CART'),
+        locale: const Locale('ar'));
     await t.tap(find.byKey(const Key('go')));
     await t.pumpAndSettle();
     expect(find.text('إفراغ السلة وإضافة المنتج'), findsOneWidget);
     expect(find.text('الإبقاء على سلتي'), findsOneWidget);
-    expect(Directionality.of(t.element(find.byKey(const Key('cart-compat-dialog')))), TextDirection.rtl);
+    expect(
+        Directionality.of(
+            t.element(find.byKey(const Key('cart-compat-dialog')))),
+        TextDirection.rtl);
   });
 }

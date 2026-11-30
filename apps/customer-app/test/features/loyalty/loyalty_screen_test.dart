@@ -78,11 +78,14 @@ class _FakeWalletApi implements WalletApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<WalletBalance> getBalance() async => const WalletBalance(balanceMinor: 0);
+  Future<WalletBalance> getBalance() async =>
+      const WalletBalance(balanceMinor: 0);
 
   @override
-  Future<WalletTransactionPage> getTransactions({int page = 1, int limit = 20}) async {
-    return const WalletTransactionPage(transactions: [], page: 1, limit: 20, total: 0);
+  Future<WalletTransactionPage> getTransactions(
+      {int page = 1, int limit = 20}) async {
+    return const WalletTransactionPage(
+        transactions: [], page: 1, limit: 20, total: 0);
   }
 }
 
@@ -118,7 +121,8 @@ Future<void> _pump(WidgetTester tester, _FakeLoyaltyApi api) async {
 
 void main() {
   group('LoyaltyScreen — balance', () {
-    testWidgets('renders exactly the server-returned points balance', (tester) async {
+    testWidgets('renders exactly the server-returned points balance',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 750);
       await _pump(tester, api);
 
@@ -126,7 +130,9 @@ void main() {
       expect(find.text('750 pts'), findsOneWidget);
     });
 
-    testWidgets('a balance-fetch failure shows the generic error text, not a fabricated balance', (tester) async {
+    testWidgets(
+        'a balance-fetch failure shows the generic error text, not a fabricated balance',
+        (tester) async {
       final api = _FakeLoyaltyApi()..balanceFailure = Exception('down');
       await _pump(tester, api);
 
@@ -136,7 +142,8 @@ void main() {
   });
 
   group('LoyaltyScreen — history: empty / error / rendering', () {
-    testWidgets('empty history state when there is no points activity', (tester) async {
+    testWidgets('empty history state when there is no points activity',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 0, transactions: []);
       await _pump(tester, api);
 
@@ -151,7 +158,9 @@ void main() {
       expect(find.text('Retry'), findsOneWidget);
     });
 
-    testWidgets('an EARNING credit renders with a "+" and the earned label, never the raw type string', (tester) async {
+    testWidgets(
+        'an EARNING credit renders with a "+" and the earned label, never the raw type string',
+        (tester) async {
       final api = _FakeLoyaltyApi(transactions: [
         _tx('t1', pointsDelta: 500, type: 'EARNING', orderId: 'order-1'),
       ]);
@@ -162,7 +171,9 @@ void main() {
       expect(find.text('EARNING'), findsNothing);
     });
 
-    testWidgets('a REDEMPTION debit renders with a "−" and the converted-to-wallet label', (tester) async {
+    testWidgets(
+        'a REDEMPTION debit renders with a "−" and the converted-to-wallet label',
+        (tester) async {
       final api = _FakeLoyaltyApi(transactions: [
         _tx('t1', pointsDelta: -500, type: 'REDEMPTION'),
       ]);
@@ -172,9 +183,14 @@ void main() {
       expect(find.text('Converted to Wallet'), findsOneWidget);
     });
 
-    testWidgets('an EARNING_REVERSED debit shows the reversal label, never displayed as a plain earning', (tester) async {
+    testWidgets(
+        'an EARNING_REVERSED debit shows the reversal label, never displayed as a plain earning',
+        (tester) async {
       final api = _FakeLoyaltyApi(transactions: [
-        _tx('t1', pointsDelta: -120, type: 'EARNING_REVERSED', reason: 'Order partially refunded'),
+        _tx('t1',
+            pointsDelta: -120,
+            type: 'EARNING_REVERSED',
+            reason: 'Order partially refunded'),
       ]);
       await _pump(tester, api);
 
@@ -184,31 +200,41 @@ void main() {
   });
 
   group('LoyaltyScreen — convert to Wallet', () {
-    testWidgets('opens the convert sheet and submits a valid amount, then shows a success snackbar', (tester) async {
+    testWidgets(
+        'opens the convert sheet and submits a valid amount, then shows a success snackbar',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 1000);
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '500');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '500');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Convert'));
       await tester.pumpAndSettle();
 
       expect(api.convertCalls, hasLength(1));
       expect(api.convertCalls.single.points, 500);
-      expect(find.textContaining('Converted to your Hatly Wallet'), findsOneWidget);
+      expect(find.textContaining('Converted to your Hatly Wallet'),
+          findsOneWidget);
     });
 
-    testWidgets('retrying after a failure reuses the SAME idempotency key, never a fresh one', (tester) async {
+    testWidgets(
+        'retrying after a failure reuses the SAME idempotency key, never a fresh one',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 1000)
-        ..convertFailure = const ApiException(code: 'BAD_REQUEST', message: 'nope', details: {'code': 'INSUFFICIENT_POINTS'});
+        ..convertFailure = const ApiException(
+            code: 'BAD_REQUEST',
+            message: 'nope',
+            details: {'code': 'INSUFFICIENT_POINTS'});
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '500');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '500');
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Convert'));
@@ -219,32 +245,44 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(api.convertCalls, hasLength(2));
-      expect(api.convertCalls[0].idempotencyKey, api.convertCalls[1].idempotencyKey);
+      expect(api.convertCalls[0].idempotencyKey,
+          api.convertCalls[1].idempotencyKey);
     });
 
-    testWidgets('INSUFFICIENT_POINTS maps to a clear, specific message', (tester) async {
+    testWidgets('INSUFFICIENT_POINTS maps to a clear, specific message',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 0)
-        ..convertFailure = const ApiException(code: 'BAD_REQUEST', message: 'nope', details: {'code': 'INSUFFICIENT_POINTS'});
+        ..convertFailure = const ApiException(
+            code: 'BAD_REQUEST',
+            message: 'nope',
+            details: {'code': 'INSUFFICIENT_POINTS'});
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '500');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '500');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Convert'));
       await tester.pumpAndSettle();
 
-      expect(find.text("You don't have enough points for this conversion."), findsOneWidget);
+      expect(find.text("You don't have enough points for this conversion."),
+          findsOneWidget);
     });
 
-    testWidgets('BELOW_MINIMUM_CONVERSION maps to a clear, specific message', (tester) async {
+    testWidgets('BELOW_MINIMUM_CONVERSION maps to a clear, specific message',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 1000)
-        ..convertFailure = const ApiException(code: 'BAD_REQUEST', message: 'nope', details: {'code': 'BELOW_MINIMUM_CONVERSION', 'minimum': 500});
+        ..convertFailure = const ApiException(
+            code: 'BAD_REQUEST',
+            message: 'nope',
+            details: {'code': 'BELOW_MINIMUM_CONVERSION', 'minimum': 500});
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '100');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '100');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Convert'));
       await tester.pumpAndSettle();
@@ -252,34 +290,48 @@ void main() {
       expect(find.text('Enter at least 500 points.'), findsOneWidget);
     });
 
-    testWidgets('INVALID_CONVERSION_MULTIPLE maps to a clear, specific message', (tester) async {
+    testWidgets('INVALID_CONVERSION_MULTIPLE maps to a clear, specific message',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 1000)
-        ..convertFailure = const ApiException(code: 'BAD_REQUEST', message: 'nope', details: {'code': 'INVALID_CONVERSION_MULTIPLE', 'multipleOf': 100});
+        ..convertFailure = const ApiException(
+            code: 'BAD_REQUEST',
+            message: 'nope',
+            details: {
+              'code': 'INVALID_CONVERSION_MULTIPLE',
+              'multipleOf': 100
+            });
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '550');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '550');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Convert'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Enter an amount in multiples of 100 points.'), findsOneWidget);
+      expect(find.text('Enter an amount in multiples of 100 points.'),
+          findsOneWidget);
     });
 
-    testWidgets('the Convert button stays disabled until a positive amount is entered', (tester) async {
+    testWidgets(
+        'the Convert button stays disabled until a positive amount is entered',
+        (tester) async {
       final api = _FakeLoyaltyApi(pointsBalance: 1000);
       await _pump(tester, api);
 
       await tester.tap(find.byKey(const Key('loyalty-convert-action')));
       await tester.pumpAndSettle();
 
-      final button = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Convert'));
+      final button = tester.widget<ElevatedButton>(
+          find.widgetWithText(ElevatedButton, 'Convert'));
       expect(button.onPressed, isNull);
 
-      await tester.enterText(find.byKey(const Key('loyalty-convert-amount-field')), '500');
+      await tester.enterText(
+          find.byKey(const Key('loyalty-convert-amount-field')), '500');
       await tester.pumpAndSettle();
-      final enabledButton = tester.widget<ElevatedButton>(find.widgetWithText(ElevatedButton, 'Convert'));
+      final enabledButton = tester.widget<ElevatedButton>(
+          find.widgetWithText(ElevatedButton, 'Convert'));
       expect(enabledButton.onPressed, isNotNull);
     });
   });

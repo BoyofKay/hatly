@@ -52,7 +52,8 @@ class _PagedRepo implements ProductRepository {
   }
 
   @override
-  Future<List<ProductCategoryInfo>> getCategories(String vendorBranchId) async =>
+  Future<List<ProductCategoryInfo>> getCategories(
+          String vendorBranchId) async =>
       const [ProductCategoryInfo(id: 'c1', name: 'Menu', nameAr: 'المنيو')];
 
   @override
@@ -78,7 +79,8 @@ VendorDetails _details() => const VendorDetails(
     );
 
 void main() {
-  testWidgets('the first 20 load on open; scrolling to the end loads the rest; no extra request after a short page',
+  testWidgets(
+      'the first 20 load on open; scrolling to the end loads the rest; no extra request after a short page',
       (tester) async {
     HatlyTypography.useGoogleFonts = false;
     tester.view.physicalSize = const Size(390 * 3, 800 * 3);
@@ -86,7 +88,10 @@ void main() {
     addTearDown(tester.view.reset);
     final repo = _PagedRepo(25);
     final router = GoRouter(initialLocation: '/vendors/b1', routes: [
-      GoRoute(path: '/vendors/:id', builder: (_, s) => VendorDetailsScreen(vendorId: s.pathParameters['id']!)),
+      GoRoute(
+          path: '/vendors/:id',
+          builder: (_, s) =>
+              VendorDetailsScreen(vendorId: s.pathParameters['id']!)),
     ]);
     await tester.pumpWidget(ProviderScope(
       overrides: [
@@ -111,10 +116,12 @@ void main() {
     expect(repo.requestedPages, [null], reason: 'only the first page on open');
 
     final list = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Item 19'), 400, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Item 19'), 400,
+        scrollable: list);
     await tester.pumpAndSettle();
     expect(repo.requestedPages, [null, 2]);
-    await tester.scrollUntilVisible(find.text('Item 24'), 400, scrollable: list);
+    await tester.scrollUntilVisible(find.text('Item 24'), 400,
+        scrollable: list);
     await tester.pumpAndSettle();
     expect(find.text('Item 24'), findsOneWidget);
     // Scroll further: page 2 was short (5 < 20), so nothing more is requested.

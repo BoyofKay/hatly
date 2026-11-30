@@ -76,69 +76,75 @@ class _CustomerShellState extends ConsumerState<CustomerShell> {
     });
 
     return PopScope<Object?>(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        if (tab != ShellTab.home) {
-          ref.read(shellTabIndexProvider.notifier).state = ShellTab.home;
-          _lastBack = null;
-          return;
-        }
-        final now = DateTime.now();
-        if (_lastBack != null && now.difference(_lastBack!) < const Duration(seconds: 3)) {
-          _lastBack = null;
-          SystemNavigator.pop();
-          return;
-        }
-        _lastBack = now;
-        ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(
-          content: Text(Localizations.localeOf(context).languageCode == 'ar' ? 'اضغط رجوع مرة أخرى للخروج' : 'Press back again to exit'),
-          duration: const Duration(seconds: 3),
-        ));
-      },
-      child: Scaffold(
-      body: IndexedStack(index: tab, children: CustomerShell.tabsFor(signedIn: signedIn)),
-      bottomNavigationBar: HatlyFloatingNavBar(
-        selectedIndex: CustomerShell.barIndexForTab(tab),
-        onTap: (barIndex) {
-          final target = CustomerShell.barToTab[barIndex];
-          _lastBack = null;
-          if (target == null) {
-            context.push('/cart');
-          } else {
-            ref.read(shellTabIndexProvider.notifier).state = target;
+        canPop: false,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (tab != ShellTab.home) {
+            ref.read(shellTabIndexProvider.notifier).state = ShellTab.home;
+            _lastBack = null;
+            return;
           }
+          final now = DateTime.now();
+          if (_lastBack != null &&
+              now.difference(_lastBack!) < const Duration(seconds: 3)) {
+            _lastBack = null;
+            SystemNavigator.pop();
+            return;
+          }
+          _lastBack = now;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(
+              content: Text(Localizations.localeOf(context).languageCode == 'ar'
+                  ? 'اضغط رجوع مرة أخرى للخروج'
+                  : 'Press back again to exit'),
+              duration: const Duration(seconds: 3),
+            ));
         },
-        items: [
-          HatlyNavItem(
-              key: const Key('nav-home'),
-              label: l10n.home,
-              icon: Icons.home_outlined,
-              activeIcon: Icons.home_rounded),
-          HatlyNavItem(
-              key: const Key('nav-explore'),
-              label: l10n.navExplore,
-              icon: Icons.explore_outlined,
-              activeIcon: Icons.explore_rounded),
-          HatlyNavItem(
-            key: const Key('nav-cart'),
-            label: l10n.cart,
-            icon: Icons.shopping_bag_outlined,
-            activeIcon: Icons.shopping_bag_rounded,
-            badgeCount: cartCount,
+        child: Scaffold(
+          body: IndexedStack(
+              index: tab, children: CustomerShell.tabsFor(signedIn: signedIn)),
+          bottomNavigationBar: HatlyFloatingNavBar(
+            selectedIndex: CustomerShell.barIndexForTab(tab),
+            onTap: (barIndex) {
+              final target = CustomerShell.barToTab[barIndex];
+              _lastBack = null;
+              if (target == null) {
+                context.push('/cart');
+              } else {
+                ref.read(shellTabIndexProvider.notifier).state = target;
+              }
+            },
+            items: [
+              HatlyNavItem(
+                  key: const Key('nav-home'),
+                  label: l10n.home,
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded),
+              HatlyNavItem(
+                  key: const Key('nav-explore'),
+                  label: l10n.navExplore,
+                  icon: Icons.explore_outlined,
+                  activeIcon: Icons.explore_rounded),
+              HatlyNavItem(
+                key: const Key('nav-cart'),
+                label: l10n.cart,
+                icon: Icons.shopping_bag_outlined,
+                activeIcon: Icons.shopping_bag_rounded,
+                badgeCount: cartCount,
+              ),
+              HatlyNavItem(
+                  key: const Key('nav-orders'),
+                  label: l10n.orders,
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long_rounded),
+              HatlyNavItem(
+                  key: const Key('nav-profile'),
+                  label: l10n.profile,
+                  icon: Icons.person_outline_rounded,
+                  activeIcon: Icons.person_rounded),
+            ],
           ),
-          HatlyNavItem(
-              key: const Key('nav-orders'),
-              label: l10n.orders,
-              icon: Icons.receipt_long_outlined,
-              activeIcon: Icons.receipt_long_rounded),
-          HatlyNavItem(
-              key: const Key('nav-profile'),
-              label: l10n.profile,
-              icon: Icons.person_outline_rounded,
-              activeIcon: Icons.person_rounded),
-        ],
-      ),
-    ));
+        ));
   }
 }

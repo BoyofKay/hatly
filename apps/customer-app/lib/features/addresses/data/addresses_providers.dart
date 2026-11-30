@@ -38,7 +38,8 @@ final addressCapabilitiesProvider =
 });
 
 /// Active service areas; an error (or a guest) is "unknown" — an empty list, and the server decides.
-final serviceAreasProvider = FutureProvider.autoDispose<List<ServiceAreaCircle>>((ref) async {
+final serviceAreasProvider =
+    FutureProvider.autoDispose<List<ServiceAreaCircle>>((ref) async {
   if (!ref.watch(isSignedInProvider)) return const <ServiceAreaCircle>[];
   try {
     return await ref.watch(addressesApiProvider).getServiceAreas();

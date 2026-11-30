@@ -21,8 +21,11 @@ class AddressAreaLines extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (zone != null && !address.needsZoneSelection)
-          Text(zone.areaLabel(arabic), key: Key('address-area-${address.id}'), style: context.type.caption)
-        else if (address.city?.isNotEmpty == true || address.governorate?.isNotEmpty == true)
+          Text(zone.areaLabel(arabic),
+              key: Key('address-area-${address.id}'),
+              style: context.type.caption)
+        else if (address.city?.isNotEmpty == true ||
+            address.governorate?.isNotEmpty == true)
           Text(
             [
               if (address.city?.isNotEmpty == true) address.city!,
@@ -54,15 +57,25 @@ class AddressAreaLines extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 2),
           child: Row(
-            key: Key(address.hasPin ? 'address-pinned-${address.id}' : 'address-text-only-${address.id}'),
+            key: Key(address.hasPin
+                ? 'address-pinned-${address.id}'
+                : 'address-text-only-${address.id}'),
             children: [
-              Icon(address.hasPin ? Icons.my_location : Icons.edit_location_alt_outlined, size: 14, color: p.textMuted),
+              Icon(
+                  address.hasPin
+                      ? Icons.my_location
+                      : Icons.edit_location_alt_outlined,
+                  size: 14,
+                  color: p.textMuted),
               const SizedBox(width: 4),
               Flexible(
                 child: Text(
                     address.mode == AddressMode.gps
-                        ? l10n.addressGpsSaved // the GPS method: the location IS the address
-                        : (address.hasPin ? l10n.addressMapLocationSaved : l10n.addressTextOnly),
+                        ? l10n
+                            .addressGpsSaved // the GPS method: the location IS the address
+                        : (address.hasPin
+                            ? l10n.addressMapLocationSaved
+                            : l10n.addressTextOnly),
                     style: context.type.caption.copyWith(color: p.textMuted)),
               ),
             ],

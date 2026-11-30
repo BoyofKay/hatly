@@ -20,11 +20,20 @@ import '../../../shared_widgets/voice_note_player.dart';
 List<(String en, String ar, String status)> _nextActions(String currentStatus) {
   switch (currentStatus) {
     case 'ASSIGNED_TO_DRIVER':
-      return [('Picked Up', 'تم الاستلام من المتجر', 'PICKED_UP'), ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')];
+      return [
+        ('Picked Up', 'تم الاستلام من المتجر', 'PICKED_UP'),
+        ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
+      ];
     case 'PICKED_UP':
-      return [('On The Way', 'في الطريق للعميل', 'ON_THE_WAY'), ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')];
+      return [
+        ('On The Way', 'في الطريق للعميل', 'ON_THE_WAY'),
+        ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
+      ];
     case 'ON_THE_WAY':
-      return [('Delivered', 'تم التسليم', 'DELIVERED'), ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')];
+      return [
+        ('Delivered', 'تم التسليم', 'DELIVERED'),
+        ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
+      ];
     default:
       return const [];
   }
@@ -43,7 +52,8 @@ class DeliveryDetailScreen extends ConsumerStatefulWidget {
   final String deliveryId;
 
   @override
-  ConsumerState<DeliveryDetailScreen> createState() => _DeliveryDetailScreenState();
+  ConsumerState<DeliveryDetailScreen> createState() =>
+      _DeliveryDetailScreenState();
 }
 
 class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
@@ -90,10 +100,13 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           ref.invalidate(deliveriesProvider);
           ref.invalidate(earningsProvider);
         } else {
-          setState(() => _actionError = context.t('No connection — the update may not have gone through. Please try again.', 'لا يوجد اتصال — ربما لم يتم التحديث. حاول مرة أخرى.'));
+          setState(() => _actionError = context.t(
+              'No connection — the update may not have gone through. Please try again.',
+              'لا يوجد اتصال — ربما لم يتم التحديث. حاول مرة أخرى.'));
         }
       } else {
-        setState(() => _actionError = _serverMessage(error, context.t('Failed to update status.', 'تعذّر تحديث الحالة.')));
+        setState(() => _actionError = _serverMessage(error,
+            context.t('Failed to update status.', 'تعذّر تحديث الحالة.')));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -112,7 +125,12 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       ref.invalidate(deliveryDetailProvider(widget.deliveryId));
       ref.invalidate(deliveriesProvider);
     } on DioException catch (error) {
-      if (mounted) setState(() => _actionError = _serverMessage(error, context.t('Could not confirm. Please try again.', 'تعذّر التأكيد. حاول مرة أخرى.')));
+      if (mounted) {
+        setState(() => _actionError = _serverMessage(
+            error,
+            context.t('Could not confirm. Please try again.',
+                'تعذّر التأكيد. حاول مرة أخرى.')));
+      }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -120,7 +138,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
 
   Future<bool> _statusAlreadyApplied(String status) async {
     try {
-      final fresh = await ref.refresh(deliveryDetailProvider(widget.deliveryId).future);
+      final fresh =
+          await ref.refresh(deliveryDetailProvider(widget.deliveryId).future);
       return fresh.orderStatus == status;
     } catch (_) {
       return false;
@@ -138,7 +157,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       final cashResult = await showModalBottomSheet<CashCollectionResult>(
         context: context,
         isScrollControlled: true,
-        builder: (_) => CashCollectionSheet(amountDueMinor: delivery.amountDueMinor!),
+        builder: (_) =>
+            CashCollectionSheet(amountDueMinor: delivery.amountDueMinor!),
       );
       if (cashResult == null || !mounted) return;
 
@@ -148,12 +168,18 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           _actionError = null;
         });
         try {
-          await ref.read(driverApiProvider).submitCashRemainder(widget.deliveryId, cashResult.cashReceivedMinor);
+          await ref.read(driverApiProvider).submitCashRemainder(
+              widget.deliveryId, cashResult.cashReceivedMinor);
         } on DioException catch (error) {
           if (mounted) {
             setState(() => _actionError = _isUncertain(error)
-                ? context.t('No connection — the cash amount may not have been recorded. Please try again.', 'لا يوجد اتصال — ربما لم يُسجَّل مبلغ النقد. حاول مرة أخرى.')
-                : _serverMessage(error, context.t('Could not record the cash collected.', 'تعذّر تسجيل النقد المحصّل.')));
+                ? context.t(
+                    'No connection — the cash amount may not have been recorded. Please try again.',
+                    'لا يوجد اتصال — ربما لم يُسجَّل مبلغ النقد. حاول مرة أخرى.')
+                : _serverMessage(
+                    error,
+                    context.t('Could not record the cash collected.',
+                        'تعذّر تسجيل النقد المحصّل.')));
           }
           return;
         } finally {
@@ -167,13 +193,16 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       context: context,
       isScrollControlled: true,
       builder: (_) => ProofOfDeliverySheet(
-        uploadPhoto: (bytes, filename) => ref.read(driverApiProvider).uploadProofPhoto(bytes, filename),
+        uploadPhoto: (bytes, filename) =>
+            ref.read(driverApiProvider).uploadProofPhoto(bytes, filename),
         pickPhoto: ref.read(proofOfDeliveryPhotoPickerProvider),
       ),
     );
     if (podResult == null || !mounted) return;
 
-    await _updateStatus('DELIVERED', proofPhotoUrl: podResult.photoUrl, recipientName: podResult.recipientName);
+    await _updateStatus('DELIVERED',
+        proofPhotoUrl: podResult.photoUrl,
+        recipientName: podResult.recipientName);
   }
 
   /// A reason is REQUIRED before "Failed Delivery" submits — a single-choice picker from the controlled `DriverFailedDeliveryReason` list;
@@ -183,7 +212,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     final reason = await showDialog<DriverFailedDeliveryReason>(
       context: context,
       builder: (dialogContext) => SimpleDialog(
-        title: Text(dialogContext.t('Why did the delivery fail?', 'لماذا فشل التوصيل؟')),
+        title: Text(dialogContext.t(
+            'Why did the delivery fail?', 'لماذا فشل التوصيل؟')),
         children: [
           for (final r in DriverFailedDeliveryReason.values)
             SimpleDialogOption(
@@ -213,36 +243,59 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     // UAT 2026-11-28: the weight is typed in kilograms (1.25 = 1 kg 250 g).
     final grams = parseKgToGrams(_weightInputs[itemId] ?? '');
     if (grams == null) {
-      _float(context.t('Enter the weight in kg, for example 1.25.', 'أدخل الوزن بالكيلو، مثل 1.25.'), ok: false);
+      _float(
+          context.t('Enter the weight in kg, for example 1.25.',
+              'أدخل الوزن بالكيلو، مثل 1.25.'),
+          ok: false);
       return;
     }
     setState(() => _actionError = null);
     try {
       await ref.read(driverApiProvider).recordWeight(itemId, grams);
       ref.invalidate(deliveryDetailProvider(widget.deliveryId));
-      if (mounted) _float(context.t('Weight saved: ${formatGrams(grams)}.', 'تم حفظ الوزن: ${formatGrams(grams, arabic: true)}.'), ok: true);
+      if (mounted) {
+        _float(
+            context.t('Weight saved: ${formatGrams(grams)}.',
+                'تم حفظ الوزن: ${formatGrams(grams, arabic: true)}.'),
+            ok: true);
+      }
     } on DioException catch (error) {
       if (!mounted) return;
       // First-actor-wins rejection (already recorded by the vendor) is a normal outcome — never a crash. A lost answer is re-read, because
       // recording is not retried blindly.
       if (_isUncertain(error)) {
         final fresh = await _refreshOrNull();
-        final recorded = fresh?.segments.expand((s) => s.items).any((i) => i.id == itemId && i.actualWeightGrams != null) ?? false;
+        final recorded = fresh?.segments
+                .expand((s) => s.items)
+                .any((i) => i.id == itemId && i.actualWeightGrams != null) ??
+            false;
         if (!mounted) return;
         if (recorded) {
           _float(context.t('Weight saved.', 'تم حفظ الوزن.'), ok: true);
         } else {
-          _float(context.t('No connection — the weight may not have been saved. Please try again.', 'لا يوجد اتصال — ربما لم يُحفظ الوزن. حاول مرة أخرى.'), ok: false);
+          _float(
+              context.t(
+                  'No connection — the weight may not have been saved. Please try again.',
+                  'لا يوجد اتصال — ربما لم يُحفظ الوزن. حاول مرة أخرى.'),
+              ok: false);
         }
       } else {
         final data = error.response?.data;
-        final details = data is Map ? ((data['error'] is Map ? (data['error'] as Map)['details'] : null) ?? data['details']) : null;
-        if (details is Map && details['code'] == 'WEIGHT_OUTSIDE_MARGIN' && details['requestedWeightGrams'] is num) {
+        final details = data is Map
+            ? ((data['error'] is Map
+                    ? (data['error'] as Map)['details']
+                    : null) ??
+                data['details'])
+            : null;
+        if (details is Map &&
+            details['code'] == 'WEIGHT_OUTSIDE_MARGIN' &&
+            details['requestedWeightGrams'] is num) {
           // UAT 2026-11-29 (WT-01): say exactly which weights are allowed.
           final req = (details['requestedWeightGrams'] as num).toInt();
           final low = formatGrams((req - 500).clamp(1, 1 << 30));
           final high = formatGrams(req + 500);
-          final lowAr = formatGrams((req - 500).clamp(1, 1 << 30), arabic: true);
+          final lowAr =
+              formatGrams((req - 500).clamp(1, 1 << 30), arabic: true);
           final highAr = formatGrams(req + 500, arabic: true);
           _float(
             context.t(
@@ -252,7 +305,13 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
             ok: false,
           );
         } else {
-          _float(_serverMessage(error, context.t('Could not record weight — it may already be recorded.', 'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')), ok: false);
+          _float(
+              _serverMessage(
+                  error,
+                  context.t(
+                      'Could not record weight — it may already be recorded.',
+                      'تعذّر تسجيل الوزن — ربما سُجّل من قبل.')),
+              ok: false);
         }
       }
     }
@@ -262,7 +321,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     // Integer money only: "40", "40.5" and "٤٠٫٥٠" are exact; anything else is rejected rather than rounded.
     final minor = parseEgpToMinor(_purchaseInputs[itemId] ?? '');
     if (minor == null) {
-      setState(() => _actionError = context.t('Enter a valid amount.', 'أدخل مبلغًا صحيحًا.'));
+      setState(() => _actionError =
+          context.t('Enter a valid amount.', 'أدخل مبلغًا صحيحًا.'));
       return;
     }
     setState(() => _actionError = null);
@@ -274,22 +334,31 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       if (_isUncertain(error)) {
         final fresh = await _refreshOrNull();
         if (!mounted) return;
-        setState(() => _actionError = fresh == null ? context.t('No connection — the amount may not have been saved. Please try again.', 'لا يوجد اتصال — ربما لم يُحفظ المبلغ. حاول مرة أخرى.') : null);
+        setState(() => _actionError = fresh == null
+            ? context.t(
+                'No connection — the amount may not have been saved. Please try again.',
+                'لا يوجد اتصال — ربما لم يُحفظ المبلغ. حاول مرة أخرى.')
+            : null);
       } else {
-        setState(() => _actionError = _serverMessage(error, context.t('Could not record purchase amount.', 'تعذّر تسجيل مبلغ الشراء.')));
+        setState(() => _actionError = _serverMessage(
+            error,
+            context.t('Could not record purchase amount.',
+                'تعذّر تسجيل مبلغ الشراء.')));
       }
     }
   }
 
   Future<Delivery?> _refreshOrNull() async {
     try {
-      return await ref.refresh(deliveryDetailProvider(widget.deliveryId).future);
+      return await ref
+          .refresh(deliveryDetailProvider(widget.deliveryId).future);
     } catch (_) {
       return null;
     }
   }
 
-  Widget _routePoint(String keyPrefix, String heading, RoutePoint point, {required bool isOrigin, required bool isWasally}) {
+  Widget _routePoint(String keyPrefix, String heading, RoutePoint point,
+      {required bool isOrigin, required bool isWasally}) {
     // Owner UAT 2026-11-29: a DEFAULT point is a placeholder for pricing only, not a real place — the driver gets no point and no map,
     // just what to read: the customer's request names the store / pickup place or where to deliver.
     if (point.isDefault) {
@@ -298,9 +367,15 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
         Text(
           isOrigin
               ? (isWasally
-                  ? context.t('Read the customer\'s request for the pickup address.', 'اقرأ طلب العميل لمعرفة عنوان الاستلام.')
-                  : context.t('Read the customer\'s request for the store name and its address.', 'اقرأ طلب العميل لمعرفة اسم المتجر وعنوانه.'))
-              : context.t('Read the customer\'s request for the delivery address.', 'اقرأ طلب العميل لمعرفة عنوان التوصيل.'),
+                  ? context.t(
+                      'Read the customer\'s request for the pickup address.',
+                      'اقرأ طلب العميل لمعرفة عنوان الاستلام.')
+                  : context.t(
+                      'Read the customer\'s request for the store name and its address.',
+                      'اقرأ طلب العميل لمعرفة اسم المتجر وعنوانه.'))
+              : context.t(
+                  'Read the customer\'s request for the delivery address.',
+                  'اقرأ طلب العميل لمعرفة عنوان التوصيل.'),
           key: Key('$keyPrefix-read-request'),
           style: const TextStyle(fontStyle: FontStyle.italic),
         ),
@@ -312,19 +387,28 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(heading, style: const TextStyle(fontWeight: FontWeight.bold)),
-        Text('${point.label}${point.isAddress || address != null ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}', key: Key('$keyPrefix-label')),
+        Text(
+            '${point.label}${point.isAddress || address != null ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}',
+            key: Key('$keyPrefix-label')),
         if (address != null) ...[
           if (address.areaLabel != null)
-            Text(address.areaLabel!, key: Key('$keyPrefix-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
-          if (address.line1.isNotEmpty && address.line1 != point.label) Text(address.line1, key: Key('$keyPrefix-line1')),
+            Text(address.areaLabel!,
+                key: Key('$keyPrefix-area'),
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+          if (address.line1.isNotEmpty && address.line1 != point.label)
+            Text(address.line1, key: Key('$keyPrefix-line1')),
           if (details != null) Text(details, key: Key('$keyPrefix-details')),
-          if (address.instructions != null) Text('${context.t('Instructions', 'تعليمات')}: ${address.instructions}'),
+          if (address.instructions != null)
+            Text(
+                '${context.t('Instructions', 'تعليمات')}: ${address.instructions}'),
         ],
         OutlinedButton.icon(
           key: Key('$keyPrefix-maps'),
           icon: const Icon(Icons.map_outlined),
           label: Text(context.t('Open in Maps', 'فتح في الخرائط')),
-          onPressed: () => openInMaps(latitude: point.latitude, longitude: point.longitude),
+          onPressed: () =>
+              openInMaps(latitude: point.latitude, longitude: point.longitude),
         ),
       ],
     );
@@ -337,22 +421,35 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     final deliveryAsync = ref.watch(deliveryDetailProvider(widget.deliveryId));
     final delivery = deliveryAsync.valueOrNull;
     // R16: an unacknowledged assignment offers only the acknowledgement; the normal steps follow once it is confirmed.
-    final actions = delivery == null || delivery.needsAcknowledgement ? const <(String, String, String)>[] : _nextActions(delivery.orderStatus);
+    final actions = delivery == null || delivery.needsAcknowledgement
+        ? const <(String, String, String)>[]
+        : _nextActions(delivery.orderStatus);
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
       appBar: AppBar(
-        title: Text(delivery == null ? context.t('Delivery', 'التوصيل') : delivery.displayNumber, textDirection: delivery == null ? null : TextDirection.ltr),
+        title: Text(
+            delivery == null
+                ? context.t('Delivery', 'التوصيل')
+                : delivery.displayNumber,
+            textDirection: delivery == null ? null : TextDirection.ltr),
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.transparent,
-        actions: [if (delivery != null) Padding(padding: const EdgeInsetsDirectional.only(end: 12), child: Center(child: StatusChip(delivery.orderStatus)))],
+        actions: [
+          if (delivery != null)
+            Padding(
+                padding: const EdgeInsetsDirectional.only(end: 12),
+                child: Center(child: StatusChip(delivery.orderStatus)))
+        ],
       ),
       body: deliveryAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) => MessageView(
           icon: Icons.cloud_off_outlined,
-          message: context.t('Could not load this delivery.', 'تعذّر تحميل هذا الطلب.'),
-          onRetry: () => ref.invalidate(deliveryDetailProvider(widget.deliveryId)),
+          message: context.t(
+              'Could not load this delivery.', 'تعذّر تحميل هذا الطلب.'),
+          onRetry: () =>
+              ref.invalidate(deliveryDetailProvider(widget.deliveryId)),
         ),
         data: (d) => _buildContent(d),
       ),
@@ -361,49 +458,61 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
               child: Container(
                 key: const Key('ack-bar'),
                 padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE9E9E9)))),
+                decoration: const BoxDecoration(
+                    color: Colors.white,
+                    border: Border(top: BorderSide(color: Color(0xFFE9E9E9)))),
                 child: FilledButton.icon(
                   key: const Key('acknowledge-button'),
                   onPressed: _isSubmitting ? null : _acknowledge,
                   icon: const Icon(Icons.visibility_outlined),
-                  label: Text(context.t("I've seen this order", 'اطّلعت على الطلب')),
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  label: Text(
+                      context.t("I've seen this order", 'اطّلعت على الطلب')),
+                  style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50)),
                 ),
               ),
             )
           : actions.isEmpty
-          ? null
-          : SafeArea(
-              child: Container(
-                key: const Key('action-bar'),
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                decoration: const BoxDecoration(color: Colors.white, border: Border(top: BorderSide(color: Color(0xFFE9E9E9)))),
-                child: Row(
-                  children: [
-                    for (final action in actions)
-                      Expanded(
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: FilledButton(
-                            onPressed: _isSubmitting
-                                ? null
-                                : action.$3 == 'FAILED_DELIVERY'
-                                    ? _pickFailureReasonAndSubmit
-                                    : action.$3 == 'DELIVERED'
-                                        ? () => _completeDelivery(delivery!)
-                                        : () => _updateStatus(action.$3),
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.fromHeight(50),
-                              backgroundColor: action.$3 == 'FAILED_DELIVERY' ? Colors.grey.shade600 : null,
+              ? null
+              : SafeArea(
+                  child: Container(
+                    key: const Key('action-bar'),
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border:
+                            Border(top: BorderSide(color: Color(0xFFE9E9E9)))),
+                    child: Row(
+                      children: [
+                        for (final action in actions)
+                          Expanded(
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 4),
+                              child: FilledButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : action.$3 == 'FAILED_DELIVERY'
+                                        ? _pickFailureReasonAndSubmit
+                                        : action.$3 == 'DELIVERED'
+                                            ? () => _completeDelivery(delivery!)
+                                            : () => _updateStatus(action.$3),
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size.fromHeight(50),
+                                  backgroundColor:
+                                      action.$3 == 'FAILED_DELIVERY'
+                                          ? Colors.grey.shade600
+                                          : null,
+                                ),
+                                child: Text(context.t(action.$1, action.$2),
+                                    textAlign: TextAlign.center),
+                              ),
                             ),
-                            child: Text(context.t(action.$1, action.$2), textAlign: TextAlign.center),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
-              ),
-            ),
     );
   }
 
@@ -414,22 +523,32 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (_isSubmitting) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
+        if (_isSubmitting)
+          const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: LinearProgressIndicator()),
         if (_actionError != null)
           Container(
             key: const Key('action-error'),
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFFDECEA), borderRadius: BorderRadius.circular(12)),
-            child: Text(_actionError!, style: const TextStyle(color: Color(0xFFB71C1C))),
+            decoration: BoxDecoration(
+                color: const Color(0xFFFDECEA),
+                borderRadius: BorderRadius.circular(12)),
+            child: Text(_actionError!,
+                style: const TextStyle(color: Color(0xFFB71C1C))),
           ),
-        if (delivery.orderStatus == 'ASSIGNED_TO_DRIVER' || delivery.isBeingPrepared) _AcknowledgementCard(delivery: delivery),
+        if (delivery.orderStatus == 'ASSIGNED_TO_DRIVER' ||
+            delivery.isBeingPrepared)
+          _AcknowledgementCard(delivery: delivery),
         if (delivery.isBeingPrepared)
           Container(
             key: const Key('being-prepared-note'),
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFFFFF4E5), borderRadius: BorderRadius.circular(12)),
+            decoration: BoxDecoration(
+                color: const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(12)),
             child: Text(context.t(
                 'The store is still preparing this order. Head to the store now — you can mark it picked up once the store marks it ready.',
                 'المتجر ما زال يحضّر هذا الطلب. توجّه إلى المتجر الآن — يمكنك تسجيل الاستلام بعد أن يعلن المتجر أنه جاهز.')),
@@ -438,34 +557,58 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           title: context.t('Order', 'الطلب'),
           icon: Icons.receipt_long_outlined,
           children: [
-            Text('${context.t('Payment', 'الدفع')}: ${_paymentLabel(context, delivery.paymentMethod)}${delivery.electronicPaymentMethod != null ? ' (${delivery.electronicPaymentMethod})' : ''}'),
+            Text(
+                '${context.t('Payment', 'الدفع')}: ${_paymentLabel(context, delivery.paymentMethod)}${delivery.electronicPaymentMethod != null ? ' (${delivery.electronicPaymentMethod})' : ''}'),
             Text(delivery.totalMinor == null
-                ? context.t('Total: price pending (confirmed during preparation)', 'الإجمالي: السعر قيد التأكيد أثناء التجهيز')
+                ? context.t(
+                    'Total: price pending (confirmed during preparation)',
+                    'الإجمالي: السعر قيد التأكيد أثناء التجهيز')
                 : '${context.t('Total', 'الإجمالي')}: ${formatMinor(delivery.totalMinor, arabic: ar)}'),
             // The amount to actually collect — distinct from Total whenever a wallet credit already covered part of the order. Only when there
             // is something to collect at the door; a Manual Transfer order was already paid, so nothing is shown for it.
-            if (delivery.hasCollectionOnDelivery && delivery.amountDueMinor != null)
+            if (delivery.hasCollectionOnDelivery &&
+                delivery.amountDueMinor != null)
               Container(
                 margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xFFFFF3E8), borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E8),
+                    borderRadius: BorderRadius.circular(12)),
                 child: Text(
                   '${context.t('Amount to collect', 'المبلغ المطلوب تحصيله')}: ${formatMinor(delivery.amountDueMinor, arabic: ar)}',
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFFE0650A)),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: Color(0xFFE0650A)),
                 ),
               ),
-            if (delivery.orderNote != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('${context.t('Note', 'ملاحظة')}: ${delivery.orderNote}')),
+            if (delivery.orderNote != null)
+              Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                      '${context.t('Note', 'ملاحظة')}: ${delivery.orderNote}')),
             if (delivery.operationsNote != null)
               Container(
                 key: const Key('delivery-operations-note'),
                 margin: const EdgeInsets.only(top: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: BoxDecoration(color: const Color(0xFFE8F1FF), borderRadius: BorderRadius.circular(12)),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  const Icon(Icons.support_agent, size: 20, color: Color(0xFF1F5FBF)),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('${context.t('From Operations', 'من فريق العمليات')}: ${delivery.operationsNote}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                ]),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFE8F1FF),
+                    borderRadius: BorderRadius.circular(12)),
+                child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.support_agent,
+                          size: 20, color: Color(0xFF1F5FBF)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                          child: Text(
+                              '${context.t('From Operations', 'من فريق العمليات')}: ${delivery.operationsNote}',
+                              style: const TextStyle(
+                                  fontWeight: FontWeight.w600))),
+                    ]),
               ),
           ],
         ),
@@ -473,62 +616,101 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           title: context.t('Customer', 'العميل'),
           icon: Icons.person_outline,
           children: [
-            Text(delivery.customerName, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(delivery.customerName,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
             if (delivery.customerPhone != null)
               Row(
                 children: [
-                  Expanded(child: Text(delivery.customerPhone!, textDirection: TextDirection.ltr, textAlign: ar ? TextAlign.right : TextAlign.left)),
+                  Expanded(
+                      child: Text(delivery.customerPhone!,
+                          textDirection: TextDirection.ltr,
+                          textAlign: ar ? TextAlign.right : TextAlign.left)),
                   IconButton(
                     key: const Key('call-customer'),
                     icon: const Icon(Icons.call),
-                    onPressed: () => launchUrl(Uri(scheme: 'tel', path: delivery.customerPhone)),
+                    onPressed: () => launchUrl(
+                        Uri(scheme: 'tel', path: delivery.customerPhone)),
                   ),
                 ],
               ),
             // Owner UAT 2026-11-29: a Hatly / Wasally order shows the customer's address on the route end it belongs to (below), not here.
             if (delivery.serviceRoute == null) ...[
-            if (address.areaLabel != null)
-              Text(address.areaLabel!, key: const Key('delivery-area'), textDirection: TextDirection.rtl, style: const TextStyle(fontWeight: FontWeight.bold)),
-            Text(address.line1),
-            if (details != null) Text(details, key: const Key('delivery-address-details')),
-            if (address.instructions != null) Text('${context.t('Instructions', 'تعليمات')}: ${address.instructions}'),
-            if (address.hasPin)
-              OutlinedButton.icon(
-                icon: const Icon(Icons.map_outlined),
-                label: Text(context.t('Open in Maps', 'فتح في الخرائط')),
-                onPressed: () => openInMaps(latitude: address.latitude!, longitude: address.longitude!),
-              )
-            else
-              Text(context.t('No map pin — use the area and the written address above.', 'لا توجد علامة على الخريطة — استخدم المنطقة والعنوان المكتوب أعلاه.'), key: const Key('delivery-no-pin')),
+              if (address.areaLabel != null)
+                Text(address.areaLabel!,
+                    key: const Key('delivery-area'),
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+              Text(address.line1),
+              if (details != null)
+                Text(details, key: const Key('delivery-address-details')),
+              if (address.instructions != null)
+                Text(
+                    '${context.t('Instructions', 'تعليمات')}: ${address.instructions}'),
+              if (address.hasPin)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.map_outlined),
+                  label: Text(context.t('Open in Maps', 'فتح في الخرائط')),
+                  onPressed: () => openInMaps(
+                      latitude: address.latitude!,
+                      longitude: address.longitude!),
+                )
+              else
+                Text(
+                    context.t(
+                        'No map pin — use the area and the written address above.',
+                        'لا توجد علامة على الخريطة — استخدم المنطقة والعنوان المكتوب أعلاه.'),
+                    key: const Key('delivery-no-pin')),
             ],
           ],
         ),
         if (delivery.serviceRoute != null)
           _SectionCard(
-            title: delivery.serviceRoute!.service == 'WASALLY' ? 'Route — Wasally' : 'Route — Hatly',
+            title: delivery.serviceRoute!.service == 'WASALLY'
+                ? 'Route — Wasally'
+                : 'Route — Hatly',
             icon: Icons.route_outlined,
             children: [
-              _routePoint('route-origin', context.t('From (go here first)', 'من (اذهب إلى هنا أولًا)'), delivery.serviceRoute!.origin,
-                  isOrigin: true, isWasally: delivery.serviceRoute!.service == 'WASALLY'),
+              _routePoint(
+                  'route-origin',
+                  context.t('From (go here first)', 'من (اذهب إلى هنا أولًا)'),
+                  delivery.serviceRoute!.origin,
+                  isOrigin: true,
+                  isWasally: delivery.serviceRoute!.service == 'WASALLY'),
               const SizedBox(height: 8),
-              _routePoint('route-destination', context.t('To (deliver here)', 'إلى (سلّم هنا)'), delivery.serviceRoute!.destination,
-                  isOrigin: false, isWasally: delivery.serviceRoute!.service == 'WASALLY'),
+              _routePoint(
+                  'route-destination',
+                  context.t('To (deliver here)', 'إلى (سلّم هنا)'),
+                  delivery.serviceRoute!.destination,
+                  isOrigin: false,
+                  isWasally: delivery.serviceRoute!.service == 'WASALLY'),
             ],
           ),
         for (final segment in delivery.segments)
           _SectionCard(
-            title: segment.vendorBranchName ?? segment.adHocPlaceNameSnapshot ?? context.t('Pickup', 'الاستلام'),
+            title: segment.vendorBranchName ??
+                segment.adHocPlaceNameSnapshot ??
+                context.t('Pickup', 'الاستلام'),
             icon: Icons.storefront_outlined,
             children: [
-              Text('${context.t('Status', 'الحالة')}: ${statusLabel(context, segment.status)}'),
-              if (segment.vendorBranchAddress != null) Text(segment.vendorBranchAddress!),
-              if (segment.vendorNoteSnapshot != null && segment.vendorNoteSnapshot!.isNotEmpty)
-                Padding(padding: const EdgeInsets.only(top: 4), child: Text('${context.t('Pickup note', 'ملاحظة الاستلام')}: ${segment.vendorNoteSnapshot}', key: Key('pickup-note-${segment.id}'))),
-              if (segment.vendorBranchLatitude != null && segment.vendorBranchLongitude != null)
+              Text(
+                  '${context.t('Status', 'الحالة')}: ${statusLabel(context, segment.status)}'),
+              if (segment.vendorBranchAddress != null)
+                Text(segment.vendorBranchAddress!),
+              if (segment.vendorNoteSnapshot != null &&
+                  segment.vendorNoteSnapshot!.isNotEmpty)
+                Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                        '${context.t('Pickup note', 'ملاحظة الاستلام')}: ${segment.vendorNoteSnapshot}',
+                        key: Key('pickup-note-${segment.id}'))),
+              if (segment.vendorBranchLatitude != null &&
+                  segment.vendorBranchLongitude != null)
                 OutlinedButton.icon(
                   icon: const Icon(Icons.map_outlined),
                   label: Text(context.t('Open in Maps', 'فتح في الخرائط')),
-                  onPressed: () => openInMaps(latitude: segment.vendorBranchLatitude!, longitude: segment.vendorBranchLongitude!),
+                  onPressed: () => openInMaps(
+                      latitude: segment.vendorBranchLatitude!,
+                      longitude: segment.vendorBranchLongitude!),
                 ),
               const SizedBox(height: 8),
               for (final item in segment.items)
@@ -572,8 +754,14 @@ class _SectionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(children: [
-            if (icon != null) ...[Icon(icon, size: 18, color: Theme.of(context).colorScheme.primary), const SizedBox(width: 6)],
-            Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+            if (icon != null) ...[
+              Icon(icon,
+                  size: 18, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 6)
+            ],
+            Expanded(
+                child: Text(title,
+                    style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
           const SizedBox(height: 8),
           ...children,
@@ -608,36 +796,71 @@ class _ItemTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('${item.productNameSnapshot ?? ((item.freeTextDescriptionSnapshot?.isNotEmpty ?? false) ? item.freeTextDescriptionSnapshot! : (item.voiceNoteUrlSnapshot != null ? context.t('Voice note request', 'طلب برسالة صوتية') : context.t('Item', 'صنف')))} x${item.quantity}', style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (item.isAdHoc && resolveMediaUrl(item.voiceNoteUrlSnapshot) != null)
-            Padding(padding: const EdgeInsets.only(top: 4), child: VoiceNotePlayer(url: resolveMediaUrl(item.voiceNoteUrlSnapshot)!)),
-          if (item.isAdHoc && item.imageUrlsSnapshot.map(resolveMediaUrl).whereType<String>().isNotEmpty)
+          Text(
+              '${item.productNameSnapshot ?? ((item.freeTextDescriptionSnapshot?.isNotEmpty ?? false) ? item.freeTextDescriptionSnapshot! : (item.voiceNoteUrlSnapshot != null ? context.t('Voice note request', 'طلب برسالة صوتية') : context.t('Item', 'صنف')))} x${item.quantity}',
+              style: const TextStyle(fontWeight: FontWeight.w600)),
+          if (item.isAdHoc &&
+              resolveMediaUrl(item.voiceNoteUrlSnapshot) != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: VoiceNotePlayer(
+                    url: resolveMediaUrl(item.voiceNoteUrlSnapshot)!)),
+          if (item.isAdHoc &&
+              item.imageUrlsSnapshot
+                  .map(resolveMediaUrl)
+                  .whereType<String>()
+                  .isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Wrap(spacing: 8, children: [
-                for (final url in item.imageUrlsSnapshot.map(resolveMediaUrl).whereType<String>())
+                for (final url in item.imageUrlsSnapshot
+                    .map(resolveMediaUrl)
+                    .whereType<String>())
                   GestureDetector(
-                    onTap: () => showDialog<void>(context: context, builder: (_) => Dialog(child: InteractiveViewer(child: Image.network(url)))),
-                    child: ClipRRect(borderRadius: BorderRadius.circular(8), child: Image.network(url, width: 64, height: 64, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox(width: 64, height: 64, child: Icon(Icons.broken_image_outlined)))),
+                    onTap: () => showDialog<void>(
+                        context: context,
+                        builder: (_) => Dialog(
+                            child:
+                                InteractiveViewer(child: Image.network(url)))),
+                    child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: Image.network(url,
+                            width: 64,
+                            height: 64,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox(
+                                width: 64,
+                                height: 64,
+                                child: Icon(Icons.broken_image_outlined)))),
                   ),
               ]),
             ),
-          if (item.notes != null && item.notes!.isNotEmpty) Text(item.notes!, style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B))),
+          if (item.notes != null && item.notes!.isNotEmpty)
+            Text(item.notes!,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B))),
           if (item.isWeighted)
             item.actualWeightGrams != null
-                ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text('${context.t('Weight recorded', 'الوزن المسجّل')}: ${formatGrams(item.actualWeightGrams!, arabic: ar)}', style: const TextStyle(color: Colors.green)),
-                    if (item.finalAmountMinor != null && item.estimatedAmountMinor != null && item.finalAmountMinor != item.estimatedAmountMinor)
-                      Text(
-                        '${context.t('Adjustment of weight', 'تعديل الوزن')}: ${item.finalAmountMinor! > item.estimatedAmountMinor! ? '+' : '−'}${formatMinor((item.finalAmountMinor! - item.estimatedAmountMinor!).abs(), arabic: ar)}',
-                        key: Key('driver-weight-adjustment-${item.id}'),
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                      ),
-                  ])
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                        Text(
+                            '${context.t('Weight recorded', 'الوزن المسجّل')}: ${formatGrams(item.actualWeightGrams!, arabic: ar)}',
+                            style: const TextStyle(color: Colors.green)),
+                        if (item.finalAmountMinor != null &&
+                            item.estimatedAmountMinor != null &&
+                            item.finalAmountMinor != item.estimatedAmountMinor)
+                          Text(
+                            '${context.t('Adjustment of weight', 'تعديل الوزن')}: ${item.finalAmountMinor! > item.estimatedAmountMinor! ? '+' : '−'}${formatMinor((item.finalAmountMinor! - item.estimatedAmountMinor!).abs(), arabic: ar)}',
+                            key: Key('driver-weight-adjustment-${item.id}'),
+                            style: const TextStyle(
+                                fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                      ])
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${context.t('Requested', 'المطلوب')}: ${item.requestedWeightGrams != null ? formatGrams(item.requestedWeightGrams!, arabic: ar) : '—'}'),
+                      Text(
+                          '${context.t('Requested', 'المطلوب')}: ${item.requestedWeightGrams != null ? formatGrams(item.requestedWeightGrams!, arabic: ar) : '—'}'),
                       // VN-09: the final weight must be within 0.5 kg of the order (the server refuses anything else).
                       if (item.requestedWeightGrams != null)
                         Text(
@@ -646,7 +869,8 @@ class _ItemTile extends StatelessWidget {
                             'المسموح: ${formatGrams((item.requestedWeightGrams! - 500).clamp(1, 1 << 30), arabic: ar)} – ${formatGrams(item.requestedWeightGrams! + 500, arabic: ar)}. خارج ذلك يعدّل المتجر الوزن.',
                           ),
                           key: Key('driver-weight-margin-${item.id}'),
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF6B6B6B)),
+                          style: const TextStyle(
+                              fontSize: 12, color: Color(0xFF6B6B6B)),
                         ),
                       Row(
                         children: [
@@ -654,15 +878,23 @@ class _ItemTile extends StatelessWidget {
                             width: 120,
                             child: TextField(
                               key: Key('driver-weight-kg-${item.id}'),
-                              decoration: InputDecoration(hintText: context.t('kg, e.g. 1.25', 'كجم، مثل 1.25'), suffixText: context.t('kg', 'كجم'), isDense: true),
-                              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                              decoration: InputDecoration(
+                                  hintText: context.t(
+                                      'kg, e.g. 1.25', 'كجم، مثل 1.25'),
+                                  suffixText: context.t('kg', 'كجم'),
+                                  isDense: true),
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                      decimal: true),
                               onChanged: (v) {
                                 weightInputs[item.id] = v;
                                 onChanged();
                               },
                             ),
                           ),
-                          TextButton(onPressed: onRecordWeight, child: Text(context.t('Save', 'حفظ'))),
+                          TextButton(
+                              onPressed: onRecordWeight,
+                              child: Text(context.t('Save', 'حفظ'))),
                         ],
                       ),
                     ],
@@ -672,9 +904,15 @@ class _ItemTile extends StatelessWidget {
             Text(
               item.actualAmountMinor != null
                   ? '${context.t('Price (set by Hatly)', 'السعر (حددته هاتلي)')}: ${formatMinor(item.actualAmountMinor, arabic: ar)}'
-                  : context.t('Price is set by Hatly Operations. If the shop price is different, call Operations.', 'تحدد هاتلي السعر. إذا كان سعر المحل مختلفًا اتصل بفريق العمليات.'),
+                  : context.t(
+                      'Price is set by Hatly Operations. If the shop price is different, call Operations.',
+                      'تحدد هاتلي السعر. إذا كان سعر المحل مختلفًا اتصل بفريق العمليات.'),
               key: Key('driver-item-price-${item.id}'),
-              style: TextStyle(color: item.actualAmountMinor != null ? Colors.green.shade800 : const Color(0xFF6B6B6B), fontWeight: FontWeight.w600),
+              style: TextStyle(
+                  color: item.actualAmountMinor != null
+                      ? Colors.green.shade800
+                      : const Color(0xFF6B6B6B),
+                  fontWeight: FontWeight.w600),
             ),
         ],
       ),
@@ -685,14 +923,14 @@ class _ItemTile extends StatelessWidget {
 /// Building / floor / apartment / landmark in one line, or null when the customer gave none.
 String? _addressDetails(BuildContext context, DeliveryAddress a) {
   final parts = <String>[
-    if (a.buildingNumber != null) '${context.t('Building', 'مبنى')} ${a.buildingNumber}',
+    if (a.buildingNumber != null)
+      '${context.t('Building', 'مبنى')} ${a.buildingNumber}',
     if (a.floor != null) '${context.t('Floor', 'الدور')} ${a.floor}',
     if (a.apartment != null) '${context.t('Apt', 'شقة')} ${a.apartment}',
     if (a.landmark != null) a.landmark!,
   ];
   return parts.isEmpty ? null : parts.join(' · ');
 }
-
 
 /// R16/R17: the assignment card — acknowledge-by time (or when it was acknowledged) and how to reach Operations. Drivers cannot release an
 /// order themselves: if there is a problem, they call Operations.
@@ -701,45 +939,61 @@ class _AcknowledgementCard extends ConsumerWidget {
 
   final Delivery delivery;
 
-  String _time(BuildContext context, DateTime at) => TimeOfDay.fromDateTime(at.toLocal()).format(context);
+  String _time(BuildContext context, DateTime at) =>
+      TimeOfDay.fromDateTime(at.toLocal()).format(context);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final phone = ref.watch(operationsPhoneProvider).valueOrNull;
     final acknowledged = delivery.acknowledgedAt;
     final deadline = delivery.acceptDeadlineAt;
-    final overdue = acknowledged == null && deadline != null && deadline.isBefore(DateTime.now());
+    final overdue = acknowledged == null &&
+        deadline != null &&
+        deadline.isBefore(DateTime.now());
     return Container(
       key: const Key('acknowledgement-card'),
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: acknowledged != null ? const Color(0xFFE8F5E9) : (overdue ? const Color(0xFFFFF3E0) : const Color(0xFFE3F2FD)),
+        color: acknowledged != null
+            ? const Color(0xFFE8F5E9)
+            : (overdue ? const Color(0xFFFFF3E0) : const Color(0xFFE3F2FD)),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (acknowledged != null)
-            Text(context.t('Seen at ${_time(context, acknowledged)}', 'تم الاطلاع الساعة ${_time(context, acknowledged)}'),
-                key: const Key('acknowledged-at'), style: const TextStyle(fontWeight: FontWeight.w600))
+            Text(
+                context.t('Seen at ${_time(context, acknowledged)}',
+                    'تم الاطلاع الساعة ${_time(context, acknowledged)}'),
+                key: const Key('acknowledged-at'),
+                style: const TextStyle(fontWeight: FontWeight.w600))
           else ...[
-            Text(context.t('New assignment — please confirm you have seen it', 'إسناد جديد — أكّد اطلاعك عليه'),
+            Text(
+                context.t('New assignment — please confirm you have seen it',
+                    'إسناد جديد — أكّد اطلاعك عليه'),
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             if (deadline != null)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   overdue
-                      ? context.t('Confirmation was due at ${_time(context, deadline)} — Operations have been told', 'كان التأكيد مطلوبًا قبل ${_time(context, deadline)} — تم إبلاغ العمليات')
-                      : context.t('Confirm by ${_time(context, deadline)}', 'أكّد قبل ${_time(context, deadline)}'),
+                      ? context.t(
+                          'Confirmation was due at ${_time(context, deadline)} — Operations have been told',
+                          'كان التأكيد مطلوبًا قبل ${_time(context, deadline)} — تم إبلاغ العمليات')
+                      : context.t('Confirm by ${_time(context, deadline)}',
+                          'أكّد قبل ${_time(context, deadline)}'),
                   key: const Key('acknowledge-deadline'),
                 ),
               ),
           ],
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text(context.t('A problem with this order? Call Operations — they can reassign it.', 'مشكلة في هذا الطلب؟ اتصل بالعمليات — يمكنهم إعادة إسناده.'),
+            child: Text(
+                context.t(
+                    'A problem with this order? Call Operations — they can reassign it.',
+                    'مشكلة في هذا الطلب؟ اتصل بالعمليات — يمكنهم إعادة إسناده.'),
                 style: const TextStyle(fontSize: 13)),
           ),
           if (phone != null)

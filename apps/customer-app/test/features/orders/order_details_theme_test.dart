@@ -212,8 +212,7 @@ void main() {
         'FAILED_DELIVERY',
         'PENDING'
       ]) {
-        final color =
-            await badgeTextColor(tester, dark: true, status: status);
+        final color = await badgeTextColor(tester, dark: true, status: status);
         expect(_contrast(color, HatlyPalette.dark.surface),
             greaterThanOrEqualTo(4.5),
             reason: status);

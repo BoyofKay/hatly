@@ -65,10 +65,10 @@ class CategoryCard extends StatelessWidget {
     final p = context.palette;
     final nameStyle = context.type.body.copyWith(
         color: p.textPrimary, fontWeight: FontWeight.w700, height: 1.3);
-    final twoLines = MediaQuery.textScalerOf(context)
-            .scale(nameStyle.fontSize ?? 14) *
-        1.3 *
-        2;
+    final twoLines =
+        MediaQuery.textScalerOf(context).scale(nameStyle.fontSize ?? 14) *
+            1.3 *
+            2;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: p.surface,

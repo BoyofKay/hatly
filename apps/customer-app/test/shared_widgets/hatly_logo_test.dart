@@ -8,7 +8,8 @@ import '../support/test_app.dart';
 
 /// The supplied Hatly logo is bundled as a real asset and is what the splash shows — not the old text placeholder.
 void main() {
-  test('the supplied logo is a bundled, declared asset (a real 1536×1536 JPEG)', () async {
+  test('the supplied logo is a bundled, declared asset (a real 1536×1536 JPEG)',
+      () async {
     TestWidgetsFlutterBinding.ensureInitialized();
     final data = await rootBundle.load(HatlyLogo.assetPath);
     final bytes = data.buffer.asUint8List();
@@ -16,13 +17,17 @@ void main() {
     expect(bytes.sublist(0, 3), [0xFF, 0xD8, 0xFF]); // JPEG
   });
 
-  testWidgets('the splash shows the logo image (and no longer the plain "هاتلي" text)', (tester) async {
+  testWidgets(
+      'the splash shows the logo image (and no longer the plain "هاتلي" text)',
+      (tester) async {
     await tester.pumpWidget(hatlyTestApp(const SplashScreen()));
     await tester.pump();
     final image = tester.widget<Image>(find.byKey(const Key('hatly-logo')));
     // decoded at the displayed size (cacheWidth) from the bundled asset
-    expect((image.image as ResizeImage).imageProvider, const AssetImage(HatlyLogo.assetPath));
-    expect(find.text('هاتلي'), findsNothing); // the fallback text appears only if the image cannot decode
+    expect((image.image as ResizeImage).imageProvider,
+        const AssetImage(HatlyLogo.assetPath));
+    expect(find.text('هاتلي'),
+        findsNothing); // the fallback text appears only if the image cannot decode
   });
 
   testWidgets('the logo decodes for real (no error fallback)', (tester) async {

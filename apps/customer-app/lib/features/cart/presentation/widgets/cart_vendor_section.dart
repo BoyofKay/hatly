@@ -88,7 +88,8 @@ class CartVendorSection extends StatelessWidget {
                       // priced yet) shows nothing rather than a fake 0.
                       if (subtotal != null)
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * .32),
+                          constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width * .32),
                           child: FittedBox(
                             fit: BoxFit.scaleDown,
                             child: LtrText(formatMinorUnits(subtotal, context),

@@ -15,7 +15,10 @@ class TrackingSegment {
   final String? vendorNameAr;
   final String status;
 
-  String? vendorNameFor(String languageCode) => languageCode == 'ar' && (vendorNameAr ?? '').isNotEmpty ? vendorNameAr : vendorName;
+  String? vendorNameFor(String languageCode) =>
+      languageCode == 'ar' && (vendorNameAr ?? '').isNotEmpty
+          ? vendorNameAr
+          : vendorName;
 
   /// When this vendor expects to have the order ready — an operational estimate, never financial.
   final DateTime? expectedReadyAt;

@@ -21,8 +21,12 @@ class FavoritesApi {
         for (var i = 0; i < 3 && rows is Map && rows.containsKey('data'); i++) {
           rows = rows['data'];
         }
-        if (rows is! List) throw const FormatException('Invalid favorites response');
-        return rows.map((e) => FavoriteVendor.fromJson(e as Map<String, dynamic>)).toList();
+        if (rows is! List) {
+          throw const FormatException('Invalid favorites response');
+        }
+        return rows
+            .map((e) => FavoriteVendor.fromJson(e as Map<String, dynamic>))
+            .toList();
       },
     );
   }

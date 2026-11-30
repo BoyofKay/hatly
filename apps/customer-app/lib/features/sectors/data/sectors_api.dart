@@ -30,8 +30,8 @@ class SectorsApi {
     return _client.request(
       (dio) => dio.get('/sectors/$sectorId/subcategories'),
       (data) => (data['data'] as List)
-          .map((e) =>
-              MarketplaceSubcategory.fromJson(e as Map<String, dynamic>))
+          .map(
+              (e) => MarketplaceSubcategory.fromJson(e as Map<String, dynamic>))
           .toList(),
     );
   }

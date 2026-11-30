@@ -77,7 +77,10 @@ class _NotificationBellState extends ConsumerState<NotificationBell>
                 minWidth: HatlyTouch.minTarget,
                 minHeight: HatlyTouch.minTarget),
             icon: Icon(Icons.notifications_none_rounded,
-                color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black, size: 24),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? Colors.white
+                    : Colors.black,
+                size: 24),
           ),
           if (count > 0)
             PositionedDirectional(

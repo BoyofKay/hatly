@@ -71,8 +71,9 @@ class HomeProductSectionsApi {
           .where((e) => e.value == map['id'])
           .map((e) => e.key)
           .firstOrNull;
-      if (kind == null)
+      if (kind == null) {
         continue; // a section id this app version does not know: ignored
+      }
       if (map['status'] != 'OK') {
         sections[kind] = const HomeSectionPayload.failed();
         continue;

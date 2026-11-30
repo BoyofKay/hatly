@@ -16,8 +16,13 @@ import '../storage/token_storage.dart';
 /// `/login`, so a stale/unauthorized session can never leave the driver
 /// looking at assignment/status data that isn't really theirs anymore.
 class ApiClient {
-  ApiClient({required this.baseUrl, required this.tokenStorage, this.onSessionExpired, this.onPasswordChangeRequired}) {
-    _dio = Dio(BaseOptions(baseUrl: baseUrl, connectTimeout: const Duration(seconds: 10)));
+  ApiClient(
+      {required this.baseUrl,
+      required this.tokenStorage,
+      this.onSessionExpired,
+      this.onPasswordChangeRequired}) {
+    _dio = Dio(BaseOptions(
+        baseUrl: baseUrl, connectTimeout: const Duration(seconds: 10)));
 
     _dio.interceptors.add(
       InterceptorsWrapper(
@@ -36,7 +41,8 @@ class ApiClient {
           if (error.response?.statusCode == 403 &&
               body is Map &&
               body['error'] is Map &&
-              ((body['error'] as Map)['details'] as Map?)?['code'] == 'PASSWORD_CHANGE_REQUIRED') {
+              ((body['error'] as Map)['details'] as Map?)?['code'] ==
+                  'PASSWORD_CHANGE_REQUIRED') {
             onPasswordChangeRequired?.call();
           }
           // M4 fix: a 401 FROM `/auth/refresh` itself (an invalid/expired
@@ -45,7 +51,8 @@ class ApiClient {
           // a bad refresh token caused unbounded recursive refresh attempts
           // (a real, pre-existing hang, not merely a theoretical one —
           // caught by this milestone's own session-expiry test).
-          if (error.response?.statusCode == 401 && error.requestOptions.path != '/auth/refresh') {
+          if (error.response?.statusCode == 401 &&
+              error.requestOptions.path != '/auth/refresh') {
             final refreshed = await _refreshOnce();
             if (refreshed) {
               final retryResponse = await _dio.fetch(error.requestOptions);
@@ -75,7 +82,8 @@ class ApiClient {
   Future<bool>? _inFlightRefresh;
 
   Future<bool> _refreshOnce() {
-    return _inFlightRefresh ??= _tryRefresh().whenComplete(() => _inFlightRefresh = null);
+    return _inFlightRefresh ??=
+        _tryRefresh().whenComplete(() => _inFlightRefresh = null);
   }
 
   // Concurrent callers of a failed shared refresh are told about the expiry once, not once per request.
@@ -85,7 +93,8 @@ class ApiClient {
     return _inFlightSessionExpiry ??= (() async {
       await tokenStorage.clear();
       onSessionExpired?.call();
-    })().whenComplete(() => _inFlightSessionExpiry = null);
+    })()
+        .whenComplete(() => _inFlightSessionExpiry = null);
   }
 
   Future<bool> _tryRefresh() async {

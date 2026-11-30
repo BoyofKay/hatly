@@ -134,9 +134,16 @@ class EgyptNationalNumberFormatter extends TextInputFormatter {
   static const _maxNational = 11; // a leading-0 local number: 010XXXXXXXX
 
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
-    var text = EgyptPhoneNumber.asciiDigits(newValue.text).replaceAll(RegExp(r'[^0-9+]'), '');
-    text = text.isEmpty ? text : text[0] + text.substring(1).replaceAll('+', ''); // a '+' only as the first character
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    var text = EgyptPhoneNumber.asciiDigits(newValue.text)
+        .replaceAll(RegExp(r'[^0-9+]'), '');
+    text = text.isEmpty
+        ? text
+        : text[0] +
+            text
+                .substring(1)
+                .replaceAll('+', ''); // a '+' only as the first character
     if (text.startsWith('+20')) {
       text = text.substring(3);
     } else if (text.startsWith('0020')) {
@@ -144,11 +151,21 @@ class EgyptNationalNumberFormatter extends TextInputFormatter {
     } else if (text.startsWith('20') && text.length >= 12) {
       text = text.substring(2);
     }
-    if (text.startsWith('+') && text.length > 3) text = text.substring(0, 3); // an unfinished "+2"/"+20" while typing, nothing else
-    if (text.length > _maxNational && !text.startsWith('+') && !text.startsWith('00') && !text.startsWith('20')) {
+    if (text.startsWith('+') && text.length > 3) {
+      text = text.substring(
+          0, 3); // an unfinished "+2"/"+20" while typing, nothing else
+    }
+    if (text.length > _maxNational &&
+        !text.startsWith('+') &&
+        !text.startsWith('00') &&
+        !text.startsWith('20')) {
       text = text.substring(0, _maxNational);
     }
-    if (text.length > 15) text = text.substring(0, 15); // the longest unfinished international form: 0020 + 11
-    return TextEditingValue(text: text, selection: TextSelection.collapsed(offset: text.length));
+    if (text.length > 15) {
+      text = text.substring(
+          0, 15); // the longest unfinished international form: 0020 + 11
+    }
+    return TextEditingValue(
+        text: text, selection: TextSelection.collapsed(offset: text.length));
   }
 }

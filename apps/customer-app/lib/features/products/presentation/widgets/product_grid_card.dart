@@ -18,7 +18,11 @@ import 'product_list_tile.dart';
 /// with options always go through the product page.
 class ProductGridCard extends StatelessWidget {
   const ProductGridCard(
-      {super.key, required this.product, required this.onTap, this.onQuickAdd, this.extraBadge});
+      {super.key,
+      required this.product,
+      required this.onTap,
+      this.onQuickAdd,
+      this.extraBadge});
 
   final Product product;
   final VoidCallback onTap;
@@ -55,7 +59,8 @@ class ProductGridCard extends StatelessWidget {
       badgeKind = extraBadge;
       badgeLabel = l10n.badgeNew;
     }
-    final showAdd = onQuickAdd != null && product.isAvailable &&
+    final showAdd = onQuickAdd != null &&
+        product.isAvailable &&
         ProductListTile.canQuickAdd(product);
 
     return Opacity(

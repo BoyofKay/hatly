@@ -24,6 +24,7 @@ class LoopingPager extends StatefulWidget {
   final ValueChanged<int>? onIndexChanged;
   final double viewportFraction;
   final Duration autoPlayInterval;
+
   /// Optional motion override for hero banners; other pagers retain their existing animation.
   final Duration autoPlayGlide;
   final Curve autoPlayCurve;
@@ -33,14 +34,16 @@ class LoopingPager extends StatefulWidget {
   static const int _midpoint = 1 << 20;
 
   /// The first virtual page that shows item 0 for a given count.
-  static int startPageFor(int count) => count <= 1 ? 0 : (_midpoint ~/ count) * count;
+  static int startPageFor(int count) =>
+      count <= 1 ? 0 : (_midpoint ~/ count) * count;
 
   @override
   State<LoopingPager> createState() => _LoopingPagerState();
 }
 
 class _LoopingPagerState extends State<LoopingPager> {
-  late final PageController _controller = widget.controllerForTest ?? _newController();
+  late final PageController _controller =
+      widget.controllerForTest ?? _newController();
   Timer? _timer;
   bool _reduceMotion = false;
   int _realIndex = 0;
@@ -68,7 +71,9 @@ class _LoopingPagerState extends State<LoopingPager> {
       _realIndex = 0;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        if (_controller.hasClients) _controller.jumpToPage(LoopingPager.startPageFor(widget.count));
+        if (_controller.hasClients) {
+          _controller.jumpToPage(LoopingPager.startPageFor(widget.count));
+        }
         widget.onIndexChanged?.call(0);
       });
       _restartTimer();
@@ -81,7 +86,8 @@ class _LoopingPagerState extends State<LoopingPager> {
     if (_reduceMotion || !_loops) return;
     _timer = Timer.periodic(widget.autoPlayInterval, (_) {
       if (!mounted || !_controller.hasClients) return;
-      _controller.nextPage(duration: widget.autoPlayGlide, curve: widget.autoPlayCurve);
+      _controller.nextPage(
+          duration: widget.autoPlayGlide, curve: widget.autoPlayCurve);
     });
   }
 
@@ -114,7 +120,8 @@ class _LoopingPagerState extends State<LoopingPager> {
             widget.onIndexChanged?.call(real);
           }
         },
-        itemBuilder: (context, page) => widget.itemBuilder(context, _loops ? page % widget.count : 0),
+        itemBuilder: (context, page) =>
+            widget.itemBuilder(context, _loops ? page % widget.count : 0),
       ),
     );
   }

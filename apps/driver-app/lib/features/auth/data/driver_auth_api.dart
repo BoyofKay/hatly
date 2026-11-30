@@ -34,7 +34,9 @@ class DriverAuthApi {
 
   /// The driver's own password change (`POST auth/driver/password`). Throws [DioException] on a refusal
   /// (CURRENT_PASSWORD_INVALID, PASSWORD_UNCHANGED, WEAK_PASSWORD, …).
-  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
-    await _apiClient.dio.post('/auth/driver/password', data: {'currentPassword': currentPassword, 'newPassword': newPassword});
+  Future<void> changePassword(
+      {required String currentPassword, required String newPassword}) async {
+    await _apiClient.dio.post('/auth/driver/password',
+        data: {'currentPassword': currentPassword, 'newPassword': newPassword});
   }
 }

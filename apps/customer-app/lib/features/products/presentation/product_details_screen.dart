@@ -98,8 +98,10 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
     final unit = product.isWeighted ? ' /kg' : '';
     final total = config.estimatedTotalMinor(product);
     final vendor = product.vendor;
-    final VoidCallback? openVendor = vendor == null || vendor.vendorBranchId.isEmpty
-        ? null : () => context.push('/vendors/${vendor.vendorBranchId}');
+    final VoidCallback? openVendor =
+        vendor == null || vendor.vendorBranchId.isEmpty
+            ? null
+            : () => context.push('/vendors/${vendor.vendorBranchId}');
 
     return Scaffold(
       body: SafeArea(
@@ -111,40 +113,62 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
             // name and price are centred under it.
             Stack(clipBehavior: Clip.none, children: [
               Padding(
-                padding: EdgeInsets.only(bottom: vendor != null ? 28 : 0),
-                child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(bottom: Radius.circular(HatlyRadius.promoBanner + 8)),
-                child: AspectRatio(
-                  aspectRatio: 1.9,
-                  child: ProductPhotoCarousel(
-                    urls: product.images.isNotEmpty ? product.images : [if (product.imageUrl != null) product.imageUrl!],
-                    semanticLabel: name,
-                  ),
-                ),
-              )),
-              PositionedDirectional(start: 12, top: 8,
-                child: Material(color: const Color(0xAA000000), shape: const CircleBorder(),
+                  padding: EdgeInsets.only(bottom: vendor != null ? 28 : 0),
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(HatlyRadius.promoBanner + 8)),
+                    child: AspectRatio(
+                      aspectRatio: 1.9,
+                      child: ProductPhotoCarousel(
+                        urls: product.images.isNotEmpty
+                            ? product.images
+                            : [if (product.imageUrl != null) product.imageUrl!],
+                        semanticLabel: name,
+                      ),
+                    ),
+                  )),
+              PositionedDirectional(
+                start: 12,
+                top: 8,
+                child: Material(
+                  color: const Color(0xAA000000),
+                  shape: const CircleBorder(),
                   child: IconButton(
-                    tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                    icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                    tooltip:
+                        MaterialLocalizations.of(context).backButtonTooltip,
+                    icon: const Icon(Icons.arrow_back_rounded,
+                        color: Colors.white),
                     onPressed: () => Navigator.of(context).maybePop(),
                   ),
                 ),
               ),
               if (vendor != null)
-                PositionedDirectional(start: 18, bottom: 0,
+                PositionedDirectional(
+                  start: 18,
+                  bottom: 0,
                   child: Semantics(
                     key: const Key('product-vendor-link'),
                     button: true,
-                    label: isArabic && vendor.nameAr != null ? vendor.nameAr! : vendor.name,
+                    label: isArabic && vendor.nameAr != null
+                        ? vendor.nameAr!
+                        : vendor.name,
                     excludeSemantics: true,
                     onTap: openVendor,
-                    child: Material(color: p.surface, shape: const CircleBorder(), elevation: 3,
-                      child: InkWell(customBorder: const CircleBorder(),
+                    child: Material(
+                      color: p.surface,
+                      shape: const CircleBorder(),
+                      elevation: 3,
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
                         onTap: openVendor,
-                        child: Padding(padding: const EdgeInsets.all(4),
-                          child: HatlySoftImage(url: vendor.logoUrl, width: 56, height: 56,
-                            circular: true, placeholderIcon: Icons.storefront_outlined),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: HatlySoftImage(
+                              url: vendor.logoUrl,
+                              width: 56,
+                              height: 56,
+                              circular: true,
+                              placeholderIcon: Icons.storefront_outlined),
                         ),
                       ),
                     ),
@@ -196,8 +220,10 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                             label: l10n.productUnavailable),
                     ],
                   ),
-                  if (product.vendor != null && product.catalogProductId != null)
-                    Center(child: TextButton(
+                  if (product.vendor != null &&
+                      product.catalogProductId != null)
+                    Center(
+                        child: TextButton(
                       onPressed: () => _changeStore(product.catalogProductId!),
                       child: Text(l10n.catalogChangeStore),
                     )),
@@ -487,10 +513,10 @@ class _QuantityRow extends StatelessWidget {
   }
 }
 
-
 /// Owner UAT 2026-11-28 (BP-02): every photo of the item, swipeable, with page dots (one photo = no dots, no swiping).
 class ProductPhotoCarousel extends StatefulWidget {
-  const ProductPhotoCarousel({super.key, required this.urls, required this.semanticLabel});
+  const ProductPhotoCarousel(
+      {super.key, required this.urls, required this.semanticLabel});
   final List<String> urls;
   final String semanticLabel;
 
@@ -505,16 +531,28 @@ class _ProductPhotoCarouselState extends State<ProductPhotoCarousel> {
   Widget build(BuildContext context) {
     final urls = widget.urls;
     if (urls.length <= 1) {
-      return HatlySoftImage(url: urls.isEmpty ? null : urls.first, width: double.infinity, height: double.infinity, radius: 0,
-          placeholderIcon: Icons.shopping_basket_outlined, placeholderIconSize: 64, semanticLabel: widget.semanticLabel);
+      return HatlySoftImage(
+          url: urls.isEmpty ? null : urls.first,
+          width: double.infinity,
+          height: double.infinity,
+          radius: 0,
+          placeholderIcon: Icons.shopping_basket_outlined,
+          placeholderIconSize: 64,
+          semanticLabel: widget.semanticLabel);
     }
     return Stack(children: [
       PageView.builder(
         key: const Key('product-photo-carousel'),
         itemCount: urls.length,
         onPageChanged: (i) => setState(() => _page = i),
-        itemBuilder: (_, i) => HatlySoftImage(url: urls[i], width: double.infinity, height: double.infinity, radius: 0,
-            placeholderIcon: Icons.shopping_basket_outlined, placeholderIconSize: 64, semanticLabel: '${widget.semanticLabel} ${i + 1}/${urls.length}'),
+        itemBuilder: (_, i) => HatlySoftImage(
+            url: urls[i],
+            width: double.infinity,
+            height: double.infinity,
+            radius: 0,
+            placeholderIcon: Icons.shopping_basket_outlined,
+            placeholderIconSize: 64,
+            semanticLabel: '${widget.semanticLabel} ${i + 1}/${urls.length}'),
       ),
       Positioned(
         left: 0,
@@ -527,7 +565,12 @@ class _ProductPhotoCarouselState extends State<ProductPhotoCarousel> {
               margin: const EdgeInsets.symmetric(horizontal: 3),
               width: i == _page ? 18 : 7,
               height: 7,
-              decoration: BoxDecoration(color: i == _page ? Colors.white : Colors.white70, borderRadius: BorderRadius.circular(4), boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 3)]),
+              decoration: BoxDecoration(
+                  color: i == _page ? Colors.white : Colors.white70,
+                  borderRadius: BorderRadius.circular(4),
+                  boxShadow: const [
+                    BoxShadow(color: Colors.black26, blurRadius: 3)
+                  ]),
             ),
         ]),
       ),

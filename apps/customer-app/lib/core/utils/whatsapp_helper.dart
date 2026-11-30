@@ -45,6 +45,7 @@ String buildTransferProofMessage({
   required String orderNumber,
   required String paymentMethodLabel,
   required String formattedAmount,
+
   /// Hatly's number the money is sent to (owner UAT 2026-11-28: so Operations check the right wallet).
   String? hatlyNumber,
 }) {

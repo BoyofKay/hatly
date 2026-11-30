@@ -170,9 +170,9 @@ class VendorCoverCard extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(l10n.vendorEtaMinutes(etaRange),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: context.type.small),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.type.small),
                                 ),
                               ],
                             ),

@@ -27,14 +27,17 @@ class HatlySearchField extends StatelessWidget {
       color: Colors.white,
       borderRadius: BorderRadius.circular(HatlyRadius.searchBar),
       child: Container(
-        decoration: BoxDecoration(border: Border.all(color: p.border.withValues(alpha: .22)), borderRadius: BorderRadius.circular(HatlyRadius.searchBar)),
+        decoration: BoxDecoration(
+            border: Border.all(color: p.border.withValues(alpha: .22)),
+            borderRadius: BorderRadius.circular(HatlyRadius.searchBar)),
         constraints: const BoxConstraints(minHeight: 44),
         child: Row(
           children: [
             Padding(
               padding: const EdgeInsetsDirectional.only(
                   start: HatlySpacing.md, end: HatlySpacing.ms),
-              child: const Icon(Icons.search_rounded, color: Color(0xFF666666), size: 22),
+              child: const Icon(Icons.search_rounded,
+                  color: Color(0xFF666666), size: 22),
             ),
             Expanded(
               child: TextField(
@@ -42,7 +45,8 @@ class HatlySearchField extends StatelessWidget {
                 autofocus: autofocus,
                 onChanged: onChanged,
                 textInputAction: TextInputAction.search,
-                style: context.type.body.copyWith(color: const Color(0xFF222222)),
+                style:
+                    context.type.body.copyWith(color: const Color(0xFF222222)),
                 cursorColor: p.accent,
                 decoration: InputDecoration(
                   isCollapsed: true,
@@ -53,7 +57,8 @@ class HatlySearchField extends StatelessWidget {
                   contentPadding:
                       const EdgeInsets.symmetric(vertical: HatlySpacing.ms),
                   hintText: hintText,
-                  hintStyle: context.type.body.copyWith(color: const Color(0xFF777777)),
+                  hintStyle: context.type.body
+                      .copyWith(color: const Color(0xFF777777)),
                 ),
               ),
             ),

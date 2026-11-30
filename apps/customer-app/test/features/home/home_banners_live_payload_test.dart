@@ -23,26 +23,35 @@ class _Adapter implements HttpClientAdapter {
   _Adapter(this.body);
   final String body;
   @override
-  Future<ResponseBody> fetch(RequestOptions options, Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async =>
-      ResponseBody.fromString(body, 200, headers: {Headers.contentTypeHeader: [Headers.jsonContentType]});
+  Future<ResponseBody> fetch(RequestOptions options,
+          Stream<Uint8List>? requestStream, Future<void>? cancelFuture) async =>
+      ResponseBody.fromString(body, 200, headers: {
+        Headers.contentTypeHeader: [Headers.jsonContentType]
+      });
   @override
   void close({bool force = false}) {}
 }
 
 void main() {
-  test('all six live banners parse in server order, with the owner-published PRODUCT banner first and tappable', () async {
-    final raw = File('test/fixtures/production_home_banners_2026_10_31.json').readAsStringSync();
-    final client = ApiClient(baseUrl: 'https://api.hatly.dev/api/v1', tokenStorage: _Tokens());
+  test(
+      'all six live banners parse in server order, with the owner-published PRODUCT banner first and tappable',
+      () async {
+    final raw = File('test/fixtures/production_home_banners_2026_10_31.json')
+        .readAsStringSync();
+    final client = ApiClient(
+        baseUrl: 'https://api.hatly.dev/api/v1', tokenStorage: _Tokens());
     client.dio.httpClientAdapter = _Adapter(raw);
     final banners = await HomeBannersApi(client).getBanners();
 
     final sent = (jsonDecode(raw)['data'] as List).length;
-    expect(banners.length, sent, reason: 'the app must not silently drop any banner the server sent');
+    expect(banners.length, sent,
+        reason: 'the app must not silently drop any banner the server sent');
     expect(banners.first.id, 'b9ace18f-fc37-4357-82ef-eb851bbde960');
     expect(banners.first.imageUrl, endsWith('.png'));
     expect(banners.first.action, HomeBannerAction.product);
     expect(banners.first.isTappable, isTrue);
-    expect(bannerRoute(banners.first, arabic: true), '/products/b61880b2-d342-4fcf-a5f1-edeb4eb3ebb1');
+    expect(bannerRoute(banners.first, arabic: true),
+        '/products/b61880b2-d342-4fcf-a5f1-edeb4eb3ebb1');
     expect(banners.first.displayTitle(true), 'عرض على السكر');
     for (final b in banners) {
       expect(b.imageUrl.startsWith('/uploads/files/'), isTrue, reason: b.id);
