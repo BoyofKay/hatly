@@ -1,3 +1,3 @@
-ACTION=deploy
+ACTION=qa-refresh
 ARG=
-# 2026-11-30: owner said "go" — deploy main 94fcfb94442800514adc7cf9d0fd06620d365e1a to Production (no pending migrations; same backend source QA runs; adds the release label on /health). Rollback target: 20261129T210424Z-f0020e702508.
+# 2026-11-30: refresh QA from main c12ffe81e886df3a696fbaa9473a3de5d7438593 — QA admin banner (owner request). Re-copies Production data into QA.
