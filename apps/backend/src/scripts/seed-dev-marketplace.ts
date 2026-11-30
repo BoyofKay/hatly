@@ -1505,7 +1505,7 @@ async function seedTesterAccounts(manager: EntityManager): Promise<void> {
   // Admin — exactly the operations permission set (extra grants removed, missing ones added).
   const admin = await ensureUser(TESTER_ACCOUNTS.admin);
   const granted = await manager.find(AdminPermission, { where: { userId: admin.id } });
-  for (const g of granted) if (!TESTER_ADMIN_PERMISSIONS.includes(g.permission as Permission)) await manager.delete(AdminPermission, g.id);
+  for (const g of granted) if (!TESTER_ADMIN_PERMISSIONS.includes(g.permission)) await manager.delete(AdminPermission, g.id);
   for (const p of TESTER_ADMIN_PERMISSIONS) {
     if (!granted.some((g) => g.permission === p)) await manager.save(AdminPermission, manager.create(AdminPermission, { userId: admin.id, permission: p }));
   }

@@ -111,8 +111,8 @@ export class AdHocPurchaseRecordService {
       message: 'Prices are entered by Hatly Operations. If the price at the shop is different, call Operations.',
       details: { code: 'PRICE_SET_BY_OPERATIONS', driverId: driver.id },
     });
-    // eslint-disable-next-line no-unreachable
-
+    // Kept on purpose until the vendor app exists (VN-09): unreachable by design.
+    /* eslint-disable no-unreachable */
     const { record, orderId } = await this.dataSource.transaction(async (manager) => {
       const item = await this.lockEligibleItem(manager, orderItemId);
       const segment = await manager.findOne(OrderVendorSegment, { where: { id: item.orderVendorSegmentId } });
@@ -146,6 +146,7 @@ export class AdHocPurchaseRecordService {
     });
 
     return record;
+    /* eslint-enable no-unreachable */
   }
 
   /**

@@ -17,7 +17,7 @@ describe('E2E — customer notifications', () => {
   const q = (sql: string, params: unknown[] = []) => world.ds.query(sql, params);
   const list = (c: Actor, query = '') => world.api('get', `/customer/notifications${query}`, { token: c.accessToken });
   const types = async (c: Actor, orderId?: string) =>
-    (expectData<any[]>(await list(c, '?limit=50')) as any[]).filter((n) => !orderId || n.orderId === orderId).map((n) => n.type).sort();
+    (expectData<any[]>(await list(c, '?limit=50'))).filter((n) => !orderId || n.orderId === orderId).map((n) => n.type).sort();
   const unread = async (c: Actor) => expectData<any>(await world.api('get', '/customer/notifications/unread-count', { token: c.accessToken })).count as number;
   const rowsOf = (orderId: string) => q('SELECT type FROM customer_notifications WHERE order_id = $1 ORDER BY type', [orderId]);
 

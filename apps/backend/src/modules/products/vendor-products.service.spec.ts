@@ -122,7 +122,7 @@ describe('VendorProductsService.updateForUser', () => {
       ownedBranches: { 'user-1': ['branch-1'] },
       products: { p1: { id: 'p1', vendorBranchId: 'branch-1', name: 'Old' } },
     });
-    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' } as any);
+    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' });
     expect(updated.name).toBe('New');
     expect(productsService.adminUpdateProduct).toHaveBeenCalledWith('p1', { name: 'New' }, expect.anything(), { userId: expect.anything(), role: 'VENDOR' });
   });
@@ -250,7 +250,7 @@ describe('VendorProductsService.uploadImageForUser (Chunk 12B-1 Correction)', ()
       ownedBranches: { 'user-1': ['branch-1'] },
       products: { p1: { id: 'p1', vendorBranchId: 'branch-1', name: 'Old' } },
     });
-    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' } as any);
+    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' });
     expect(updated.name).toBe('New');
     expect(productsService.adminUpdateProduct).toHaveBeenCalledWith('p1', { name: 'New' }, expect.anything(), { userId: expect.anything(), role: 'VENDOR' });
   });
@@ -338,12 +338,12 @@ describe('VendorProductsService.createForUser (Chunk 12B-2)', () => {
   it('R7 on a LIVE product: a price reduction and inventory apply now; a price increase and a rename go to Hatly', async () => {
     const live = { id: 'p1', vendorBranchId: 'branch-1', name: 'Old', priceMinor: 1000, approvalStatus: 'APPROVED' };
     const { service, productsService, governance } = buildHarness({ ownedBranches: { 'user-1': ['branch-1'] }, products: { p1: live } });
-    const down = await service.updateForUser('user-1', 'p1', { priceMinor: 900, quantity: 5 } as any);
+    const down = await service.updateForUser('user-1', 'p1', { priceMinor: 900, quantity: 5 });
     expect(productsService.adminUpdateProduct).toHaveBeenCalledWith('p1', { priceMinor: 900, quantity: 5 }, expect.anything(), expect.anything());
     expect(governance.submitUpdate).not.toHaveBeenCalled();
     expect(down.pendingChange).toBeNull();
     productsService.adminUpdateProduct.mockClear();
-    const up = await service.updateForUser('user-1', 'p1', { priceMinor: 1200, name: 'New' } as any);
+    const up = await service.updateForUser('user-1', 'p1', { priceMinor: 1200, name: 'New' });
     expect(productsService.adminUpdateProduct).not.toHaveBeenCalled();
     expect(governance.submitUpdate).toHaveBeenCalledWith(expect.anything(), live, { priceMinor: 1200, name: 'New' }, expect.anything(), 'DASHBOARD');
     expect(up.pendingChange).toMatchObject({ id: 'req-update' });
@@ -470,7 +470,7 @@ describe('VendorProductsService — 12B-1/12B-2 regression after 12B-3 (category
       ownedBranches: { 'user-1': ['branch-1'] },
       products: { p1: { id: 'p1', vendorBranchId: 'branch-1', name: 'Old' } },
     });
-    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' } as any);
+    const updated = await service.updateForUser('user-1', 'p1', { name: 'New' });
     expect(updated.name).toBe('New');
     expect(productsService.adminUpdateProduct).toHaveBeenCalledWith('p1', { name: 'New' }, expect.anything(), { userId: expect.anything(), role: 'VENDOR' });
   });

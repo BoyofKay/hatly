@@ -225,7 +225,7 @@ describe('MarketplaceVendorsService.listBySector — Filters V1', () => {
         branches: [makeBranch({ id: 'no-offer' }), makeBranch({ id: 'has-offer' })],
         branchIdsWithOffer: ['has-offer'],
       });
-      const result = await service.listBySector('sector-1', { sort: 'offers' as any });
+      const result = await service.listBySector('sector-1', { sort: 'offers' });
       expect(result.data.map((v) => v.id)).toEqual(['has-offer', 'no-offer']);
     });
   });

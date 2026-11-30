@@ -176,7 +176,7 @@ export class OrderCreationService {
       // was made for are unchanged; anything else is recomputed and — if it differs from what they confirmed — refused below.
       const frozen =
         verification?.status === 'VALID' && verification.payload.breakdown
-          ? { inputsHash: verification.payload.ih, breakdown: verification.payload.breakdown as DeliveryFeeBreakdown }
+          ? { inputsHash: verification.payload.ih, breakdown: verification.payload.breakdown }
           : null;
       const plan = await this.plannerService.plan(manager, cart, {
         customerId,
@@ -483,7 +483,7 @@ export class OrderCreationService {
         code: plan.coupon.code!,
         offerId: plan.coupon.offerId!,
         offerName: plan.coupon.offerName!,
-        vendorBranchId: plan.coupon.vendorBranchId!,
+        vendorBranchId: plan.coupon.vendorBranchId,
         orderVendorSegmentId: segmentIdByGroupIndex.get(plan.coupon.groupIndex!) ?? null,
         discountMinor: plan.coupon.discountMinor!,
       };

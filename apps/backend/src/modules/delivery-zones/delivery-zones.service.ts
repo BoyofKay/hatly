@@ -74,7 +74,7 @@ export class DeliveryZonesService {
       });
     }
     for (const key of ['governorate', 'governorateAr', 'city', 'cityAr', 'name', 'nameAr', 'zoneName', 'zoneNameAr'] as const) {
-      if (dto[key] !== undefined) zone[key] = dto[key]!.trim();
+      if (dto[key] !== undefined) zone[key] = dto[key].trim();
     }
     if (dto.displayOrder !== undefined) zone.displayOrder = dto.displayOrder;
     if (dto.representativeLatitude !== undefined || dto.representativeLongitude !== undefined) {
@@ -218,7 +218,7 @@ export class DeliveryZonesService {
         details: { code: 'INVALID_REPRESENTATIVE_POINT' },
       });
     }
-    return { latitude: hasLat ? latitude! : null, longitude: hasLng ? longitude! : null };
+    return { latitude: hasLat ? latitude : null, longitude: hasLng ? longitude : null };
   }
 
   private async save(zone: DeliveryZone): Promise<DeliveryZone> {

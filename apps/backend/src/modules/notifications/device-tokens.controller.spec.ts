@@ -5,7 +5,7 @@ describe('DeviceTokensController', () => {
     const deviceTokensService = { registerToken: jest.fn(async () => undefined) };
     const controller = new DeviceTokensController(deviceTokensService as any);
 
-    await controller.register({ id: 'user-1', role: 'DRIVER' } as any, { token: 'tok', platform: 'android' } as any);
+    await controller.register({ id: 'user-1', role: 'DRIVER' }, { token: 'tok', platform: 'android' });
 
     expect(deviceTokensService.registerToken).toHaveBeenCalledWith({
       userId: 'user-1',

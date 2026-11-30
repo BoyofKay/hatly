@@ -28,7 +28,7 @@ describe('E2E — Loyalty (balance, history, conversion)', () => {
 
   it('a customer with no activity sees a real zero balance and an empty, well-formed history page', async () => {
     const balance = expectData(await world.api('get', '/customer/loyalty', { token: customer.accessToken }));
-    expect((balance as any).pointsBalance).toBe(0);
+    expect((balance).pointsBalance).toBe(0);
 
     const res = await world.api('get', '/customer/loyalty/transactions', { token: customer.accessToken });
     expect(res.status).toBe(200);

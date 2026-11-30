@@ -41,7 +41,7 @@ describe('UploadsService', () => {
   it('upload() persists a row using whatever URL the provider returns (a valid image; the stored extension comes from the BYTES)', async () => {
     const repo = buildMockRepo();
     const provider = { store: jest.fn(async () => ({ url: 'stub-upload://abc/photo.png' })) };
-    const service = new UploadsService(repo as any, provider as any);
+    const service = new UploadsService(repo as any, provider);
 
     const result = await service.upload(PNG_1X1_BASE64, 'photo.png', 'user-1');
 
@@ -55,7 +55,7 @@ describe('UploadsService', () => {
   it('the client filename can NOT influence what is stored: a JPEG named "evil.html" / "../../x.png" is stored as upload.jpg', async () => {
     const repo = buildMockRepo();
     const provider = { store: jest.fn(async () => ({ url: '/uploads/files/x.jpg' })) };
-    const service = new UploadsService(repo as any, provider as any);
+    const service = new UploadsService(repo as any, provider);
 
     for (const filename of ['evil.html', '../../etc/passwd.png', 'a\0.png', 'x.svg', '']) {
       await service.upload(JPEG_BYTES.toString('base64'), filename, 'user-1');
@@ -66,7 +66,7 @@ describe('UploadsService', () => {
   it('rejects a non-image / oversized / malformed upload with a 400 and a stable code, BEFORE anything reaches storage or the database', async () => {
     const repo = buildMockRepo();
     const provider = { store: jest.fn() };
-    const service = new UploadsService(repo as any, provider as any);
+    const service = new UploadsService(repo as any, provider);
     const cases: Array<[string, string]> = [
       [Buffer.from('<html></html>............').toString('base64'), 'UNSUPPORTED_IMAGE_TYPE'],
       ['%%%not-base64%%%', 'UPLOAD_NOT_BASE64'],
@@ -87,7 +87,7 @@ describe('UploadsService', () => {
       { url: 'stub-upload://b', uploadedByUserId: 'user-2' }, // different owner
     ]);
     const provider = { store: jest.fn() };
-    const service = new UploadsService(repo as any, provider as any);
+    const service = new UploadsService(repo as any, provider);
 
     const owned = await service.findOwnedUrls(['stub-upload://a', 'stub-upload://b', 'stub-upload://c'], 'user-1');
 
@@ -96,7 +96,7 @@ describe('UploadsService', () => {
 
   it('findOwnedUrls returns an empty set for an empty input without querying', async () => {
     const repo = buildMockRepo();
-    const service = new UploadsService(repo as any, { store: jest.fn() } as any);
+    const service = new UploadsService(repo as any, { store: jest.fn() });
 
     const owned = await service.findOwnedUrls([], 'user-1');
 

@@ -366,7 +366,7 @@ export class FailedDeliveryResolutionService {
       // WATERFALL — EXTERNAL PAYMENT FIRST, WALLET SECOND — and never more than the customer actually paid: the transfer is
       // capped by what it received minus what was refunded already, the wallet by what it paid minus what came back to it.
       // COD / Pay-at-Delivery amounts were never collected, so they contribute nothing here.
-      const transferAvailableMinor = transferRefundable ? Number(payment!.amountMinor ?? 0) - partialRefundsMinor : 0;
+      const transferAvailableMinor = transferRefundable ? Number(payment.amountMinor ?? 0) - partialRefundsMinor : 0;
       const walletAvailableMinor =
         walletPaidMinor > 0 ? walletPaidMinor - (await this.walletService.getRefundedForOrderMinor(orderId, manager)) : 0;
       if (refundAmountMinor > Math.max(0, transferAvailableMinor) + Math.max(0, walletAvailableMinor)) {

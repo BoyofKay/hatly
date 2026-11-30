@@ -70,7 +70,7 @@ function buildHarness(seed: {
 }
 
 function baseDto(overrides: Partial<CreateSubcategoryDto> = {}): CreateSubcategoryDto {
-  return { sectorId: 'sector-1', name: 'Burgers', nameAr: 'برجر', ...overrides } as CreateSubcategoryDto;
+  return { sectorId: 'sector-1', name: 'Burgers', nameAr: 'برجر', ...overrides };
 }
 
 describe('SubcategoriesService.create', () => {

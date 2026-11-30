@@ -210,7 +210,7 @@ export class AdminFinanceService {
     );
     const [l] = await this.ds.query(`SELECT coalesce(sum(b.pts) FILTER (WHERE b.pts > 0), 0)::bigint AS points FROM (SELECT customer_id, sum(points_delta) AS pts FROM loyalty_points_transactions GROUP BY 1) b`);
     const [rate] = await this.ds.query(`SELECT value FROM business_config WHERE key = 'LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP' LIMIT 1`).catch(() => [undefined]);
-    const pointsPerEgp = rate?.value !== undefined ? Number(typeof rate.value === 'object' ? (rate.value as any).value ?? rate.value : rate.value) : null;
+    const pointsPerEgp = rate?.value !== undefined ? Number(typeof rate.value === 'object' ? (rate.value).value ?? rate.value : rate.value) : null;
     const [refunds] = await this.ds.query(
       `SELECT coalesce(sum(e.amount_minor), 0)::bigint AS outstanding, count(*)::int AS n FROM financial_events e
         WHERE e.type = 'MANUAL_TRANSFER_REFUND_RECORDED' AND NOT EXISTS (SELECT 1 FROM refund_payouts rp WHERE rp.financial_event_id = e.id)`,
@@ -235,7 +235,7 @@ export class AdminFinanceService {
     }
     return {
       walletBalancesMinor: num(w.wallet_total), walletsWithBalance: w.wallets, negativeWalletBalances: w.negative,
-      loyaltyPointsOutstanding: num(l.points), loyaltyPointsPerEgp: Number.isFinite(pointsPerEgp as number) ? pointsPerEgp : null,
+      loyaltyPointsOutstanding: num(l.points), loyaltyPointsPerEgp: Number.isFinite(pointsPerEgp) ? pointsPerEgp : null,
       loyaltyLiabilityMinor: pointsPerEgp && Number.isFinite(pointsPerEgp) && pointsPerEgp > 0 ? Math.round((num(l.points) / pointsPerEgp) * 100) : null,
       refundsOutstandingMinor: num(refunds.outstanding), refundsOutstandingCount: refunds.n,
       vendorCommissionReceivableMinor: vendorReceivable, driverPayableMinor: driverPayable, driverReceivableMinor: driverReceivable,
@@ -484,7 +484,7 @@ export class AdminFinanceService {
           WHERE e.driver_id = $1 AND e.type IN ('DRIVER_COMMISSION_RECOGNIZED','DRIVER_REIMBURSEMENT_OWED') AND e.created_at >= $2 AND e.created_at < $3 ORDER BY e.created_at`,
         [r.party_id, r.period_start, r.period_end],
       );
-      lines = events.map((e: any) => ({ eventId: e.id, orderId: e.order_id, orderNumber: e.order_number, at: new Date(e.created_at).toISOString(), type: e.type, amountMinor: num(e.amount_minor), earningsMinor: e.type === 'DRIVER_COMMISSION_RECOGNIZED' ? num((e.rate_snapshot as any)?.baseAmountMinor) : null }));
+      lines = events.map((e: any) => ({ eventId: e.id, orderId: e.order_id, orderNumber: e.order_number, at: new Date(e.created_at).toISOString(), type: e.type, amountMinor: num(e.amount_minor), earningsMinor: e.type === 'DRIVER_COMMISSION_RECOGNIZED' ? num((e.rate_snapshot)?.baseAmountMinor) : null }));
       const comm = events.filter((e: any) => e.type === 'DRIVER_COMMISSION_RECOGNIZED').reduce((t: number, e: any) => t + num(e.amount_minor), 0);
       const reimb = events.filter((e: any) => e.type === 'DRIVER_REIMBURSEMENT_OWED').reduce((t: number, e: any) => t + num(e.amount_minor), 0);
       if (comm !== num(r.total_commission_owed_minor)) exceptions.push(`COMMISSION_MISMATCH stored=${num(r.total_commission_owed_minor)} lines=${comm}`);
@@ -558,7 +558,7 @@ export class AdminFinanceService {
         const [row] = await m.query(
           `INSERT INTO settlement_payments (party_type, ${s.fk}, direction, amount_minor, method, reference, paid_on, overpayment_authorised, overpayment_reason, recorded_by_user_id, idempotency_key)
            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-          [party, periodId, due.direction as SettlementDirection, input.amountMinor, input.method, input.reference?.slice(0, 120) ?? null, paidOn, overpay, overpay ? input.overpaymentReason!.slice(0, 300) : null, actor.id, idempotencyKey],
+          [party, periodId, due.direction, input.amountMinor, input.method, input.reference?.slice(0, 120) ?? null, paidOn, overpay, overpay ? input.overpaymentReason!.slice(0, 300) : null, actor.id, idempotencyKey],
         );
         return { payment: this.paymentView(row), replayed: false, overpaid: overpay };
       });

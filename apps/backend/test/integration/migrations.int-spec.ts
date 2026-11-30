@@ -114,7 +114,7 @@ describe('Real migrations on a clean PostgreSQL database', () => {
         const ids: Record<string, string> = {};
         for (const table of tables) {
           const target = dataSource.entityMetadatas.find((m) => m.tableName === table)!.target;
-          ids[table] = ((await data.save<{ id: string }>(target as never, (await validProps(table)) as never)) as { id: string }).id;
+          ids[table] = ((await data.save<{ id: string }>(target as never, (await validProps(table))))).id;
         }
 
         await migration.up(runner); // must succeed without touching any row

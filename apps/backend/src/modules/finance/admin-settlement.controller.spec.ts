@@ -25,7 +25,7 @@ describe('AdminSettlementController', () => {
     it("delegates to SettlementService.closeVendorPeriod with the branch id and the acting admin's id", async () => {
       const { controller, settlementService } = buildHarness({});
 
-      const result = await controller.closeVendorPeriod(adminUser as any, 'branch-1');
+      const result = await controller.closeVendorPeriod(adminUser, 'branch-1');
 
       expect(settlementService.closeVendorPeriod).toHaveBeenCalledWith('branch-1', 'admin-1', {});
       expect(result.data.status).toBe('CLOSED');
@@ -54,7 +54,7 @@ describe('AdminSettlementController', () => {
     it("delegates to SettlementService.closeDriverPeriod with the driver id and the acting admin's id", async () => {
       const { controller, settlementService } = buildHarness({});
 
-      const result = await controller.closeDriverPeriod(adminUser as any, 'driver-1');
+      const result = await controller.closeDriverPeriod(adminUser, 'driver-1');
 
       expect(settlementService.closeDriverPeriod).toHaveBeenCalledWith('driver-1', 'admin-1', {});
       expect(result.data.status).toBe('CLOSED');
@@ -82,14 +82,14 @@ describe('AdminSettlementController', () => {
   describe('commission repair', () => {
     it('passes the acting admin, driver, order numbers and rate through to preview', async () => {
       const { controller, repairs } = buildHarness({});
-      const result = await controller.commissionRepairPreview(adminUser as any, 'driver-1', { orderNumbers: ['ORD-1'], rateBasisPoints: 1500 });
+      const result = await controller.commissionRepairPreview(adminUser, 'driver-1', { orderNumbers: ['ORD-1'], rateBasisPoints: 1500 });
       expect(repairs.preview).toHaveBeenCalledWith(adminUser, 'driver-1', ['ORD-1'], 1500);
       expect(result.data).toEqual({ previewToken: 'repair-token' });
     });
 
     it('passes the exact preview token and reason through to apply', async () => {
       const { controller, repairs } = buildHarness({});
-      const result = await controller.commissionRepair(adminUser as any, 'driver-1', { orderNumbers: ['ORD-1'], rateBasisPoints: 1500, previewToken: 'repair-token', reason: 'Correct missing commission' });
+      const result = await controller.commissionRepair(adminUser, 'driver-1', { orderNumbers: ['ORD-1'], rateBasisPoints: 1500, previewToken: 'repair-token', reason: 'Correct missing commission' });
       expect(repairs.apply).toHaveBeenCalledWith(adminUser, 'driver-1', ['ORD-1'], 1500, 'repair-token', 'Correct missing commission');
       expect(result.data).toEqual({ repaired: 1 });
     });
@@ -102,9 +102,9 @@ describe('AdminSettlementController', () => {
   describe('preview, statements and lists', () => {
     it('passes the preview token and period end through to the close', async () => {
       const { controller, settlementService } = buildHarness({});
-      await controller.closeVendorPeriod(adminUser as any, 'branch-1', { previewToken: 't', periodEnd: '2026-11-01' });
+      await controller.closeVendorPeriod(adminUser, 'branch-1', { previewToken: 't', periodEnd: '2026-11-01' });
       expect(settlementService.closeVendorPeriod).toHaveBeenCalledWith('branch-1', 'admin-1', { previewToken: 't', periodEnd: '2026-11-01' });
-      await controller.closeDriverPeriod(adminUser as any, 'driver-1', { previewToken: 'x' });
+      await controller.closeDriverPeriod(adminUser, 'driver-1', { previewToken: 'x' });
       expect(settlementService.closeDriverPeriod).toHaveBeenCalledWith('driver-1', 'admin-1', { previewToken: 'x' });
     });
 

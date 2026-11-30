@@ -591,7 +591,7 @@ describe('LoyaltyService.convertPointsToWallet (Points -> Wallet Conversion, Chu
     const requestContextService = { getCorrelationId: jest.fn(() => 'corr-test') };
     const walletService = new WalletService(walletRepository as any, requestContextService as any);
 
-    const service = new LoyaltyService(repository as any, businessConfigService as any, dataSource as any, walletService as any, requestContextService as any);
+    const service = new LoyaltyService(repository as any, businessConfigService as any, dataSource as any, walletService, requestContextService as any);
     return { service, loyaltyStore, walletStore };
   }
 
@@ -801,7 +801,7 @@ describe('LoyaltyService.convertPointsToWallet — structured business-event log
     const dataSource = { transaction: async (cb: any) => cb(manager) };
     const requestContextService = { getCorrelationId: jest.fn(() => 'corr-loyalty') };
     const walletService = new WalletService(walletRepository as any, requestContextService as any);
-    const service = new LoyaltyService(repository as any, businessConfigService as any, dataSource as any, walletService as any, requestContextService as any);
+    const service = new LoyaltyService(repository as any, businessConfigService as any, dataSource as any, walletService, requestContextService as any);
     return { service };
   }
 

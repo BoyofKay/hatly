@@ -79,10 +79,10 @@ describe('E2E — admin mutation audit coverage', () => {
     const explicit: string[] = [];
     for (const module of world.app.get(require('@nestjs/core').ModulesContainer).values()) {
       for (const wrapper of module.controllers.values()) {
-        const proto = (wrapper.metatype as any)?.prototype;
+        const proto = (wrapper.metatype)?.prototype;
         if (!proto) continue;
         for (const name of Object.getOwnPropertyNames(proto)) {
-          if (name !== 'constructor' && typeof proto[name] === 'function' && reflector.get(EXPLICITLY_AUDITED_KEY, proto[name])) explicit.push(`${(wrapper.metatype as any).name}.${name}`);
+          if (name !== 'constructor' && typeof proto[name] === 'function' && reflector.get(EXPLICITLY_AUDITED_KEY, proto[name])) explicit.push(`${(wrapper.metatype).name}.${name}`);
         }
       }
     }

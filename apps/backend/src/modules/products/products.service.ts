@@ -115,7 +115,7 @@ export class ProductsService {
       isOpen:
         branch.isOpen &&
         !(await branchIdsUnderClosure(this.branchesRepository.manager, [branch.id])).has(branch.id) &&
-        isWithinOpeningHours(branch.openingHours as never),
+        isWithinOpeningHours(branch.openingHours),
       openingHours: branch.openingHours,
       ratingAverage: branch.ratingCount > 0 ? branch.ratingSumStars / branch.ratingCount : 0,
       ratingCount: branch.ratingCount,

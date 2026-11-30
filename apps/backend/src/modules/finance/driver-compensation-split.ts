@@ -27,15 +27,15 @@ export function splitDriverCompensation(deliveryFeeMinor: number, breakdownSnaps
   if (!isHatlyServiceCharge) {
     return { driverCompensationMinor: fee, hatlyServiceRevenueMinor: 0, hatlyService: null };
   }
-  const base = Math.min(fee, Math.max(0, Math.round(b!.baseFeeMinor as number)));
+  const base = Math.min(fee, Math.max(0, Math.round(b.baseFeeMinor as number)));
   return {
     driverCompensationMinor: base,
     hatlyServiceRevenueMinor: fee - base,
     hatlyService: {
-      chargeMinor: b!.chargeMinor as number,
-      baseFeeMinor: b!.baseFeeMinor as number,
-      multiplierUsed: b!.multiplierUsed as number,
-      service: typeof b!.service === 'string' ? (b!.service as string) : null,
+      chargeMinor: b.chargeMinor as number,
+      baseFeeMinor: b.baseFeeMinor as number,
+      multiplierUsed: b.multiplierUsed as number,
+      service: typeof b.service === 'string' ? (b.service) : null,
     },
   };
 }

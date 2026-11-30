@@ -88,7 +88,7 @@ export class TestData {
     return this.save<Order>(Order, {
       customerId,
       orderNumber: `HT-TEST-${randomInt(1_000_000_000)}`,
-      deliveryAddressSnapshot: { line1: '1 Test St', latitude: 30.4, longitude: 31.5 } as Order['deliveryAddressSnapshot'],
+      deliveryAddressSnapshot: { line1: '1 Test St', latitude: 30.4, longitude: 31.5 },
       subtotalMinor: 10_000,
       paymentMethod: 'COD',
       ...overrides,

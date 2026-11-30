@@ -67,7 +67,7 @@ describe('E2E — Google Play reviewer access (documented provisioning procedure
     expect((await world.api('post', '/auth/customer/register/request-code', { body: { phone } })).status).toBe(200);
     const code = boundary.lastOtpFor(phone);
     expect(code).toBeTruthy();
-    expect((await register(phone, code!)).status).toBe(200);
+    expect((await register(phone, code)).status).toBe(200);
     expect((await signIn(phone)).status).toBe(200);
     expect((await signIn(phone)).status).toBe(200); // repeatable, no code
   });

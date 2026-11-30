@@ -105,7 +105,7 @@ export class UnifonicSmsProvider implements SmsProvider {
 
       return { success: true, providerMessageId: messageId };
     } catch (error) {
-      if ((error as any)?.name === 'AbortError') {
+      if ((error)?.name === 'AbortError') {
         this.logFailure('send_sms', 'timeout');
       } else {
         // Never log the raw error object — it could contain request

@@ -126,7 +126,7 @@ describe('E2E — customer cancellation of Hatly/Wasally orders and discount/cou
       ['Hatly', hatlyItem],
       ['Wasally', wasallyItem],
     ])('%s (COD): cancellable after the payment gate and before a driver — recorded as the customer\'s, alert resolved, nothing owed, history kept', async (_name, item) => {
-      const { c, order } = await serviceOrder(item as Record<string, unknown>, 'COD');
+      const { c, order } = await serviceOrder(item, 'COD');
       await priceAndAccept(c, order.id);
       expect((await orderRow(order.id)).status).toBe('READY_FOR_PICKUP');
       expect((await details(c, order.id)).customerCanCancel).toBe(true);

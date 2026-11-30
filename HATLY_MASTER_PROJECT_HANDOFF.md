@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-11-30 — Backend ESLint (owner: "go"), by Claude
+- `apps/backend/eslint.config.mjs`: ESLint 9 + typescript-eslint with type information. **Errors only for real bugs** (floating or misused promises, awaiting non-promises, unreachable code, duplicate keys, self-assignment); everything else is a warning. CI backend job gains "Lint (bugs only)" (`--quiet`); Claude's turn-end check runs it too.
+- First run on 1,029 files: no floating promises; 244 redundant type assertions removed automatically (type-only, no runtime change); the unreachable block in `ad-hoc-purchase-record.service.ts` is intentional (VN-09) and is now marked as such; test-only patterns allowed in tests. Result: 0 errors, 27,802 warnings (mostly untyped `any` data) to reduce over time.
+- Verified locally: backend typecheck, 176 suites / 2,515 unit tests passed, `nest build` OK.
+
 ### 2026-11-30 — dart format of the customer and driver apps (PR #11), by Claude
 - Owner approved: one formatting pass with `dart format` using Flutter 3.47.3 (the version in ci.yml) plus `dart fix` braces; no behaviour change. Analyzer 0 errors (infos customer 45 → 34, driver 15 → 12).
 - PR #11 CI: customer app and driver app jobs (analyze + tests) passed; merged to `main` (`6621041`). Nothing built, deployed or published.

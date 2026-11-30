@@ -5,10 +5,10 @@ describe('CustomerDeviceTokensController', () => {
     const deviceTokensService = { registerToken: jest.fn(async () => undefined) };
     const controller = new CustomerDeviceTokensController(deviceTokensService as any);
 
-    await controller.register({ id: 'customer-1', role: 'CUSTOMER' } as any, {
+    await controller.register({ id: 'customer-1', role: 'CUSTOMER' }, {
       token: 'tok',
       platform: 'android',
-    } as any);
+    });
 
     expect(deviceTokensService.registerToken).toHaveBeenCalledWith({
       userId: 'customer-1',
@@ -21,10 +21,10 @@ describe('CustomerDeviceTokensController', () => {
     const deviceTokensService = { registerToken: jest.fn(async () => undefined) };
     const controller = new CustomerDeviceTokensController(deviceTokensService as any);
 
-    const result = await controller.register({ id: 'customer-1', role: 'CUSTOMER' } as any, {
+    const result = await controller.register({ id: 'customer-1', role: 'CUSTOMER' }, {
       token: 'tok',
       platform: 'ios',
-    } as any);
+    });
 
     expect(result).toEqual({ message: 'Device registered.' });
   });

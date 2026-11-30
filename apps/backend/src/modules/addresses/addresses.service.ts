@@ -444,7 +444,7 @@ export class AddressesService {
         details: { code: 'INVALID_DELIVERY_ADDRESS', field: 'location' },
       });
     }
-    return { latitude: hasLat ? latitude! : null, longitude: hasLng ? longitude! : null };
+    return { latitude: hasLat ? latitude : null, longitude: hasLng ? longitude : null };
   }
 
   private async getOwned(customerId: string, addressId: string): Promise<Address> {

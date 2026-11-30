@@ -38,8 +38,8 @@ describe('Real PostgreSQL referential integrity (Group 7A foreign keys)', () => 
 
   const { validProps } = foreignKeyFixtures(() => ds, () => data);
 
-  const insert = (table: string, props: Record<string, unknown>) => ds.getRepository(meta(table).target as never).insert(props as never);
-  const save = (table: string, props: Record<string, unknown>) => data.save<ObjectLiteral>(meta(table).target as never, props as never);
+  const insert = (table: string, props: Record<string, unknown>) => ds.getRepository(meta(table).target).insert(props);
+  const save = (table: string, props: Record<string, unknown>) => data.save<ObjectLiteral>(meta(table).target as never, props);
 
   // ---- the constraints exist, are validated, and carry the reviewed delete policy --------------------------------------
   it.each(ADDED_FOREIGN_KEYS.map((f) => [`${f.table}.${f.column}`, f] as const))(

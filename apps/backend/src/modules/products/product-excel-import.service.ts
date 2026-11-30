@@ -338,7 +338,7 @@ export class ProductExcelImportService {
           const live = product.approvalStatus === 'APPROVED';
           const { direct, gated } = live ? splitVendorProductPatch(product, fields) : { direct: fields, gated: {} as Record<string, unknown> };
           if (Object.values(direct).some((v) => v !== undefined)) {
-            await this.productsService.adminUpdateProduct(intent.productId, direct as any, manager, { ...actor!, reason: 'IMPORT' });
+            await this.productsService.adminUpdateProduct(intent.productId, direct, manager, { ...actor!, reason: 'IMPORT' });
           }
           if (Object.keys(gated).length > 0) {
             await governed.submitUpdate(manager, product, gated, { id: actor!.userId, role: actor!.role }, 'EXCEL');
@@ -368,7 +368,7 @@ export class ProductExcelImportService {
               priceMinor: intent.priceMinor,
               inventoryMode: intent.inventoryMode,
               quantity: intent.quantity,
-            } as any,
+            },
             manager,
             actor ? { ...actor, reason: 'IMPORT' } : undefined,
           );
@@ -422,7 +422,7 @@ export class ProductExcelImportService {
       });
     }
 
-    const header = (rows[0] as any[]).map((h) => (h ? String(h).trim() : ''));
+    const header = (rows[0]).map((h) => (h ? String(h).trim() : ''));
     const headerMatches =
       header.length >= EXPECTED_HEADERS.length &&
       EXPECTED_HEADERS.every((expected, index) => header[index]?.toLowerCase() === expected.toLowerCase());

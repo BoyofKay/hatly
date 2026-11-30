@@ -7,8 +7,8 @@ const SECRET = 'q7Zr2KfX9mLp4TnB8vYc1WdH6sJg3EaU';
 
 describe('HatlyThrottlerGuard client identity', () => {
   const guard = new HatlyThrottlerGuard(
-    { throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }] } as any,
-    { increment: jest.fn() } as any,
+    { throttlers: [{ name: 'default', ttl: 60_000, limit: 100 }] },
+    { increment: jest.fn() },
     { getAllAndOverride: jest.fn() } as any,
     new JwtService({}),
     { get: (k: string) => (k === 'auth.accessSecret' ? SECRET : undefined) } as unknown as ConfigService,

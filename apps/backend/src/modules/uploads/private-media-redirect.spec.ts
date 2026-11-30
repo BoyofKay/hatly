@@ -52,7 +52,7 @@ describe('createPrivateMediaRedirect', () => {
   });
 
   it('a provider with no createReadUrl never redirects', () => {
-    const h = createPrivateMediaRedirect({ store: jest.fn() } as any, 300);
+    const h = createPrivateMediaRedirect({ store: jest.fn() }, 300);
     expect(run(h, 'GET', `/${GOOD}`).res.statusCode).toBe(404);
   });
 });

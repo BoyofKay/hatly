@@ -55,7 +55,7 @@ export function visualWords(raw: string, baseRtl: boolean): Word[] {
     // A word that contains Arabic letters is an RTL word: its runs read right-to-left.
     const hasArabic = runs.some((r) => r.rtl);
     const ordered = hasArabic ? [...runs].reverse() : runs;
-    ordered.forEach((r, i) => logical.push({ text: r.text, rtl: hasArabic ? r.rtl : false, ...(i > 0 ? { glue: true } : {}) } as Word));
+    ordered.forEach((r, i) => logical.push({ text: r.text, rtl: hasArabic ? r.rtl : false, ...(i > 0 ? { glue: true } : {}) }));
   }
   // Group consecutive words of the same direction; reverse the words inside RTL groups; reverse group order for an RTL paragraph.
   const groups: Word[][] = [];

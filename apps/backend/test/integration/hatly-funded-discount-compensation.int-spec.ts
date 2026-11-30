@@ -55,7 +55,7 @@ describe('Hatly-funded discount compensation (real PostgreSQL)', () => {
       isActive: true,
       consumedUnitsCount: 1,
       consumedDiscountMinor: discountMinor,
-    } as Partial<Offer>);
+    });
     const consumption = await data.save<OfferConsumption>(OfferConsumption, {
       offerId: offer.id,
       customerId: customer.id,
@@ -64,7 +64,7 @@ describe('Hatly-funded discount compensation (real PostgreSQL)', () => {
       orderVendorSegmentId: segment.id,
       quantityConsumed: 1,
       discountAppliedMinor: discountMinor,
-    } as Partial<OfferConsumption>);
+    });
     await service.recordHatlyFundedDiscountEvent(order.id, discountMinor);
     return { order, segment, offer, consumption };
   }

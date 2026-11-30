@@ -19,7 +19,7 @@ describe('E2E — courier shift closing & vendor period closing', () => {
   let admin: Actor;
   const home = { lat: 30.425, lng: 31.565 };
   const api = (method: 'get' | 'post', a: Actor | undefined, path: string, body?: unknown, query?: Record<string, string>, headers?: Record<string, string>) =>
-    world.api(method, path, { token: a?.accessToken, body, query, headers } as any);
+    world.api(method, path, { token: a?.accessToken, body, query, headers });
   const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 
   beforeAll(async () => {

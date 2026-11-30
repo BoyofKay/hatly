@@ -201,7 +201,7 @@ export class ProductChangeRequestsService {
       } else if (r.kind === 'UPDATE') {
         const patch: Record<string, unknown> = {};
         for (const k of UPDATE_KEYS) if (payload[k] !== undefined) patch[k] = payload[k];
-        await this.products.adminUpdateProduct(r.product_id, patch as never, m);
+        await this.products.adminUpdateProduct(r.product_id, patch, m);
       } else {
         await this.replayOption(payload as { op: OptionOp; ref: string; body: Record<string, unknown> }, m);
       }
@@ -226,9 +226,9 @@ export class ProductChangeRequestsService {
     const any = async () => undefined;
     switch (p.op) {
       case 'CREATE_OPTION': return this.options.createOption(p.ref, p.body as never, any, m);
-      case 'UPDATE_OPTION': return this.options.updateOption(p.ref, p.body as never, any, m);
+      case 'UPDATE_OPTION': return this.options.updateOption(p.ref, p.body, any, m);
       case 'ADD_VALUE': return this.options.addValue(p.ref, p.body as never, any, m);
-      case 'UPDATE_VALUE': return this.options.updateValue(p.ref, p.body as never, any, m);
+      case 'UPDATE_VALUE': return this.options.updateValue(p.ref, p.body, any, m);
       default: throw new BadRequestException('Unknown option change.');
     }
   }
@@ -242,7 +242,7 @@ export class ProductChangeRequestsService {
   }
 
   private async requested(m: EntityManager, id: string, product: Product, kind: string, actor: Actor) {
-    await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.PRODUCT_CHANGE_REQUESTED, targetType: 'product', targetId: product.id, metadata: { request: id, kind } } as never);
+    await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.PRODUCT_CHANGE_REQUESTED, targetType: 'product', targetId: product.id, metadata: { request: id, kind } });
     if (this.staffAlerts) {
       await this.staffAlerts.alert(m, {
         eventKey: `product-change:${id}:requested`, category: 'OPS_PRODUCT_REVIEW', requiredAction: 'REVIEW_PRODUCT_REQUEST', note: kind,
@@ -258,7 +258,7 @@ export class ProductChangeRequestsService {
       `UPDATE product_change_requests SET status = $2, decided_by_user_id = $3, decided_at = now(), decision_note = $4, updated_at = now() WHERE id = $1`,
       [r.id, status, admin.id, clean],
     );
-    await this.audit.record({ actorUserId: admin.id, actorRole: admin.role, action: AdminAuditAction.PRODUCT_CHANGE_DECIDED, targetType: 'product', targetId: r.product_id, metadata: { request: r.id, kind: r.kind, status } } as never);
+    await this.audit.record({ actorUserId: admin.id, actorRole: admin.role, action: AdminAuditAction.PRODUCT_CHANGE_DECIDED, targetType: 'product', targetId: r.product_id, metadata: { request: r.id, kind: r.kind, status } });
     if (this.staffAlerts) {
       await this.staffAlerts.alert(m, {
         eventKey: `product-change:${r.id}:${status.toLowerCase()}`, category: 'VENDOR_PRODUCT_REVIEW_DECIDED', note: `${r.kind}:${status}`,

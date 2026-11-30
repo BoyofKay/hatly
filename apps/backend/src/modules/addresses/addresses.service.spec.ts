@@ -191,7 +191,7 @@ describe('AddressesService — structured details and the default address (PD-00
 describe('AddressesService — Delivery Zones (PD-009)', () => {
   it('saves an address WITHOUT a map pin when an active zone is selected; governorate/city come from the zone', async () => {
     const { service } = buildHarness();
-    const a = await service.create('customer-1', { line1: 'شارع أبو نصيب جنب جامع الكردي، منزل 15', deliveryZoneId: 'zone-1' } as any);
+    const a = await service.create('customer-1', { line1: 'شارع أبو نصيب جنب جامع الكردي، منزل 15', deliveryZoneId: 'zone-1' });
     expect(a).toMatchObject({ latitude: null, longitude: null, deliveryZoneId: 'zone-1', governorate: 'الشرقية', city: 'بلبيس' });
     expect(service.toView(a)).toMatchObject({ zoneStatus: 'OK', deliveryZone: { nameAr: 'أبو نصيب', cityAr: 'بلبيس' } });
   });

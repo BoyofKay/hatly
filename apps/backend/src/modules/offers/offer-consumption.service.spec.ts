@@ -1096,7 +1096,7 @@ describe('OfferConsumptionService.reverseSubtotalDiscountConsumptionForOrder —
       consumedUnitsCount: discounts.length,
       consumedDiscountMinor: discounts.reduce((s, d) => s + d.amount, 0),
       ...offerOverrides,
-    } as Partial<Offer>);
+    });
     const h = buildHarness({ offers: [offer] });
     for (const d of discounts) {
       const row = {
@@ -1158,7 +1158,7 @@ describe('OfferConsumptionService.reverseSubtotalDiscountConsumptionForOrder —
 
 describe('OfferConsumptionService — PD-015 compensating HATLY_FUNDED_OFFER_DISCOUNT_RESTORED events', () => {
   function segmentDiscounts(discounts: Array<{ segmentId: string; amount: number }>, originalEvent = true) {
-    const offer = makeFlashSaleOffer({ mechanism: OfferMechanism.SUBTOTAL_DISCOUNT, consumedUnitsCount: discounts.length, consumedDiscountMinor: discounts.reduce((a, d) => a + d.amount, 0) } as Partial<Offer>);
+    const offer = makeFlashSaleOffer({ mechanism: OfferMechanism.SUBTOTAL_DISCOUNT, consumedUnitsCount: discounts.length, consumedDiscountMinor: discounts.reduce((a, d) => a + d.amount, 0) });
     const h = buildHarness({ offers: [offer], originalEvent });
     for (const d of discounts) {
       const row = { id: `c-${d.segmentId}`, offerId: offer.id, customerId: 'cust-1', orderId: 'order-1', mechanismSnapshot: OfferMechanism.SUBTOTAL_DISCOUNT, orderVendorSegmentId: d.segmentId, quantityConsumed: 1, discountAppliedMinor: d.amount, isReversed: false };

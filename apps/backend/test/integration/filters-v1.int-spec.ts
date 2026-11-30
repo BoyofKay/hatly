@@ -174,7 +174,7 @@ describe('Real PostgreSQL — Filters V1', () => {
       const withOffer = await makeBranch(sector.id);
       await makeOffer(withOffer.id);
 
-      const result = await vendorsService.listBySector(sector.id, { sort: 'offers' as any });
+      const result = await vendorsService.listBySector(sector.id, { sort: 'offers' });
       expect(result.data.map((v) => v.id)).toEqual([withOffer.id, withoutOffer.id]);
     });
   });

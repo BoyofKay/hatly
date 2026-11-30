@@ -48,10 +48,10 @@ describe('E2E — Admin Customer Management', () => {
 
     const detail = expectData(await world.api('get', `/admin/customers/${customer.id}`, { token: viewer.accessToken }));
 
-    expect((detail as any).id).toBe(customer.id);
-    expect((detail as any).walletBalanceMinor).toBe(0);
-    expect((detail as any).orderCount).toBe(0);
-    expect((detail as any).passwordHash).toBeUndefined();
+    expect((detail).id).toBe(customer.id);
+    expect((detail).walletBalanceMinor).toBe(0);
+    expect((detail).orderCount).toBe(0);
+    expect((detail).passwordHash).toBeUndefined();
   });
 
   it('an invalid query parameter is rejected with a 400, never a 500', async () => {

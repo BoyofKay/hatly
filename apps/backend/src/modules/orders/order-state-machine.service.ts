@@ -537,7 +537,7 @@ export class OrderStateMachineService {
     // The timeline row is written in the SAME transaction as the status change, so history can never disagree with the status.
     await this.orderStatusHistoryService.record(manager, {
       orderId: order.id,
-      from: fromStatus!,
+      from: fromStatus,
       to: params.to,
       actorRole: params.actorRole,
       actorUserId: params.actorUserId ?? null,
@@ -547,7 +547,7 @@ export class OrderStateMachineService {
     const notificationType = notificationTypeForStatus(params.to, saved.fulfillmentType);
     if (notificationType) await recordOrderNotification(manager, saved, notificationType);
     await this.notifyStaff(manager, saved, params);
-    return { order: saved, fromStatus: fromStatus! };
+    return { order: saved, fromStatus: fromStatus };
   }
 
   /**

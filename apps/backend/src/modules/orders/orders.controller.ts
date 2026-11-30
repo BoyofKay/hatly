@@ -130,7 +130,7 @@ export class OrdersController {
     }
     const order = await this.orderStateMachine.transition({
       orderId: id,
-      to: dto.status as OrderStatus,
+      to: dto.status,
       actorRole: user.role as Role,
       cancellationReason: dto.cancellationReason,
       actorUserId: user.id,

@@ -11,7 +11,7 @@ function buildHarness(opts: { tokens?: string[]; providerResult?: any } = {}) {
         opts.providerResult ?? { success: true, invalidTokens: [] },
     ),
   };
-  const service = new PushNotificationService(deviceTokensService as any, provider as any);
+  const service = new PushNotificationService(deviceTokensService as any, provider);
   return { service, deviceTokensService, provider };
 }
 
@@ -55,7 +55,7 @@ describe('PushNotificationService', () => {
         throw new Error('unexpected');
       }),
     };
-    const service = new PushNotificationService(deviceTokensService as any, provider as any);
+    const service = new PushNotificationService(deviceTokensService as any, provider);
     await expect(service.sendOrderAssignedNotification('user-1', 'order-1', 'delivery-1')).resolves.toBeUndefined();
   });
 

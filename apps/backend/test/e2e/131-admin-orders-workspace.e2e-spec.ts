@@ -16,7 +16,7 @@ describe('E2E — Admin Orders workspace data', () => {
   let p1: { id: string; priceMinor: number };
   const home = { lat: 30.425, lng: 31.565 };
   const call = (method: 'get' | 'post' | 'patch' | 'put' | 'delete', a: Actor | undefined, path: string, body?: unknown, query?: Record<string, string>) =>
-    world.api(method, path, { token: a?.accessToken, body, query } as any);
+    world.api(method, path, { token: a?.accessToken, body, query });
 
   beforeAll(async () => {
     world = await bootWorld();
@@ -90,7 +90,7 @@ describe('E2E — Admin Orders workspace data', () => {
   it('a vendor, a driver and a customer cannot read the Admin order list', async () => {
     const c = await s.customer();
     const d = await s.driver({ lat: 30.42, lng: 31.56 });
-    for (const who of [v1.manager as Actor, d as Actor, c]) {
+    for (const who of [v1.manager, d as Actor, c]) {
       const res = await call('get', who, '/admin/orders', undefined, { limit: '1' });
       expect([401, 403]).toContain(res.status);
     }

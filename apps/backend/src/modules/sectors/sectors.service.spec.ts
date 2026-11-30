@@ -40,7 +40,7 @@ function buildHarness(seed: { sectors?: any[]; branches?: any[] }) {
 }
 
 function baseDto(overrides: Partial<CreateSectorDto> = {}): CreateSectorDto {
-  return { name: 'Restaurants', nameAr: 'مطاعم', slug: 'restaurants', ...overrides } as CreateSectorDto;
+  return { name: 'Restaurants', nameAr: 'مطاعم', slug: 'restaurants', ...overrides };
 }
 
 describe('SectorsService.create', () => {
@@ -55,7 +55,7 @@ describe('SectorsService.create', () => {
 
   it('Part F (Marketplace image/asset readiness): accepts an optional imageUrl', async () => {
     const { service } = buildHarness({});
-    const sector = await service.create(baseDto({ imageUrl: 'https://cdn.hatly.example/sectors/restaurants.png' } as any));
+    const sector = await service.create(baseDto({ imageUrl: 'https://cdn.hatly.example/sectors/restaurants.png' }));
     expect(sector.imageUrl).toBe('https://cdn.hatly.example/sectors/restaurants.png');
   });
 

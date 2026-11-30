@@ -71,7 +71,7 @@ describe('upload removal (account deletion)', () => {
 
   it('UploadsService.removeStoredFiles counts removed/failed and never throws, even if the provider rejects', async () => {
     const provider = { store: jest.fn(), remove: jest.fn(async (u: string) => { if (u === 'boom') throw new Error('x'); return u !== 'no'; }) };
-    const service = new UploadsService({} as any, provider as any);
+    const service = new UploadsService({} as any, provider);
     jest.spyOn((service as any).logger, 'error').mockImplementation(() => undefined);
     await expect(service.removeStoredFiles(['ok', 'no', 'boom'])).resolves.toEqual({ removed: 1, failed: 2 });
   });
