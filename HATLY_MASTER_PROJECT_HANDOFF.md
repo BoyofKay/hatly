@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-11-30 — dart format of the customer and driver apps (PR #11), by Claude
+- Owner approved: one formatting pass with `dart format` using Flutter 3.47.3 (the version in ci.yml) plus `dart fix` braces; no behaviour change. Analyzer 0 errors (infos customer 45 → 34, driver 15 → 12).
+- PR #11 CI: customer app and driver app jobs (analyze + tests) passed; merged to `main` (`6621041`). Nothing built, deployed or published.
+- `.git-blame-ignore-revs` lists the formatting commit; `.claude/` format-on-edit hook uses Flutter 3.47.3; turn-end checks now match CI (backend + dashboard `tsc`, dashboard unit tests, app analyzer). The backend has no ESLint configuration (noted; CI does not lint it).
+- Environment for Claude sessions: "BoyofKay projects" (allows `cdn.sheetjs.com` for the `xlsx` package; setup script installs npm packages, Flutter 3.47.3 and the app packages).
+
 ### 2026-11-30 — Claude Code automation (`.claude/`), by Claude
 - Owner request: apply Claude Code hooks, skills, reviewers per project. Branch `iteration/2026-11-30-claude-automation` (config only; nothing built, deployed or published).
 - **Guard hook** (`.claude/hooks/guard.py`, runs before every tool call): visibility changes blocked; pushes to `app-build`, `driver-app-build`, `ops-request`, dispatch of `production-ops` / app-build / QA-APK workflows, `migration:run|revert`, remote branch deletion, edits of `ops/REQUEST`, `deploy/production/`, existing migrations and the finance/payments/wallet/driver-cash-remainder/delivery-fee/business-config modules ask the owner first; force-push blocked.
