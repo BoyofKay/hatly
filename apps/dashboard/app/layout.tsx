@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import { EnvironmentBanner } from '../components/shell/EnvironmentBanner';
 
 export const metadata: Metadata = {
   title: 'Hatly Dashboard',
@@ -14,7 +15,10 @@ export const viewport: Viewport = { themeColor: '#ff7a1a' };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <EnvironmentBanner />
+        {children}
+      </body>
     </html>
   );
 }
