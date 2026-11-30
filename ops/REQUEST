@@ -1,5 +1,3 @@
-ACTION=reset-apply
-ARG=2026-11-30 01:00:00+02
-KEEP=SUPER_ADMIN:9903,DRIVER:1444,DRIVER:3694,CUSTOMER:1101,CUSTOMER:7634,CUSTOMER:0619,CUSTOMER:3918,CUSTOMER:4383,CUSTOMER:5559,CUSTOMER:2444,CUSTOMER:5624,CUSTOMER:9007,CUSTOMER:9252,CUSTOMER:5071,CUSTOMER:1444,CUSTOMER:2424
-REMOVE_UNLISTED_CUSTOMERS=yes
-# 2026-11-30: owner approved the Production cleanup + removing the 6 unlisted customers. Step 2: APPLY (backup first). Dry run 46319787951 matched the rehearsal exactly (no drift).
+ACTION=deploy
+ARG=
+# 2026-11-30: owner said "go" — deploy main 94fcfb94442800514adc7cf9d0fd06620d365e1a to Production (no pending migrations; same backend source QA runs; adds the release label on /health). Rollback target: 20261129T210424Z-f0020e702508.
