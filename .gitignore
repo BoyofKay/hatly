@@ -45,3 +45,7 @@ apps/dashboard/blob-report/
 # OS
 .DS_Store
 Archive.zip
+
+# Claude Code: personal settings and hook caches stay local
+.claude/settings.local.json
+.claude/hooks/__pycache__/
