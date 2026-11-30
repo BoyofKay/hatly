@@ -1,5 +1,5 @@
-# Builds the customer Android app on GitHub (no Mac needed). Starts when a commit is pushed to the `app-build` branch, or from
-# Actions → Customer app build → Run workflow. The result (AAB for Google Play + APK for installing on a phone) is attached to the run:
+# Builds the customer Android app on GitHub (no Mac needed). Started by hand only (owner decision 2026-11-30, CI/CD plan §3): Actions →
+# Customer app build → Run workflow, on `main` (or a pinned ref) — a push never builds. The result (AAB for Google Play + APK for installing on a phone) is attached to the run:
 # open the run and download "customer-app-<version>" under Artifacts.
 #
 # Play Store signing: Google Play only accepts a bundle signed with YOUR upload key. Add these repository secrets once
@@ -14,14 +14,12 @@
 name: Customer app build
 
 on:
-  push:
-    branches: [app-build]
   workflow_dispatch:
     inputs:
       play_bundle:
-        description: 'Play bundle: fail unless signed with the upload key'
+        description: 'Fail unless signed with the upload key (keep on; off only for a throw-away debug test build)'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: write # only to append the build record to the ops-log branch
