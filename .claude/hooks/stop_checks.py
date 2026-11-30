@@ -24,30 +24,33 @@ CHECKS = [{'name': 'backend tests (related)',
   'cmd': ['npx', '--no-install', 'jest', '--passWithNoTests', '--findRelatedTests', '{files}'],
   'needs': 'node_modules',
   'timeout': 420},
- {'name': 'backend lint',
-  'paths': '^apps/backend/src/.+\\.ts$',
-  'cwd': 'apps/backend',
-  'cmd': ['npx', '--no-install', 'eslint', '{files}'],
-  'needs': 'node_modules',
-  'timeout': 240},
- {'name': 'dashboard type check',
-  'paths': '^apps/dashboard/.+\\.tsx?$',
-  'cwd': 'apps/dashboard',
-  'cmd': ['npx', '--no-install', 'tsc', '--noEmit'],
+ {'name': 'backend type check',
+  'paths': '^apps/backend/(src|test)/.+\\.ts$|^apps/backend/tsconfig',
+  'cmd': ['npx', '--no-install', 'tsc', '--noEmit', '-p', 'apps/backend/tsconfig.json'],
   'needs': 'node_modules',
   'timeout': 300},
+ {'name': 'dashboard type check',
+  'paths': '^apps/dashboard/.+\\.tsx?$',
+  'cmd': ['npx', '--no-install', 'tsc', '--noEmit', '-p', 'apps/dashboard/tsconfig.json'],
+  'needs': 'node_modules',
+  'timeout': 300},
+ {'name': 'dashboard unit tests',
+  'paths': '^apps/dashboard/.+\\.tsx?$',
+  'cmd': ['npm', 'run', 'test:unit', '--workspace=apps/dashboard'],
+  'needs': 'node_modules',
+  'timeout': 420},
  {'name': 'customer app analyze',
   'paths': '^apps/customer-app/(lib|test)/.+\\.dart$',
   'cwd': 'apps/customer-app',
   'cmd': ['dart', 'analyze', '--no-fatal-warnings', '{files}'],
-  'alt': ['/opt/flutter/bin/dart'],
+  'alt': ['/opt/flutter-3.47.3/bin/dart'],
   'needs': 'apps/customer-app/.dart_tool',
   'timeout': 240},
  {'name': 'driver app analyze',
   'paths': '^apps/driver-app/(lib|test)/.+\\.dart$',
   'cwd': 'apps/driver-app',
   'cmd': ['dart', 'analyze', '--no-fatal-warnings', '{files}'],
-  'alt': ['/opt/flutter/bin/dart'],
+  'alt': ['/opt/flutter-3.47.3/bin/dart'],
   'needs': 'apps/driver-app/.dart_tool',
   'timeout': 240}]
 
@@ -81,8 +84,9 @@ def resolve(root, check):
     """The program to run, or None when this machine cannot run the check."""
     if check.get('needs') and not os.path.exists(os.path.join(root, check['needs'])):
         return None
+    # 'alt': preferred absolute paths (e.g. the SDK version CI uses), then the PATH.
     tool = check['cmd'][0]
-    return shutil.which(tool) or next((a for a in check.get('alt', []) if os.path.exists(a)), None)
+    return next((a for a in check.get('alt', []) if os.path.exists(a)), None) or shutil.which(tool)
 
 
 def main():

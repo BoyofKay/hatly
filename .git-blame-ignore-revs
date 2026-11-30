@@ -1,0 +1,4 @@
+# Formatting-only commits, skipped by git blame:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+# dart format of the customer and driver apps (30 Nov 2026)
+92abe1cff79350cb20fe06f267e7acf2bd26c4c1
