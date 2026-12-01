@@ -1,3 +1,3 @@
-ACTION=qa-refresh
+ACTION=deploy
 ARG=
-# 2026-12-01: refresh QA from main 3b0ab8a25c261185eacb108b923b5e3ab8f27921 — admin menu drag-to-sort + option Edit (owner request). Re-copies Production data into QA; migration 1700011000000 applied to QA.
+# 2026-12-01: owner request "implement and deploy to QA and production" — admin menu drag-to-sort + option Edit, main 3b0ab8a25c261185eacb108b923b5e3ab8f27921. One additive migration (1700011000000 products.sort_order). QA run 46710470769 passed. Rollback target: 20261129T233823Z-fd4477bc4aca.
