@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/localization/l10n/app_localizations.dart';
 import '../../../../core/theme/hatly_theme.dart';
 import '../../../../shared_widgets/hatly_badge.dart';
-import '../../../../shared_widgets/hatly_soft_image.dart';
 import '../../../../shared_widgets/store_cover_image.dart';
 import '../../../../shared_widgets/availability_badge.dart';
 import '../../../../shared_widgets/hatly_rating_inline.dart';
@@ -80,8 +79,13 @@ class VendorCard extends StatelessWidget {
                     children: [
                       Greyscale(
                         enabled: !vendor.isOpen,
+                        // Owner request 2026-12-01: the stores list shows only the store's logo (filling the tile). The cover photo
+                        // is used only for a store that has no logo yet.
                         child: StoreCoverImage(
-                          coverUrl: vendor.coverImageUrl,
+                          key: Key('vendor-card-image-${vendor.id}'),
+                          coverUrl: vendor.logoUrl?.trim().isNotEmpty == true
+                              ? null
+                              : vendor.coverImageUrl,
                           logoUrl: vendor.logoUrl,
                           width: 92,
                           height: 92,
@@ -89,24 +93,6 @@ class VendorCard extends StatelessWidget {
                           fillWithLogo: true,
                         ),
                       ),
-                      if (vendor.coverImageUrl != null &&
-                          vendor.logoUrl != null)
-                        PositionedDirectional(
-                          bottom: 4,
-                          start: 4,
-                          child: Container(
-                            padding: const EdgeInsets.all(1.5),
-                            decoration: BoxDecoration(
-                                color: p.surface, shape: BoxShape.circle),
-                            child: HatlySoftImage(
-                              url: vendor.logoUrl,
-                              width: 28,
-                              height: 28,
-                              circular: true,
-                              placeholderIcon: Icons.store_outlined,
-                            ),
-                          ),
-                        ),
                     ],
                   ),
                 ),
