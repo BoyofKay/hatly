@@ -5,6 +5,7 @@ import { Permission } from '../permissions/permission.enum';
 import { ProductsService } from './products.service';
 import { CreateProductCategoryDto } from './dto/create-product-category.dto';
 import { UpdateProductCategoryDto } from './dto/update-product-category.dto';
+import { ReorderCategoriesDto } from './dto/reorder.dto';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 2): Admin-only — no Vendor/Vendor Staff
@@ -24,6 +25,13 @@ export class AdminProductCategoriesController {
   async create(@Body() dto: CreateProductCategoryDto) {
     const category = await this.productsService.adminCreateCategory(dto);
     return { data: category };
+  }
+
+  /** Drag to sort (owner request 2026-12-01): the complete new order of one branch's categories. */
+  @Post('reorder')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  async reorder(@Body() dto: ReorderCategoriesDto) {
+    return { data: await this.productsService.adminReorderCategories(dto.vendorBranchId, dto.ids) };
   }
 
   @Get()

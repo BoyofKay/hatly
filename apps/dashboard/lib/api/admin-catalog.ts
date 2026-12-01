@@ -15,6 +15,8 @@ export interface Product {
   id: string;
   vendorBranchId: string;
   categoryId: string;
+  /** Menu position inside its category (drag to sort, 2026-12-01). */
+  sortOrder?: number;
   name: string;
   nameAr: string | null;
   description: string | null;
@@ -164,5 +166,16 @@ export async function applyAdminImport(file: File): Promise<ExcelImportApplyResu
   const formData = new FormData();
   formData.append('file', file);
   const res = await apiClient.post('/admin/products/import/apply', formData);
+  return res.data.data;
+}
+
+/** Drag to sort (owner request 2026-12-01): send the complete new order; the server refuses a stale list (the menu changed meanwhile). */
+export async function reorderCategories(vendorBranchId: string, ids: string[]): Promise<ProductCategory[]> {
+  const res = await apiClient.post('/admin/product-categories/reorder', { vendorBranchId, ids });
+  return res.data.data;
+}
+
+export async function reorderProducts(categoryId: string, ids: string[]): Promise<Product[]> {
+  const res = await apiClient.post('/admin/products/reorder', { categoryId, ids });
   return res.data.data;
 }

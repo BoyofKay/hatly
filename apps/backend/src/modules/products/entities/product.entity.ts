@@ -58,6 +58,10 @@ export class Product extends BaseEntity {
   @Column({ name: 'pricing_unit', type: 'varchar', length: 10, default: PricingUnit.PIECE })
   pricingUnit: PricingUnit;
 
+  /** Menu position inside its category (owner request 2026-12-01: drag to sort). Ties: newest first. */
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
+
   @Column({ name: 'is_available', type: 'boolean', default: true })
   isAvailable: boolean;
 

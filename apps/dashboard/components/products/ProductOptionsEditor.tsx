@@ -215,13 +215,32 @@ function ValueRow({
   const { t } = useLang();
   const [editing, setEditing] = useState(false);
   const [price, setPrice] = useState((value.priceDeltaMinor / 100).toFixed(2));
+  const [name, setName] = useState(value.name);
+  const [nameAr, setNameAr] = useState(value.nameAr ?? '');
 
+  function startEdit() {
+    setName(value.name);
+    setNameAr(value.nameAr ?? '');
+    setPrice((value.priceDeltaMinor / 100).toFixed(2));
+    setEditing(true);
+  }
+
+  // Owner request 2026-12-01: "Edit" changes the choice's English and Arabic wording and its price together. Only what changed is sent
+  // (on a vendor's live product a rename or a higher price still goes to Hatly for approval, as before).
   async function save() {
     const minor = parseSignedEgpToMinor(price);
     if (minor === null) return onError(t("Enter the price in EGP, e.g. 5, 5.50 or -2.", "أدخل السعر بالجنيه المصري، مثل 5 أو 5.50 أو -2."));
+    const en = name.trim();
+    const ar = nameAr.trim();
+    if (!en) return onError(t('Enter the English name of the choice.', 'أدخل الاسم الإنجليزي للاختيار.'));
+    const patch: { name?: string; nameAr?: string; priceDeltaMinor?: number } = {};
+    if (en !== value.name) patch.name = en;
+    if (ar !== (value.nameAr ?? '')) patch.nameAr = ar;
+    if (minor !== value.priceDeltaMinor) patch.priceDeltaMinor = minor;
+    if (Object.keys(patch).length === 0) return setEditing(false);
     try {
       onError(null);
-      onChanged(await updateOptionValue(scope, value.id, { priceDeltaMinor: minor }));
+      onChanged(await updateOptionValue(scope, value.id, patch));
       setEditing(false);
     } catch (err) {
       onError(apiErrorMessage(err, t("The change was refused.", "لم يتم قبول التغيير.")));
@@ -244,8 +263,10 @@ function ValueRow({
         {value.nameAr ? <span className="text-gray-500"> / <bdi dir="rtl">{value.nameAr}</bdi></span> : null}
       </span>
       {editing ? (
-        <span className="flex items-center gap-1">
-          <input data-testid="option-value-price-input" value={price} onChange={(e) => setPrice(e.target.value)} className="w-20 rounded-lg border px-1 py-0.5 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm" />
+        <span className="flex flex-wrap items-center justify-end gap-1">
+          <input data-testid="option-value-name-input" aria-label={t('Name (English)', 'الاسم (إنجليزي)')} placeholder={t('Name (English)', 'الاسم (إنجليزي)')} value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className="w-32 rounded-lg border px-1 py-0.5 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 text-sm" />
+          <input data-testid="option-value-name-ar-input" dir="rtl" lang="ar" aria-label={t('Name (Arabic)', 'الاسم (عربي)')} placeholder={t('Name (Arabic)', 'الاسم (عربي)')} value={nameAr} onChange={(e) => setNameAr(e.target.value)} maxLength={100} className="w-32 rounded-lg border px-1 py-0.5 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 text-sm" />
+          <input data-testid="option-value-price-input" aria-label={t('Price EGP', 'السعر بالجنيه')} value={price} onChange={(e) => setPrice(e.target.value)} className="w-20 rounded-lg border px-1 py-0.5 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm" />
           <button data-testid="option-value-price-save" onClick={save} className="rounded-lg bg-hatly-orange px-2 py-0.5 text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
             {t("Save", "حفظ")}
           </button>
@@ -256,8 +277,8 @@ function ValueRow({
       ) : (
         <span className="flex items-center gap-2">
           <span data-testid="option-value-price-text">{formatSignedMinor(value.priceDeltaMinor)} {t('EGP', 'ج.م')}</span>
-          <button data-testid="option-value-price-edit" onClick={() => setEditing(true)} className="underline">
-            {t("Price", "السعر")}
+          <button data-testid="option-value-price-edit" onClick={startEdit} className="underline">
+            {t("Edit", "تعديل")}
           </button>
           <button data-testid="option-value-delete" onClick={remove} className="text-red-600 underline">
             {t("Remove", "إزالة")}

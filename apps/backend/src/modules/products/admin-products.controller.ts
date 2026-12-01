@@ -10,6 +10,7 @@ import { UpdateProductDto } from './dto/update-product.dto';
 import { ProductExcelImportService, EXCEL_IMPORT_MAX_FILE_SIZE_BYTES } from './product-excel-import.service';
 import { requireUploadedFile, singleFileMultipartLimits } from './multipart-limits';
 import { RateLimitPolicies, Throttled } from '../../common/throttling/rate-limit-policies';
+import { ReorderProductsDto } from './dto/reorder.dto';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 2): Admin-only management surface —
@@ -31,6 +32,13 @@ export class AdminProductsController {
   async create(@Body() dto: CreateProductDto) {
     const product = await this.productsService.adminCreateProduct(dto);
     return { data: product };
+  }
+
+  /** Drag to sort (owner request 2026-12-01): the complete new order of the products in one category. */
+  @Post('reorder')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  async reorder(@Body() dto: ReorderProductsDto) {
+    return { data: await this.productsService.adminReorderProducts(dto.categoryId, dto.ids) };
   }
 
   @Get()
