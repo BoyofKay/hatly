@@ -1,0 +1,27 @@
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsUUID } from 'class-validator';
+
+/** The complete new order of a branch's menu categories (owner request 2026-12-01: drag to sort). */
+export class ReorderCategoriesDto {
+  @IsUUID()
+  vendorBranchId: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(500)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids: string[];
+}
+
+/** The complete new order of the products in one category. */
+export class ReorderProductsDto {
+  @IsUUID()
+  categoryId: string;
+
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(1000)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids: string[];
+}

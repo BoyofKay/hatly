@@ -25,8 +25,12 @@ import {
   deactivateProduct,
   listCategories,
   listProducts,
+  reorderCategories,
+  reorderProducts,
   setProductInventoryToZero,
 } from '../../../../lib/api/admin-catalog';
+import { SortableList } from '../../../../components/ui/DragSort';
+import { menuOrder } from '../../../../lib/catalog/reorder';
 import { MarketplaceSector, listSectors } from '../../../../lib/api/sectors';
 import { ProductOptionsEditor } from '../../../../components/products/ProductOptionsEditor';
 import { ServiceArea, listServiceAreas } from '../../../../lib/api/admin-service-areas';
@@ -240,6 +244,34 @@ export default function BranchDetailPage() {
       await refresh();
     } catch (err: any) {
       setActionError(apiErrorMessage(err, t("Failed to update category.", "تعذّر تحديث القسم.")));
+    }
+  }
+
+  // Drag to sort (owner request 2026-12-01): show the new order at once, save it, and reload if the server refuses (menu changed).
+  async function handleReorderCategories(ids: string[]) {
+    if (!categories) return;
+    setActionError(null);
+    setCategories(ids.map((cid, i) => ({ ...categories.find((c) => c.id === cid)!, sortOrder: i + 1 })));
+    try {
+      setCategories(await reorderCategories(id, ids));
+    } catch (err) {
+      setActionError(apiErrorMessage(err, t('The new order was not saved.', 'لم يتم حفظ الترتيب الجديد.')));
+      await refresh();
+    }
+  }
+
+  async function handleReorderProducts(categoryId: string, ids: string[]) {
+    if (!products) return;
+    setActionError(null);
+    const rank = new Map(ids.map((pid, i) => [pid, i + 1]));
+    setProducts(products.map((p) => (rank.has(p.id) ? { ...p, sortOrder: rank.get(p.id)! } : p)));
+    try {
+      const saved = await reorderProducts(categoryId, ids);
+      const byId = new Map(saved.map((p) => [p.id, p]));
+      setProducts((cur) => (cur ?? []).map((p) => byId.get(p.id) ?? p));
+    } catch (err) {
+      setActionError(apiErrorMessage(err, t('The new order was not saved.', 'لم يتم حفظ الترتيب الجديد.')));
+      await refresh();
     }
   }
 
@@ -499,11 +531,19 @@ export default function BranchDetailPage() {
         )}
         <ul className="mt-4 divide-y rounded border">
           {categories.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">{t("No categories yet.", "لا توجد أقسام بعد.")}</li>}
-          {categories.map((c) => (
-            <li key={c.id} className="flex items-center justify-between px-4 py-3">
-              <button onClick={() => handleRenameCategory(c)} className="text-left hover:underline">
+          <SortableList
+            items={categories}
+            group="categories"
+            handleLabel={t('Drag to reorder', 'اسحب لتغيير الترتيب')}
+            onReorder={(ids) => void handleReorderCategories(ids)}
+            renderRow={(c, { rowProps, handle }) => (
+            <li key={c.id} data-testid={`category-row-${c.id}`} {...rowProps} className={`flex items-center justify-between px-4 py-3 ${rowProps.className}`}>
+              <span className="flex items-center gap-2">
+              {handle}
+              <button onClick={() => handleRenameCategory(c)} className="text-start hover:underline">
                 {c.name}{c.nameAr ? <span className="ms-2 text-gray-500"><bdi dir="rtl">{c.nameAr}</bdi></span> : null}
               </button>
+              </span>
               <div className="flex items-center gap-2">
                 <span className={`rounded px-2 py-0.5 text-xs ${c.isActive ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
                   {c.isActive ? t("Active", "نشط") : t("Inactive", "غير نشط")}
@@ -515,7 +555,8 @@ export default function BranchDetailPage() {
                 <DeleteRecordButton path={`/admin/product-categories/${c.id}`} name={c.name} what={['Category', 'القسم']} consequence={['Only an empty category can be deleted: move or delete its products first.', 'يمكن حذف القسم الفارغ فقط: انقل منتجاته أو احذفها أولًا.']} onDeleted={refresh} />
               </div>
             </li>
-          ))}
+            )}
+          />
         </ul>
       </div>
 
@@ -611,9 +652,22 @@ export default function BranchDetailPage() {
         )}
         <ul className="mt-4 divide-y rounded border">
           {products.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">{t("No products yet.", "لا توجد منتجات بعد.")}</li>}
-          {products.map((p) => (
-            <li key={p.id} className="px-4 py-3">
+          {[...categories.map((c) => ({ id: c.id, label: c.nameAr ? `${c.name} · ${c.nameAr}` : c.name })), { id: '', label: t('Other', 'أخرى') }].map((group) => {
+            const inGroup = menuOrder(products, categories).filter((p) => (group.id ? p.categoryId === group.id : !categories.some((c) => c.id === p.categoryId)));
+            if (inGroup.length === 0) return null;
+            return [
+              <li key={`h-${group.id || 'other'}`} data-testid={`product-group-${group.id || 'other'}`} className="bg-gray-50 px-4 py-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500">{group.label}</li>,
+              <SortableList
+                key={`l-${group.id || 'other'}`}
+                items={inGroup}
+                group={`products-${group.id}`}
+                handleLabel={t('Drag to reorder within this category', 'اسحب لتغيير الترتيب داخل هذا القسم')}
+                onReorder={(ids) => (group.id ? void handleReorderProducts(group.id, ids) : undefined)}
+                renderRow={(p, { rowProps, handle }) => (
+            <li key={p.id} data-testid={`product-row-${p.id}`} {...rowProps} className={`px-4 py-3 ${rowProps.className}`}>
               <div className="flex items-center justify-between">
+              <div className="flex items-start gap-2">
+              {handle}
               <div>
                 <button onClick={() => handleRenameProduct(p)} className="text-left font-medium hover:underline">
                   {p.name}
@@ -622,6 +676,7 @@ export default function BranchDetailPage() {
                 <p className="text-xs text-gray-500">
                   {categoryName_(p.categoryId)} &middot; {(p.priceMinor / 100).toFixed(2)} EGP {p.pricingUnit === 'WEIGHT' ? 'per kg' : 'per piece'}
                 </p>
+              </div>
               </div>
               <div className="flex items-center gap-2">
                 <span className={`rounded px-2 py-0.5 text-xs ${p.isAvailable ? 'bg-green-100 text-green-700' : 'bg-gray-200 text-gray-600'}`}>
@@ -648,7 +703,10 @@ export default function BranchDetailPage() {
               </div>
               {optionsOpenId === p.id && <ProductOptionsEditor scope="admin" productId={p.id} />}
             </li>
-          ))}
+                )}
+              />,
+            ];
+          })}
         </ul>
       </div>
       {editingProduct && <ProductEditModal product={editingProduct} categories={categories ?? []} onClose={() => setEditingProduct(null)} onSaved={async () => { setEditingProduct(null); await refresh(); }} onPhotosChanged={() => void refresh()} />}

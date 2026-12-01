@@ -269,7 +269,8 @@ export class ProductsService {
           .addOrderBy('product.id', 'ASC');
         break;
       default:
-        qb = qb.orderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
+        // The store's own menu order (admin drag to sort, 2026-12-01); untouched menus (all 0) stay newest first.
+        qb = qb.orderBy('product.sort_order', 'ASC').addOrderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
     }
 
     const [data, total] = await qb
@@ -472,7 +473,44 @@ export class ProductsService {
     const where: Record<string, string> = {};
     if (vendorBranchId) where.vendorBranchId = vendorBranchId;
     if (categoryId) where.categoryId = categoryId;
-    return this.productsRepository.find({ where, order: { createdAt: 'DESC' } });
+    return this.productsRepository.find({ where, order: { sortOrder: 'ASC', createdAt: 'DESC' } });
+  }
+
+  /**
+   * Owner request 2026-12-01: drag to sort a branch's categories. `ids` must be exactly the branch's categories (each once) — if the menu
+   * changed meanwhile (another admin added or removed one) the request is refused and the screen reloads, never a half-applied order.
+   */
+  async adminReorderCategories(vendorBranchId: string, ids: string[]): Promise<ProductCategory[]> {
+    await this.categoriesRepository.manager.transaction(async (m) => {
+      const rows: Array<{ id: string }> = await m.query(
+        `SELECT id FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [vendorBranchId],
+      );
+      assertSameSet(rows.map((r) => r.id), ids, 'categories');
+      await m.query(
+        `UPDATE product_categories c SET sort_order = o.ord, updated_at = now()
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord) WHERE c.id = o.id`,
+        [ids],
+      );
+    });
+    return this.adminListCategories(vendorBranchId);
+  }
+
+  /** Same for the products of one category (the order customers see inside that category). */
+  async adminReorderProducts(categoryId: string, ids: string[]): Promise<Product[]> {
+    await this.productsRepository.manager.transaction(async (m) => {
+      const rows: Array<{ id: string }> = await m.query(
+        `SELECT id FROM products WHERE category_id = $1 AND deleted_at IS NULL FOR UPDATE`,
+        [categoryId],
+      );
+      assertSameSet(rows.map((r) => r.id), ids, 'products');
+      await m.query(
+        `UPDATE products p SET sort_order = o.ord, updated_at = now()
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord) WHERE p.id = o.id`,
+        [ids],
+      );
+    });
+    return this.adminListProducts(undefined, categoryId);
   }
 
   /**
@@ -664,4 +702,14 @@ export function hasActiveOfferForProductSql(): string {
         OR EXISTS (SELECT 1 FROM offer_categories oc2 WHERE oc2.offer_id = o.id AND oc2.product_category_id = product.category_id)
       )
   )`;
+}
+
+/** A reorder must name exactly the current items, each once — otherwise the menu changed meanwhile: refuse, the screen reloads. */
+export function assertSameSet(current: string[], requested: string[], what: string): void {
+  const a = new Set(current);
+  const b = new Set(requested);
+  if (current.length === 0) throw new NotFoundException(`No ${what} to reorder.`);
+  if (b.size !== requested.length || a.size !== b.size || [...b].some((id) => !a.has(id))) {
+    throw new BadRequestException(`The menu changed meanwhile — reload and try again (the order must list every one of its ${what}, once).`);
+  }
 }
