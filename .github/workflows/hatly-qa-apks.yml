@@ -12,6 +12,10 @@ on:
         type: choice
         options: [customer, driver, both]
         default: both
+      require_upload_key:
+        description: 'Fail unless signed with the upload key (keep on: QA updates then install over the previous build)'
+        type: boolean
+        default: true
 permissions:
   contents: write # to attach the APKs to a GitHub pre-release (a plain .apk download — phones block installs from zips)
 concurrency:
@@ -62,6 +66,7 @@ jobs:
             echo "signed=yes" >> "$GITHUB_OUTPUT"
           else
             echo "signed=no" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.require_upload_key }}" = "true" ]; then echo "::error::the upload-key secrets are not set — refusing a debug-signed QA build"; exit 1; fi
           fi
       - run: flutter pub get
         if: steps.pick.outputs.go == 'yes'

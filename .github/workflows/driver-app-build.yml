@@ -1,7 +1,8 @@
-# Builds the DRIVER Android app on GitHub (no Mac needed). Starts when a commit is pushed to the `app-build` branch, or from
+# Builds the DRIVER Android app on GitHub (no Mac needed). Started by hand only (owner decision 2026-11-30): Actions → Driver app build →
+# Run workflow, on `main` (or a pinned ref) — a push never builds.
 # Signing: uses DRIVER_ANDROID_* secrets when set (if the driver app has its own upload key), otherwise the same ANDROID_* secrets as the customer app.
-# Actions → Customer app build → Run workflow. The result (AAB for Google Play + APK for installing on a phone) is attached to the run:
-# open the run and download "customer-app-<version>" under Artifacts.
+# The result (AAB for Google Play + APK for installing on a phone) is attached to the run:
+# open the run and download the APK from the GitHub release linked in the run summary.
 #
 # Play Store signing: Google Play only accepts a bundle signed with YOUR upload key. Add these repository secrets once
 # (Settings → Secrets and variables → Actions; never paste them in chat):
@@ -15,9 +16,12 @@
 name: Driver app build
 
 on:
-  push:
-    branches: [driver-app-build]
   workflow_dispatch:
+    inputs:
+      require_upload_key:
+        description: 'Fail unless signed with the upload key (keep on: drivers then update without uninstalling)'
+        type: boolean
+        default: true
 
 permissions:
   contents: write # only to append the build record to the ops-log branch
@@ -60,6 +64,10 @@ jobs:
             echo "signed=yes" >> "$GITHUB_OUTPUT"
           else
             echo "signed=no" >> "$GITHUB_OUTPUT"
+            if [ "${{ inputs.require_upload_key }}" = "true" ]; then
+              echo "::error::the upload-key secrets are not set — refusing a debug-signed driver build (phones could not update over it)"
+              exit 1
+            fi
           fi
           if [ -n "$GSJ" ]; then printf '%s' "$GSJ" > android/app/google-services.json; echo "push=yes" >> "$GITHUB_OUTPUT"; else echo "push=no" >> "$GITHUB_OUTPUT"; fi
 

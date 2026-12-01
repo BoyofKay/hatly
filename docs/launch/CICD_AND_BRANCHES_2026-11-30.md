@@ -1,16 +1,17 @@
 # CI/CD and branches — inventory and plan (launch brief §5–§6), 2026-11-30
 
-Status: CI selection implemented on `iteration/2026-11-30-qa-environment`; branch cutover **proposed** (remote deletions need the owner's
-approval of the exact list below). Nothing here deploys or publishes anything.
+Status (2026-11-30): **done**. CI selection live on `main`; `main` is the GitHub default branch; the owner deleted the 23 retired
+branches; every app build starts by hand only and requires the upload key. Open by choice: the five "review" branches (§2). Nothing
+here deploys or publishes anything.
 
 ## 1. Workflows — before → after
 
 | Workflow | Before | After (this iteration) |
 |---|---|---|
 | `ci.yml` | every push to any branch (except the two app-build branches) **and** every pull request → two full runs per commit on PR branches; full runs on `ops-request` pushes; all jobs whatever changed; E2E tied to `master` (never ran) | pull requests + `main` after merge + manual. A `changes` job selects jobs by path: backend (unit, build, integration), dashboard, customer app, driver app, ops scripts. `ci.yml` / root package files widen to everything. Manual run = everything. E2E: manual only, **advisory** (10 older suites fail — see handoff §12). |
-| `customer-app-build.yml` | push to `app-build`; builds AAB + APK; debug-signed fallback | unchanged trigger for now; Play bundle fails closed (`play_bundle` input), `.aab` published only when upload-signed, certificate SHA-256 recorded (PR #3) |
-| `driver-app-build.yml` | push to `driver-app-build` | unchanged for now |
-| `hatly-qa-apks.yml` | push to a dated feature branch + manual; same package id as production | manual only, app = customer / driver / both; QA identity (`.qa` package, "… QA" name), QA API, package id verified inside the APK, plain APK download |
+| `customer-app-build.yml` | push to `app-build`; builds AAB + APK; debug-signed fallback | **manual only** (Run workflow on `main`); fails unless signed with the upload key (`play_bundle`, default on); `.aab` only when upload-signed; certificate SHA-256 in the summary + `ops-log` |
+| `driver-app-build.yml` | push to `driver-app-build`; debug-signed fallback | **manual only**; fails unless signed with the upload key (`require_upload_key`, default on) |
+| `hatly-qa-apks.yml` | push to a dated feature branch + manual; same package id as production | manual only, app = customer / driver / both; QA identity (`.qa` package, "… QA" name, purple QA icon), QA API, package id verified inside the APK, upload key required by default, plain APK download |
 | `production-ops.yml` | push of `ops/REQUEST` to `ops-request`; `production` environment | unchanged entry; new read-only `inspect`, `edge-move/rollback`, `rehearsal`, `qa-refresh`; reset uses the reviewed script + keep list |
 
 Measured cost driver (2026-11-29): while private, the Actions budget blocks every run, including production operations — every build or
@@ -30,19 +31,23 @@ operation needs a public window or an Actions budget (owner decision). Before th
 | `feature/ux-polish-shift-favorites-20261123` | 3c90784 | 59 commits not in `main` (same) | **review**, as above |
 | `fix/delivery-zones-neighborhoods-20261123` | fee8bcf | 49 commits not in `main` (same) | **review**, as above |
 | `wip/customer-app-settings-locale` | fc782e1 | 7 commits not in `main` (WIP, 2026-11-20) | **review**, as above |
-| `app-build`, `driver-app-build` | build triggers | point at released sources | keep until §3 step 3 replaces them with manual dispatch |
+| `app-build`, `driver-app-build` | former build triggers | no longer used by any workflow (2026-11-30) | **owner may delete** (Ahead 0 against `main` to check first) |
 | `ops-request` | operations trigger | requests + their source | keep (protected production operations path) |
 | `ops-log` | operation logs | audit trail (redacted) | keep until a durable private audit store replaces it (it is public whenever the repo is) |
 | `iteration/*` | current work | open PRs | merge once each, then delete |
 
 ## 3. Cutover to `main` only (needs the owner's approval for steps 4–5)
 
-1. Every change: `iteration/YYYY-MM-DD-topic` from `main` → one PR → affected checks → merge once (in place since 2026-11-29: PR #3, #4).
-2. Tag recoverable refs for the four "review" branches (`archive/<name>`), so nothing unique is lost.
-3. Replace the build-branch pushes (`app-build`, `driver-app-build`) with manual dispatch inputs (app, environment, artifact) on the
-   pinned SHA — a merge never builds or deploys by itself.
-4. Set the GitHub default branch to `main` (owner: Settings → General → Default branch) after checking branch protections.
-5. Delete the retired remote branches — only the exact list approved by the owner; never by pattern, never a force-push.
+1. ✅ Every change: `iteration/YYYY-MM-DD-topic` from `main` → one PR → affected checks → merge once (since 2026-11-29).
+2. ⏸ Archive tags for the "review" branches: the Claude session cannot create tags (proxy policy). The five branches stay until the
+   owner deletes them or someone tags them (`archive/<name>`) from a normal GitHub login.
+3. ✅ App builds: manual dispatch only, on `main` or a pinned ref, upload key required (2026-11-30) — a merge never builds or deploys.
+4. ✅ GitHub default branch = `main` (owner, 2026-11-30).
+5. ✅ Retired branches deleted by the owner from the approved list (23, all Ahead 0), 2026-11-30.
+
+**How to build an app now:** Actions → *Customer app build* / *Driver app build* / *Hatly QA Android APKs* → Run workflow → branch
+`main` → keep the upload-key option on. The run summary shows the version, the signing certificate SHA-256 (must be
+`6E:9D:CF:06:…:3C:3D:4E:A8`) and the download link.
 
 Finished means: a new Claude or Codex session starts from `main`, reads AGENTS.md + the handoff §12, sees the deployed release
 (`/api/v1/health` → `release`) and the QA release (`https://api-sales.hatly.dev/api/v1/health`), and makes one iteration PR.
