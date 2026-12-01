@@ -137,6 +137,47 @@ describe('E2E — menu import', () => {
     expect(Number(burger.price_minor)).toBe(10550);
   });
 
+  it('owner request 2026-12-01: the template lists the saved options and the menu order; re-uploading it unchanged changes nothing', async () => {
+    const wb = await readTemplate();
+    const menu = rows(wb, 'Menu');
+    expect(menu[0].some((h: string) => String(h).startsWith('order |'))).toBe(true);
+    expect(menu[0].some((h: string) => String(h).startsWith('categoryOrder |'))).toBe(true);
+    const options = rows(wb, 'Options').slice(2);
+    expect(options.map((r) => r[7]).sort()).toEqual(['Bacon', 'Double', 'Extra cheese', 'Single']);
+    expect(options.every((r) => r[0] === 'Classic Burger')).toBe(true);
+    const res = await post('apply', toXlsx(wb), 'same.xlsx');
+    expect(res.status).toBe(201);
+    expect(res.body.data.counts).toMatchObject({ newProducts: 0, updatedProducts: 0, optionGroups: 0 });
+    expect(res.body.data.rows.filter((r: any) => r.sheet === 'Options').every((r: any) => r.action === 'UNCHANGED')).toBe(true);
+  });
+
+  it('the order column reorders products inside their category (what customers see); a changed saved option is refused', async () => {
+    const wb = await readTemplate();
+    const menu = rows(wb, 'Menu');
+    const col = (k: string) => menu[0].findIndex((h: string) => String(h).startsWith(`${k} |`));
+    // a second burger, then put it first
+    menu.push(menu[0].map((_: unknown, i: number) => (i === col('category') ? 'Burgers' : i === col('name') ? 'Double Burger' : i === col('nameAr') ? 'دبل برجر' : i === col('price') ? 130 : i === col('order') ? 1 : ''))); 
+    const classic = menu.findIndex((r) => r[col('name')] === 'Classic Burger');
+    menu[classic][col('order')] = 2;
+    setRows(wb, 'Menu', menu);
+    const ok = await post('apply', toXlsx(wb), 'order.xlsx');
+    expect(ok.status).toBe(201);
+    const order = await world.ds.query(
+      `SELECT p.name FROM products p JOIN product_categories c ON c.id = p.category_id WHERE p.vendor_branch_id = $1 AND c.name = 'Burgers' AND p.deleted_at IS NULL ORDER BY p.sort_order, p.created_at DESC`,
+      [vendor.branchId],
+    );
+    expect(order.map((r: any) => r.name)).toEqual(['Double Burger', 'Classic Burger']);
+
+    const again = await readTemplate();
+    const opts = rows(again, 'Options');
+    const bacon = opts.findIndex((r) => r[7] === 'Bacon');
+    opts[bacon][9] = 99;
+    setRows(again, 'Options', opts);
+    const refused = await post('apply', toXlsx(again), 'changed-option.xlsx');
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain('different from the options already saved');
+  });
+
   it('every row problem is reported at once (missing price, bad unit, unknown option product), and nothing is saved', async () => {
     const before = await productCount();
     const wb = XLSX.utils.book_new();
