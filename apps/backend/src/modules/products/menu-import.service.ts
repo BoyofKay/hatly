@@ -37,6 +37,8 @@ const MENU_COLS: Col[] = [
   { key: 'productId', en: 'leave empty for a new product', ar: 'اتركه فارغًا للمنتج الجديد', width: 38 },
   { key: 'category', en: 'category', ar: 'القسم', width: 20 },
   { key: 'categoryAr', en: 'category (Arabic)', ar: 'القسم بالعربي', width: 20 },
+  { key: 'categoryOrder', en: 'category position 1, 2, 3…', ar: 'ترتيب القسم', width: 10 },
+  { key: 'order', en: 'position in its category 1, 2, 3…', ar: 'الترتيب داخل القسم', width: 10 },
   { key: 'name', en: 'product name', ar: 'اسم المنتج', width: 26 },
   { key: 'nameAr', en: 'name (Arabic)', ar: 'الاسم بالعربي', width: 26 },
   { key: 'description', en: 'description', ar: 'الوصف', width: 30 },
@@ -80,6 +82,9 @@ interface MenuRow {
   productId: string | null;
   category: string | null;
   categoryAr: string | null;
+  /** Owner request 2026-12-01: menu order from the sheet (blank = keep the current position). */
+  categoryOrder: number | null;
+  order: number | null;
   name: string | null;
   nameAr: string | null;
   description: string | null;
@@ -108,6 +113,43 @@ interface OptionGroupPlan {
   report: MenuImportRowReport;
 }
 
+interface ExistingGroup {
+  productId: string;
+  productName: string;
+  name: string;
+  nameAr: string | null;
+  isRequired: boolean;
+  allowsMultiple: boolean;
+  minSelections: number;
+  maxSelections: number | null;
+  values: Array<{ name: string; nameAr: string | null; priceDeltaMinor: number }>;
+}
+
+/**
+ * Is an Options-sheet group the same as a group the product already has? Limits are compared after the same normalising the server
+ * applies when it saves a group (single choice has no maximum; required means at least 1), choices by name (any order).
+ */
+export function sameOptionGroup(
+  sheet: Pick<OptionGroupPlan, 'name' | 'nameAr' | 'isRequired' | 'allowsMultiple' | 'minSelections' | 'maxSelections' | 'values'>,
+  current: Omit<ExistingGroup, 'productId' | 'productName'>,
+): boolean {
+  const norm = (isRequired: boolean, allowsMultiple: boolean, min: number, max: number | null) => {
+    if (!allowsMultiple) max = null;
+    if (isRequired && min < 1) min = 1;
+    if (min >= 1) isRequired = true;
+    return `${isRequired}|${allowsMultiple}|${min}|${max}`;
+  };
+  const text = (x: string | null | undefined) => (x ?? '').trim();
+  if (text(sheet.name).toLocaleLowerCase() !== text(current.name).toLocaleLowerCase() || text(sheet.nameAr) !== text(current.nameAr)) return false;
+  if (norm(sheet.isRequired, sheet.allowsMultiple, sheet.minSelections ?? 0, sheet.maxSelections ?? null) !== norm(current.isRequired, current.allowsMultiple, current.minSelections, current.maxSelections)) return false;
+  if (sheet.values.length !== current.values.length) return false;
+  const byName = new Map(current.values.map((v) => [text(v.name).toLocaleLowerCase(), v]));
+  return sheet.values.every((v) => {
+    const c = byName.get(text(v.name).toLocaleLowerCase());
+    return !!c && text(c.nameAr) === text(v.nameAr) && c.priceDeltaMinor === v.priceDeltaMinor;
+  });
+}
+
 const ROLLBACK = Symbol('menu-import-rollback');
 const lc = (s: string) => s.trim().toLocaleLowerCase();
 
@@ -124,24 +166,45 @@ export class MenuImportService {
 
   async template(branchId: string): Promise<Buffer> {
     await this.requireBranch(branchId);
+    // The menu in the order customers see it (same order as the admin page): categories, then products inside each one.
     const rows: Array<Record<string, any>> = await this.ds.query(
       `SELECT p.id, p.name, p.name_ar, p.description, p.description_ar, p.price_minor, p.pricing_unit, p.inventory_mode, p.quantity, p.is_available,
-              c.name AS category, c.name_ar AS category_ar
+              c.name AS category, c.name_ar AS category_ar,
+              cr.pos AS cat_pos,
+              row_number() OVER (PARTITION BY c.id ORDER BY p.sort_order, p.created_at DESC, p.id) AS pos
          FROM products p JOIN product_categories c ON c.id = p.category_id
+         -- positions count EVERY category of the branch (empty ones too), exactly as the import and the admin page do
+         JOIN (SELECT id, row_number() OVER (ORDER BY sort_order, created_at DESC, id) AS pos
+                 FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL) cr ON cr.id = c.id
         WHERE p.vendor_branch_id = $1 AND p.deleted_at IS NULL
-        ORDER BY c.sort_order, c.name, p.name`,
+        ORDER BY cat_pos, pos`,
       [branchId],
     );
+    const row = (v: Record<string, unknown>) => MENU_COLS.map((c) => v[c.key] ?? '');
     const menu: any[][] = [MENU_COLS.map((c) => `${c.key} | ${c.ar}`), MENU_COLS.map((c) => c.en)];
     for (const p of rows) {
-      menu.push([p.id, p.category, p.category_ar ?? '', p.name, p.name_ar ?? '', p.description ?? '', p.description_ar ?? '', Number(p.price_minor) / 100, p.pricing_unit, p.inventory_mode, p.quantity === null ? '' : p.pricing_unit === 'WEIGHT' ? Number(p.quantity) / 1000 : p.quantity, p.is_available ? 'TRUE' : 'FALSE', '']);
+      menu.push(row({
+        productId: p.id, category: p.category, categoryAr: p.category_ar, categoryOrder: Number(p.cat_pos), order: Number(p.pos),
+        name: p.name, nameAr: p.name_ar, description: p.description, descriptionAr: p.description_ar, price: Number(p.price_minor) / 100,
+        unit: p.pricing_unit, stock: p.inventory_mode, quantity: p.quantity === null ? '' : p.pricing_unit === 'WEIGHT' ? Number(p.quantity) / 1000 : p.quantity,
+        available: p.is_available ? 'TRUE' : 'FALSE',
+      }));
     }
     if (rows.length === 0) {
       // A new store: two example rows the admin overwrites (they are real rows — delete them if not wanted).
-      menu.push(['', 'Burgers', 'برجر', 'Classic Burger', 'برجر كلاسيك', 'Beef patty, cheese, lettuce', 'لحم بقري وجبنة وخس', 95, 'PIECE', 'OPEN', '', 'TRUE', 'classic-burger.jpg']);
-      menu.push(['', 'Grills', 'مشويات', 'Kofta (per kg)', 'كفتة (بالكيلو)', '', '', 420, 'WEIGHT', 'OPEN', '', 'TRUE', '']);
+      menu.push(row({ category: 'Burgers', categoryAr: 'برجر', categoryOrder: 1, order: 1, name: 'Classic Burger', nameAr: 'برجر كلاسيك', description: 'Beef patty, cheese, lettuce', descriptionAr: 'لحم بقري وجبنة وخس', price: 95, unit: 'PIECE', stock: 'OPEN', available: 'TRUE', image: 'classic-burger.jpg' }));
+      menu.push(row({ category: 'Grills', categoryAr: 'مشويات', categoryOrder: 2, order: 1, name: 'Kofta (per kg)', nameAr: 'كفتة (بالكيلو)', price: 420, unit: 'WEIGHT', stock: 'OPEN', available: 'TRUE' }));
     }
     const options: any[][] = [OPTION_COLS.map((c) => `${c.key} | ${c.ar}`), OPTION_COLS.map((c) => c.en)];
+    // Owner request 2026-12-01: the options already on the menu are in the sheet too (re-uploading them unchanged changes nothing).
+    for (const g of await this.existingOptions(branchId)) {
+      g.values.forEach((v, i) => options.push([
+        g.productName, g.name, g.nameAr ?? '',
+        i === 0 ? (g.isRequired ? 'TRUE' : 'FALSE') : '', i === 0 ? (g.allowsMultiple ? 'TRUE' : 'FALSE') : '',
+        i === 0 ? g.minSelections : '', i === 0 && g.maxSelections !== null ? g.maxSelections : '',
+        v.name, v.nameAr ?? '', v.priceDeltaMinor / 100,
+      ]));
+    }
     if (rows.length === 0) {
       options.push(['Classic Burger', 'Size', 'الحجم', 'TRUE', 'FALSE', '', '', 'Single', 'سنجل', 0]);
       options.push(['Classic Burger', 'Size', 'الحجم', '', '', '', '', 'Double', 'دبل', 40]);
@@ -229,15 +292,25 @@ export class MenuImportService {
     // option groups → their product
     const menuByName = new Map(menuRows.filter((r) => r.name).map((r) => [lc(r.name!), r]));
     const groupsPerProduct = new Map<string, number>();
+    // Owner request 2026-12-01: the downloaded sheet lists the options already saved. A group identical to a saved one is left
+    // unchanged; a new group name is added; a saved group with different settings is refused (it is edited on the product page).
+    const savedGroups = new Map<string, ExistingGroup[]>();
+    for (const eg of await this.existingOptions(branchId)) savedGroups.set(eg.productId, [...(savedGroups.get(eg.productId) ?? []), eg]);
     for (const g of groups) {
+      if (g.report.action === 'SKIP') continue;
       const target = byId.get(g.productRef) ?? byName.get(lc(g.productRef));
       const fromMenu = menuByName.get(lc(g.productRef)) ?? menuRows.find((r) => r.productId === g.productRef);
       if (!target && !fromMenu) g.report.errors.push(`Product "${g.productRef}" is not on the Menu sheet and not in this branch.`);
       const existingTarget = target ?? (fromMenu?.productId ? byId.get(fromMenu.productId) : undefined);
-      if (existingTarget?.has_options) {
-        g.report.errors.push(`"${existingTarget.name}" already has option groups. Edit them on the product page (or delete them there) — the import only adds options to products without any.`);
+      const saved = existingTarget ? savedGroups.get(existingTarget.id) ?? [] : [];
+      const sameName = saved.find((eg) => lc(eg.name) === lc(g.name));
+      const key = existingTarget ? existingTarget.id : lc(g.productRef);
+      if (!groupsPerProduct.has(key)) groupsPerProduct.set(key, saved.length);
+      if (sameName) {
+        if (sameOptionGroup(g, sameName)) g.report.action = 'UNCHANGED';
+        else g.report.errors.push(`"${existingTarget!.name}" › "${g.name}" is different from the options already saved. Change saved options on the product page (Options → Edit); the import leaves matching groups unchanged and only adds new groups.`);
+        continue;
       }
-      const key = lc(g.productRef);
       groupsPerProduct.set(key, (groupsPerProduct.get(key) ?? 0) + 1);
       if (groupsPerProduct.get(key)! > MAX_OPTION_GROUPS_PER_PRODUCT) g.report.errors.push(`A product can have at most ${MAX_OPTION_GROUPS_PER_PRODUCT} option groups.`);
     }
@@ -248,6 +321,15 @@ export class MenuImportService {
         const ph = photos.get(name);
         if (ph && ph.content.length > MAX_PHOTO_BYTES) extra.push({ sheet: 'Photos', rowNumber: null, label: ph.name, action: 'SKIP', errors: ['Photo is larger than 5 MB.'] });
       }
+    }
+
+    // one category = one position (the same categoryOrder on all its rows)
+    const catOrder = new Map<string, { order: number; row: number }>();
+    for (const r of menuRows) {
+      if (!r.category || r.categoryOrder === null) continue;
+      const seen = catOrder.get(lc(r.category));
+      if (seen && seen.order !== r.categoryOrder) r.report.errors.push(`categoryOrder for "${r.category}" is ${seen.order} on row ${seen.row} — use the same number on every row of a category.`);
+      else if (!seen) catOrder.set(lc(r.category), { order: r.categoryOrder, row: r.rowNumber });
     }
 
     // a NEW category needs its Arabic name on at least one of its rows
@@ -346,7 +428,9 @@ export class MenuImportService {
             if (r.image) counts.photos += 1;
           });
         }
+        await this.applyOrder(m, branchId, menuRows, categoryIds, createdIds, counts);
         for (const g of groups) {
+          if (g.report.action === 'UNCHANGED') continue;
           await this.savepoint(m, g.report, async (sm) => {
             const productId = byId.get(g.productRef)?.id ?? createdIds.get(lc(g.productRef)) ?? byName.get(lc(g.productRef))?.id ?? menuByName.get(lc(g.productRef))?.productId;
             if (!productId) throw new NotFoundException(`Product "${g.productRef}" was not created (see its Menu row).`);
@@ -375,6 +459,68 @@ export class MenuImportService {
     }
     if (failed()) return { status: 'FAILED', counts, rows: allReports() };
     return { status: actor ? 'APPLIED' : 'READY', counts, rows: allReports() };
+  }
+
+  /**
+   * Owner request 2026-12-01: the categoryOrder / order columns. Positions are relative: a row's number places it among its category's
+   * products (or a category among the branch's); blank keeps the current position. A list whose order changes is renumbered 1, 2, 3…
+   * Rows whose position actually changed are reported as updated; an unchanged sheet changes nothing.
+   */
+  private async applyOrder(
+    m: EntityManager,
+    branchId: string,
+    menuRows: MenuRow[],
+    categoryIds: Map<string, string>,
+    createdIds: Map<string, string>,
+    counts: MenuImportSummary['counts'],
+  ): Promise<void> {
+    const bump = (r: MenuRow) => {
+      if (r.report.action !== 'UNCHANGED') return;
+      r.report.action = 'UPDATE';
+      counts.unchangedProducts -= 1;
+      counts.updatedProducts += 1;
+    };
+    const reorder = async (table: 'products' | 'product_categories', current: string[], wanted: Map<string, number>): Promise<Set<string>> => {
+      const pos = new Map(current.map((id, i) => [id, i + 1]));
+      const next = [...current].sort((a, b) => (wanted.get(a) ?? pos.get(a)!) - (wanted.get(b) ?? pos.get(b)!) || (wanted.has(a) ? 0 : 1) - (wanted.has(b) ? 0 : 1) || pos.get(a)! - pos.get(b)!);
+      const moved = new Set(next.filter((id, i) => current[i] !== id));
+      if (moved.size > 0) {
+        await m.query(`UPDATE ${table} t SET sort_order = o.ord, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord) WHERE t.id = o.id`, [next]);
+      }
+      return moved;
+    };
+    const productIdOf = (r: MenuRow) => r.productId ?? (r.name ? createdIds.get(lc(r.name)) : undefined);
+    const failedRow = (r: MenuRow) => r.report.errors.length > 0;
+
+    // categories
+    const catWanted = new Map<string, number>();
+    for (const r of menuRows) if (!failedRow(r) && r.category && r.categoryOrder !== null && categoryIds.get(lc(r.category))) catWanted.set(categoryIds.get(lc(r.category))!, r.categoryOrder);
+    if (catWanted.size > 0) {
+      const cats: Array<{ id: string }> = await m.query(
+        `SELECT id FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL ORDER BY sort_order, created_at DESC, id`, [branchId]);
+      const moved = await reorder('product_categories', cats.map((c) => c.id), catWanted);
+      const flagged = new Set<string>();
+      for (const r of menuRows) {
+        const cid = r.category ? categoryIds.get(lc(r.category)) : undefined;
+        if (cid && moved.has(cid) && !flagged.has(cid)) { flagged.add(cid); bump(r); }
+      }
+    }
+
+    // products, per category
+    const byCategory = new Map<string, Map<string, MenuRow>>();
+    for (const r of menuRows) {
+      const pid = productIdOf(r);
+      if (failedRow(r) || r.order === null || !pid) continue;
+      const [row] = await m.query(`SELECT category_id FROM products WHERE id = $1`, [pid]);
+      if (!row) continue;
+      byCategory.set(row.category_id, (byCategory.get(row.category_id) ?? new Map()).set(pid, r));
+    }
+    for (const [categoryId, rows] of byCategory) {
+      const list: Array<{ id: string }> = await m.query(
+        `SELECT id FROM products WHERE category_id = $1 AND deleted_at IS NULL ORDER BY sort_order, created_at DESC, id`, [categoryId]);
+      const moved = await reorder('products', list.map((p) => p.id), new Map([...rows].map(([pid, r]) => [pid, r.order!])));
+      for (const [pid, r] of rows) if (moved.has(pid)) bump(r);
+    }
   }
 
   /** Runs one row in a savepoint: its error is recorded on the row and the rest of the import continues (the whole thing is rolled back later). */
@@ -495,6 +641,8 @@ export class MenuImportService {
         productId,
         category,
         categoryAr: str('categoryAr', 100),
+        categoryOrder: this.position(v.categoryOrder, 'categoryOrder', errors),
+        order: this.position(v.order, 'order', errors),
         name,
         nameAr: str('nameAr', 150),
         description: str('description', 2000),
@@ -562,6 +710,42 @@ export class MenuImportService {
     return groups;
   }
 
+  /** A menu position: a whole number 1 or more; blank = keep the current position. */
+  private position(cell: any, field: string, errors: string[]): number | null {
+    if (cell === null || cell === undefined) return null;
+    const n = Number(String(cell).trim());
+    if (!Number.isInteger(n) || n < 1 || n > 100000) {
+      errors.push(`${field} must be a whole number, 1 or more (or empty to keep the current position).`);
+      return null;
+    }
+    return n;
+  }
+
+  /** The branch's current option groups with their choices, in the order the admin page shows them. */
+  private async existingOptions(branchId: string): Promise<ExistingGroup[]> {
+    const rows: Array<Record<string, any>> = await this.ds.query(
+      `SELECT o.id, o.product_id, p.name AS product_name, o.name, o.name_ar, o.is_required, o.allows_multiple, o.min_selections, o.max_selections,
+              v.name AS v_name, v.name_ar AS v_name_ar, v.price_delta_minor
+         FROM product_options o
+         JOIN products p ON p.id = o.product_id AND p.deleted_at IS NULL
+         JOIN product_categories c ON c.id = p.category_id
+         LEFT JOIN product_option_values v ON v.option_id = o.id AND v.deleted_at IS NULL
+        WHERE p.vendor_branch_id = $1 AND o.deleted_at IS NULL
+        ORDER BY c.sort_order, c.created_at DESC, p.sort_order, p.created_at DESC, p.id, o.created_at, o.id, v.created_at, v.id`,
+      [branchId],
+    );
+    const groups = new Map<string, ExistingGroup>();
+    for (const r of rows) {
+      let g = groups.get(r.id);
+      if (!g) {
+        g = { productId: r.product_id, productName: r.product_name, name: r.name, nameAr: r.name_ar, isRequired: r.is_required, allowsMultiple: r.allows_multiple, minSelections: Number(r.min_selections), maxSelections: r.max_selections === null ? null : Number(r.max_selections), values: [] };
+        groups.set(r.id, g);
+      }
+      if (r.v_name !== null) g.values.push({ name: r.v_name, nameAr: r.v_name_ar, priceDeltaMinor: Number(r.price_delta_minor) });
+    }
+    return [...groups.values()];
+  }
+
   private money(cell: any, field: string, errors: string[], signed: boolean): number | null {
     if (cell === null || cell === undefined) return null;
     const n = typeof cell === 'number' ? cell : Number(String(cell).replace(/[^\d.\-]/g, ''));
@@ -614,9 +798,10 @@ const INSTRUCTIONS = [
   '5) stock: OPEN (always available, not counted) or TRACKED (counted). TRACKED needs quantity: pieces, or KILOGRAMS for WEIGHT (e.g. 12.5). Empty = OPEN.',
   '6) available: TRUE or FALSE. Empty = TRUE for new products, unchanged for existing ones.',
   '7) Photos: put this .xlsx and the photos (JPG / PNG / WebP, up to 5 MB each) in ONE .zip, write each photo file name in the "image" column, and upload the .zip.',
+  '7b) categoryOrder / order: the menu order customers see — the position of the category (1, 2, 3…; the same number on all its rows) and of the product inside its category. Empty = keep the current position.',
   '8) Sheet "Options" (optional): sizes, add-ons… One row per choice. Repeat the product name and group name on each row.',
   '   required TRUE = the customer must choose. multiple TRUE = several choices allowed (min / max). extraPrice = added to the price (can be negative).',
-  '   Options are added only to products that have no options yet; existing options are edited on the product page.',
+  '   The sheet lists the options already saved. Rows left as they are change nothing; a NEW group name is added. To change a saved group, use the product page (Options → Edit).',
   '9) Upload → "Check file" shows every problem by row. Nothing is saved until you press "Import". If any row has an error, nothing is saved.',
   '10) Do not rename the column headers (row 1). Row 2 is a hint row and is ignored.',
   '',
@@ -628,7 +813,8 @@ const INSTRUCTIONS = [
   '٥) stock: OPEN (متاح دائمًا) أو TRACKED (بكمية محسوبة) ويحتاج quantity: عدد القطع، أو الكيلوجرامات للوزن (مثل 12.5).',
   '٦) available: TRUE أو FALSE.',
   '٧) الصور: ضع ملف الإكسل والصور (JPG / PNG / WebP حتى 5 ميجا) في ملف ‎.zip واحد، واكتب اسم ملف الصورة في عمود image، ثم ارفع ملف ‎.zip.',
-  '٨) ورقة "Options" (اختيارية): الأحجام والإضافات. صف لكل اختيار مع تكرار اسم المنتج والمجموعة في كل صف.',
+  '٧ب) categoryOrder / order: ترتيب المنيو كما يراه العميل — ترتيب القسم (1، 2، 3… ونفس الرقم في كل صفوفه) وترتيب المنتج داخل قسمه. الفارغ = يبقى الترتيب الحالي.',
+  '٨) ورقة "Options" (اختيارية): الأحجام والإضافات. صف لكل اختيار مع تكرار اسم المنتج والمجموعة في كل صف. الخيارات المحفوظة موجودة في الورقة: تركها كما هي لا يغيّر شيئًا، والمجموعة الجديدة تُضاف، وتعديل المحفوظ من صفحة المنتج.',
   '   required = إجباري، multiple = أكثر من اختيار (min / max)، extraPrice = سعر إضافي (يمكن أن يكون سالبًا).',
   '٩) ارفع الملف ثم "فحص الملف" لرؤية الأخطاء لكل صف. لا يُحفظ شيء قبل الضغط على "استيراد"، وإذا وُجد خطأ لا يُحفظ أي شيء.',
   '١٠) لا تغيّر عناوين الأعمدة في الصف الأول. الصف الثاني للإرشاد ويتم تجاهله.',
