@@ -687,6 +687,14 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
 
 **Deployment prerequisite:** the rate per 100 m and the minimum fee must be set in Production before this is deployed — otherwise Hatly / Wasally checkout is refused (`BUSINESS_CONFIG_NOT_SET`). Neighborhood centre points should be set for every neighborhood customers use without a pin.
 
+### PD-019 — Owner decision of 2026-12-02: everything customers see, or that is created / uploaded, is editable in the admin panel (APPROVED; `iteration/2026-12-02-crud-audit`)
+"CRUD concept must apply in the entire system." Reverses two earlier locks, with safeguards:
+- **Product unit (piece ↔ per kg)** is editable in the product form and the menu sheet. The new price is entered in the same save (and the stock, in the new unit, when counted). Refused while an unfinished order contains the product (cancelling it would return stock in the wrong unit) and while the product is linked to a shared catalog item (one unit per catalog card — unlink first). The product leaves every open cart; placed orders keep their own unit snapshot. Items sold per kg are not discounted by offers (Decision C), so a switched product leaves its offers' discount.
+- **Offer rules** are editable (`PUT /admin/offers/:id/rules`), checked exactly like a new offer. Before the first use: everything. Once used: the kind of offer (subtotal discount / flash sale), percent-vs-fixed, the store, the start and the coupon code stay fixed (clone the offer for those); total, per-customer and budget limits can only rise; discount value, minimum, maximum, special price, name and targets change for future orders only (each order keeps the discount it got). The edit locks the offer row so a first use cannot slip in between.
+- **Customers**: staff with MANAGE_CUSTOMERS edit name, sign-in phone (unique; signs the customer out) and email.
+- **Subcategories**: created, edited, switched on/off and deleted on the Sections page; a store's subcategories are ticked on its page.
+- Not changed by design: money records (settlements, wallet adjustments, loans, transfers) are corrected through their approval flows; customer reviews are hidden, not rewritten.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

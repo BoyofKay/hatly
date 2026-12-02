@@ -122,7 +122,8 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
               <LabeledInput data-testid="offer-edit-discount" label={offer.discountType === 'PERCENTAGE' ? t('Discount (%)', 'الخصم (%)') : t('Discount (EGP)', 'الخصم (جنيه)')} inputMode="decimal" dir="ltr" value={discount} onChange={(e) => setDiscount(e.target.value)} />
               <LabeledInput label={t('Minimum order (EGP)', 'الحد الأدنى للطلب (جنيه)')} inputMode="decimal" dir="ltr" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} />
               {offer.discountType === 'PERCENTAGE' && <LabeledInput label={t('Maximum discount (EGP)', 'أقصى خصم (جنيه)')} inputMode="decimal" dir="ltr" value={maxDiscount} onChange={(e) => setMaxDiscount(e.target.value)} />}
-              <LabeledInput label={t('Coupon code (empty = none; 4–20 letters/digits)', 'رمز القسيمة (فارغ = بدون؛ 4–20 حرفًا/رقمًا)')} dir="ltr" value={coupon} onChange={(e) => setCoupon(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())} />
+              <LabeledInput label={t('Coupon code (empty = none; 4–20 letters/digits)', 'رمز القسيمة (فارغ = بدون؛ 4–20 حرفًا/رقمًا)')} dir="ltr" value={coupon} disabled={used} onChange={(e) => setCoupon(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())} />
+              {used && <p className="text-xs text-gray-500">{t('The coupon stays fixed once used (customers already hold it) — clone the offer for a new code.', 'يبقى رمز القسيمة ثابتًا بعد الاستخدام (لدى العملاء) — انسخ العرض لرمز جديد.')}</p>}
             </>
           ) : (
             <LabeledInput data-testid="offer-edit-special-price" label={t('Special price (EGP)', 'السعر الخاص (جنيه)')} inputMode="decimal" dir="ltr" value={specialPrice} onChange={(e) => setSpecialPrice(e.target.value)} />

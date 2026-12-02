@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { Offer } from './entities/offer.entity';
 import { OfferProduct } from './entities/offer-product.entity';
 import { OfferCategory } from './entities/offer-category.entity';
@@ -43,11 +43,15 @@ export class AdminOffersService {
    */
   async updateRules(id: string, input: Partial<CreateOfferDto>): Promise<Offer & { productIds: string[]; categoryIds: string[] }> {
     const current = await this.getOne(id);
-    const [{ n }] = await this.dataSource.query(`SELECT count(*)::int AS n FROM offer_consumptions WHERE offer_id = $1`, [id]);
-    const changes = (k: keyof CreateOfferDto, cur: unknown) => input[k] !== undefined && input[k] !== cur;
-    if (n > 0) {
-      const locked = (['mechanism', 'discountType', 'vendorBranchId'] as const).filter((k) => changes(k, (current as any)[k]));
-      if (changes('startAt', undefined) && new Date(input.startAt!).getTime() !== new Date(current.startAt).getTime()) locked.push('startAt' as any);
+    // Checked inside the save transaction with the offer row locked, so a checkout cannot record the first use in between.
+    const guard = async (m: EntityManager) => {
+      await m.query(`SELECT id FROM offers WHERE id = $1 FOR UPDATE`, [id]);
+      const [{ n }] = await m.query(`SELECT count(*)::int AS n FROM offer_consumptions WHERE offer_id = $1`, [id]);
+      if (n === 0) return;
+      const changes = (k: keyof CreateOfferDto, cur: unknown) => input[k] !== undefined && (input[k] ?? null) !== (cur ?? null);
+      // once used: the kind of offer, percent-vs-fixed, the store, the start and the coupon customers already hold stay fixed
+      const locked: string[] = (['mechanism', 'discountType', 'vendorBranchId', 'couponCode'] as const).filter((k) => changes(k, (current as any)[k]));
+      if (input.startAt !== undefined && new Date(input.startAt).getTime() !== new Date(current.startAt).getTime()) locked.push('startAt');
       if (locked.length > 0) {
         throw new BadRequestException({
           message: `This offer has already been used ${n} time(s): ${locked.join(', ')} can no longer change. Clone the offer and edit the copy.`,
@@ -60,7 +64,7 @@ export class AdminOffersService {
           throw new BadRequestException({ message: `${k} can only be raised once the offer has been used.`, details: { code: 'LIMIT_CAN_ONLY_RISE', field: k } });
         }
       }
-    }
+    };
     const merged: CreateOfferDto = {
       vendorBranchId: current.vendorBranchId,
       name: current.name,
@@ -84,11 +88,11 @@ export class AdminOffersService {
     } as CreateOfferDto;
     // "no coupon" is sent as an empty string / null
     if ((input as any).couponCode === null || (input as any).couponCode === '') merged.couponCode = undefined;
-    await this.save(merged, current);
+    await this.save(merged, current, guard);
     return this.getOne(id);
   }
 
-  private async save(dto: CreateOfferDto, existing?: Offer): Promise<Offer> {
+  private async save(dto: CreateOfferDto, existing?: Offer, guard?: (m: EntityManager) => Promise<void>): Promise<Offer> {
     if (new Date(dto.endAt) <= new Date(dto.startAt)) {
       throw new BadRequestException({
         message: 'endAt must be after startAt.',
@@ -109,6 +113,7 @@ export class AdminOffersService {
     const categoryIds = dto.categoryIds ?? [];
 
     return this.dataSource.transaction(async (manager) => {
+      if (guard) await guard(manager);
       if (productIds.length > 0) {
         const products = await manager.find(Product, { where: { id: In(productIds) } });
         if (products.length !== productIds.length || products.some((p) => p.vendorBranchId !== dto.vendorBranchId)) {

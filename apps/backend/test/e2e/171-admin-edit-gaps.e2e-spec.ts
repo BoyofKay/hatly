@@ -71,6 +71,14 @@ describe('E2E — admin can edit what used to be fixed', () => {
     const locked = await call('put', `/admin/offers/${used.id}/rules`, { discountType: 'FIXED' });
     expect(JSON.stringify(locked.body)).toContain('OFFER_FIELD_LOCKED');
     expect(expectData<any>(await call('put', `/admin/offers/${used.id}/rules`, { discountValue: 700 })).discountValue).toBe(700);
+    // the coupon customers hold stays fixed after use too
+    const couponOffer = expectData<any>(await call('put', `/admin/offers/${offer.id}/rules`, { couponCode: 'WEEKEND20' }));
+    expect(couponOffer.couponCode).toBe('WEEKEND20'); // unused: still free to change
+    expect(JSON.stringify((await call('put', `/admin/offers/${used.id}/rules`, { couponCode: 'NEWCODE1' })).body)).toContain('OFFER_FIELD_LOCKED');
+
+    // an unfinished order holds the product: piece / per kg cannot switch until it is delivered or cancelled
+    const blocked = await call('patch', `/admin/products/${other.id}`, { pricingUnit: 'WEIGHT', priceMinor: 20000 });
+    expect(JSON.stringify(blocked.body)).toContain('UNIT_CHANGE_OPEN_ORDERS');
   });
 
   it('a customer’s name, phone and email are edited by staff; a phone already used is refused', async () => {

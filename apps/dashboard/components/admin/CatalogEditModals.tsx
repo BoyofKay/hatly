@@ -105,8 +105,8 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
       {unitChanged && (
         <p data-testid="product-unit-change-note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
           {t(
-            `Changing to ${isWeight ? 'per kg' : 'per piece'}: check the price above is the price ${isWeight ? 'per kg' : 'per piece'}${inventoryMode === 'TRACKED' ? ' and enter the stock again' : ''}. Customers who have this item in their cart will need to add it again. Past orders keep their unit.`,
-            `التحويل إلى ${isWeight ? 'البيع بالكيلو' : 'البيع بالقطعة'}: تأكد أن السعر أعلاه هو سعر ${isWeight ? 'الكيلو' : 'القطعة'}${inventoryMode === 'TRACKED' ? ' وأدخل الكمية من جديد' : ''}. العملاء الذين أضافوا هذا المنتج لسلتهم سيحتاجون لإضافته مرة أخرى. الطلبات السابقة تبقى كما هي.`,
+            `Changing to ${isWeight ? 'per kg' : 'per piece'}: check the price above is the price ${isWeight ? 'per kg' : 'per piece'}${inventoryMode === 'TRACKED' ? ' and enter the stock again' : ''}. Customers who have this item in their cart will need to add it again. Past orders keep their unit. Not possible while an order with it is unfinished or while it is linked to the shared catalog. If an offer covers it, check the offer: items sold per kg are not discounted by offers.`,
+            `التحويل إلى ${isWeight ? 'البيع بالكيلو' : 'البيع بالقطعة'}: تأكد أن السعر أعلاه هو سعر ${isWeight ? 'الكيلو' : 'القطعة'}${inventoryMode === 'TRACKED' ? ' وأدخل الكمية من جديد' : ''}. العملاء الذين أضافوا هذا المنتج لسلتهم سيحتاجون لإضافته مرة أخرى. الطلبات السابقة تبقى كما هي. غير ممكن أثناء وجود طلب غير مكتمل به أو إذا كان مرتبطًا بالكتالوج المشترك. إذا كان ضمن عرض فراجع العرض: المنتجات بالكيلو لا تشملها العروض.`,
           )}
         </p>
       )}

@@ -536,7 +536,7 @@ export class ProductsService {
    * `categoryId` may be reassigned — but only ever validated to still
    * belong to the product's OWN, unchangeable `vendorBranchId` (read
    * from the existing row, never from the request body) — never a
-   * cross-branch move. `pricingUnit` is never accepted here at all
+   * cross-branch move. `pricingUnit` can change since the owner decision of 2026-12-02 (see below: price re-entered, no open orders, not catalog-linked, carts cleared)
    * (see UpdateProductDto's own comment — an open decision, not
    * decided by this implementation).
    */
@@ -563,7 +563,22 @@ export class ProductsService {
         throw new BadRequestException({ message: 'Changing piece / per kg needs the new price in the same save.', details: { code: 'PRICE_REQUIRED_FOR_UNIT_CHANGE' } });
       }
       if ((dto.inventoryMode ?? product.inventoryMode) === InventoryMode.TRACKED && dto.quantity === undefined) {
-        throw new BadRequestException({ message: 'Changing piece / per kg needs the new stock quantity (pieces, or grams for per kg) in the same save.', details: { code: 'QUANTITY_REQUIRED_FOR_UNIT_CHANGE' } });
+        throw new BadRequestException({ message: 'Changing piece / per kg needs the new stock quantity (pieces, or kg for per kg) in the same save.', details: { code: 'QUANTITY_REQUIRED_FOR_UNIT_CHANGE' } });
+      }
+      const db = manager ?? this.productsRepository.manager;
+      // A shared catalog card shows one unit for every store's listing: unlink the listing first.
+      const [linked] = await db.query(`SELECT 1 FROM products WHERE id = $1 AND catalog_product_id IS NOT NULL`, [id]);
+      if (linked) {
+        throw new BadRequestException({ message: 'This product is linked to a shared catalog item, which has one unit for every store. Unlink it from the catalog first, then change piece / per kg.', details: { code: 'PRICING_UNIT_LOCKED' } });
+      }
+      // An unfinished order holds the product in the old unit; cancelling it would put stock back in the wrong unit.
+      const [open] = await db.query(
+        `SELECT 1 FROM order_items oi JOIN order_vendor_segments s ON s.id = oi.order_vendor_segment_id
+          WHERE oi.product_id = $1 AND s.status NOT IN ('DELIVERED', 'CANCELLED', 'FAILED_DELIVERY', 'COLLECTED', 'REJECTED') LIMIT 1`,
+        [id],
+      );
+      if (open) {
+        throw new BadRequestException({ message: 'An unfinished order includes this product. Change piece / per kg after its orders are delivered or cancelled.', details: { code: 'UNIT_CHANGE_OPEN_ORDERS' } });
       }
       product.pricingUnit = dto.pricingUnit!;
     }
