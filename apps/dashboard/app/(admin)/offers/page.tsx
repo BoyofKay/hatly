@@ -485,7 +485,7 @@ export default function AdminOffersPage() {
                   {targetingSummary(offer)} · {new Date(offer.startAt).toLocaleDateString()} –{' '}
                   {new Date(offer.endAt).toLocaleDateString()}
                 </p>
-                <div className="mt-1"><OfferTools offer={offer} weightLimits={(() => { const ids = offer.productIds.length ? offer.productIds : (products ?? []).filter((p) => offer.categoryIds.length ? offer.categoryIds.includes(p.categoryId) : true).map((p) => p.id); const ps = (products ?? []).filter((p) => ids.includes(p.id)); return ps.length > 0 && ps.every((p) => p.pricingUnit === 'WEIGHT'); })()} onChanged={() => refresh(selectedBranchId)} /></div>
+                <div className="mt-1"><OfferTools offer={offer} products={products ?? []} categories={categories ?? []} weightLimits={(() => { const ids = offer.productIds.length ? offer.productIds : (products ?? []).filter((p) => offer.categoryIds.length ? offer.categoryIds.includes(p.categoryId) : true).map((p) => p.id); const ps = (products ?? []).filter((p) => ids.includes(p.id)); return ps.length > 0 && ps.every((p) => p.pricingUnit === 'WEIGHT'); })()} onChanged={() => refresh(selectedBranchId)} /></div>
                 {actionErrorById[offer.id] && <p className="text-xs text-red-600">{actionErrorById[offer.id]}</p>}
               </div>
             ))}

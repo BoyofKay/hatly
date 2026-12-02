@@ -56,6 +56,8 @@ export interface CreateProductInput {
  * UI anywhere in this app may attempt to send it in an update request.
  */
 export interface UpdateProductInput {
+  /** Owner decision 2026-12-02: editable; send priceMinor (and quantity when TRACKED) in the same request. */
+  pricingUnit?: PricingUnit;
   categoryId?: string;
   name?: string;
   nameAr?: string;

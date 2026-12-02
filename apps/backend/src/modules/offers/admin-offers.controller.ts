@@ -1,9 +1,10 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
 import { AdminOffersService } from './admin-offers.service';
 import { CreateOfferDto } from './dto/create-offer.dto';
+import { UpdateOfferRulesDto } from './dto/update-offer-rules.dto';
 
 /**
  * FINAL DECISION: Admin manages Offers; Vendors/Vendor Staff never do
@@ -45,6 +46,13 @@ export class AdminOffersController {
   async getOne(@Param('id') id: string) {
     const offer = await this.adminOffersService.getOne(id);
     return { data: offer };
+  }
+
+  /** Edit the offer itself (discount, targets, coupon, dates, limits) — owner decision 2026-12-02. */
+  @Put(':id/rules')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async updateRules(@Param('id') id: string, @Body() dto: UpdateOfferRulesDto) {
+    return { data: await this.adminOffersService.updateRules(id, dto) };
   }
 
   @Patch(':id/activate')

@@ -1,6 +1,7 @@
 'use client';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { SimpleEditModal } from '../../../components/admin/SimpleEditModal';
+import { SubcategoriesManager } from '../../../components/admin/SubcategoriesManager';
 import { AssetHint } from '../../../components/admin/AssetHint';
 import { send } from '../../../lib/ui/api';
 import { MediaPicker } from '../../../components/media/MediaPicker';
@@ -68,6 +69,7 @@ export default function SectorsPage() {
     return () => { document.removeEventListener('pointerdown', dismiss); document.removeEventListener('keydown', escape); window.removeEventListener('resize', moved); window.removeEventListener('scroll', moved, true); };
   }, [actionsId]);
   const [editing, setEditing] = useState<AdminSector | null>(null);
+  const [subsFor, setSubsFor] = useState<AdminSector | null>(null);
   const [assetsId, setAssetsId] = useState<string | null>(null);
   const [assetSlot, setAssetSlot] = useState<'photo' | 'en' | 'ar' | null>(null);
   const assetsSector = sectors?.find(s => s.id === assetsId) ?? null;
@@ -239,6 +241,7 @@ export default function SectorsPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <Button size="sm" onClick={() => { setAssetsId(s.id); setAssetSlot(null); }}>{t('Assets', 'الأصول')}</Button>
                         {canManage && <Button size="sm" onClick={() => setEditing(s)}>{t('Edit', 'تعديل')}</Button>}
+                        {canManage && <Button size="sm" data-testid={`sector-subcategories-${s.id}`} onClick={() => setSubsFor(s)}>{t('Subcategories', 'الأقسام الفرعية')}</Button>}
                         {canManage && <Button size="sm" aria-label={t('More actions', 'إجراءات إضافية')} aria-expanded={actionsId === s.id} onClick={(e) => openActions(s, e.currentTarget)}>⋯</Button>}
 
                       </div>
@@ -258,6 +261,7 @@ export default function SectorsPage() {
           </div>
         </div>, document.body
       )}
+      {subsFor && <SubcategoriesManager sector={subsFor} onClose={() => setSubsFor(null)} />}
       {editing && (
         <SimpleEditModal
           title={['Edit section', 'تعديل القسم']}

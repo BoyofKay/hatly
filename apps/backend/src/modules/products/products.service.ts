@@ -1,6 +1,7 @@
 import { approveOnHatlyActivation } from './product-approval';
 import { branchIdsUnderClosure, isWithinOpeningHours, effectiveOpenSql } from '../../common/branch-availability';
 import { setStockContext } from '../orders/stock-context';
+import { returned } from '../admin-platform/common/platform-sql';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
@@ -554,6 +555,19 @@ export class ProductsService {
     if (dto.imageUrl !== undefined) product.imageUrl = dto.imageUrl;
     if (dto.priceMinor !== undefined) product.priceMinor = dto.priceMinor;
 
+    // Owner decision 2026-12-02: the unit (piece / per kg) can change. The old price and stock mean something else in the new unit,
+    // so both must be given again; customers' carts drop the product (a cart line saved in pieces cannot be priced per kg).
+    const unitChanges = dto.pricingUnit !== undefined && dto.pricingUnit !== product.pricingUnit;
+    if (unitChanges) {
+      if (dto.priceMinor === undefined) {
+        throw new BadRequestException({ message: 'Changing piece / per kg needs the new price in the same save.', details: { code: 'PRICE_REQUIRED_FOR_UNIT_CHANGE' } });
+      }
+      if ((dto.inventoryMode ?? product.inventoryMode) === InventoryMode.TRACKED && dto.quantity === undefined) {
+        throw new BadRequestException({ message: 'Changing piece / per kg needs the new stock quantity (pieces, or grams for per kg) in the same save.', details: { code: 'QUANTITY_REQUIRED_FOR_UNIT_CHANGE' } });
+      }
+      product.pricingUnit = dto.pricingUnit!;
+    }
+
     if (dto.inventoryMode !== undefined || dto.quantity !== undefined) {
       const { inventoryMode, quantity } = this.resolveInventoryFieldsForUpdate(product, dto.inventoryMode, dto.quantity);
       product.inventoryMode = inventoryMode;
@@ -565,11 +579,14 @@ export class ProductsService {
     // change it, and a manually-disabled state is never silently
     // overwritten by an inventory update.
 
-    if (actor && (dto.inventoryMode !== undefined || dto.quantity !== undefined)) {
-      // The stock ledger (a trigger on `products`) records who changed the quantity and why — the context is set in the same transaction.
+    const stockChanges = dto.inventoryMode !== undefined || dto.quantity !== undefined;
+    if ((actor && stockChanges) || unitChanges) {
       return repo.manager.transaction(async (m) => {
-        await setStockContext(m, { reason: actor.reason ?? 'MANUAL_ADJUSTMENT', actorUserId: actor.userId, actorRole: actor.role, note: actor.note });
-        return m.getRepository(Product).save(product);
+        // The stock ledger (a trigger on `products`) records who changed the quantity and why — the context is set in the same transaction.
+        if (actor && stockChanges) await setStockContext(m, { reason: actor.reason ?? 'MANUAL_ADJUSTMENT', actorUserId: actor.userId, actorRole: actor.role, note: actor.note });
+        const saved = await m.getRepository(Product).save(product);
+        if (unitChanges) await removeProductFromCarts(m, product.id);
+        return saved;
       });
     }
     return repo.save(product);
@@ -712,4 +729,14 @@ export function assertSameSet(current: string[], requested: string[], what: stri
   if (b.size !== requested.length || a.size !== b.size || [...b].some((id) => !a.has(id))) {
     throw new BadRequestException(`The menu changed meanwhile — reload and try again (the order must list every one of its ${what}, once).`);
   }
+}
+
+/** Removes one product from every open cart (and a store group left empty by it). Placed orders are never touched. */
+export async function removeProductFromCarts(m: EntityManager, productId: string): Promise<number> {
+  const rows: Array<{ id: string; cart_vendor_group_id: string }> = returned(await m.query(`DELETE FROM cart_items WHERE product_id = $1 RETURNING id, cart_vendor_group_id`, [productId]));
+  const groups = [...new Set(rows.map((r) => r.cart_vendor_group_id).filter(Boolean))];
+  if (groups.length > 0) {
+    await m.query(`DELETE FROM cart_vendor_groups g WHERE g.id = ANY($1::uuid[]) AND NOT EXISTS (SELECT 1 FROM cart_items i WHERE i.cart_vendor_group_id = g.id)`, [groups]);
+  }
+  return rows.length;
 }

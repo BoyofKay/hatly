@@ -46,6 +46,7 @@ import { CategoryEditModal, ProductEditModal } from '../../../../components/admi
 import { useRouter } from 'next/navigation';
 import { useLang } from '../../../../lib/ui/lang';
 import { BulkItemPhotos } from '../../../../components/admin/BulkItemPhotos';
+import { BranchSubcategories } from '../../../../components/admin/BranchSubcategories';
 
 /**
  * Real Branch detail/edit/activate + Sector assignment (reuses the
@@ -470,6 +471,7 @@ export default function BranchDetailPage() {
             Assign
           </button>
         </form>
+        <BranchSubcategories branchId={branch.id} sectorId={branch.marketplaceSectorId} />
       </div>
 
       <div className="rounded-xl border bg-white p-4 border-gray-200 shadow-sm">

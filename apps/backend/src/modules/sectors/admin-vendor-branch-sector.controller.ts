@@ -1,4 +1,4 @@
-import { Body, Controller, Param, Patch } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
@@ -34,6 +34,12 @@ export class AdminVendorBranchSectorController {
   async assignSector(@Param('id') id: string, @Body() dto: AssignBranchSectorDto) {
     const branch = await this.sectorsService.assignBranchSector(id, dto.marketplaceSectorId);
     return { data: branch };
+  }
+
+  @Get(':id/subcategories')
+  @RequiresPermission(Permission.MANAGE_MARKETPLACE_SECTORS)
+  async getSubcategories(@Param('id', ParseUUIDPipe) id: string) {
+    return { data: { subcategoryIds: await this.subcategoriesService.listBranchSubcategoryIds(id) } };
   }
 
   @Patch(':id/subcategories')

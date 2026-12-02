@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsIn, IsOptional, IsPhoneNumber, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsPhoneNumber, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { RequiresAnyPermission, RequiresPermission } from '../../permissions/decorators/requires-permission.decorator';
 import { BranchReadinessService } from './branch-readiness.service';
 import { Permission } from '../../permissions/permission.enum';
@@ -14,6 +14,11 @@ class EditPersonDto {
 
 class ResetPersonPasswordDto {
   @IsString() @MinLength(8) @MaxLength(128) newPassword: string;
+}
+
+/** Owner decision 2026-12-02: a customer's name, sign-in phone and email are editable by staff (empty email = none). */
+class EditCustomerDto extends EditPersonDto {
+  @IsOptional() @ValidateIf((_o, v) => v !== '' && v !== null) @IsEmail() @MaxLength(255) email?: string | null;
 }
 
 class EditVendorStaffDto extends EditPersonDto {
@@ -153,6 +158,13 @@ export class AdminRecordsController {
   @RequiresPermission(Permission.MANAGE_VENDOR_STAFF)
   async resetVendorStaffPassword(@Param('id', ParseUUIDPipe) id: string, @Body() dto: ResetPersonPasswordDto) {
     await this.records.resetPersonPassword('vendor-staff', id, dto.newPassword);
+  }
+
+  /** A customer's name / sign-in phone / email. A phone change signs the customer out (they sign in with the new number). */
+  @Patch('customers/:id/profile')
+  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
+  async editCustomer(@Param('id', ParseUUIDPipe) id: string, @Body() dto: EditCustomerDto) {
+    return { data: await this.records.editCustomer(id, dto) };
   }
 
   @Patch('vendor-staff/:id')
