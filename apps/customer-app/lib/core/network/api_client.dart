@@ -48,11 +48,21 @@ class ApiClient {
         onError: (error, handler) async {
           final alreadyRetried =
               error.requestOptions.extra['retriedAfterRefresh'] == true;
-          final isAuthEndpoint = error.requestOptions.path.startsWith('/auth/');
+          final isAuthEndpoint = error.requestOptions.path.startsWith('/auth/') &&
+              error.requestOptions.path != '/auth/customer/me';
 
           // Signed in with a temporary password set by Hatly (owner decision 2026-11-23): the server refuses everything except
           // the password change until the customer chooses a new one — send them to that screen.
           final body = error.response?.data;
+          // Blocking is authoritative even for a still-unexpired access token.
+          if (error.response?.statusCode == 401 &&
+              body is Map &&
+              body['error'] is Map &&
+              ((body['error'] as Map)['details'] as Map?)?['code'] ==
+                  'ACCOUNT_INACTIVE') {
+            await _notifySessionExpiredOnce();
+            return handler.next(error);
+          }
           if (error.response?.statusCode == 403 &&
               body is Map &&
               body['error'] is Map &&

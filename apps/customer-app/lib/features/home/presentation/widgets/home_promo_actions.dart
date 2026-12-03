@@ -126,7 +126,7 @@ Future<void> handleQuickAdd(
       ..showSnackBar(SnackBar(
           content: Text(l10n.addedToCartConfirmation),
           duration: const Duration(seconds: 3),
-          behavior: SnackBarBehavior.floating));
+          behavior: SnackBarBehavior.fixed));
     return;
   }
   if (_needsProductPage.contains(error.businessCode)) {
