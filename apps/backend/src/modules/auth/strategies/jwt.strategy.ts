@@ -10,6 +10,8 @@ export interface JwtPayload {
   sub: string; // user id
   role: string;
   phone: string;
+  /** Account generation, absent (generation zero) on tokens issued before blocking hardening. */
+  sv?: number;
   /** Signed in with a temporary password set by Hatly staff (see AuthService.issueTokens). */
   pwc?: boolean;
 }
@@ -53,7 +55,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     // Every authenticated request checks the current account, including customers and drivers.
     // A previously issued access token must not authorize an order after an admin blocks its owner.
     const user = await this.usersService.findById(payload.sub);
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || (payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
       throw new UnauthorizedException({ message: 'Account unavailable.', details: { code: 'ACCOUNT_INACTIVE' } });
     }
     if (payload.pwc) {

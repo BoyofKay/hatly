@@ -28,6 +28,14 @@ describe('JwtStrategy account blocking', () => {
       .rejects.toBeInstanceOf(UnauthorizedException);
   });
 
+  it('does not revive pre-block access tokens when the account is unblocked', async () => {
+    const payload = { sub: 'u', role: Role.CUSTOMER, phone: '01000000000' };
+    findById.mockResolvedValue({ isActive: true, sessionVersion: 1 });
+    await expect(strategy.validate(request, payload)).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(strategy.validate(request, { ...payload, sv: 0 })).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(strategy.validate(request, { ...payload, sv: 1 })).resolves.toMatchObject({ id: 'u' });
+  });
+
   it('continues to allow an active customer and preserves forced password change', async () => {
     const payload = { sub: 'u', role: Role.CUSTOMER, phone: '01000000000' };
     findById.mockResolvedValue({ isActive: true, mustChangePassword: true });

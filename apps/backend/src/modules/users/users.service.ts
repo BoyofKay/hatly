@@ -30,7 +30,7 @@ export class UsersService {
   findByPhoneWithPasswordHash(phone: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { phone },
-      select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword'],
+      select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword', 'sessionVersion'],
     });
   }
 
@@ -38,7 +38,7 @@ export class UsersService {
   findByIdWithPasswordHash(id: string): Promise<User | null> {
     return this.usersRepository.findOne({
       where: { id },
-      select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword'],
+      select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword', 'sessionVersion'],
     });
   }
 
