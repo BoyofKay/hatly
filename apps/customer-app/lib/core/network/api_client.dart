@@ -48,8 +48,10 @@ class ApiClient {
         onError: (error, handler) async {
           final alreadyRetried =
               error.requestOptions.extra['retriedAfterRefresh'] == true;
-          final isAuthEndpoint = error.requestOptions.path.startsWith('/auth/') &&
-              error.requestOptions.path != '/auth/customer/me';
+          final path = error.requestOptions.path;
+          final isAuthEndpoint = path.startsWith('/auth/') &&
+              path != '/auth/customer/me' &&
+              path != '/auth/session';
 
           // Signed in with a temporary password set by Hatly (owner decision 2026-11-23): the server refuses everything except
           // the password change until the customer chooses a new one — send them to that screen.

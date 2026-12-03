@@ -98,50 +98,50 @@ class _CartScreenState extends ConsumerState<CartScreen> {
     final hasEditable = cart.groups.any((g) => g.items.any((i) => !i.isAdHoc));
 
     return ListView(
-    padding: const EdgeInsets.all(HatlySpacing.screenPadding),
-    children: [
-      for (var g = 0; g < cart.groups.length; g++) ...[
-        if (g > 0) const SizedBox(height: HatlySpacing.md),
-        CartVendorSection(
-          key: ValueKey(cart.groups[g].id),
-          group: cart.groups[g],
-          expanded: _isExpanded(cart.groups[g], g),
-          onToggle: () => setState(() => _expanded[cart.groups[g].id] =
-              !_isExpanded(cart.groups[g], g)),
-          children: [
-            for (final item in cart.groups[g].items)
-              CartItemRow(
-                key: ValueKey(item.id),
-                item: item,
-                busy: _busy.contains(item.id),
-                isCustomRequest:
-                    item.isAdHoc && !cart.groups[g].isAdHocService,
-                isHatlyService: cart.groups[g].isAdHocService,
-                isDeliveryOnly: cart.groups[g].isDeliveryOnly,
-                // "Edit" = open the product again (the backend cannot change options in place).
-                onEdit: item.productId == null
-                    ? null
-                    : () => context.push('/products/${item.productId}'),
-                onQuantityChanged: (q) => _mutate(
-                    item.id,
-                    () => controller.updateItemQuantity(
-                        itemId: item.id, quantity: q)),
-                onWeightChanged: (grams) => _mutate(
-                    item.id,
-                    () => controller.updateItemWeight(
-                        itemId: item.id, requestedWeightGrams: grams)),
-                onRemove: () => _mutate(
-                    item.id, () => controller.removeItem(item.id)),
-              ),
-          ],
-        ),
+      padding: const EdgeInsets.all(HatlySpacing.screenPadding),
+      children: [
+        for (var g = 0; g < cart.groups.length; g++) ...[
+          if (g > 0) const SizedBox(height: HatlySpacing.md),
+          CartVendorSection(
+            key: ValueKey(cart.groups[g].id),
+            group: cart.groups[g],
+            expanded: _isExpanded(cart.groups[g], g),
+            onToggle: () => setState(() => _expanded[cart.groups[g].id] =
+                !_isExpanded(cart.groups[g], g)),
+            children: [
+              for (final item in cart.groups[g].items)
+                CartItemRow(
+                  key: ValueKey(item.id),
+                  item: item,
+                  busy: _busy.contains(item.id),
+                  isCustomRequest:
+                      item.isAdHoc && !cart.groups[g].isAdHocService,
+                  isHatlyService: cart.groups[g].isAdHocService,
+                  isDeliveryOnly: cart.groups[g].isDeliveryOnly,
+                  // "Edit" = open the product again (the backend cannot change options in place).
+                  onEdit: item.productId == null
+                      ? null
+                      : () => context.push('/products/${item.productId}'),
+                  onQuantityChanged: (q) => _mutate(
+                      item.id,
+                      () => controller.updateItemQuantity(
+                          itemId: item.id, quantity: q)),
+                  onWeightChanged: (grams) => _mutate(
+                      item.id,
+                      () => controller.updateItemWeight(
+                          itemId: item.id, requestedWeightGrams: grams)),
+                  onRemove: () => _mutate(
+                      item.id, () => controller.removeItem(item.id)),
+                ),
+            ],
+          ),
+        ],
+        if (hasEditable) ...[
+          const SizedBox(height: HatlySpacing.md),
+          Text(l10n.cartEditHint,
+              style: context.type.caption, textAlign: TextAlign.start),
+        ],
       ],
-      if (hasEditable) ...[
-        const SizedBox(height: HatlySpacing.md),
-        Text(l10n.cartEditHint,
-            style: context.type.caption, textAlign: TextAlign.start),
-      ],
-    ],
     );
   }
 }

@@ -21,6 +21,7 @@ export interface JwtPayload {
 const PASSWORD_CHANGE_ROUTES = [
   '/auth/customer/password',
   '/auth/customer/me',
+  '/auth/session',
   '/auth/driver/password',
   '/auth/dashboard/password',
   '/auth/dashboard/me',

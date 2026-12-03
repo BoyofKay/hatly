@@ -118,6 +118,14 @@ export class AuthController {
     return { data: tokens };
   }
 
+  /** A lightweight foreground check; the global JWT guard validates account status. */
+  @UseGuards(RolesGuard)
+  @Roles(Role.CUSTOMER, Role.DRIVER)
+  @Get('session')
+  async session() {
+    return { data: { active: true } };
+  }
+
   @AllowWithoutMfa()
   @Post('logout')
   @HttpCode(HttpStatus.OK)
