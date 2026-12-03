@@ -521,6 +521,11 @@ export class CheckoutPlannerService {
     let walletBalanceMinor = 0;
     let walletAppliedMinor = 0;
     let effectiveMethod: OrderPaymentMethod | null = requestedMethod ?? null;
+    // Quotes must expose the balance before the customer can enable the wallet.
+    // Order creation still reads/locks only when wallet payment is requested.
+    if (!isOrder && !walletRequested && !hasUnpricedItem && !isAdHocCart && !pickupCashOnly && !hasWeightedItem) {
+      walletBalanceMinor = Math.max(0, await this.walletService.getBalance(input.customerId, manager));
+    }
     if (walletRequested) {
       // The wallet is an independent payment source (PD-001): it may be combined with COD, Pay at Delivery AND Manual Transfer.
       // With a transfer, the wallet part needs no approval and the Payment row holds only the remainder.
