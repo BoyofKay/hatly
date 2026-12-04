@@ -79,6 +79,7 @@ export default function BranchDetailPage() {
   const [commission, setCommission] = useState('');
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [pickupEnabled, setPickupEnabled] = useState(true);
+  const [hasOwnDrivers, setHasOwnDrivers] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
   const [selectedSectorId, setSelectedSectorId] = useState('');
@@ -118,6 +119,7 @@ export default function BranchDetailPage() {
       setCommission(basisPointsToPercent(b.commissionRateBasisPoints));
       setDeliveryEnabled(b.deliveryEnabled);
       setPickupEnabled(b.pickupEnabled);
+      setHasOwnDrivers(!!b.hasOwnDrivers);
       setSelectedSectorId(b.marketplaceSectorId ?? '');
       setSelectedServiceAreaId(b.serviceAreaId ?? '');
       setSectors(s);
@@ -157,6 +159,7 @@ export default function BranchDetailPage() {
         ...(location ? { latitude: location.lat, longitude: location.lng } : {}),
         deliveryEnabled,
         pickupEnabled,
+        hasOwnDrivers,
         commissionRateBasisPoints: commissionBp,
       });
       setBranch(updated);
@@ -433,6 +436,18 @@ export default function BranchDetailPage() {
               <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} />
               {t("Pickup enabled", "الاستلام من الفرع مفعّل")}
             </label>
+          </div>
+          <div className="text-sm">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={hasOwnDrivers} onChange={(e) => setHasOwnDrivers(e.target.checked)} data-testid="branch-own-drivers" />
+              {t("This store has its own delivery drivers", "هذا المتجر لديه مناديب توصيل خاصين به")}
+            </label>
+            <p className="mt-1 text-xs text-gray-500">
+              {t(
+                "Not ready yet: nothing changes for now — Hatly drivers still deliver this store's orders. Later it will allow store offers on the delivery fee.",
+                "غير جاهزة بعد: لا يتغير شيء الآن — مناديب هاتلي يوصّلون طلبات هذا المتجر. لاحقًا ستسمح بعروض المتجر على رسوم التوصيل.",
+              )}
+            </p>
           </div>
           {actionError && <p className="text-sm text-red-600">{actionError}</p>}
           <button

@@ -6,6 +6,7 @@ import 'package:hatly_customer/features/promotions/data/promotions_api.dart';
 import 'package:hatly_customer/features/promotions/domain/deal.dart';
 import 'package:hatly_customer/features/promotions/presentation/deals_section.dart';
 import 'package:hatly_customer/features/promotions/presentation/vouchers_screen.dart';
+import 'package:hatly_customer/features/promotions/domain/voucher_qr.dart';
 
 import '../../support/test_app.dart';
 
@@ -160,5 +161,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('vouchers-error')), findsOneWidget);
     expect(find.byKey(const Key('vouchers-done')), findsNothing);
+  });
+
+  test('a scanned QR: the plain code, an old /v/ link or HATLY: prefix; anything else is ignored', () {
+    expect(voucherCodeFromScan(' htl-abcd-efgh '), 'HTL-ABCD-EFGH');
+    expect(voucherCodeFromScan('https://admin.example/v/HTL-AB12'), 'HTL-AB12');
+    expect(voucherCodeFromScan('HATLY:htl-xy99'), 'HTL-XY99');
+    expect(voucherCodeFromScan('https://example.com/promo'), isNull);
+    expect(voucherCodeFromScan('hello world'), isNull);
+    expect(voucherCodeFromScan(''), isNull);
+    expect(voucherCodeFromScan(null), isNull);
+  });
+
+  for (final lang in ['en', 'ar']) {
+    testWidgets('Scan in My vouchers adds the scanned voucher to the list ($lang)', (tester) async {
+      final api = _FakePromotionsApi();
+      await tester.pumpWidget(hatlyTestApp(
+        VouchersScreen(scan: (_) async => 'HTL-SCAN-0001'),
+        locale: Locale(lang),
+        overrides: [promotionsApiProvider.overrideWithValue(api)],
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('vouchers-scan')));
+      await tester.pumpAndSettle();
+      expect(api.claimed, ['HTL-SCAN-0001']);
+      expect(find.byKey(const Key('vouchers-done')), findsOneWidget);
+      expect(find.byKey(const Key('voucher-HTL-SCAN-0001')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a cancelled scan adds nothing', (tester) async {
+    final api = _FakePromotionsApi();
+    await tester.pumpWidget(hatlyTestApp(
+      VouchersScreen(scan: (_) async => null),
+      locale: const Locale('en'),
+      overrides: [promotionsApiProvider.overrideWithValue(api)],
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vouchers-scan')));
+    await tester.pumpAndSettle();
+    expect(api.claimed, isEmpty);
   });
 }

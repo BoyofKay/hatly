@@ -5576,6 +5576,42 @@ abstract class AppLocalizations {
   /// **'جارٍ الإضافة…'**
   String get vouchersAdding;
 
+  /// No description provided for @vouchersScan.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح QR القسيمة'**
+  String get vouchersScan;
+
+  /// No description provided for @vouchersScanTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'مسح القسيمة'**
+  String get vouchersScanTitle;
+
+  /// No description provided for @vouchersScanHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'وجّه الكاميرا إلى رمز QR القسيمة على شاشة هاتلي.'**
+  String get vouchersScanHint;
+
+  /// No description provided for @vouchersScanNotVoucher.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا ليس رمز قسيمة من هاتلي. وجّه الكاميرا إلى رمز القسيمة.'**
+  String get vouchersScanNotVoucher;
+
+  /// No description provided for @vouchersScanNoCamera.
+  ///
+  /// In ar, this message translates to:
+  /// **'اسمح باستخدام الكاميرا من إعدادات الموبايل للمسح، أو اكتب الكود.'**
+  String get vouchersScanNoCamera;
+
+  /// No description provided for @vouchersScanFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تشغيل الكاميرا. اكتب الكود بدلًا من ذلك.'**
+  String get vouchersScanFailed;
+
   /// No description provided for @promoCodeNotYours.
   ///
   /// In ar, this message translates to:

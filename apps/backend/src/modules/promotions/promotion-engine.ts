@@ -119,7 +119,8 @@ export type PromotionRejection =
   | 'PROMO_APP_UPDATE_REQUIRED'
   | 'PROMO_DEVICE_ALREADY_USED'
   | 'PROMO_CODE_USED'
-  | 'PROMO_CODE_NOT_YOURS';
+  | 'PROMO_CODE_NOT_YOURS'
+  | 'PROMO_ALREADY_HAVE';
 
 /** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
 export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders' | 'autoIssue'>) =>

@@ -56,18 +56,28 @@ describe('E2E — vouchers shown as a QR on the Admin screen', () => {
     expect(list.find((x) => x.code === first.code)?.shownBy).toBeTruthy();
 
     // closing the screen withdraws an unscanned code
-    const more = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'No limit' }) }), 201);
+    const more = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Pool of 5', maxCodes: 5 }) }), 201);
     const shown = expectData<any>(await world.api('post', `/admin/promotions/${more.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
     expectData(await world.api('post', `/admin/promotions/${more.id}/codes/${shown.id}/withdraw`, { token: ops.accessToken, body: {} }), 201);
     expect(expectData<any>(await world.api('get', `/admin/promotions/codes/${shown.id}`, { token: ops.accessToken }))).toMatchObject({ withdrawn: true });
   });
 
-  it('a welcome voucher needs a limit and makes its codes as new customers are verified', async () => {
+  it('a voucher pool needs its size; a welcome pool also gives codes on screen, from the same pool (PD-022 C)', async () => {
     const noLimit = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Welcome', autoIssue: 'ON_VERIFICATION' }) });
     expect(JSON.stringify(noLimit.body)).toContain('PROMO_WELCOME_LIMIT_REQUIRED');
-    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Welcome', autoIssue: 'ON_VERIFICATION', maxCodes: 1, voucherValidDays: 7 }) }), 201);
-    // a welcome voucher is never shown as a QR
-    expect(JSON.stringify((await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} })).body)).toContain('PROMO_NOT_VOUCHER');
+    const noSize = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'No size' }) });
+    expect(JSON.stringify(noSize.body)).toContain('PROMO_POOL_SIZE_REQUIRED');
+    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Welcome', autoIssue: 'ON_VERIFICATION', maxCodes: 2, voucherValidDays: 7 }) }), 201);
+    // Marketing shows the next code of the welcome pool; the customer scans it in the app and it is theirs
+    const shown = expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
+    expect(shown).toMatchObject({ made: 1, maxCodes: 2 });
+    const street = await s.customer('Street newcomer');
+    expectData(await world.api('post', '/customer/vouchers/claim', { token: street.accessToken, body: { code: shown.code } }), 201);
+    // a shown code still on screen is never handed to someone verified meanwhile
+    const onScreen = expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
+    expect(onScreen.made).toBe(2);
+    expect(JSON.stringify((await world.api('post', `/admin/promotions/${promo.id}/batches`, { token: ops.accessToken, body: { quantity: 1 } })).body)).toContain('PROMO_CODES_LIMIT');
+    expectData(await world.api('post', `/admin/promotions/${promo.id}/codes/${onScreen.id}/withdraw`, { token: ops.accessToken, body: {} }), 201);
 
     const verifyNew = async (name: string, device: string) => {
       const c = await s.customer(name);
@@ -75,8 +85,12 @@ describe('E2E — vouchers shown as a QR on the Admin screen', () => {
       await world.api('get', '/auth/customer/me', { token: c.accessToken, headers: { 'x-hatly-device': device } });
       return expectData<any>(await world.api('post', `/admin/customers/${c.id}/promo-verification`, { token: ops.accessToken, body: { verified: true, method: 'OPS_CALL' } }), 201);
     };
-    expect((await verifyNew('First newcomer', 'phone-n1')).welcomeVouchers).toHaveLength(1);
+    // 1 of 2 went on screen: one place is left for the automatic channel
+    const first = (await verifyNew('First newcomer', 'phone-n1')).welcomeVouchers;
+    expect(first).toHaveLength(1);
+    expect(first[0]).not.toBe(onScreen.code);
     expect((await verifyNew('Second newcomer', 'phone-n2')).welcomeVouchers).toHaveLength(0);
+    expect(JSON.stringify((await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} })).body)).toContain('PROMO_CODES_LIMIT');
   });
 
   it('a shown QR works only for a while; its "valid N days" starts when the customer takes it', async () => {
@@ -97,7 +111,7 @@ describe('E2E — vouchers shown as a QR on the Admin screen', () => {
   });
 
   it('a voucher QR cannot be used twice: not the same code by someone else, not a second code of the same deal by the same customer', async () => {
-    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Once each' }) }), 201);
+    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Once each', maxCodes: 10 }) }), 201);
     const next = async () => expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
     const claim = (token: string, code: string) => world.api('post', '/customer/vouchers/claim', { token, body: { code } });
     const a = await next();

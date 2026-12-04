@@ -9,12 +9,17 @@ import '../../../shared_widgets/ltr_text.dart';
 import '../../checkout/presentation/widgets/checkout_coupon_section.dart';
 import '../data/promotions_api.dart';
 import 'deals_section.dart';
+import 'voucher_scanner_screen.dart';
 
 /// "My vouchers" (owner decisions 2026-12-04): the customer's own unique codes, plus a box to add one (typed, or from a
 /// scanned street-marketing QR — `/v/:code` opens this screen with [initialCode] and adds it straight away).
+/// PD-022 C (2026-12-05): "Scan" opens the camera inside the app; the scanned code is added and shows in the list below.
 class VouchersScreen extends ConsumerStatefulWidget {
-  const VouchersScreen({super.key, this.initialCode});
+  const VouchersScreen({super.key, this.initialCode, this.scan});
   final String? initialCode;
+
+  /// Opens the scanner and returns the scanned code (null = cancelled). Tests replace it; the default opens [VoucherScannerScreen].
+  final Future<String?> Function(BuildContext context)? scan;
 
   @override
   ConsumerState<VouchersScreen> createState() => _VouchersScreenState();
@@ -40,6 +45,16 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
   void dispose() {
     _code.dispose();
     super.dispose();
+  }
+
+  Future<void> _scan() async {
+    if (_busy) return;
+    final open = widget.scan ??
+        (BuildContext c) => Navigator.of(c).push<String>(MaterialPageRoute(builder: (_) => const VoucherScannerScreen()));
+    final code = await open(context);
+    if (!mounted || code == null || code.isEmpty) return;
+    _code.text = code;
+    await _claim();
   }
 
   Future<void> _claim() async {
@@ -108,6 +123,14 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
                           Text(_busy ? l10n.vouchersAdding : l10n.vouchersAdd),
                     ),
                   ]),
+                  const SizedBox(height: HatlySpacing.sm),
+                  OutlinedButton.icon(
+                    key: const Key('vouchers-scan'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    onPressed: _busy ? null : _scan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: Text(l10n.vouchersScan),
+                  ),
                   if (_error != null) ...[
                     const SizedBox(height: HatlySpacing.sm),
                     Text(_error!,
