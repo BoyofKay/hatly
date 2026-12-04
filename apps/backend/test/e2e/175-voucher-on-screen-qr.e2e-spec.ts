@@ -78,4 +78,21 @@ describe('E2E — vouchers shown as a QR on the Admin screen', () => {
     expect((await verifyNew('First newcomer', 'phone-n1')).welcomeVouchers).toHaveLength(1);
     expect((await verifyNew('Second newcomer', 'phone-n2')).welcomeVouchers).toHaveLength(0);
   });
+
+  it('a shown QR works only for a while; its "valid N days" starts when the customer takes it', async () => {
+    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Timed QR', maxCodes: 1, voucherValidDays: 7 }) }), 201);
+    const next = () => world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} });
+    const stale = expectData<any>(await next(), 201);
+    // the screen never got to switch it off (laptop closed) and 20 minutes passed
+    await world.ds.query(`UPDATE promotion_codes SET shown_at = now() - interval '20 minutes' WHERE id = $1`, [stale.id]);
+    expect(expectData<any>(await world.api('get', `/admin/promotions/codes/${stale.id}`, { token: ops.accessToken }))).toMatchObject({ withdrawn: true, timedOut: true });
+    const photo = await s.customer('Photo later');
+    expect(JSON.stringify((await world.api('post', '/customer/vouchers/claim', { token: photo.accessToken, body: { code: stale.code } })).body)).toContain('PROMO_QR_EXPIRED');
+    // it no longer holds the only place: a new QR can be shown
+    const fresh = expectData<any>(await next(), 201);
+    const c = await s.customer('On time');
+    expectData(await world.api('post', '/customer/vouchers/claim', { token: c.accessToken, body: { code: fresh.code } }), 201);
+    const [row] = await world.ds.query(`SELECT expires_at - assigned_at AS valid FROM promotion_codes WHERE id = $1`, [fresh.id]);
+    expect(row.valid.days).toBe(7);
+  });
 });

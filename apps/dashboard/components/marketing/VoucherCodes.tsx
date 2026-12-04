@@ -9,7 +9,7 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 
 interface Shown { id: string; code: string; made: number; maxCodes: number | null }
-interface Status { id: string; code: string; claimed: boolean; customerName: string | null; claimedAt: string | null; withdrawn: boolean }
+interface Status { id: string; code: string; claimed: boolean; customerName: string | null; claimedAt: string | null; withdrawn: boolean; timedOut?: boolean }
 interface CodeRow { id: string; code: string; customerName: string | null; claimedAt: string | null; usedAt: string | null; expiresAt: string | null; shownAt: string | null; shownBy: string | null; status: 'USED' | 'CLAIMED' | 'WITHDRAWN' | 'SHOWN' | 'NOT_GIVEN' }
 
 /**
@@ -31,12 +31,14 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
   const reloadCodes = useRef(codes.reload);
   reloadCodes.current = codes.reload;
   const claimed = Boolean(status?.claimed && status.id === shown?.id);
+  // Switched off elsewhere, or not scanned within the time a shown QR works: stop checking and offer the next one.
+  const dead = Boolean(status?.withdrawn && status.id === shown?.id);
   const welcome = Boolean(promotion.autoIssue);
 
   const next = async () => {
     setBusy(true); setError(null);
     try {
-      const skip = live.current && !claimed ? live.current.id : null;
+      const skip = live.current && !claimed && !dead ? live.current.id : null;
       const res = await send<Shown>('post', `/admin/promotions/${promotion.id}/next-qr`, { skipCodeId: skip });
       if (!res) return;
       live.current = res; setShown(res); setStatus(null);
@@ -48,7 +50,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
 
   // While a QR is on screen and not scanned yet, check every 3 seconds.
   useEffect(() => {
-    if (!shown || claimed) return;
+    if (!shown || claimed || dead) return;
     const id = shown.id;
     const timer = setInterval(async () => {
       try {
@@ -58,7 +60,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
       } catch { /* a missed check is retried in 3 s */ }
     }, 3000);
     return () => clearInterval(timer);
-  }, [shown, claimed]);
+  }, [shown, claimed, dead]);
 
   // Closing the window (or leaving the page) with an unscanned QR on it switches that code off.
   const withdrawLive = useCallback(() => {
@@ -67,8 +69,8 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
     if (cur) void send('post', `/admin/promotions/${promotion.id}/codes/${cur.id}/withdraw`, {}).catch(() => undefined);
   }, [promotion.id]);
   useEffect(() => {
-    if (claimed) live.current = null;
-  }, [claimed]);
+    if (claimed || dead) live.current = null;
+  }, [claimed, dead]);
   useEffect(() => () => withdrawLive(), [withdrawLive]);
 
   const close = () => { withdrawLive(); onClose(); };
@@ -112,17 +114,23 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
               <>
                 <div className={`relative rounded-xl p-2 ${claimed ? 'bg-green-50' : 'bg-white'}`}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={qr} alt={shown.code} className={`h-64 w-64 sm:h-80 sm:w-80 ${claimed ? 'opacity-20' : ''}`} data-testid="voucher-qr" />
+                  <img src={qr} alt={shown.code} className={`h-64 w-64 sm:h-80 sm:w-80 ${claimed || dead ? 'opacity-20' : ''}`} data-testid="voucher-qr" />
                   {claimed && <span className="absolute inset-0 flex items-center justify-center text-6xl text-green-600" aria-hidden>✓</span>}
                 </div>
                 <p dir="ltr" className="font-mono text-xl font-bold tracking-wider">{shown.code}</p>
-                {claimed
+                {dead && !claimed
+                  ? <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" data-testid="voucher-dead">
+                      {status?.timedOut
+                        ? t('This QR was not scanned in time and no longer works. Show the next one.', 'لم يُمسح هذا الرمز في الوقت المحدد ولم يعد يعمل. اعرض التالي.')
+                        : t('This QR was switched off. Show the next one.', 'تم إيقاف هذا الرمز. اعرض التالي.')}
+                    </p>
+                  : claimed
                   ? <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="voucher-claimed">{t(`Added to ${status?.customerName ?? 'the customer'}'s account.`, `تمت إضافتها إلى حساب ${status?.customerName ?? 'العميل'}.`)}</p>
                   : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it with the Hatly app…', 'بانتظار أن يمسحه العميل بتطبيق هاتلي…')}</p>}
               </>
             )}
             <Button variant="primary" loading={busy} onClick={() => void next()} data-testid="voucher-next-qr">
-              {!shown ? t('Show next QR', 'عرض QR التالي') : claimed ? t('Next QR', 'QR التالي') : t('Skip — show another QR', 'تخطٍّ — عرض QR آخر')}
+              {!shown ? t('Show next QR', 'عرض QR التالي') : claimed || dead ? t('Next QR', 'QR التالي') : t('Skip — show another QR', 'تخطٍّ — عرض QR آخر')}
             </Button>
           </div>
         )}

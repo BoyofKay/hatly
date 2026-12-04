@@ -50,5 +50,13 @@ describe('E2E — one phone, one account per type', () => {
       [phone],
     );
     expect(reqs.map((r: any) => r.role)).toEqual(['DRIVER']);
+
+    // an older mobile app that does not say which account: customer and driver, never the dashboard account
+    await world.api('post', '/auth/password-reset/request', { body: { phone } });
+    const all = await world.ds.query(
+      `SELECT u.account_kind FROM password_reset_requests r JOIN users u ON u.id = r.user_id WHERE u.phone = $1 AND r.resolved_at IS NULL ORDER BY 1`,
+      [phone],
+    );
+    expect(all.map((r: any) => r.account_kind)).toEqual(['CUSTOMER', 'DRIVER']);
   });
 });

@@ -55,10 +55,11 @@ export class PasswordResetService {
 
   /** Public: records a request for an active account (one open per account). Silent for unknown phones (never reveals accounts). */
   async request(phone: string, kind?: AccountKind | null): Promise<void> {
-    // A phone may hold one account per type: the app says which (customer / driver / dashboard). An older app that does not say asks
-    // for every account on this phone; Operations see the account type on each request.
+    // A phone may hold one account per type: the app says which (customer / driver / dashboard). An older mobile app that does not
+    // say asks for its customer or driver account, never a dashboard one (the dashboard is released with the backend and always says).
     const users = await this.ds.query(
-      `SELECT id FROM users WHERE phone = $1 AND is_active AND deleted_at IS NULL AND ($2::text IS NULL OR account_kind = $2)`,
+      `SELECT id FROM users WHERE phone = $1 AND is_active AND deleted_at IS NULL
+          AND (account_kind = $2 OR ($2::text IS NULL AND account_kind <> 'DASHBOARD'))`,
       [phone.trim(), kind ?? null],
     );
     for (const u of users) await this.ds.query(`INSERT INTO password_reset_requests (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [u.id]);
@@ -71,7 +72,7 @@ export class PasswordResetService {
     const [r] = await this.ds.query(
       `SELECT r.*, u.role::text AS role FROM password_reset_requests r JOIN users u ON u.id = r.user_id
         WHERE u.phone = $1 AND u.is_active AND u.deleted_at IS NULL AND r.resolved_at IS NULL AND r.temp_password_hash IS NOT NULL
-          AND ($2::text IS NULL OR u.account_kind = $2)
+          AND (u.account_kind = $2 OR ($2::text IS NULL AND u.account_kind <> 'DASHBOARD'))
         ORDER BY r.temp_issued_at DESC NULLS LAST LIMIT 1`,
       [phone.trim(), kind ?? null],
     );

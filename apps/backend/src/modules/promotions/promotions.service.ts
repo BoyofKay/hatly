@@ -18,6 +18,12 @@ export const PROMO_FAILED_ATTEMPTS_PER_HOUR_PER_IP = 100;
 /** Owner decision 2026-12-04: public codes have at least 6 characters (unique codes at least 10). Existing shorter codes keep working. */
 export const MIN_PUBLIC_CODE_LENGTH = 6;
 /** Fraud alert thresholds (owner decision 2026-12-04). */
+/**
+ * A QR shown on the Admin screen can be scanned for this many minutes. After that it no longer works and no longer counts against the
+ * promotion's voucher limit, even if the screen never got to switch it off (browser closed, laptop asleep, network lost), so a photo of
+ * it cannot be used later.
+ */
+export const SHOWN_QR_MINUTES = 15;
 const SHARED_DEVICE_ALERT = 3;
 const USE_THEN_CANCEL_ALERT = 3;
 const BURN_ALERT_SHARE = 0.8;
@@ -160,15 +166,18 @@ export class PromotionsService {
     if (entered && !list.some((r) => r.kind === 'CODE' && String(r.code).toUpperCase() === entered.toUpperCase())) {
       const [v] = await manager.query(
         `SELECT c.id AS code_id, c.code AS voucher_code, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at AS code_disabled_at, b.disabled_at AS batch_disabled_at, p.*,
-              least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
+              least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at,
+              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out
            FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
           WHERE upper(c.code) = upper($1)`,
-        [entered],
+        [entered, SHOWN_QR_MINUTES],
       );
       if (v) {
         // A spare welcome code is given by the system only; typed in by anyone it is simply not a valid code.
         if (!v.assigned_customer_id && v.auto_issue) voucherReject = 'PROMO_NOT_FOUND';
         else if (v.code_disabled_at || v.batch_disabled_at) voucherReject = 'PROMO_NOT_ACTIVE';
+        // An Admin-screen QR nobody scanned in time: typing the code printed under it later does not work either.
+        else if (!v.assigned_customer_id && v.shown_timed_out) voucherReject = 'PROMO_NOT_ACTIVE';
         else if (v.redeemed_order_id) voucherReject = 'PROMO_CODE_USED';
         else if (v.assigned_customer_id && v.assigned_customer_id !== params.customerId) voucherReject = 'PROMO_CODE_NOT_YOURS';
         else {
@@ -471,9 +480,10 @@ export class PromotionsService {
     const [p] = await m.query(
       `SELECT p.max_codes,
               (SELECT count(*) FROM promotion_codes c LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-                WHERE c.promotion_id = p.id AND (c.assigned_customer_id IS NOT NULL OR (c.disabled_at IS NULL AND b.disabled_at IS NULL)))::int AS made
+                WHERE c.promotion_id = p.id AND (c.assigned_customer_id IS NOT NULL OR (c.disabled_at IS NULL AND b.disabled_at IS NULL
+                       AND (c.shown_at IS NULL OR c.shown_at > now() - make_interval(mins => $2::int)))))::int AS made
          FROM promotions p WHERE p.id = $1`,
-      [promotionId],
+      [promotionId, SHOWN_QR_MINUTES],
     );
     if (!p) return null;
     const maxCodes = p.max_codes == null ? null : Number(p.max_codes);
@@ -525,24 +535,31 @@ export class PromotionsService {
   /** Has the code on screen been scanned yet? (the screen asks every few seconds). */
   async codeStatus(codeId: string) {
     const [c] = await this.ds.query(
-      `SELECT c.id, c.code, c.assigned_at, c.disabled_at, c.redeemed_at, u.full_name FROM promotion_codes c LEFT JOIN users u ON u.id = c.assigned_customer_id WHERE c.id = $1`,
-      [codeId],
+      `SELECT c.id, c.code, c.assigned_at, c.disabled_at, c.redeemed_at, u.full_name,
+              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS timed_out
+         FROM promotion_codes c LEFT JOIN users u ON u.id = c.assigned_customer_id WHERE c.id = $1`,
+      [codeId, SHOWN_QR_MINUTES],
     );
     if (!c) throw new NotFoundException('Code not found.');
-    return { id: c.id, code: c.code, claimed: !!c.assigned_at, customerName: c.full_name ?? null, claimedAt: c.assigned_at, withdrawn: !!c.disabled_at && !c.assigned_at, usedAt: c.redeemed_at };
+    const unclaimed = !c.assigned_at;
+    return {
+      id: c.id, code: c.code, claimed: !unclaimed, customerName: c.full_name ?? null, claimedAt: c.assigned_at,
+      withdrawn: unclaimed && (!!c.disabled_at || !!c.timed_out), timedOut: unclaimed && !c.disabled_at && !!c.timed_out, usedAt: c.redeemed_at,
+    };
   }
 
   /** Every code of a promotion (newest first) with what happened to it — the list and the spreadsheet in Admin. */
   async promotionCodes(promotionId: string) {
     const r = await this.ds.query(
-      `SELECT c.id, c.code, c.assigned_at, c.redeemed_at, c.disabled_at, c.shown_at, c.expires_at, u.full_name, s.full_name AS shown_by
+      `SELECT c.id, c.code, c.assigned_at, c.redeemed_at, c.disabled_at, c.shown_at, c.expires_at, u.full_name, s.full_name AS shown_by,
+              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS timed_out
          FROM promotion_codes c LEFT JOIN users u ON u.id = c.assigned_customer_id LEFT JOIN users s ON s.id = c.shown_by_user_id
         WHERE c.promotion_id = $1 ORDER BY c.created_at DESC LIMIT 2000`,
-      [promotionId],
+      [promotionId, SHOWN_QR_MINUTES],
     );
     return r.map((c: any) => ({
       id: c.id, code: c.code, customerName: c.full_name ?? null, claimedAt: c.assigned_at, usedAt: c.redeemed_at, expiresAt: c.expires_at,
-      shownAt: c.shown_at, shownBy: c.shown_by ?? null, status: c.redeemed_at ? 'USED' : c.assigned_at ? 'CLAIMED' : c.disabled_at ? 'WITHDRAWN' : c.shown_at ? 'SHOWN' : 'NOT_GIVEN',
+      shownAt: c.shown_at, shownBy: c.shown_by ?? null, status: c.redeemed_at ? 'USED' : c.assigned_at ? 'CLAIMED' : c.disabled_at || c.timed_out ? 'WITHDRAWN' : c.shown_at ? 'SHOWN' : 'NOT_GIVEN',
     }));
   }
 
@@ -676,9 +693,10 @@ export class PromotionsService {
     if (await this.tooManyFailedCodes(customerId)) throw new BadRequestException({ message: 'Too many wrong codes. Try again in an hour.', details: { code: 'PROMO_TOO_MANY_ATTEMPTS' } });
     const [v] = await this.ds.query(
       `SELECT c.id, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at, b.disabled_at AS batch_disabled_at, p.is_active, p.auto_issue,
+              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out,
               least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id WHERE upper(c.code) = $1`,
-      [code],
+      [code, SHOWN_QR_MINUTES],
     );
     if (!v) {
       await this.recordFailedCode(customerId);
@@ -693,12 +711,27 @@ export class PromotionsService {
     }
     if (v.disabled_at || v.batch_disabled_at || !v.is_active) throw new BadRequestException({ message: 'This voucher is no longer active.', details: { code: 'PROMO_NOT_ACTIVE' } });
     if (new Date(v.ends_at).getTime() <= Date.now()) throw new BadRequestException({ message: 'This voucher has expired.', details: { code: 'PROMO_EXPIRED' } });
+    // A QR shown in Admin works only while it is on the screen (a photo of it must not work later).
+    if (!v.assigned_customer_id && v.shown_timed_out) {
+      throw new BadRequestException({ message: 'This QR code has expired. Ask for a new one.', details: { code: 'PROMO_QR_EXPIRED' } });
+    }
     const took = rows<any>(
       await this.ds.query(
-        `UPDATE promotion_codes SET assigned_customer_id = $2, assigned_at = coalesce(assigned_at, now()) WHERE id = $1 AND (assigned_customer_id IS NULL OR assigned_customer_id = $2) RETURNING id`,
+        // Re-checks "not switched off" in the same statement: a Skip / close on the Admin screen can land between the read above and here.
+        // The voucher's "valid for N days after it is given" starts now, when the customer takes it.
+        `UPDATE promotion_codes c SET assigned_customer_id = $2, assigned_at = coalesce(c.assigned_at, now()),
+                expires_at = CASE WHEN c.assigned_customer_id IS NULL AND c.expires_at IS NULL AND p.voucher_valid_days IS NOT NULL
+                                  THEN now() + make_interval(days => p.voucher_valid_days) ELSE c.expires_at END
+           FROM promotions p
+          WHERE c.id = $1 AND p.id = c.promotion_id AND (c.assigned_customer_id IS NULL OR c.assigned_customer_id = $2) AND c.disabled_at IS NULL
+          RETURNING c.id`,
         [v.id, customerId],
       ),
     );
+    if (took.length === 0) {
+      const [now] = await this.ds.query(`SELECT disabled_at FROM promotion_codes WHERE id = $1`, [v.id]);
+      if (now?.disabled_at) throw new BadRequestException({ message: 'This voucher is no longer active.', details: { code: 'PROMO_NOT_ACTIVE' } });
+    }
     if (took.length === 0) throw new BadRequestException({ message: 'This voucher belongs to another customer.', details: { code: 'PROMO_CODE_NOT_YOURS' } });
     return (await this.customerVouchers(customerId)).find((x: any) => x.code.toUpperCase() === code) ?? { code };
   }
