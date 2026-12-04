@@ -7,6 +7,8 @@ import '../../../shared_widgets/filter_action_button.dart';
 import '../../../shared_widgets/hatly_loading_view.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/hatly_soft_image.dart';
+import '../../../shared_widgets/hatly_service_invite.dart';
+import '../../../shared_widgets/hatly_cta_button.dart';
 import '../../../shared_widgets/hatly_text_field.dart';
 import '../../../shared_widgets/store_cover_image.dart';
 import '../../../shared_widgets/hatly_rating_inline.dart';
@@ -257,6 +259,36 @@ class _VendorDetailsContent extends ConsumerWidget {
             data: (firstProducts) {
               final products = [...firstProducts, ...more.items];
               if (products.isEmpty) {
+                // Owner decision 2026-12-04: a store may have no items listed yet. Instead of "no results", invite the
+                // customer to order from it with Hatly Service. A search or filter with no result keeps the plain message.
+                final browsingAll = selectedCategoryId == null &&
+                    searchQuery.isEmpty &&
+                    filters.activeCount == 0;
+                if (browsingAll) {
+                  return SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
+                          HatlySpacing.sm, HatlySpacing.md, 96),
+                      child: HatlyServiceInvite(
+                        key: const Key('store-no-items-invite'),
+                        icon: Icons.delivery_dining_outlined,
+                        title: isArabic
+                            ? '$vendorName لسه منزّلش منتجاته على هاتلي'
+                            : "$vendorName hasn't listed its items on Hatly yet",
+                        description: isArabic
+                            ? 'ولا يهمك! اكتب اللي محتاجه من $vendorName بخدمة هاتلي، وإحنا نشتريهولك ونوصّلهولك.'
+                            : "No worries! Tell us what you need from $vendorName with Hatly Service, and we'll buy it and bring it to you.",
+                        action: HatlyCtaButton(
+                          label: isArabic
+                              ? 'اطلب بخدمة هاتلي'
+                              : 'Order with Hatly Service',
+                          onPressed: () =>
+                              context.push('/hatly-service?entry=sector'),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 return SliverToBoxAdapter(
                   child: SizedBox(
                     height: 180,
