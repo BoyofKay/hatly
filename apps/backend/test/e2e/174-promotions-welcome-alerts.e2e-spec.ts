@@ -149,4 +149,35 @@ describe('E2E — welcome vouchers, promo alerts and the campaign board', () => 
     expect(after.some((x) => x.id === one.id)).toBe(false);
     expect(expectData<any[]>(await world.api('get', '/admin/promotions/alerts?status=DISMISSED', { token: ops.accessToken })).find((x) => x.id === one.id)?.note).toContain('Called');
   });
+  it('PD-022 C: a welcome-pool code shown on screen follows the same rules — one per customer (also when typed at checkout), new customers only', async () => {
+    const promo = expectData<any>(await world.api('post', '/admin/promotions', {
+      token: ops.accessToken,
+      body: { name: 'Welcome street', nameAr: 'ترحيب الشارع', kind: 'VOUCHER', target: 'ITEMS', discountType: 'FIXED', discountValue: 2000, scopeType: 'ALL', stackable: true,
+        autoIssue: 'ON_VERIFICATION', maxCodes: 5, startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 30 * day).toISOString() },
+    }), 201);
+    const show = async () => expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
+
+    // X got the welcome voucher automatically; a shown code of the same pool typed at checkout is refused (no second voucher of the deal)
+    const x = await unverified('Welcome street X');
+    await seenOn(x, 'phone-street-x');
+    expect(expectData<any>(await verify(x), 201).welcomeVouchers).toHaveLength(1);
+    const shown = await show();
+    await s.addToCart(x, product.id, 1);
+    const q = await quote(x, 'phone-street-x', shown.code);
+    expect(q.coupon.status).toBe('REJECTED');
+    expect(JSON.stringify(q.coupon)).toContain('PROMO_ALREADY_HAVE');
+    expect(JSON.stringify((await world.api('post', '/customer/vouchers/claim', { token: x.accessToken, body: { code: shown.code } })).body)).toContain('PROMO_ALREADY_HAVE');
+
+    // a customer who already had a delivered order cannot take a welcome code shown on screen
+    const regular = await s.customer('Regular customer');
+    await seenOn(regular, 'phone-street-regular');
+    await s.addToCart(regular, product.id, 1);
+    const placed = expectData<any>(await order(regular, 'phone-street-regular'), 201);
+    await world.ds.query(`UPDATE orders SET status = 'DELIVERED' WHERE id = $1`, [placed.id ?? placed.order?.id ?? placed.orders?.[0]?.id]);
+    expect(JSON.stringify((await world.api('post', '/customer/vouchers/claim', { token: regular.accessToken, body: { code: shown.code } })).body)).toContain('PROMO_NEW_CUSTOMERS_ONLY');
+
+    // a new customer takes it
+    const fresh = await s.customer('Street newcomer');
+    expectData(await world.api('post', '/customer/vouchers/claim', { token: fresh.accessToken, body: { code: shown.code } }), 201);
+  });
 });

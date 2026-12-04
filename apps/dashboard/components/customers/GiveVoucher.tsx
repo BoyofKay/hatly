@@ -32,7 +32,7 @@ export function GiveVoucher({ customerId, customerName }: { customerId: string; 
       <Modal open={open} title={t(`Give a voucher to ${customerName}`, `منح قسيمة لـ ${customerName}`)} onClose={() => !busy && setOpen(false)}
         footer={<><Button onClick={() => setOpen(false)} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" loading={busy} disabled={!promotionId} onClick={() => void give()}>{t('Give', 'منح')}</Button></>}>
         {vouchers.length === 0 && !promos.loading ? (
-          <p className="text-sm text-gray-600">{t('No voucher deal is running. Create one in Promotions (type: Unique voucher codes).', 'لا يوجد عرض قسائم جارٍ. أنشئ واحدًا في العروض الترويجية (النوع: قسائم بأكواد فريدة).')}</p>
+          <p className="text-sm text-gray-600">{t('No voucher is running. Create one in Discounts → Vouchers.', 'لا توجد قسيمة سارية. أنشئ واحدة من «الخصومات» ← «القسائم».')}</p>
         ) : (
           <LabeledSelect label={t('Voucher deal', 'عرض القسيمة')} value={promotionId} onChange={(e) => setPromotionId(e.target.value)}>
             <option value="">{t('Choose…', 'اختر…')}</option>

@@ -214,7 +214,7 @@ export default function AdminOffersPage() {
 
   return (
     <div className="max-w-6xl">
-      <div className="mb-2 min-w-0"><h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{tl('Offers', 'العروض')}</h1><p className="mt-1 max-w-3xl text-sm text-gray-500">{tl('Discounts and flash sales a vendor branch offers, with their dates and targeting.', 'الخصومات والعروض السريعة التي يقدمها فرع المتجر، بتواريخها واستهدافها.')}</p></div>
+      <div className="mb-2 min-w-0"><h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{tl('Store offers', 'عروض المتاجر')}</h1><p className="mt-1 max-w-3xl text-sm text-gray-500">{tl("Discounts and flash sales one store offers on its own items, with their dates and targeting. Hatly-wide codes and deals are in Codes & deals.", 'الخصومات والعروض السريعة التي يقدمها متجر على منتجاته، بتواريخها واستهدافها. أكواد وخصومات هاتلي العامة في «أكواد وخصومات».')}</p></div>
 
       <div className="mt-4">
         <label className="text-sm font-medium">{tl("Vendor Branch", "فرع المتجر")}</label>
@@ -256,7 +256,14 @@ export default function AdminOffersPage() {
                 >
                   <option value="SUBTOTAL_DISCOUNT">{tl("Subtotal Discount", "خصم الإجمالي")}</option>
                   <option value="FLASH_SALE">{tl("Flash Sale", "عرض سريع")}</option>
+                  {/* PD-022 B: Hatly drivers deliver, so a store cannot give delivery-fee discounts yet. */}
+                  <option value="DELIVERY_FEE" disabled>{tl("Delivery fee discount (stores with their own drivers — not ready yet)", "خصم على رسوم التوصيل (للمتاجر التي لديها مناديب خاصين — غير جاهز بعد)")}</option>
                 </select>
+                <p className="mt-1 text-xs text-gray-500" data-testid="offer-delivery-fee-hint">
+                  {branches?.find((b) => b.id === selectedBranchId)?.hasOwnDrivers
+                    ? tl("This store has its own drivers, but delivery-fee offers are not ready yet.", "لدى هذا المتجر مناديب خاصون، لكن عروض رسوم التوصيل غير جاهزة بعد.")
+                    : tl("Delivery-fee offers are only for stores with their own drivers. Hatly drivers deliver this store's orders; Hatly-wide delivery deals are in Codes & deals.", "عروض رسوم التوصيل للمتاجر التي لديها مناديب خاصون فقط. مناديب هاتلي يوصّلون طلبات هذا المتجر؛ خصومات التوصيل العامة في «أكواد وخصومات».")}
+                </p>
               </div>
 
               <div>

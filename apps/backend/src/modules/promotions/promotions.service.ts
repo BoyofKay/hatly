@@ -165,7 +165,7 @@ export class PromotionsService {
     let enteredForEngine = entered;
     if (entered && !list.some((r) => r.kind === 'CODE' && String(r.code).toUpperCase() === entered.toUpperCase())) {
       const [v] = await manager.query(
-        `SELECT c.id AS code_id, c.code AS voucher_code, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at AS code_disabled_at, b.disabled_at AS batch_disabled_at, p.*,
+        `SELECT c.id AS code_id, c.code AS voucher_code, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at AS code_disabled_at, b.disabled_at AS batch_disabled_at, c.shown_at AS code_shown_at, p.*,
               least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at,
               (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out
            FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
@@ -173,16 +173,21 @@ export class PromotionsService {
         [entered, SHOWN_QR_MINUTES],
       );
       if (v) {
-        // A spare welcome code is given by the system only; typed in by anyone it is simply not a valid code.
-        if (!v.assigned_customer_id && v.auto_issue) voucherReject = 'PROMO_NOT_FOUND';
+        // A spare welcome code is given by the system only; typed in by anyone it is simply not a valid code. A code of the same pool shown
+        // on an Admin screen ("Show next code", PD-022 C) is the exception: it works like any shown voucher code.
+        if (!v.assigned_customer_id && v.auto_issue && !v.code_shown_at) voucherReject = 'PROMO_NOT_FOUND';
         else if (v.code_disabled_at || v.batch_disabled_at) voucherReject = 'PROMO_NOT_ACTIVE';
         // An Admin-screen QR nobody scanned in time: typing the code printed under it later does not work either.
         else if (!v.assigned_customer_id && v.shown_timed_out) voucherReject = 'PROMO_NOT_ACTIVE';
         else if (v.redeemed_order_id) voucherReject = 'PROMO_CODE_USED';
         else if (v.assigned_customer_id && v.assigned_customer_id !== params.customerId) voucherReject = 'PROMO_CODE_NOT_YOURS';
+        // A shown code typed straight into checkout gets the same "one per customer and per phone" checks as scanning it into My vouchers.
         else {
-          voucherCodeId = v.code_id;
-          list.push({ ...v, kind: 'CODE', code: v.voucher_code });
+          if (!v.assigned_customer_id) voucherReject = await this.takerRefusal(manager, v.id, v.code_id, params.customerId, !!v.auto_issue);
+          if (!voucherReject) {
+            voucherCodeId = v.code_id;
+            list.push({ ...v, kind: 'CODE', code: v.voucher_code });
+          }
         }
       }
     }
@@ -450,7 +455,7 @@ export class PromotionsService {
           `UPDATE promotion_codes SET assigned_customer_id = $2, assigned_at = now(), issued_device_hash = $4,
                   expires_at = CASE WHEN $3::int IS NULL THEN NULL ELSE now() + make_interval(days => $3::int) END
             WHERE id = (SELECT c.id FROM promotion_codes c LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-                         WHERE c.promotion_id = $1 AND c.assigned_customer_id IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL
+                         WHERE c.promotion_id = $1 AND c.assigned_customer_id IS NULL AND c.shown_at IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL
                          ORDER BY c.created_at LIMIT 1 FOR UPDATE OF c SKIP LOCKED)
             RETURNING code`,
           [p.id, customerId, p.voucher_valid_days ?? null, devices[0] ?? null],
@@ -507,14 +512,15 @@ export class PromotionsService {
   // ---- vouchers shown on screen (owner decision 2026-12-04, round 2) -----------------------------------------------------------
 
   /**
-   * "Show next QR": makes one new code of a running voucher promotion and records that this staff member showed it. If the code shown
+   * "Show next code": makes one new code of a running voucher pool and records that this staff member showed it. Welcome (automatic)
+   * pools too (PD-022 C, owner 2026-12-05): the code comes out of the same pool, so the pool size covers both channels. If the code shown
    * before was not scanned (`skipCodeId`), it is switched off first, so a photo of it cannot be used later and its place is freed.
    */
   async nextOnScreenCode(promotionId: string, actorId: string, skipCodeId?: string | null) {
     return this.ds.transaction(async (m) => {
       const [p] = await m.query(`SELECT kind, auto_issue, is_active, starts_at, ends_at FROM promotions WHERE id = $1`, [promotionId]);
       if (!p) throw new NotFoundException('Promotion not found.');
-      if (p.kind !== 'VOUCHER' || p.auto_issue) throw new BadRequestException({ message: 'Only a voucher promotion (not a welcome voucher) can be shown as a QR.', details: { code: 'PROMO_NOT_VOUCHER' } });
+      if (p.kind !== 'VOUCHER') throw new BadRequestException({ message: 'Only a voucher can be shown on screen.', details: { code: 'PROMO_NOT_VOUCHER' } });
       if (!p.is_active || new Date(p.starts_at).getTime() > Date.now() || new Date(p.ends_at).getTime() <= Date.now()) {
         throw new BadRequestException({ message: 'This promotion is not running now.', details: { code: 'PROMO_NOT_ACTIVE' } });
       }
@@ -615,6 +621,22 @@ export class PromotionsService {
     }
     const label = (input.label ?? '').trim() || (input.customerId ? 'Personal voucher' : `Batch of ${quantity}`);
     return this.ds.transaction(async (m) => {
+      // PD-022 C: the pool size covers every channel (pre-made batches, shown on screen, given automatically).
+      await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-codes:${promotionId}`]);
+      const [pool] = await m.query(
+        `SELECT p.max_codes,
+                (SELECT count(*) FROM promotion_codes c LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
+                  WHERE c.promotion_id = p.id AND (c.assigned_customer_id IS NOT NULL OR (c.disabled_at IS NULL AND b.disabled_at IS NULL
+                         AND (c.shown_at IS NULL OR c.shown_at > now() - make_interval(mins => $2::int)))))::int AS made
+           FROM promotions p WHERE p.id = $1`,
+        [promotionId, SHOWN_QR_MINUTES],
+      );
+      if (pool?.max_codes != null && Number(pool.made) + quantity > Number(pool.max_codes)) {
+        throw new BadRequestException({
+          message: `This voucher pool has ${Math.max(0, Number(pool.max_codes) - Number(pool.made))} codes left.`,
+          details: { code: 'PROMO_CODES_LIMIT', left: Math.max(0, Number(pool.max_codes) - Number(pool.made)) },
+        });
+      }
       const [batch] = await m.query(
         `INSERT INTO promotion_code_batches (promotion_id, label, prefix, quantity, created_by_user_id) VALUES ($1, $2, $3, $4, $5) RETURNING *`,
         [promotionId, label.slice(0, 120), prefix, quantity, actorId],
@@ -687,12 +709,42 @@ export class PromotionsService {
     }));
   }
 
+  /**
+   * Whether this customer may take an unassigned (shown) code of a voucher pool: not a second code of the same deal, not when another
+   * account on the same phone already holds one (unless Operations allowed this phone), and — for a welcome pool (PD-022 C) — only a
+   * new customer (no delivered order yet). Shared by "Scan / add" in My vouchers and by typing the code at checkout.
+   */
+  private async takerRefusal(m: { query: (q: string, p?: unknown[]) => Promise<any> }, promotionId: string, codeId: string, customerId: string, welcome: boolean): Promise<PromotionRejection | null> {
+    const [mine] = await m.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 AND id <> $3 LIMIT 1`, [promotionId, customerId, codeId]);
+    if (mine) return 'PROMO_ALREADY_HAVE';
+    const [u] = await m.query(
+      `SELECT u.promo_device_check_waived,
+              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered
+         FROM users u WHERE u.id = $1`,
+      [customerId],
+    );
+    if (welcome && Number(u?.delivered ?? 0) > 0) return 'PROMO_NEW_CUSTOMERS_ONLY';
+    const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
+    if (!u?.promo_device_check_waived && devices.length > 0) {
+      const [other] = await m.query(
+        `SELECT 1 FROM promotion_codes pc
+          WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
+            AND (pc.issued_device_hash = ANY($2)
+                 OR EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = pc.assigned_customer_id AND d.device_hash = ANY($2)))
+          LIMIT 1`,
+        [promotionId, devices, customerId],
+      );
+      if (other) return 'PROMO_DEVICE_ALREADY_USED';
+    }
+    return null;
+  }
+
   /** A customer scans a voucher QR or types its code: it becomes theirs (nobody else can use it). Wrong codes count as guesses. */
   async claim(customerId: string, rawCode: string) {
     const code = String(rawCode ?? '').trim().toUpperCase();
     if (await this.tooManyFailedCodes(customerId)) throw new BadRequestException({ message: 'Too many wrong codes. Try again in an hour.', details: { code: 'PROMO_TOO_MANY_ATTEMPTS' } });
     const [v] = await this.ds.query(
-      `SELECT c.id, c.promotion_id, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at, b.disabled_at AS batch_disabled_at, p.is_active, p.auto_issue,
+      `SELECT c.id, c.promotion_id, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at, c.shown_at, b.disabled_at AS batch_disabled_at, p.is_active, p.auto_issue,
               (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out,
               least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id WHERE upper(c.code) = $1`,
@@ -704,8 +756,9 @@ export class PromotionsService {
     }
     if (v.assigned_customer_id && v.assigned_customer_id !== customerId) throw new BadRequestException({ message: 'This voucher belongs to another customer.', details: { code: 'PROMO_CODE_NOT_YOURS' } });
     if (v.redeemed_order_id) throw new BadRequestException({ message: 'This voucher has already been used.', details: { code: 'PROMO_CODE_USED' } });
-    // A welcome voucher is given by the system to one verified new customer; its spare codes cannot be taken by typing them.
-    if (!v.assigned_customer_id && v.auto_issue) {
+    // A welcome voucher is given by the system to one verified new customer; its spare codes cannot be taken by typing them — except a
+    // code of the pool that Marketing showed on screen ("Show next code", PD-022 C), which is claimed like any shown voucher.
+    if (!v.assigned_customer_id && v.auto_issue && !v.shown_at) {
       await this.recordFailedCode(customerId);
       throw new NotFoundException({ message: 'This voucher code is not valid.', details: { code: 'PROMO_NOT_FOUND' } });
     }
@@ -721,22 +774,12 @@ export class PromotionsService {
     const took = await this.ds.transaction(async (m) => {
       if (!v.assigned_customer_id) {
         await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
-        const [u] = await m.query(`SELECT promo_device_check_waived FROM users WHERE id = $1`, [customerId]);
         const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
         for (const d of [...devices].sort()) await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
-        const [mine] = await m.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 AND id <> $3 LIMIT 1`, [v.promotion_id, customerId, v.id]);
-        if (mine) throw new BadRequestException({ message: 'You already have a voucher from this deal (see My vouchers).', details: { code: 'PROMO_ALREADY_HAVE' } });
-        if (!u?.promo_device_check_waived && devices.length > 0) {
-          const [other] = await m.query(
-            `SELECT 1 FROM promotion_codes pc
-              WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
-                AND (pc.issued_device_hash = ANY($2)
-                     OR EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = pc.assigned_customer_id AND d.device_hash = ANY($2)))
-              LIMIT 1`,
-            [v.promotion_id, devices, customerId],
-          );
-          if (other) throw new BadRequestException({ message: 'This deal was already given to another account on this phone.', details: { code: 'PROMO_DEVICE_ALREADY_USED' } });
-        }
+        const refusal = await this.takerRefusal(m, v.promotion_id, v.id, customerId, !!v.auto_issue);
+        if (refusal === 'PROMO_ALREADY_HAVE') throw new BadRequestException({ message: 'You already have a voucher from this deal (see My vouchers).', details: { code: 'PROMO_ALREADY_HAVE' } });
+        if (refusal === 'PROMO_DEVICE_ALREADY_USED') throw new BadRequestException({ message: 'This deal was already given to another account on this phone.', details: { code: 'PROMO_DEVICE_ALREADY_USED' } });
+        if (refusal === 'PROMO_NEW_CUSTOMERS_ONLY') throw new BadRequestException({ message: 'This welcome voucher is for new customers only.', details: { code: 'PROMO_NEW_CUSTOMERS_ONLY' } });
       }
       const r = rows<any>(
         await m.query(
@@ -803,7 +846,8 @@ export class PromotionsService {
     if (num(cur.uses_count) > 0 && ((v.code ?? null) !== (cur.code ?? null) || v.kind !== cur.kind || v.target !== cur.target)) {
       throw new BadRequestException({ message: 'This promotion has been used: its code, kind and target cannot change. Pause it and create a new one.', details: { code: 'PROMO_LOCKED_AFTER_USE' } });
     }
-    const [r] = await this.ds.query(
+    // UPDATE … RETURNING comes back as [rows, count]: take the row itself (the edited promotion was returned garbled before).
+    const [r] = rows<any>(await this.ds.query(
       `UPDATE promotions SET name=$2, name_ar=$3, kind=$4, code=$5, target=$6, discount_type=$7, discount_value=$8, max_discount_minor=$9, min_subtotal_minor=$10,
          scope_type=$11, scope_ids=$12, starts_at=$13, ends_at=$14, per_customer_limit=$15, total_uses_limit=$16, budget_cap_minor=$17, new_customers_only=$18,
          stackable=$19, fee_bearer=$20, max_delivered_orders=$21, auto_issue=$22, voucher_valid_days=$23, max_order_share_percent=$24, max_codes=$25, updated_at=now()
@@ -811,7 +855,7 @@ export class PromotionsService {
       [id, v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes],
-    );
+    ));
     return this.view(r);
   }
 
@@ -844,11 +888,24 @@ export class PromotionsService {
     const startsAt = new Date(i.startsAt);
     const endsAt = new Date(i.endsAt);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) throw bad('The end must be after the start.', 'PROMO_DATES_INVALID');
+    if (!['ALL', 'SECTORS', 'BRANCHES'].includes(i.scopeType)) throw bad('Choose where the promotion applies.');
     const scopeIds = i.scopeType === 'ALL' ? [] : [...new Set(i.scopeIds ?? [])];
     if (i.scopeType !== 'ALL' && scopeIds.length === 0) throw bad('Choose at least one sector or branch.', 'PROMO_SCOPE_EMPTY');
+    if (i.scopeType === 'BRANCHES') {
+      // PD-022 A (owner 2026-12-05): a discount for chosen stores is a Store offer now. Promotions already set for chosen stores keep working
+      // (and can be edited) until they end; a new one, or one switched to chosen stores, is refused.
+      const [was] = selfId ? await this.ds.query(`SELECT 1 FROM promotions WHERE id = $1 AND scope_type = 'BRANCHES'`, [selfId]) : [];
+      if (!was) throw bad('A discount for chosen stores is made in Store offers. Codes and deals apply to all stores or to chosen sectors.', 'PROMO_SCOPE_STORES_MOVED');
+    }
     const autoIssue = i.autoIssue === 'ON_VERIFICATION' ? 'ON_VERIFICATION' : null;
     if (autoIssue && i.kind !== 'VOUCHER') throw bad('Only a voucher promotion can be given automatically to new customers.', 'PROMO_AUTO_ISSUE_KIND');
     if (autoIssue && (i.maxCodes == null || (i.maxCodes as unknown) === '')) throw bad('Set how many new customers get the welcome voucher.', 'PROMO_WELCOME_LIMIT_REQUIRED');
+    const hadSize = selfId ? (await this.ds.query(`SELECT 1 FROM promotions WHERE id = $1 AND max_codes IS NOT NULL`, [selfId]))[0] : null;
+    // (An older pool without a size may be saved as it is; a size, once set, cannot be cleared.)
+    if ((!selfId || hadSize) && i.kind === 'VOUCHER' && (i.maxCodes == null || (i.maxCodes as unknown) === '')) {
+      // PD-022 C: a voucher is a pool of N codes; every channel (given automatically, shown on screen) takes from it.
+      throw bad('Set how many vouchers the pool has.', 'PROMO_POOL_SIZE_REQUIRED');
+    }
     const whole = (v: unknown, min: number, max: number, what: string) => {
       if (v == null || v === '') return null;
       const n = Number(v);

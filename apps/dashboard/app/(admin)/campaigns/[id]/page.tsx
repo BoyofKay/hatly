@@ -59,6 +59,7 @@ export default function CampaignDetailPage() {
               <Async state={perf} rows={2}>
                 {perf.data && (
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    {perf.data.promotions && <KpiCard label={t('Code / voucher uses', 'استخدامات الأكواد والقسائم')} value={num(perf.data.promotions.uses - perf.data.promotions.reversed)} hint={`${money(perf.data.promotions.netDiscountMinor)} ${t('discount', 'خصم')}`} />}
                     <KpiCard label={t('Offer uses', 'استخدامات العروض')} value={num(perf.data.offers.consumptions - perf.data.offers.reversed)} hint={`${num(perf.data.offers.reversed)} ${t('reversed', 'معكوسة')}`} />
                     <KpiCard label={t('Net discount given', 'صافي الخصم الممنوح')} value={money(perf.data.offers.netDiscountMinor)} />
                     <KpiCard label={t('Broadcast recipients', 'مستلمو الرسائل')} value={num(perf.data.broadcasts.recipients)} />
@@ -110,6 +111,8 @@ function ItemsModal({ id, current, onClose, onSaved }: { id: string; current: an
   const offers = useApi<any[]>('/admin/offers');
   const banners = useApi<any[]>('/admin/home-banners');
   const broadcasts = useApi<any[]>('/admin/broadcasts', { limit: 100 });
+  // PD-022 E: a campaign can also switch codes, deals and vouchers on and off on its dates.
+  const promotions = useApi<any[]>('/admin/promotions');
   const [sel, setSel] = useState<Array<{ type: string; id: string; label: string }>>(current.map((i) => ({ type: i.type, id: i.id, label: i.label ?? i.id })));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -130,7 +133,8 @@ function ItemsModal({ id, current, onClose, onSaved }: { id: string; current: an
   );
   return (
     <Modal open wide title={t('Choose campaign items', 'اختيار عناصر الحملة')} onClose={() => !busy && onClose()} footer={<><Button onClick={onClose} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" loading={busy} onClick={save}>{t(`Save (${sel.length})`, `حفظ (${sel.length})`)}</Button></>}>
-      {group(t('Offers', 'العروض'), 'OFFER', offers.data, (r) => r.name, offers)}
+      {group(t('Store offers', 'عروض المتاجر'), 'OFFER', offers.data, (r) => r.name, offers)}
+      {group(t('Codes, deals and vouchers', 'أكواد وخصومات وقسائم'), 'PROMOTION', promotions.data, (r) => (r.code ? `${r.name} (${r.code})` : r.name), promotions)}
       {group(t('Home banners', 'لافتات الرئيسية'), 'BANNER', banners.data, (r) => r.title, banners)}
       {group(t('Broadcasts', 'الرسائل الجماعية'), 'BROADCAST', broadcasts.data, (r) => r.titleEn, broadcasts)}
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

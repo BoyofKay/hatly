@@ -726,6 +726,29 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
   - Operations (OVERRIDE_DISPATCH) may also go past a driver's capacity after a warning; the load then shows as 6/5 ("over capacity"), and automatic dispatch gives that driver nothing until they are back under capacity.
   - Distances are straight lines, so the rule costs nothing to run (no Maps calls).
 
+### PD-022 — Owner decisions of 2026-12-05: discounts and vouchers revamp (APPROVED; `iteration/2026-12-05-discounts-vouchers-revamp`)
+
+Principle (owner): **discounts are different from vouchers.** The Admin menu group «الخصومات» Discounts holds four pages: «عروض المتاجر» Store offers, «أكواد وخصومات» Codes & deals, «القسائم» Vouchers, «النتائج والتنبيهات» Results & alerts. Banners, broadcasts, audiences, campaigns and growth move to «الرسائل والحملات» Messages & campaigns.
+
+- **A — store discounts live in Store offers only.** A new Codes & deals promotion applies to all stores or to chosen sectors; "chosen stores" is refused (`PROMO_SCOPE_STORES_MOVED`). Promotions already set for chosen stores keep working until they end and can still be edited.
+- **B — delivery-fee offers are Hatly's.** Hatly operates delivery, so a store cannot discount the delivery fee. Store offers show a "delivery fee discount" option, **disabled**, with a hint. Each branch has a "has its own delivery drivers" checkbox (`vendor_branches.has_own_drivers`). It defaults to unchecked, so every current store uses Hatly drivers, and its hint says the feature is not ready. Nothing else changes yet; the business process for stores with their own drivers will be set later.
+- **C — a voucher is a pool.** Admin creates a voucher with its rules and a required pool size (e.g. 200 vouchers, `PROMO_POOL_SIZE_REQUIRED`). Every channel takes codes from that one pool:
+  - **automatic:** today only "each new customer when our team verifies the sign-up";
+  - **"Show next code":** Marketing shows one code at a time on the Admin screen; this works for every pool, including automatic ones;
+  - **pre-made batches:** these now also respect the pool size (`PROMO_CODES_LIMIT`).
+
+  All the fraud rules stay: one per customer and per phone, a shown code works for 15 minutes, a skipped one is switched off, and wrong guesses are throttled. These checks now also apply when a shown code is typed straight into checkout; before, only adding it in My vouchers checked them.
+
+  A shown code from a welcome pool can be taken only by a new customer (no delivered order yet), as the pool is for new customers (`PROMO_NEW_CUSTOMERS_ONLY`). *Owner to confirm.*
+
+  A pool size, once set, cannot be cleared.
+
+  The customer scans the QR **inside the app**: My vouchers → "Scan a voucher QR" (camera, asked only then), or types the code. The voucher then appears in My vouchers. There is no link or website: the QR holds the plain code. The scanner also accepts the older `/v/CODE` links.
+
+  A spare automatic code that was never shown is still refused when typed. Other channels (loyal customers, store apology vouchers, delayed-order vouchers, Facebook campaigns, invite-a-friend) are **future** and not built.
+- **D — Results & alerts.** The Campaign board and Promo alerts are one page (`/promotions/results`). The old links redirect.
+- **E — campaigns can schedule codes, deals and vouchers.** Campaign items now include `PROMOTION`. As with offers and banners, a campaign switches on at its start only the ones it switched on itself, and switches them off at its end. It reports their uses and discount.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

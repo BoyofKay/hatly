@@ -111,17 +111,22 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    id: 'offers', en: 'Offers', ar: 'العروض', icon: 'tag',
+    // PD-022 (owner 2026-12-05): discounts in one place, by who gives them and how.
+    id: 'offers', en: 'Discounts', ar: 'الخصومات', icon: 'tag',
     items: [
-      { href: '/offers', en: 'Offers', ar: 'العروض', perms: ['MANAGE_OFFERS'] },
-      // Owner decision 2026-11-27: Hatly-wide / per-store promo codes and delivery-fee campaigns.
-      { href: '/promotions', en: 'Promotions', ar: 'العروض الترويجية', perms: ['MANAGE_OFFERS'] },
-      { href: '/promotions/board', en: 'Campaign board', ar: 'لوحة الحملات', perms: ['MANAGE_OFFERS'] },
-      { href: '/promotions/alerts', en: 'Promo alerts', ar: 'تنبيهات العروض', perms: ['MANAGE_OFFERS'] },
+      { href: '/offers', en: 'Store offers', ar: 'عروض المتاجر', perms: ['MANAGE_OFFERS'] },
+      { href: '/promotions', en: 'Codes & deals', ar: 'أكواد وخصومات', perms: ['MANAGE_OFFERS'] },
+      { href: '/vouchers', en: 'Vouchers', ar: 'القسائم', perms: ['MANAGE_OFFERS'] },
+      { href: '/promotions/results', en: 'Results & alerts', ar: 'النتائج والتنبيهات', perms: ['MANAGE_OFFERS'] },
+    ],
+  },
+  {
+    id: 'messages', en: 'Messages & campaigns', ar: 'الرسائل والحملات', icon: 'megaphone',
+    items: [
       { href: '/banners', en: 'Banners', ar: 'البنرات', perms: ['MANAGE_HOME_BANNERS'] },
-      { href: '/campaigns', en: 'Campaigns', ar: 'الحملات', perms: P.marketing },
       { href: '/broadcasts', en: 'Broadcasts', ar: 'الرسائل الجماعية', perms: P.marketing },
       { href: '/audiences', en: 'Audiences', ar: 'الجمهور', perms: P.marketing },
+      { href: '/campaigns', en: 'Campaigns', ar: 'الحملات', perms: P.marketing },
       { href: '/growth', en: 'Growth', ar: 'النمو', perms: P.marketing },
     ],
   },

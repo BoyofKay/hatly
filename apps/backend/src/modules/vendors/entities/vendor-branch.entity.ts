@@ -104,6 +104,13 @@ export class VendorBranch extends BaseEntity {
   @Column({ name: 'acceptance_mode', type: 'varchar', length: 6, default: 'VENDOR' })
   acceptanceMode: 'AUTO' | 'VENDOR' | 'HATLY';
 
+  /**
+   * PD-022 B (owner decision 2026-12-05): the store has its own delivery drivers. Default false — every current store uses Hatly drivers.
+   * Recorded only for now: the business process for such stores (and their delivery-fee offers) is not built yet.
+   */
+  @Column({ name: 'has_own_drivers', type: 'boolean', default: false })
+  hasOwnDrivers: boolean;
+
   /** Typical preparation time. The ONLY source of a preparation estimate: null means "no estimate", never a default. */
   @Column({ name: 'preparation_time_minutes', type: 'int', nullable: true })
   preparationTimeMinutes?: number | null;
