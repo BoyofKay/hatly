@@ -33,6 +33,10 @@ export class User extends BaseEntity {
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 
+  /** Incremented by the database when an active account is blocked; only new sessions can use the new generation. */
+  @Column({ name: 'session_version', type: 'integer', default: 0, update: false })
+  sessionVersion?: number;
+
   /** Hatly staff hierarchy for ADMIN-role accounts (ADMIN > OPS_SUPERVISOR > OPS_TEAM); null for every other role. See StaffLevels migration. */
   @Column({ name: 'staff_level', type: 'varchar', length: 20, nullable: true })
   staffLevel?: 'ADMIN' | 'OPS_SUPERVISOR' | 'OPS_TEAM' | null;

@@ -51,7 +51,7 @@ configuration · **[OWNER]** needs business/legal owner confirmation. Background
 | App activity → **In-app search history** | Yes, **processed ephemerally** (not stored) | No | **Yes** | Optional | App functionality | `/search`; no search table; query strings are not logged | [CODE] |
 | App activity → App interactions / Other actions | No (no analytics) | — | — | — | — | — | [CODE] |
 | App info and performance → Crash logs / Diagnostics | **No** for Hatly's code. **If Firebase is enabled:** follow Google's published Data safety guidance for the Firebase SDKs actually included | — | — | — | — | `error_reporting.dart` | [CODE] / [COND] |
-| Device or other IDs | **No** today. **Yes if `google-services.json` is added** (FCM registration token, stored in `device_tokens`; purpose App functionality; required for push) | if yes: No (Google acts as service provider) | No | Optional (push) | App functionality | `fcm_service.dart`, `device_token_api.dart` | [COND] |
+| Device or other IDs | **Yes** from customer app 1.4.0 (2026-12-04, PD-020): the Android ID (per app + signing key), sent as `x-hatly-device`; the server stores only a SHA-256 hash (`customer_devices`, `promotion_redemptions.device_hash`). **Plus**, if `google-services.json` is added, the FCM registration token (`device_tokens`; App functionality; required for push) | No | No | Required (sent automatically) | **Fraud prevention, security, and compliance** (one new-customer deal per phone); FCM token: App functionality | `MainActivity.kt` (`deviceId`), `device_id.dart`, `api_client.dart`; `fcm_service.dart`, `device_token_api.dart` | [CODE] |
 | Contacts, Calendar, Audio, Files, Health, Web browsing | No | — | — | — | — | no such permission or plugin | [CODE] |
 
 Server-side request logs hold the user id and, in security events, the IP address (not used to derive location) — covered by the
@@ -87,7 +87,7 @@ history, Photos and Other user-generated content as **Shared** with purpose **Ap
 
 1. Play Console → the app → **Policy and programs → App content → Data safety → Start/Manage**.
 2. **Overview** → Next. **Data collection and security**: answer per §1 (collect/share **Yes**; encrypted in transit per §1; deletion **Yes**; enter the Delete account URL).
-3. **Data types**: tick exactly the "Collected" rows of §2 (Name, Phone number, User IDs, Address, Precise location, Purchase history, Other financial info, Photos, Other user-generated content, In-app search history; plus Device or other IDs only if push is on).
+3. **Data types**: tick exactly the "Collected" rows of §2 (Name, Phone number, User IDs, Address, Precise location, Purchase history, Other financial info, Photos, Other user-generated content, In-app search history; Device or other IDs — Android ID hash for fraud prevention, from customer app 1.4.0; add the FCM token purpose if push is on).
 4. **Data usage and handling**: for each ticked type enter Collected/Shared (per §3), "processed ephemerally" (only In-app search history = Yes), required/optional and purposes per §2.
 5. **Preview** → check the summary against the privacy policy page → **Save**. Submit only with the decisions in §6 made.
 6. Separately, **App content → Privacy policy**: the published `/privacy` URL. **App access**: per `PLAY_REVIEWER_ACCESS.md` §6.

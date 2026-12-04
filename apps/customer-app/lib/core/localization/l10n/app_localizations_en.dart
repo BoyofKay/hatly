@@ -2697,7 +2697,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutPromoNewCustomersOnly =>
-      'This code is for new customers only.';
+      'This deal is for new customers only.';
 
   @override
   String get checkoutPromoTooManyAttempts =>
@@ -3048,4 +3048,138 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeDeliveryAddressSheetTitle => 'Delivery address';
+
+  @override
+  String get checkoutPromoOrderLimitReached =>
+      'This deal is only for your first orders.';
+
+  @override
+  String get checkoutPromoVerificationRequired =>
+      'This deal is for verified new customers. Our team will call you to verify your number.';
+
+  @override
+  String get checkoutPromoAppUpdateRequired =>
+      'Update the Hatly app to use this deal.';
+
+  @override
+  String get checkoutPromoDeviceAlreadyUsed =>
+      'This deal was already used on this phone with another account.';
+
+  @override
+  String get checkoutPromoJustRanOut =>
+      'A deal on your order just ran out. Review your order and try again.';
+
+  @override
+  String get dealsTitle => 'Deals for you';
+
+  @override
+  String get dealApplied => 'Applied';
+
+  @override
+  String get dealUse => 'Use';
+
+  @override
+  String dealAddMore(String amount) {
+    return 'Add $amount more to get it';
+  }
+
+  @override
+  String dealMinSpend(String amount) {
+    return 'Min. order $amount';
+  }
+
+  @override
+  String dealUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String dealFirstOrders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your first $count orders',
+      one: 'Your first order',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dealNewCustomers => 'New customers';
+
+  @override
+  String dealMaxShare(String percent) {
+    return 'Up to $percent% of the order';
+  }
+
+  @override
+  String dealPercentOffDelivery(String value) {
+    return '$value% off delivery';
+  }
+
+  @override
+  String dealAmountOffDelivery(String amount) {
+    return '$amount off delivery';
+  }
+
+  @override
+  String dealDeliveryFor(String amount) {
+    return 'Delivery for $amount';
+  }
+
+  @override
+  String get dealFreeDelivery => 'Free delivery';
+
+  @override
+  String dealPercentOff(String value) {
+    return '$value% off';
+  }
+
+  @override
+  String dealAmountOff(String amount) {
+    return '$amount off';
+  }
+
+  @override
+  String dealUpTo(String amount) {
+    return 'up to $amount';
+  }
+
+  @override
+  String dealsYouSaved(String amount) {
+    return '🎉 You saved $amount on this order';
+  }
+
+  @override
+  String cartDealNudge(String amount, String deal) {
+    return 'Add $amount more to get: $deal';
+  }
+
+  @override
+  String get vouchersTitle => 'My vouchers';
+
+  @override
+  String get vouchersEmpty =>
+      'No vouchers yet. Type a voucher code or scan its QR to add it.';
+
+  @override
+  String get vouchersCodeHint => 'Voucher code';
+
+  @override
+  String get vouchersAdd => 'Add';
+
+  @override
+  String get vouchersAdded => 'The voucher was added to your vouchers.';
+
+  @override
+  String get vouchersUseAtCheckout => 'Shows at checkout — tap “Use”.';
+
+  @override
+  String get vouchersAdding => 'Adding…';
+
+  @override
+  String get promoCodeNotYours => 'This voucher belongs to another customer.';
+
+  @override
+  String get promoCodeUsed => 'This voucher has already been used.';
 }

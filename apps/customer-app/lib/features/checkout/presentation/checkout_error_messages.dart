@@ -18,6 +18,16 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
             .checkoutErrorFlashSaleLimitWithRemaining(remaining.toString());
       }
       return l10n.checkoutErrorFlashSaleLimit;
+    case 'PROMO_JUST_RAN_OUT':
+      return l10n.checkoutPromoJustRanOut;
+    case 'PROMO_ORDER_LIMIT_REACHED':
+      return l10n.checkoutPromoOrderLimitReached;
+    case 'PROMO_VERIFICATION_REQUIRED':
+      return l10n.checkoutPromoVerificationRequired;
+    case 'PROMO_APP_UPDATE_REQUIRED':
+      return l10n.checkoutPromoAppUpdateRequired;
+    case 'PROMO_DEVICE_ALREADY_USED':
+      return l10n.checkoutPromoDeviceAlreadyUsed;
     case 'INSUFFICIENT_INVENTORY':
       return l10n.checkoutErrorInsufficientInventory;
     case 'OFFER_MECHANISM_CONFLICT':

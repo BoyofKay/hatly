@@ -1,0 +1,23 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.hatly.customer",
+      "sha256_cert_fingerprints": [
+        "C3:E7:B4:BF:18:3E:A6:51:B3:C7:84:71:9D:73:F4:85:D2:F5:22:B8:D1:C8:21:EC:D6:1E:FF:A6:B2:FA:AE:DC",
+        "6E:9D:CF:06:3C:51:F2:BA:39:3E:29:55:4F:6F:43:2A:58:16:00:42:13:73:DD:BA:B4:BF:72:5C:3C:3D:4E:A8"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "dev.hatly.customer.qa",
+      "sha256_cert_fingerprints": [
+        "6E:9D:CF:06:3C:51:F2:BA:39:3E:29:55:4F:6F:43:2A:58:16:00:42:13:73:DD:BA:B4:BF:72:5C:3C:3D:4E:A8"
+      ]
+    }
+  }
+]

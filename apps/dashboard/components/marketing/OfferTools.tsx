@@ -9,8 +9,21 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
 
-/** Performance, clone and safe-edit actions added to each offer. Discount rules never change on an offer already used — clone instead. */
-export function OfferTools({ offer, onChanged, weightLimits = false }: { offer: { id: string; name: string; endAt: string; budgetCapMinor: number | null; totalAllocationLimit: number | null }; onChanged: () => void; /** The offer covers only items sold by weight: its limit is shown and typed in kg (stored in grams). */ weightLimits?: boolean }) {
+type EditableOffer = {
+  id: string; name: string; nameAr?: string | null; endAt: string; startAt?: string; budgetCapMinor: number | null; totalAllocationLimit: number | null;
+  mechanism?: 'SUBTOTAL_DISCOUNT' | 'FLASH_SALE'; discountType?: 'PERCENTAGE' | 'FIXED' | null; discountValue?: number | null;
+  minimumEligibleSubtotalMinor?: number | null; maximumDiscountMinor?: number | null; specialPriceMinor?: number | null; couponCode?: string | null;
+  consumedUnitsCount?: number;
+  productIds?: string[]; categoryIds?: string[];
+};
+type Pick = { id: string; name: string; nameAr?: string | null };
+
+/**
+ * Performance, clone and edit actions on each offer. Owner decision 2026-12-02: the offer itself is editable — discount, minimum order,
+ * maximum discount, special price, coupon, Arabic name, dates and limits (once used: the start stays, limits can only rise; the kind of
+ * offer and percent-vs-fixed stay — clone for those). Changes apply to future orders only.
+ */
+export function OfferTools({ offer, onChanged, weightLimits = false, products = [], categories = [] }: { offer: EditableOffer; onChanged: () => void; products?: Pick[]; categories?: Pick[]; /** The offer covers only items sold by weight: its limit is shown and typed in kg (stored in grams). */ weightLimits?: boolean }) {
   const { t } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
@@ -22,6 +35,20 @@ export function OfferTools({ offer, onChanged, weightLimits = false }: { offer: 
   const [budget, setBudget] = useState(minorToEgpInput(offer.budgetCapMinor));
   const allocShown = (v: number | null) => (v === null ? '' : weightLimits ? gramsToKg(v) : String(v));
   const [alloc, setAlloc] = useState(allocShown(offer.totalAllocationLimit));
+  const egp = (v: number | null | undefined) => (v === null || v === undefined ? '' : minorToEgpInput(v));
+  const [nameAr, setNameAr] = useState(offer.nameAr ?? '');
+  const [startAt, setStartAt] = useState((offer.startAt ?? '').slice(0, 16));
+  const [discount, setDiscount] = useState(offer.discountValue === null || offer.discountValue === undefined ? '' : String(offer.discountValue / 100));
+  const [minOrder, setMinOrder] = useState(egp(offer.minimumEligibleSubtotalMinor));
+  const [maxDiscount, setMaxDiscount] = useState(egp(offer.maximumDiscountMinor));
+  const [specialPrice, setSpecialPrice] = useState(egp(offer.specialPriceMinor));
+  const [coupon, setCoupon] = useState(offer.couponCode ?? '');
+  const isSubtotal = offer.mechanism !== 'FLASH_SALE';
+  const used = (offer.consumedUnitsCount ?? 0) > 0;
+  const [pickedProducts, setPickedProducts] = useState<string[]>(offer.productIds ?? []);
+  const [pickedCategories, setPickedCategories] = useState<string[]>(offer.categoryIds ?? []);
+  const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
+  const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const [cloneName, setCloneName] = useState(`${offer.name} (copy)`);
   const [cloneCode, setCloneCode] = useState('');
   const manage = can('MANAGE_OFFERS');
@@ -42,8 +69,31 @@ export function OfferTools({ offer, onChanged, weightLimits = false }: { offer: 
         if (v === null) { setError(weightLimits ? t('Enter the limit in kg, e.g. 0.5 or 3.5.', 'أدخل الحد بالكيلو، مثل 0.5 أو 3.5.') : t('Enter a whole number of pieces.', 'أدخل عددًا صحيحًا من القطع.')); return; }
         body.totalAllocationLimit = v;
       }
+      if (nameAr !== (offer.nameAr ?? '')) body.nameAr = nameAr.trim();
+      if (startAt && startAt !== (offer.startAt ?? '').slice(0, 16)) body.startAt = new Date(startAt).toISOString();
+      const money = (raw: string, label: [string, string]): number | null | undefined => {
+        if (raw.trim() === '') return null;
+        const m = parseEgpToMinor(raw);
+        if (!m.ok) { setError(t(`Enter ${label[0]} in EGP, e.g. 25 or 12.50.`, `أدخل ${label[1]} بالجنيه، مثل 25 أو 12.50.`)); return undefined; }
+        return m.minor;
+      };
+      if (isSubtotal) {
+        if (discount !== (offer.discountValue == null ? '' : String(offer.discountValue / 100))) {
+          const n = Number(discount);
+          if (!Number.isFinite(n) || n <= 0) { setError(t('Enter the discount above 0.', 'أدخل خصمًا أكبر من صفر.')); return; }
+          body.discountValue = Math.round(n * 100);
+        }
+        if (minOrder !== egp(offer.minimumEligibleSubtotalMinor)) { const v = money(minOrder, ['the minimum order', 'الحد الأدنى للطلب']); if (v === undefined) return; body.minimumEligibleSubtotalMinor = v ?? 0; }
+        if (maxDiscount !== egp(offer.maximumDiscountMinor)) { const v = money(maxDiscount, ['the maximum discount', 'أقصى خصم']); if (v === undefined) return; if (v !== null) body.maximumDiscountMinor = v; }
+        if (coupon !== (offer.couponCode ?? '')) body.couponCode = coupon || null;
+      } else if (specialPrice !== egp(offer.specialPriceMinor)) {
+        const v = money(specialPrice, ['the special price', 'السعر الخاص']); if (v === undefined || v === null) { if (v === null) setError(t('Enter the special price.', 'أدخل السعر الخاص.')); return; }
+        body.specialPriceMinor = v;
+      }
+      if (!sameSet(pickedProducts, offer.productIds ?? [])) body.productIds = pickedProducts;
+      if (!sameSet(pickedCategories, offer.categoryIds ?? [])) body.categoryIds = pickedCategories;
       if (Object.keys(body).length === 0) { setError(t('Nothing to change.', 'لا شيء لتغييره.')); return; }
-      await send('patch', `/admin/offers/${offer.id}`, body);
+      await send('put', `/admin/offers/${offer.id}/rules`, body);
       toast.push('success', t('Offer updated.', 'تم تحديث العرض.')); setView(null); onChanged();
     } catch (e) { setError(apiErrorMessage(e, t('Could not update the offer.', 'تعذّر تحديث العرض.'))); } finally { setBusy(false); }
   };
@@ -65,11 +115,39 @@ export function OfferTools({ offer, onChanged, weightLimits = false }: { offer: 
 
       <Modal open={view === 'edit'} title={t('Edit offer', 'تعديل العرض')} onClose={() => !busy && setView(null)} footer={<><Button onClick={() => setView(null)} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" loading={busy} onClick={save}>{t('Save', 'حفظ')}</Button></>}>
         <div className="space-y-3">
-          <LabeledInput label={t('Name', 'الاسم')} value={name} onChange={(e) => setName(e.target.value)} />
+          <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} value={name} onChange={(e) => setName(e.target.value)} />
+          <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+          {isSubtotal ? (
+            <>
+              <LabeledInput data-testid="offer-edit-discount" label={offer.discountType === 'PERCENTAGE' ? t('Discount (%)', 'الخصم (%)') : t('Discount (EGP)', 'الخصم (جنيه)')} inputMode="decimal" dir="ltr" value={discount} onChange={(e) => setDiscount(e.target.value)} />
+              <LabeledInput label={t('Minimum order (EGP)', 'الحد الأدنى للطلب (جنيه)')} inputMode="decimal" dir="ltr" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} />
+              {offer.discountType === 'PERCENTAGE' && <LabeledInput label={t('Maximum discount (EGP)', 'أقصى خصم (جنيه)')} inputMode="decimal" dir="ltr" value={maxDiscount} onChange={(e) => setMaxDiscount(e.target.value)} />}
+              <LabeledInput label={t('Coupon code (empty = none; 4–20 letters/digits)', 'رمز القسيمة (فارغ = بدون؛ 4–20 حرفًا/رقمًا)')} dir="ltr" value={coupon} disabled={used} onChange={(e) => setCoupon(e.target.value.replace(/[^A-Za-z0-9]/g, '').toUpperCase())} />
+              {used && <p className="text-xs text-gray-500">{t('The coupon stays fixed once used (customers already hold it) — clone the offer for a new code.', 'يبقى رمز القسيمة ثابتًا بعد الاستخدام (لدى العملاء) — انسخ العرض لرمز جديد.')}</p>}
+            </>
+          ) : (
+            <LabeledInput data-testid="offer-edit-special-price" label={t('Special price (EGP)', 'السعر الخاص (جنيه)')} inputMode="decimal" dir="ltr" value={specialPrice} onChange={(e) => setSpecialPrice(e.target.value)} />
+          )}
+          <LabeledInput label={used ? t('Starts at (fixed: the offer has been used)', 'يبدأ في (ثابت: تم استخدام العرض)') : t('Starts at', 'يبدأ في')} type="datetime-local" value={startAt} disabled={used} onChange={(e) => setStartAt(e.target.value)} />
           <LabeledInput label={t('Ends at', 'ينتهي في')} type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
           <LabeledInput label={t('Budget cap (EGP, can only be raised after use)', 'سقف الميزانية (بالجنيه، يمكن رفعه فقط بعد الاستخدام)')} inputMode="decimal" dir="ltr" value={budget} onChange={(e) => setBudget(e.target.value)} />
           <LabeledInput label={weightLimits ? t('Total quantity in kg (can only be raised after use)', 'إجمالي الكمية بالكيلو (يمكن رفعه فقط بعد الاستخدام)') : t('Total uses (can only be raised after use)', 'إجمالي الاستخدامات (يمكن رفعه فقط بعد الاستخدام)')} inputMode={weightLimits ? 'decimal' : 'numeric'} dir="ltr" value={alloc} onChange={(e) => setAlloc(weightLimits ? e.target.value : e.target.value.replace(/\D/g, ''))} />
-          <p className="text-xs text-gray-500">{t('Discount type, value, coupon code and branch cannot change. To change those, clone the offer and edit the copy.', 'لا يمكن تغيير نوع الخصم وقيمته ورمز القسيمة والفرع. لتغييرها انسخ العرض وعدّل النسخة.')}</p>
+          {(categories.length > 0 || products.length > 0) && (
+            <fieldset className="rounded-lg border border-gray-200 p-2">
+              <legend className="px-1 text-xs font-semibold text-gray-700">{t('Applies to (nothing ticked = the whole store)', 'يسري على (بدون اختيار = المتجر كله)')}</legend>
+              <div className="max-h-48 space-y-2 overflow-y-auto text-xs">
+                {categories.length > 0 && <p className="font-medium text-gray-500">{t('Categories', 'الأقسام')}</p>}
+                {categories.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2"><input type="checkbox" checked={pickedCategories.includes(c.id)} onChange={() => toggle(pickedCategories, setPickedCategories, c.id)} />{c.name}{c.nameAr ? <bdi dir="rtl" className="text-gray-500"> · {c.nameAr}</bdi> : null}</label>
+                ))}
+                {products.length > 0 && <p className="font-medium text-gray-500">{t('Products', 'المنتجات')}</p>}
+                {products.map((p) => (
+                  <label key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={pickedProducts.includes(p.id)} onChange={() => toggle(pickedProducts, setPickedProducts, p.id)} />{p.name}{p.nameAr ? <bdi dir="rtl" className="text-gray-500"> · {p.nameAr}</bdi> : null}</label>
+                ))}
+              </div>
+            </fieldset>
+          )}
+          <p className="text-xs text-gray-500">{t('Changes apply to new orders; past orders keep the discount they got. The kind of offer (discount or flash sale), percent-vs-fixed and the store stay — clone the offer for those.', 'التغييرات تسري على الطلبات الجديدة؛ الطلبات السابقة تحتفظ بخصمها. نوع العرض (خصم أو تخفيض سريع) ونسبة/مبلغ ثابت والمتجر تبقى كما هي — انسخ العرض لتغييرها.')}</p>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </div>
       </Modal>

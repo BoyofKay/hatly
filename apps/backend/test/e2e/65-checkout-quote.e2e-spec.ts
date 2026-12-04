@@ -634,9 +634,9 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
       }
       expect((await quote(c, { deliveryAddress: addr(), couponCode: 'NOPE-404' })).data.coupon).toMatchObject({ status: 'REJECTED', reasonCode: 'COUPON_NOT_FOUND' });
 
-      const off = expectData<any>(await createOffer({ vendorBranchId: v1.branchId, name: 'off', couponCode: 'OFF1', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 500 }), 201);
+      const off = expectData<any>(await createOffer({ vendorBranchId: v1.branchId, name: 'off', couponCode: 'OFFX01', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 500 }), 201);
       await world.ds.query('UPDATE offers SET is_active = false WHERE id = $1', [off.id]);
-      expect((await quote(c, { deliveryAddress: addr(), couponCode: 'OFF1' })).data.coupon.reasonCode).toBe('COUPON_INACTIVE');
+      expect((await quote(c, { deliveryAddress: addr(), couponCode: 'OFFX01' })).data.coupon.reasonCode).toBe('COUPON_INACTIVE');
 
       expectData(await createOffer({ vendorBranchId: v2.branchId, name: 'v2 only', couponCode: 'V2ONLY', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 500 }), 201);
       const q2 = (await quote(c, { deliveryAddress: addr(), couponCode: 'V2ONLY' })).data; // cart has only vendor 1
@@ -668,14 +668,14 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
       const v = await s.vendor({ name: 'Auto Offer', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
       const pv = await s.product(v, { priceMinor: 10000, inventoryMode: 'OPEN' });
       expectData(await createOffer({ vendorBranchId: v.branchId, name: 'auto 5%', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 500 }), 201);
-      expectData(await createOffer({ vendorBranchId: v.branchId, name: 'coupon 20%', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 2000, couponCode: 'BIG20' }), 201);
+      expectData(await createOffer({ vendorBranchId: v.branchId, name: 'coupon 20%', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 2000, couponCode: 'BIGX20' }), 201);
       const c = await cartFor([pv]);
       const noCode = (await quote(c, { deliveryAddress: addr(), paymentMethod: 'COD' })).data;
       expect(noCode.summary.discountMinor).toBe(500); // the automatic offer applies, the coupon offer does not
-      const q = (await quote(c, { deliveryAddress: addr(), paymentMethod: 'COD', couponCode: 'BIG20' })).data;
+      const q = (await quote(c, { deliveryAddress: addr(), paymentMethod: 'COD', couponCode: 'BIGX20' })).data;
       expect(q.coupon).toMatchObject({ status: 'REJECTED', reasonCode: 'COUPON_CONFLICTS_WITH_OFFER' });
       expect(q.summary.discountMinor).toBe(500);
-      const res = await place(c, { deliveryAddress: addr(), paymentMethod: 'COD', couponCode: 'BIG20' });
+      const res = await place(c, { deliveryAddress: addr(), paymentMethod: 'COD', couponCode: 'BIGX20' });
       expect(res.body.error.details.code).toBe('COUPON_CONFLICTS_WITH_OFFER');
     });
 
@@ -692,8 +692,8 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
     it('admin coupon rules: only a subtotal discount can carry a code, and a code is unique', async () => {
       const flashWithCode = await createOffer({ vendorBranchId: v1.branchId, name: 'x', mechanism: 'FLASH_SALE', specialPriceMinor: 100, productIds: [p1.id], couponCode: 'NOFLASH' });
       expect(flashWithCode.body.error.details.code).toBe('COUPON_REQUIRES_SUBTOTAL_DISCOUNT');
-      expectData(await createOffer({ vendorBranchId: v1.branchId, name: 'uniq', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 100, couponCode: 'UNIQ1' }), 201);
-      const dup = await createOffer({ vendorBranchId: v2.branchId, name: 'uniq2', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 100, couponCode: 'uniq1' });
+      expectData(await createOffer({ vendorBranchId: v1.branchId, name: 'uniq', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 100, couponCode: 'UNIQX1' }), 201);
+      const dup = await createOffer({ vendorBranchId: v2.branchId, name: 'uniq2', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 100, couponCode: 'uniqx1' });
       expect(dup.body.error.details.code).toBe('COUPON_CODE_ALREADY_EXISTS');
       expect((await createOffer({ vendorBranchId: v2.branchId, name: 'bad', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'FIXED', discountValue: 100, couponCode: 'a b' })).status).toBe(400);
     });

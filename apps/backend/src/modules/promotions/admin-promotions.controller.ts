@@ -1,15 +1,38 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
+import { PromotionAlertsService } from './promotion-alerts.service';
 import { PromotionInput, PromotionsService } from './promotions.service';
 
 /** Admin › Offers › Promotions: Hatly-wide / per-store codes and delivery-fee campaigns, with their uses (owner decision 2026-11-27). */
 @ApiTags('admin-promotions')
 @Controller('admin/promotions')
 export class AdminPromotionsController {
-  constructor(private readonly promotions: PromotionsService) {}
+  constructor(
+    private readonly promotions: PromotionsService,
+    private readonly alerts: PromotionAlertsService,
+  ) {}
+
+  /** Campaign board: every promotion's uses, spend against budget, orders kept / cancelled, codes given / used. */
+  @Get('board')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async board() {
+    return { data: await this.promotions.board() };
+  }
+
+  @Get('alerts')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async listAlerts(@Query('status') status?: string) {
+    return { data: await this.alerts.list(status), meta: { open: await this.alerts.openCount() } };
+  }
+
+  @Post('alerts/:alertId/resolve')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async resolveAlert(@CurrentUser() user: AuthenticatedUser, @Param('alertId', ParseUUIDPipe) alertId: string, @Body() body: { status?: string; note?: string }) {
+    return { data: await this.alerts.resolve(alertId, String(body?.status ?? ''), body?.note, user.id) };
+  }
 
   @Get()
   @RequiresPermission(Permission.MANAGE_OFFERS)
@@ -39,5 +62,36 @@ export class AdminPromotionsController {
   @RequiresPermission(Permission.MANAGE_OFFERS)
   async setActive(@Param('id', ParseUUIDPipe) id: string, @Body() body: { active: boolean }) {
     return { data: await this.promotions.setActive(id, body?.active === true) };
+  }
+
+  // ---- unique voucher codes (owner decisions 2026-12-04) ----
+  @Post(':id/batches')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async createBatch(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: { label?: string; quantity?: number; prefix?: string; customerId?: string | null }) {
+    return { data: await this.promotions.createBatch(id, body ?? {}, user.id) };
+  }
+
+  @Get(':id/batches')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async batches(@Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.promotions.batches(id) };
+  }
+
+  @Get('batches/:batchId/codes')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async batchCodes(@Param('batchId', ParseUUIDPipe) batchId: string) {
+    return { data: await this.promotions.batchCodes(batchId) };
+  }
+
+  @Post('batches/:batchId/disable')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async disableBatch(@Param('batchId', ParseUUIDPipe) batchId: string, @Body() body: { disabled?: boolean }) {
+    return { data: await this.promotions.setBatchDisabled(batchId, body?.disabled !== false) };
+  }
+
+  @Post('codes/:codeId/disable')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async disableCode(@Param('codeId', ParseUUIDPipe) codeId: string, @Body() body: { disabled?: boolean }) {
+    return { data: await this.promotions.setCodeDisabled(codeId, body?.disabled !== false) };
   }
 }

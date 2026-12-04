@@ -5,6 +5,7 @@ library;
 import '../../hatly_service/domain/route_endpoint.dart';
 import '../../addresses/domain/saved_address.dart';
 import '../../addresses/domain/delivery_zone.dart';
+import '../../promotions/domain/deal.dart';
 
 /// A reason the order cannot be placed right now (machine-readable [code], server-written [message]).
 class QuoteBlocker {
@@ -574,6 +575,8 @@ class CheckoutQuote {
     required this.coupon,
     this.promotions = const [],
     this.deliveryFeeDiscountMinor = 0,
+    this.deals = const [],
+    this.savedMinor = 0,
     this.payment,
     this.quoteToken,
     this.expiresAt,
@@ -598,6 +601,12 @@ class CheckoutQuote {
 
   /// How much the delivery fee was lowered by promotions (summary.deliveryFeeMinor is already the lowered fee).
   final int deliveryFeeDiscountMinor;
+
+  /// "Deals for you" (2026-12-04): applied, available vouchers, deals that need a bigger order, and fixable blockers.
+  final List<Deal> deals;
+
+  /// Everything the customer saves on this order (items discount + delivery-fee discount), for the "You saved" line.
+  final int savedMinor;
   final QuotePayment? payment;
 
   /// Freezes the delivery fee for the inputs this quote was made for; sent back when the order is placed.
@@ -642,6 +651,11 @@ class CheckoutQuote {
           .toList(),
       deliveryFeeDiscountMinor:
           (json['deliveryFeeDiscountMinor'] as num?)?.toInt() ?? 0,
+      deals: ((json['deals'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(Deal.fromJson)
+          .toList(),
+      savedMinor: (json['savedMinor'] as num?)?.toInt() ?? 0,
       coupon: map('coupon') == null
           ? const QuoteCoupon(status: 'NONE')
           : QuoteCoupon.fromJson(map('coupon')!),

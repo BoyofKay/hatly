@@ -64,6 +64,9 @@ android {
         resValue("string", "app_name", if (hatlyQa) "Hatly QA" else "Hatly")
         // QA icon: purple with a yellow "QA" strip (tools/make_qa_icons.py), so the QA app is never mistaken for the real one.
         manifestPlaceholders["appIcon"] = if (hatlyQa) "@mipmap/ic_launcher_qa" else "@mipmap/ic_launcher"
+        // Voucher QR links (`https://<host>/v/CODE`, 2026-12-04) open the app when installed — verified by the dashboard's
+        // /.well-known/assetlinks.json. QA reads QA codes, Production reads Production codes.
+        manifestPlaceholders["voucherHost"] = if (hatlyQa) "sales.hatly.dev" else "admin.hatly.dev"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

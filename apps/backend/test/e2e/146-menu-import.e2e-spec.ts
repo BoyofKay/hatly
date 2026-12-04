@@ -178,6 +178,21 @@ describe('E2E — menu import', () => {
     expect(JSON.stringify(refused.body)).toContain('different from the options already saved');
   });
 
+  it('owner decision 2026-12-02: the sheet can switch an existing product between PIECE and WEIGHT (with its price on the row)', async () => {
+    const wb = await readTemplate();
+    const menu = rows(wb, 'Menu');
+    const col = (k: string) => menu[0].findIndex((h: string) => String(h).startsWith(`${k} |`));
+    const r = menu.findIndex((x) => x[col('name')] === 'Double Burger');
+    menu[r][col('unit')] = 'WEIGHT';
+    menu[r][col('price')] = 300;
+    setRows(wb, 'Menu', menu);
+    setRows(wb, 'Options', [rows(wb, 'Options')[0]]);
+    const res = await post('apply', toXlsx(wb), 'unit.xlsx');
+    expect(res.status).toBe(201);
+    const [p] = await world.ds.query(`SELECT pricing_unit, price_minor FROM products WHERE vendor_branch_id = $1 AND name = 'Double Burger'`, [vendor.branchId]);
+    expect([p.pricing_unit, Number(p.price_minor)]).toEqual(['WEIGHT', 30000]);
+  });
+
   it('every row problem is reported at once (missing price, bad unit, unknown option product), and nothing is saved', async () => {
     const before = await productCount();
     const wb = XLSX.utils.book_new();

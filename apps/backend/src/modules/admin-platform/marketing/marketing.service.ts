@@ -337,7 +337,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     const [o] = await this.ds.query(`SELECT * FROM offers WHERE id = $1 AND deleted_at IS NULL`, [id]);
     if (!o) throw new NotFoundException('Offer not found.');
     const code = input.couponCode === undefined ? null : input.couponCode;
-    if (code && !/^[A-Za-z0-9]{4,20}$/.test(code)) throw bad('couponCode must be 4–20 letters/digits.');
+    if (code && !/^[A-Za-z0-9]{6,20}$/.test(code)) throw bad('couponCode must be 6–20 letters/digits (short codes are easy to guess).');
     try {
       const [c] = await this.ds.query(
         `INSERT INTO offers (vendor_branch_id, name, name_ar, mechanism, discount_type, discount_value, minimum_eligible_subtotal_minor, maximum_discount_minor, special_price_minor, start_at, end_at, is_active, coupon_code,

@@ -19,7 +19,10 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
   const [categoryId, setCategoryId] = useState(product.categoryId);
   const [price, setPrice] = useState(minorToEgpInput(product.priceMinor));
   const [inventoryMode, setInventoryMode] = useState(product.inventoryMode);
-  const isWeight = product.pricingUnit === 'WEIGHT';
+  // Owner decision 2026-12-02: the unit (piece / per kg) can be changed here; the price and the counted stock are then re-entered.
+  const [pricingUnit, setPricingUnit] = useState<'PIECE' | 'WEIGHT'>(product.pricingUnit);
+  const unitChanged = pricingUnit !== product.pricingUnit;
+  const isWeight = pricingUnit === 'WEIGHT';
   // Weighed products are counted in kg on screen (1.5 kg) and stored in grams; pieces stay whole numbers.
   const [quantity, setQuantity] = useState(product.quantity === null ? '' : isWeight ? gramsToKg(product.quantity) : String(product.quantity));
   const [busy, setBusy] = useState(false);
@@ -43,6 +46,7 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
         descriptionAr: descriptionAr.trim(),
         categoryId,
         priceMinor,
+        ...(unitChanged ? { pricingUnit } : {}),
         inventoryMode,
         ...(inventoryMode === 'TRACKED' && quantityValue !== null ? { quantity: quantityValue } : {}),
       } as any);
@@ -68,8 +72,20 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
         <LabeledSelect label={t('Category', 'القسم')} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.nameAr ? `${c.name} — ${c.nameAr}` : c.name}</option>)}
         </LabeledSelect>
+        <LabeledSelect
+          label={t('Sold by', 'طريقة البيع')}
+          data-testid="product-pricing-unit"
+          value={pricingUnit}
+          onChange={(e) => {
+            setPricingUnit(e.target.value as 'PIECE' | 'WEIGHT');
+            setQuantity(''); // stock is counted in pieces or kg: enter it again in the new unit
+          }}
+        >
+          <option value="PIECE">{t('Piece', 'بالقطعة')}</option>
+          <option value="WEIGHT">{t('Weight (per kg)', 'بالوزن (لكل كجم)')}</option>
+        </LabeledSelect>
         <LabeledInput
-          label={product.pricingUnit === 'WEIGHT' ? t('Price per kg (EGP)', 'السعر لكل كجم (جنيه)') : t('Price (EGP)', 'السعر (جنيه)')}
+          label={isWeight ? t('Price per kg (EGP)', 'السعر لكل كجم (جنيه)') : t('Price (EGP)', 'السعر (جنيه)')}
           inputMode="decimal" dir="ltr" value={price} onChange={(e) => setPrice(e.target.value)}
           error={priceOk ? null : t('Enter a price above 0.', 'أدخل سعرًا أكبر من صفر.')}
         />
@@ -86,7 +102,14 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
           />
         )}
       </div>
-      <p className="text-xs text-gray-500">{t('Pricing unit (piece / weight) cannot change.', 'لا يمكن تغيير وحدة التسعير (قطعة/وزن).')}</p>
+      {unitChanged && (
+        <p data-testid="product-unit-change-note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
+          {t(
+            `Changing to ${isWeight ? 'per kg' : 'per piece'}: check the price above is the price ${isWeight ? 'per kg' : 'per piece'}${inventoryMode === 'TRACKED' ? ' and enter the stock again' : ''}. Customers who have this item in their cart will need to add it again. Past orders keep their unit. Not possible while an order with it is unfinished or while it is linked to the shared catalog. If an offer covers it, check the offer: items sold per kg are not discounted by offers.`,
+            `التحويل إلى ${isWeight ? 'البيع بالكيلو' : 'البيع بالقطعة'}: تأكد أن السعر أعلاه هو سعر ${isWeight ? 'الكيلو' : 'القطعة'}${inventoryMode === 'TRACKED' ? ' وأدخل الكمية من جديد' : ''}. العملاء الذين أضافوا هذا المنتج لسلتهم سيحتاجون لإضافته مرة أخرى. الطلبات السابقة تبقى كما هي. غير ممكن أثناء وجود طلب غير مكتمل به أو إذا كان مرتبطًا بالكتالوج المشترك. إذا كان ضمن عرض فراجع العرض: المنتجات بالكيلو لا تشملها العروض.`,
+          )}
+        </p>
+      )}
       <div className="mt-4 border-t border-gray-100 pt-4">
         <h3 className="mb-2 text-sm font-semibold text-gray-800">{t('Photos', 'الصور')}</h3>
         {/* Photos save immediately (they do not wait for the Save button above). */}

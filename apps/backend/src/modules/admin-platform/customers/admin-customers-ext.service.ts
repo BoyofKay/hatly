@@ -1,3 +1,4 @@
+import { PromotionsService } from '../../promotions/promotions.service';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WalletService } from '../../wallet/wallet.service';
@@ -22,6 +23,7 @@ export class AdminCustomersExtService {
     private readonly ds: DataSource,
     private readonly wallet: WalletService,
     private readonly refreshTokens: RefreshTokenStore,
+    private readonly promotions: PromotionsService,
   ) {}
 
   private async customer(id: string) {
@@ -119,6 +121,56 @@ export class AdminCustomersExtService {
   }
 
   /** Block = the existing `is_active` flag (already refused at login) + the customer's refresh session is revoked. */
+  /**
+   * Promotions verification (owner decision 2026-12-04, PD-020). SMS is off, so operations call a new sign-up and mark it verified;
+   * only verified customers get deals meant for new accounts. The list shows how many OTHER accounts used the same phone (device).
+   */
+  async promoVerificationQueue(q: { status?: string; page?: string | number; limit?: string | number }) {
+    const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
+    const page = Math.max(1, Number(q.page) || 1);
+    const pending = (q.status ?? 'PENDING') !== 'VERIFIED';
+    const where = `u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND ${pending ? 'u.promo_verified_at IS NULL AND NOT u.is_phone_verified' : '(u.promo_verified_at IS NOT NULL OR u.is_phone_verified)'}`;
+    const items = await this.ds.query(
+      `SELECT u.id, u.full_name, u.phone, u.created_at, u.is_active, u.promo_verified_at, u.promo_verification_method, u.promo_device_check_waived,
+              (SELECT count(DISTINCT d2.user_id)::int FROM customer_devices d JOIN customer_devices d2 ON d2.device_hash = d.device_hash AND d2.user_id <> d.user_id
+                WHERE d.user_id = u.id) AS accounts_on_same_device,
+              (SELECT count(*)::int FROM orders o WHERE o.customer_id = u.id AND o.deleted_at IS NULL) AS orders
+         FROM users u WHERE ${where} ORDER BY u.created_at DESC LIMIT $1 OFFSET $2`,
+      [limit, (page - 1) * limit],
+    );
+    const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM users u WHERE ${where}`);
+    return {
+      page, limit, total,
+      items: items.map((r: any) => ({
+        id: r.id, fullName: r.full_name, phone: r.phone, createdAt: r.created_at, isActive: r.is_active, orders: r.orders,
+        promoVerifiedAt: r.promo_verified_at, promoVerificationMethod: r.promo_verification_method, deviceCheckWaived: r.promo_device_check_waived,
+        accountsOnSameDevice: r.accounts_on_same_device,
+      })),
+    };
+  }
+
+  /** Verifying a new sign-up also gives them any running welcome voucher (same transaction: both happen or neither). */
+  async setPromoVerified(id: string, verified: boolean, method: string | undefined, actorId: string): Promise<{ verified: boolean; welcomeVouchers: string[] }> {
+    await this.customer(id);
+    const m = ['OPS_CALL', 'FIELD_SALES'].includes(String(method)) ? method : 'OPS_CALL';
+    return this.ds.transaction(async (tx) => {
+      await tx.query(
+        verified
+          ? `UPDATE users SET promo_verified_at = coalesce(promo_verified_at, now()), promo_verification_method = coalesce(promo_verification_method, $2), promo_verified_by_user_id = coalesce(promo_verified_by_user_id, $3), updated_at = now() WHERE id = $1`
+          : `UPDATE users SET promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL, updated_at = now() WHERE id = $1`,
+        verified ? [id, m, actorId] : [id],
+      );
+      const welcomeVouchers = verified ? await this.promotions.issueWelcomeVouchers(tx, id) : [];
+      return { verified, welcomeVouchers };
+    });
+  }
+
+  async setDeviceCheckWaived(id: string, waived: boolean): Promise<{ waived: boolean }> {
+    await this.customer(id);
+    await this.ds.query(`UPDATE users SET promo_device_check_waived = $2, updated_at = now() WHERE id = $1`, [id, waived]);
+    return { waived };
+  }
+
   async setBlocked(id: string, blocked: boolean, reason: string): Promise<{ changed: boolean }> {
     const u = await this.customer(id);
     if (!reason || reason.trim().length < 5) throw new BadRequestException({ message: 'A reason is required (at least 5 characters).', details: { code: 'VALIDATION_FAILED' } });

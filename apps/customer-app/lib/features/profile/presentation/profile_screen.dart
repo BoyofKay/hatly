@@ -64,6 +64,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     _WalletCard(balanceAsync: balanceAsync),
                     _LoyaltyCard(balanceAsync: loyaltyBalanceAsync),
                     _ProfileRow(
+                      key: const Key('profile-vouchers'),
+                      onTap: () => context.push('/profile/vouchers'),
+                      icon: Icons.confirmation_number_outlined,
+                      title: l10n.vouchersTitle,
+                    ),
+                    _ProfileRow(
                       key: const Key('profile-favorites-row'),
                       icon: Icons.favorite_border_rounded,
                       title: l10n.favorites,

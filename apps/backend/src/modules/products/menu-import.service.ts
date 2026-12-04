@@ -247,8 +247,8 @@ export class MenuImportService {
     const extra: MenuImportRowReport[] = [];
 
     // ---- checks that need the database but write nothing
-    const existing: Array<{ id: string; name: string; pricing_unit: string; has_options: boolean }> = await this.ds.query(
-      `SELECT p.id, p.name, p.pricing_unit, EXISTS (SELECT 1 FROM product_options o WHERE o.product_id = p.id AND o.deleted_at IS NULL) AS has_options
+    const existing: Array<{ id: string; name: string; pricing_unit: string; inventory_mode: string; has_options: boolean }> = await this.ds.query(
+      `SELECT p.id, p.name, p.pricing_unit, p.inventory_mode, EXISTS (SELECT 1 FROM product_options o WHERE o.product_id = p.id AND o.deleted_at IS NULL) AS has_options
          FROM products p WHERE p.vendor_branch_id = $1 AND p.deleted_at IS NULL`,
       [branchId],
     );
@@ -270,7 +270,11 @@ export class MenuImportService {
       if (r.productId) {
         const p = byId.get(r.productId);
         if (!p) r.report.errors.push('productId is not a product of this branch (it may have been deleted). Clear it to add the row as a new product.');
-        else if (r.unit && r.unit !== p.pricing_unit) r.report.errors.push('The unit (PIECE / WEIGHT) of an existing product cannot change. Add a new product instead.');
+        else if (r.unit && r.unit !== p.pricing_unit) {
+          // Owner decision 2026-12-02: the unit can change; its price (and stock, if counted) must be on the same row, in the new unit.
+          if (r.priceMinor === null) r.report.errors.push('Changing PIECE / WEIGHT needs the new price on this row.');
+          if ((r.stock ?? p.inventory_mode) === InventoryMode.TRACKED && r.quantity === null) r.report.errors.push('Changing PIECE / WEIGHT of a counted (TRACKED) product needs the new quantity on this row (pieces, or kg for WEIGHT).');
+        }
       } else if (r.name) {
         if (byName.has(lc(r.name))) r.report.errors.push(`A product named "${r.name}" already exists in this branch. To change it, use the downloaded template (its row carries the productId).`);
         const seen = newNames.get(lc(r.name));
@@ -407,6 +411,12 @@ export class MenuImportService {
             setIf('description', r.description);
             setIf('descriptionAr', r.descriptionAr);
             setIf('priceMinor', r.priceMinor);
+            if (r.unit && r.unit !== current!.pricingUnit) {
+              // the unit change carries its price and stock again (see the validation above)
+              patch.pricingUnit = r.unit;
+              patch.priceMinor = r.priceMinor;
+              if (r.quantity !== null) patch.quantity = r.quantity;
+            }
             if (r.image && actor) patch.imageUrl = imageUrl;
             if (r.stock !== null && r.stock !== current!.inventoryMode) patch.inventoryMode = r.stock;
             if (r.quantity !== null && r.quantity !== current!.quantity) patch.quantity = r.quantity;
@@ -794,7 +804,7 @@ const INSTRUCTIONS = [
   '1) Sheet "Menu": one row per product, with BOTH the English (name) and Arabic (nameAr) names. Leave productId EMPTY to add a new product. Rows that already have a productId update that product.',
   '2) category: the menu section (e.g. Burgers). A new category name is created automatically. categoryAr is its Arabic name.',
   '3) price: in EGP, e.g. 95 or 12.50 (not piastres). For unit WEIGHT the price is per kilogram.',
-  '4) unit: PIECE (sold by piece) or WEIGHT (sold by kg). Empty = PIECE. It cannot be changed later for an existing product.',
+  '4) unit: PIECE (sold by piece) or WEIGHT (sold by kg). Empty = PIECE. For an existing product it can change: put the new price (and quantity if TRACKED) on the same row; not while an order with it is unfinished.',
   '5) stock: OPEN (always available, not counted) or TRACKED (counted). TRACKED needs quantity: pieces, or KILOGRAMS for WEIGHT (e.g. 12.5). Empty = OPEN.',
   '6) available: TRUE or FALSE. Empty = TRUE for new products, unchanged for existing ones.',
   '7) Photos: put this .xlsx and the photos (JPG / PNG / WebP, up to 5 MB each) in ONE .zip, write each photo file name in the "image" column, and upload the .zip.',
@@ -809,7 +819,7 @@ const INSTRUCTIONS = [
   '١) ورقة "Menu": صف لكل منتج. اترك عمود productId فارغًا لإضافة منتج جديد. الصف الذي به productId يعدّل ذلك المنتج.',
   '٢) category: قسم المنيو (مثل برجر). القسم الجديد يُنشأ تلقائيًا. categoryAr هو اسمه بالعربي.',
   '٣) price: بالجنيه مثل 95 أو 12.50. للمنتجات بالوزن السعر لكل كيلو.',
-  '٤) unit: PIECE (بالقطعة) أو WEIGHT (بالكيلو). الفارغ = PIECE. لا يمكن تغييرها لاحقًا لمنتج موجود.',
+  '٤) unit: PIECE (بالقطعة) أو WEIGHT (بالكيلو). الفارغ = PIECE. يمكن تغييرها لمنتج موجود مع كتابة السعر الجديد (والكمية إن كان محدودًا) في نفس الصف؛ غير ممكن أثناء وجود طلب غير مكتمل به.',
   '٥) stock: OPEN (متاح دائمًا) أو TRACKED (بكمية محسوبة) ويحتاج quantity: عدد القطع، أو الكيلوجرامات للوزن (مثل 12.5).',
   '٦) available: TRUE أو FALSE.',
   '٧) الصور: ضع ملف الإكسل والصور (JPG / PNG / WebP حتى 5 ميجا) في ملف ‎.zip واحد، واكتب اسم ملف الصورة في عمود image، ثم ارفع ملف ‎.zip.',
