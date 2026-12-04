@@ -9,6 +9,7 @@ import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
 import { MAP_PROVIDER, MapProvider, GeoPoint, isMapsDisabled } from '../location/map-provider.interface';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { ServiceAreaResolverService, haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
+import { loadCarriedRoutes, loadOrderRoute, zoneConflicts, ZoneConflict } from './dispatch-zone-rule';
 
 /** The latitude / longitude box around a circle (a pre-filter only; the exact area test follows). */
 function boxAround(lat: number, lng: number, radiusMeters: number) {
@@ -87,7 +88,7 @@ export class DriverRankingService {
    * unfiltered fallback. See this method's own final report for the
    * operational implication.
    */
-  async rankCandidates(order: Order): Promise<string[]> {
+  async rankCandidates(order: Order, opts: { zoneRule?: boolean } = {}): Promise<string[]> {
     const firstPickupPoint = await this.resolveFirstPickupPoint(order);
     if (!firstPickupPoint) {
       return [];
@@ -203,7 +204,31 @@ export class DriverRankingService {
         `dispatch ranking basis=STRAIGHT_LINE (Maps disabled): order ${order.id} — ${withDistance.length} candidate(s), ${bicyclesExcluded} bicycle driver(s) not auto-ranked, ${inTurn.length} without GPS in turn`,
       );
     }
-    return [...withDistance.map((d) => d.driverId), ...inTurn];
+    const ranked = [...withDistance.map((d) => d.driverId), ...inTurn];
+    // PD-021 D: one delivery zone per driver (when switched on) — drivers whose carried orders the new one cannot join are left out.
+    if (opts.zoneRule === false || ranked.length === 0) return ranked;
+    const blocked = await this.zoneRuleConflicts(order.id, ranked);
+    if (blocked.size > 0) this.logger.log(`dispatch zone rule: order ${order.id} — ${blocked.size} driver(s) left out (orders in another zone)`);
+    return ranked.filter((id) => !blocked.has(id));
+  }
+
+  /**
+   * PD-021 D: for each driver, the orders they carry that `orderId` may not be combined with (one delivery zone per driver, unless the new
+   * drop-off is on the way). Empty when the setting is off. Two queries for any number of drivers.
+   */
+  async zoneRuleConflicts(orderId: string, driverIds: string[]): Promise<Map<string, ZoneConflict[]>> {
+    const out = new Map<string, ZoneConflict[]>();
+    if (driverIds.length === 0 || !(await this.businessConfigService.isOneZonePerDriverEnabled())) return out;
+    const db = this.driversRepository.manager;
+    const newRoute = await loadOrderRoute(db, orderId);
+    if (!newRoute) return out;
+    const limit = await this.businessConfigService.getDispatchOnTheWayMeters();
+    const carried = await loadCarriedRoutes(db, driverIds, orderId);
+    for (const [driverId, routes] of carried) {
+      const conflicts = zoneConflicts(newRoute, routes, limit);
+      if (conflicts.length > 0) out.set(driverId, conflicts);
+    }
+    return out;
   }
 
   /** Active orders (assigned / picked up / on the way) per driver. */
@@ -305,7 +330,8 @@ export class DriverRankingService {
    * logic, just checks membership in its result.
    */
   async isDriverEligibleForOrder(order: Order, driverId: string): Promise<boolean> {
-    const ranked = await this.rankCandidates(order);
+    // The zone rule is checked separately for a named driver: Operations may override it with a warning (PD-021 D).
+    const ranked = await this.rankCandidates(order, { zoneRule: false });
     return ranked.includes(driverId);
   }
 }

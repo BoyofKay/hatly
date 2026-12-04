@@ -215,6 +215,25 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "clearable": true
   },
   {
+    "key": "DISPATCH_ONE_ZONE_PER_DRIVER",
+    "label": "One delivery zone per driver",
+    "labelAr": "منطقة توصيل واحدة لكل مندوب",
+    "type": "boolean",
+    "help": "On: a driver who is carrying orders is only given another order automatically for the same delivery zone, or when the new drop-off is on their way (see the next setting). Operations can still assign any driver by hand after a warning. Unset defaults to Off.",
+    "helpAr": "عند التفعيل لا يُسند للمندوب الذي يحمل طلبات طلبٌ جديد تلقائيًا إلا إذا كان في منطقة التوصيل نفسها، أو كان عنوان التسليم الجديد في طريقه (انظر الإعداد التالي). يمكن للعمليات الإسناد يدويًا لأي مندوب بعد تنبيه. الافتراضي متوقف."
+  },
+  {
+    "key": "DISPATCH_ON_THE_WAY_METERS",
+    "label": "\"On the way\" extra distance",
+    "labelAr": "المسافة الإضافية المقبولة «في الطريق»",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "With one delivery zone per driver on: an order from another zone (or an address with no zone) may still join a driver when dropping it off adds at most this much straight-line distance to an order they carry. Blank = 1500 m; allowed 0–10000 m.",
+    "helpAr": "عند تفعيل منطقة واحدة لكل مندوب: يمكن إسناد طلب من منطقة أخرى (أو عنوان بلا منطقة) للمندوب إذا كان تسليمه يضيف بحدٍ أقصى هذه المسافة (خط مستقيم) لطريق طلب يحمله. الافتراضي 1500 متر؛ المسموح 0–10000 متر.",
+    "clearable": true
+  },
+  {
     "key": "EARLY_DISPATCH_ENABLED",
     "label": "Early dispatch",
     "labelAr": "التوزيع المبكر",
@@ -340,6 +359,7 @@ const GROUP_OF: Record<string, SettingsGroup> = {
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
+  DISPATCH_ONE_ZONE_PER_DRIVER: 'dispatch', DISPATCH_ON_THE_WAY_METERS: 'dispatch',
   DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
   DRIVER_CASH_WARNING_MINOR: 'driverMoney', DRIVER_CASH_CAP_MINOR: 'driverMoney', DRIVER_ALLOWANCE_CAP_MINOR: 'driverMoney', EMPLOYEE_LOAN_MAX_OUTSTANDING_MINOR: 'driverMoney', DRIVER_SETTLEMENT_FREQUENCY: 'driverMoney',
   MANUAL_TRANSFER_VERIFICATION_WINDOW_MINUTES: 'payments', VENDOR_SETTLEMENT_FREQUENCY: 'payments',

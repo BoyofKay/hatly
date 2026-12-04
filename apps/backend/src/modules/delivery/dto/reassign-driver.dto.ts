@@ -1,4 +1,4 @@
-import { IsOptional, IsUUID } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
 
 export class ReassignDriverDto {
   @IsUUID()
@@ -12,4 +12,14 @@ export class ReassignDriverDto {
   @IsOptional()
   @IsUUID()
   expectedCurrentDriverId?: string;
+
+  /** PD-021 D: the operator confirmed the "another delivery zone" warning. */
+  @IsOptional()
+  @IsBoolean()
+  overrideZoneRule?: boolean;
+
+  /** PD-021 D: the operator confirmed assigning over the driver's capacity (needs OVERRIDE_DISPATCH). */
+  @IsOptional()
+  @IsBoolean()
+  overrideCapacity?: boolean;
 }

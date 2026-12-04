@@ -110,7 +110,12 @@ export class DeliveryAssignmentService {
     }
   }
 
-  async assignDriver(params: { orderId: string; candidateDriverIds: string[] }): Promise<Delivery> {
+  /**
+   * `allowOverCapacity` (PD-021 D, owner decision 2026-12-04): Operations assigning a named driver by hand may go past the driver's
+   * capacity (shown as 6/5). Online, "stop new orders" and the cash cap still apply. Automatic dispatch never sets it, and the driver stays
+   * unavailable to automatic dispatch until they are back under capacity.
+   */
+  async assignDriver(params: { orderId: string; candidateDriverIds: string[]; allowOverCapacity?: boolean }): Promise<Delivery> {
     for (const driverId of params.candidateDriverIds) {
       const lockToken = await this.acquireLock(driverId);
       if (!lockToken) {
@@ -131,7 +136,7 @@ export class DeliveryAssignmentService {
             lock: { mode: 'pessimistic_write' },
           });
 
-          if (!driver || !driver.isAvailable || !driver.isOnline || driver.acceptingNewOrders === false) {
+          if (!driver || (!driver.isAvailable && !params.allowOverCapacity) || !driver.isOnline || driver.acceptingNewOrders === false) {
             return null; // driver went unavailable between candidate list and lock
           }
 
@@ -209,7 +214,7 @@ export class DeliveryAssignmentService {
    * of silently overriding a decision the caller never saw. Uses only existing transitions
    * (ASSIGNED_TO_DRIVER→READY_FOR_PICKUP→ASSIGNED_TO_DRIVER); no new state, no accept/reject.
    */
-  async reassignDriver(params: { orderId: string; newDriverId: string; expectedCurrentDriverId?: string }): Promise<Delivery> {
+  async reassignDriver(params: { orderId: string; newDriverId: string; expectedCurrentDriverId?: string; allowOverCapacity?: boolean }): Promise<Delivery> {
     const lockToken = await this.acquireLock(params.newDriverId);
     if (!lockToken) {
       throw new ConflictException({
@@ -244,7 +249,7 @@ export class DeliveryAssignmentService {
           const row = await manager.findOne(Driver, { where: { id }, lock: { mode: 'pessimistic_write' } });
           if (id === params.newDriverId) newDriver = row;
         }
-        if (!newDriver || !newDriver.isOnline || !newDriver.isAvailable || newDriver.acceptingNewOrders === false) {
+        if (!newDriver || !newDriver.isOnline || (!newDriver.isAvailable && !params.allowOverCapacity) || newDriver.acceptingNewOrders === false) {
           if (newDriver) await this.throwNamedDriverRefusal(newDriver.id, 'DRIVER_UNAVAILABLE', manager);
           throw new ConflictException({
             message: 'The selected driver is not online and available right now.',

@@ -51,6 +51,8 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.DISPATCH_PREFERRED_RADIUS_METERS, // unset = 3000 m
   BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES, // unset = 10 min (early dispatch)
   BusinessConfigKey.EARLY_DISPATCH_ENABLED, // unset = off
+  BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
+  BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
 ]);
 
 /** Keys whose value has a known shape: a write that does not match is refused (400) instead of breaking pricing later. */
@@ -136,6 +138,14 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120,
     message: 'DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES must be a whole number of minutes from 0 to 120; clear it for the 10-minute default.',
+  },
+  [BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'DISPATCH_ONE_ZONE_PER_DRIVER must be true or false.',
+  },
+  [BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS]: {
+    valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 10_000,
+    message: 'DISPATCH_ON_THE_WAY_METERS must be a whole number of metres from 0 to 10000; clear it for the 1500 m default.',
   },
   [BusinessConfigKey.DISPATCH_PREFERRED_RADIUS_METERS]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 300 && v <= 50_000,
@@ -326,6 +336,16 @@ export class BusinessConfigService {
   async getDispatchPreferredRadiusMeters(): Promise<number> {
     const v = await this.get<number | null>(BusinessConfigKey.DISPATCH_PREFERRED_RADIUS_METERS, null);
     return typeof v === 'number' && v >= 300 && v <= 50_000 ? v : 3000;
+  }
+
+  /** PD-021 D: one delivery zone per driver (off unless switched on). */
+  async isOneZonePerDriverEnabled(): Promise<boolean> {
+    return (await this.get<boolean | null>(BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, null)) === true;
+  }
+
+  async getDispatchOnTheWayMeters(): Promise<number> {
+    const v = await this.get<number | null>(BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, null);
+    return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 10_000 ? v : 1500;
   }
 
   async getMaxBicyclePickupDistanceMeters(): Promise<number | null> {

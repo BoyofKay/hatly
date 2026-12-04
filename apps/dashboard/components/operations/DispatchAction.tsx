@@ -58,10 +58,10 @@ export function DispatchAction({
     setError(null);
     try {
       if (isReassign) {
-        await reassignDriver(orderId, chosen.id, currentDriver?.id);
+        await reassignDriver(orderId, chosen.id, currentDriver?.id, { confirmOverrides: true });
         onChanged({ ok: true, message: t('dxReassigned', { order: orderNumber, driver: chosen.fullName }) });
       } else {
-        await assignDriver(orderId, chosen.id);
+        await assignDriver(orderId, chosen.id, { confirmOverrides: true });
         onChanged({ ok: true, message: t('dxAssigned', { order: orderNumber, driver: chosen.fullName }) });
       }
       setDriverId('');
@@ -79,6 +79,8 @@ export function DispatchAction({
   // R18: a driver may carry several orders up to their configured capacity — show the load, and "full" at the limit (the backend refuses).
   const loadText = (d: DispatchDriver) => {
     if (d.capacity == null || d.activeCount == null) return d.activeDelivery ? t('dxOptionBusy', { order: d.activeDelivery.orderNumber }) : t('dxOptionFree');
+    // PD-021 D: Operations may go past capacity — shown as 6/5.
+    if (d.activeCount > d.capacity) return t('dxOptionOver', { active: d.activeCount, capacity: d.capacity });
     if (d.activeCount >= d.capacity) return t('dxOptionFull', { active: d.activeCount, capacity: d.capacity });
     return t('dxOptionLoad', { active: d.activeCount, capacity: d.capacity });
   };

@@ -41,6 +41,8 @@ function buildHarness(opts: {
   const businessConfigService = {
     getMaxBicyclePickupDistanceMeters: jest.fn(async () => opts.maxBicycleDistanceMeters ?? null),
     getDispatchPreferredRadiusMeters: jest.fn(async () => opts.preferredRadiusMeters ?? 3000),
+    isOneZonePerDriverEnabled: jest.fn(async () => false),
+    getDispatchOnTheWayMeters: jest.fn(async () => 1500),
   };
   // Every existing fixture in this file predates ServiceArea — default
   // to "everything resolves to the same single zone" so the new
@@ -318,7 +320,7 @@ describe('DriverRankingService', () => {
     // pricing parameter lookup (price-per-100m, minimum fee, etc.).
     expect(businessConfigService.getMaxBicyclePickupDistanceMeters).toHaveBeenCalledTimes(1);
     // The dispatch radius (owner decision 2026-11-22) is a ranking preference, not a price.
-    expect(Object.keys(businessConfigService)).toEqual(['getMaxBicyclePickupDistanceMeters', 'getDispatchPreferredRadiusMeters']);
+    expect(Object.keys(businessConfigService)).toEqual(['getMaxBicyclePickupDistanceMeters', 'getDispatchPreferredRadiusMeters', 'isOneZonePerDriverEnabled', 'getDispatchOnTheWayMeters']);
   });
 
   it('isDriverEligibleForOrder returns true for a driver who appears in rankCandidates', async () => {
