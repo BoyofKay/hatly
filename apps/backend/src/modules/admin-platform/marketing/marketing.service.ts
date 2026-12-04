@@ -411,7 +411,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     if (!r) throw new NotFoundException('Campaign not found.');
     const items = await this.ds.query(
       `SELECT i.item_type, i.item_id, i.sort_order,
-         CASE i.item_type WHEN 'OFFER' THEN (SELECT name FROM offers WHERE id = i.item_id) WHEN 'BANNER' THEN (SELECT title FROM home_banners WHERE id = i.item_id) ELSE (SELECT title_en FROM notification_broadcasts WHERE id = i.item_id) END AS label
+         CASE i.item_type WHEN 'OFFER' THEN (SELECT name FROM offers WHERE id = i.item_id) WHEN 'BANNER' THEN (SELECT title FROM home_banners WHERE id = i.item_id) WHEN 'PROMOTION' THEN (SELECT name FROM promotions WHERE id = i.item_id) ELSE (SELECT title_en FROM notification_broadcasts WHERE id = i.item_id) END AS label
        FROM campaign_items i WHERE i.campaign_id = $1 ORDER BY i.sort_order`,
       [id],
     );
@@ -435,10 +435,10 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     if (c.status !== 'DRAFT') throw new ConflictException({ message: 'Items can only change while the campaign is a draft.', details: { code: 'STATE_CONFLICT' } });
     if (!Array.isArray(items) || items.length > 50) throw bad('items must be a list of at most 50.');
     for (const it of items) {
-      if (!['OFFER', 'BANNER', 'BROADCAST'].includes(it.type)) throw bad('item type must be OFFER, BANNER or BROADCAST.');
+      if (!['OFFER', 'BANNER', 'BROADCAST', 'PROMOTION'].includes(it.type)) throw bad('item type must be OFFER, BANNER, BROADCAST or PROMOTION.');
       assertUuid(it.id, 'item id');
-      const table = it.type === 'OFFER' ? 'offers' : it.type === 'BANNER' ? 'home_banners' : 'notification_broadcasts';
-      const [e] = await this.ds.query(`SELECT 1 FROM ${table} WHERE id = $1 ${it.type === 'BROADCAST' ? '' : 'AND deleted_at IS NULL'}`, [it.id]);
+      const table = it.type === 'OFFER' ? 'offers' : it.type === 'BANNER' ? 'home_banners' : it.type === 'PROMOTION' ? 'promotions' : 'notification_broadcasts';
+      const [e] = await this.ds.query(`SELECT 1 FROM ${table} WHERE id = $1 ${it.type === 'BROADCAST' || it.type === 'PROMOTION' ? '' : 'AND deleted_at IS NULL'}`, [it.id]);
       if (!e) throw new NotFoundException(`${it.type} ${it.id} not found.`);
     }
     await this.ds.transaction(async (m) => {
@@ -455,7 +455,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
 
   async submitCampaign(id: string, actorId: string) {
     const c = await this.getCampaign(id);
-    if (c.items.length === 0) throw bad('Add at least one offer, banner or broadcast before submitting.', 'CAMPAIGN_EMPTY');
+    if (c.items.length === 0) throw bad('Add at least one offer, code, banner or broadcast before submitting.', 'CAMPAIGN_EMPTY');
     await this.transition('campaigns', id, ['DRAFT'], 'PENDING_APPROVAL');
     await this.event(id, 'DRAFT', 'PENDING_APPROVAL', actorId);
     return this.getCampaign(id);
@@ -491,7 +491,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
 
   /** Activates the items THIS campaign started (offers/banners the campaign switched on are the only ones it ever switches off). */
   private async startItems(id: string) {
-    for (const t of [['OFFER', 'offers'], ['BANNER', 'home_banners']] as const) {
+    for (const t of [['OFFER', 'offers'], ['BANNER', 'home_banners'], ['PROMOTION', 'promotions']] as const) {
       await this.ds.query(`UPDATE campaign_items ci SET started_by_campaign = true FROM ${t[1]} x WHERE ci.campaign_id = $1 AND ci.item_type = $2 AND x.id = ci.item_id AND x.is_active = false`, [id, t[0]]);
       await this.ds.query(`UPDATE ${t[1]} SET is_active = true, updated_at = now() WHERE id IN (SELECT item_id FROM campaign_items WHERE campaign_id = $1 AND item_type = $2 AND started_by_campaign)`, [id, t[0]]);
     }
@@ -499,7 +499,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   }
 
   private async stopItems(id: string) {
-    for (const t of [['OFFER', 'offers'], ['BANNER', 'home_banners']] as const) {
+    for (const t of [['OFFER', 'offers'], ['BANNER', 'home_banners'], ['PROMOTION', 'promotions']] as const) {
       await this.ds.query(`UPDATE ${t[1]} SET is_active = false, updated_at = now() WHERE id IN (SELECT item_id FROM campaign_items WHERE campaign_id = $1 AND item_type = $2 AND started_by_campaign)`, [id, t[0]]);
     }
     await this.homeCache.bumpEpoch();
@@ -530,7 +530,11 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       : [{ consumptions: 0, reversed: 0, net: 0 }];
     const bIds = c.items.filter((i: any) => i.type === 'BROADCAST').map((i: any) => i.id);
     const [b] = bIds.length ? await this.ds.query(`SELECT count(*)::int AS recipients, count(*) FILTER (WHERE status = 'SENT')::int AS sent FROM broadcast_recipients WHERE broadcast_id = ANY($1)`, [bIds]) : [{ recipients: 0, sent: 0 }];
-    return { campaignId: id, status: c.status, offers: { consumptions: o.consumptions, reversed: o.reversed, netDiscountMinor: num(o.net) }, broadcasts: { recipients: b.recipients, sent: b.sent }, note: 'Only recorded data — no ROI is computed.' };
+    const pIds = c.items.filter((i: any) => i.type === 'PROMOTION').map((i: any) => i.id);
+    const [p] = pIds.length
+      ? await this.ds.query(`SELECT count(*)::int AS uses, count(*) FILTER (WHERE reversed_at IS NOT NULL)::int AS reversed, coalesce(sum(discount_minor) FILTER (WHERE reversed_at IS NULL), 0)::bigint AS net FROM promotion_redemptions WHERE promotion_id = ANY($1) AND created_at >= $2 AND created_at <= $3`, [pIds, c.startsAt, c.endsAt])
+      : [{ uses: 0, reversed: 0, net: 0 }];
+    return { campaignId: id, status: c.status, offers: { consumptions: o.consumptions, reversed: o.reversed, netDiscountMinor: num(o.net) }, promotions: { uses: p.uses, reversed: p.reversed, netDiscountMinor: num(p.net) }, broadcasts: { recipients: b.recipients, sent: b.sent }, note: 'Only recorded data — no ROI is computed.' };
   }
 
   // ------------------------------------------------------------------ growth overview (real data only)

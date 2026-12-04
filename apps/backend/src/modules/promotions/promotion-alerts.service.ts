@@ -42,14 +42,14 @@ export class PromotionAlertsService {
   async list(status: string | undefined) {
     const s = ['OPEN', 'DISMISSED', 'ACTIONED'].includes(String(status)) ? status : 'OPEN';
     const r = await this.ds.query(
-      `SELECT a.*, u.full_name AS customer_name, p.name AS promotion_name, r.full_name AS resolved_by_name
+      `SELECT a.*, u.full_name AS customer_name, p.name AS promotion_name, p.kind AS promotion_kind, r.full_name AS resolved_by_name
          FROM promotion_alerts a LEFT JOIN users u ON u.id = a.customer_id LEFT JOIN promotions p ON p.id = a.promotion_id
          LEFT JOIN users r ON r.id = a.resolved_by_user_id
         WHERE a.status = $1 ORDER BY a.last_seen_at DESC LIMIT 300`,
       [s],
     );
     return r.map((x: any) => ({
-      id: x.id, kind: x.kind, customerId: x.customer_id, customerName: x.customer_name, promotionId: x.promotion_id, promotionName: x.promotion_name,
+      id: x.id, kind: x.kind, customerId: x.customer_id, customerName: x.customer_name, promotionId: x.promotion_id, promotionName: x.promotion_name, promotionKind: x.promotion_kind ?? null,
       details: x.details ?? {}, occurrences: x.occurrences, firstSeenAt: x.first_seen_at, lastSeenAt: x.last_seen_at, status: x.status,
       resolvedByName: x.resolved_by_name, resolvedAt: x.resolved_at, note: x.note,
     }));

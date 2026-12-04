@@ -52,6 +52,36 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-05 — discounts and vouchers revamp (PD-022): QA candidate in progress, by Claude
+- Owner decisions 2026-12-05 (PD-022 A–E). Branch `iteration/2026-12-05-discounts-vouchers-revamp` from `c95c6eb`.
+- Changes:
+  - **Menu:** a "Discounts" group (Store offers, Codes & deals, Vouchers, Results & alerts) and a "Messages & campaigns" group.
+  - **Store discounts:** these are made only in Store offers; existing promotions for chosen stores keep working.
+  - **Delivery-fee store offer:** shown disabled. A new branch checkbox "has its own drivers" is off by default and changes nothing yet.
+  - **Voucher pools:** each pool has a required size. The automatic channel, "Show next code" and pre-made batches all take from the same pool.
+  - **Customer app:** a QR scanner in My vouchers. The QR now holds the plain code.
+  - **Results & alerts:** one page, and the old links redirect.
+  - **Campaigns:** can switch codes, deals and vouchers on and off on their dates.
+- Fixed in passing:
+  - Editing a promotion returned a garbled reply. The screen reloads the list, so nobody saw it.
+  - A shown voucher code typed straight into checkout skipped the "one per customer and per phone" checks. These were checked only in My vouchers; they now apply at checkout too.
+- Rule for the owner to confirm: a welcome-pool code shown on screen goes to new customers only (no delivered order yet).
+- Verified locally:
+  - backend: 2,543 unit tests, 321 integration tests, e2e 124/157/172–175/178;
+  - customer app: full test suite;
+  - dashboard: typecheck and 77 unit tests.
+- The customer-app camera scanner is checked only by the CI build: there is no Android SDK here.
+- Migration (additive, QA first): `1700011700000-BranchOwnDriversAndCampaignPromotions`. It adds `vendor_branches.has_own_drivers` (default false) and campaign item type `PROMOTION`.
+- Apps:
+  - customer 1.4.2+34 (camera permission added, asked only on "Scan"). The Play Data safety form needs no change: images are not collected or shared.
+  - driver unchanged (1.2.7+31).
+
+### 2026-12-04 — PD-021 results
+- PR #24 merged to `main` as `c95c6eb`, after CI passed.
+- QA refresh: `ccdfd39`, release `20261204T162724Z-26e3de873c7b`, migrations up to `1700011600000`.
+- QA APKs (run 47376748147): `customer-qa-v1.4.1-b33-run47376748147` and `driver-qa-v1.2.7-b31-run47376748147`.
+- Owner UAT: in progress on the clean UAT sheet (round 2, 4 Dec).
+
 ### 2026-12-04 — vouchers on screen, phone per account type, dispatch zone rule (PD-021): QA candidate, by Claude
 - Owner request (2026-12-04, round 2) + answers the same day. Branch `iteration/2026-12-04-vouchers-accounts-dispatch`. Decisions recorded in PD-021 A–F.
 - Changes: voucher QR shown on screen (one scan, 15-minute timeout, one voucher per customer/phone per deal; print sheet removed); a phone is unique per account type (customer / driver / dashboard); item screen bottom bar; stores with no items and empty sectors invite to Hatly Service (bubble hidden on empty stores); dispatch "one delivery zone per driver" + 1.5 km "on the way" (both settings, OFF by default), Operations "assign anyway" and over-capacity (6/5).

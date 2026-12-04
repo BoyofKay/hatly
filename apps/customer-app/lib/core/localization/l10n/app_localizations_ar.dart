@@ -3143,6 +3143,28 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vouchersAdding => 'جارٍ الإضافة…';
 
   @override
+  String get vouchersScan => 'مسح QR القسيمة';
+
+  @override
+  String get vouchersScanTitle => 'مسح القسيمة';
+
+  @override
+  String get vouchersScanHint =>
+      'وجّه الكاميرا إلى رمز QR القسيمة على شاشة هاتلي.';
+
+  @override
+  String get vouchersScanNotVoucher =>
+      'هذا ليس رمز قسيمة من هاتلي. وجّه الكاميرا إلى رمز القسيمة.';
+
+  @override
+  String get vouchersScanNoCamera =>
+      'اسمح باستخدام الكاميرا من إعدادات الموبايل للمسح، أو اكتب الكود.';
+
+  @override
+  String get vouchersScanFailed =>
+      'تعذّر تشغيل الكاميرا. اكتب الكود بدلًا من ذلك.';
+
+  @override
   String get promoCodeNotYours => 'هذه القسيمة تخص عميلًا آخر.';
 
   @override

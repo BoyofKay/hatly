@@ -32,7 +32,7 @@ describe('E2E — unique voucher codes and deals for you', () => {
     admin = await s.superAdmin();
     voucherPromo = expectData<any>(await world.api('post', '/admin/promotions', {
       token: admin.accessToken,
-      body: { name: 'Street voucher 30', nameAr: 'قسيمة 30', kind: 'VOUCHER', target: 'ITEMS', discountType: 'FIXED', discountValue: 3000, minSubtotalMinor: 15000, scopeType: 'ALL', stackable: true,
+      body: { name: 'Street voucher 30', nameAr: 'قسيمة 30', kind: 'VOUCHER', target: 'ITEMS', discountType: 'FIXED', discountValue: 3000, minSubtotalMinor: 15000, scopeType: 'ALL', stackable: true, maxCodes: 100,
         startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 30 * day).toISOString() },
     }), 201);
   });

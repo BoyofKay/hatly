@@ -1,7 +1,7 @@
 name: hatly_customer
 description: Hatly customer application — browse vendors, order, and track deliveries.
 publish_to: "none"
-version: 1.4.1+33
+version: 1.4.2+34
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -70,6 +70,7 @@ dependencies:
   path_provider: ^2.1.4
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+  mobile_scanner: ^7.5.0
 
 dev_dependencies:
   flutter_test:

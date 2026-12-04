@@ -3178,6 +3178,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vouchersAdding => 'Adding…';
 
   @override
+  String get vouchersScan => 'Scan a voucher QR';
+
+  @override
+  String get vouchersScanTitle => 'Scan voucher';
+
+  @override
+  String get vouchersScanHint =>
+      'Point the camera at the voucher QR on the Hatly screen.';
+
+  @override
+  String get vouchersScanNotVoucher =>
+      'This is not a Hatly voucher QR. Point the camera at the voucher QR.';
+
+  @override
+  String get vouchersScanNoCamera =>
+      'Allow the camera in your phone settings to scan, or type the code instead.';
+
+  @override
+  String get vouchersScanFailed =>
+      'The camera could not start. Type the code instead.';
+
+  @override
   String get promoCodeNotYours => 'This voucher belongs to another customer.';
 
   @override

@@ -30,6 +30,8 @@ export interface VendorBranch {
   /** R12: AUTO / VENDOR / HATLY. */
   acceptanceMode?: 'AUTO' | 'VENDOR' | 'HATLY';
   preparationTimeMinutes?: number | null;
+  /** PD-022 B: the store has its own delivery drivers (not used yet; Hatly drivers deliver). */
+  hasOwnDrivers?: boolean;
 }
 
 /** Only `name`/`nameAr`/`logoUrl` — `category`/`commissionPercent` are excluded, per the closed decision. */
@@ -51,6 +53,7 @@ export interface CreateVendorBranchInput {
   deliveryEnabled?: boolean;
   pickupEnabled?: boolean;
   commissionRateBasisPoints?: number;
+  hasOwnDrivers?: boolean;
 }
 
 export async function listVendors(): Promise<Vendor[]> {

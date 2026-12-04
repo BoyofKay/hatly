@@ -176,6 +176,7 @@ export class AdminVendorsService {
     if (dto.openingHours !== undefined) branch.openingHours = dto.openingHours;
     if (dto.deliveryEnabled !== undefined) branch.deliveryEnabled = dto.deliveryEnabled;
     if (dto.pickupEnabled !== undefined) branch.pickupEnabled = dto.pickupEnabled;
+    if (dto.hasOwnDrivers !== undefined) branch.hasOwnDrivers = dto.hasOwnDrivers;
     if (dto.preparationTimeMinutes !== undefined) {
       branch.preparationTimeMinutes = dto.preparationTimeMinutes;
     }

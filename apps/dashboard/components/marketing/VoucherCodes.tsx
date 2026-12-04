@@ -16,7 +16,8 @@ interface CodeRow { id: string; code: string; customerName: string | null; claim
  * Vouchers shown on screen (owner decision 2026-12-04, round 2 — printed QR sheets are not practical). The marketer presses "Show next
  * QR": one new code appears as a QR on this screen; the customer scans it with the Hatly app and it is added to their account. The screen
  * checks every few seconds and shows "Added to <name>'s account", then offers the next one. A QR nobody scanned is switched off when the
- * screen moves on or closes, so a photo of it can't be used later. A welcome voucher has no QR: this window only lists who got one.
+ * screen moves on or closes, so a photo of it can't be used later. PD-022 C (2026-12-05): a welcome pool can be shown here too — the
+ * code comes from the same pool, and the QR holds the plain code, scanned inside the app.
  */
 export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; name: string; nameAr: string | null; autoIssue?: string | null; maxCodes?: number | null }; onClose: () => void }) {
   const { t, dateTime, num } = useLang();
@@ -42,9 +43,10 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
       const res = await send<Shown>('post', `/admin/promotions/${promotion.id}/next-qr`, { skipCodeId: skip });
       if (!res) return;
       live.current = res; setShown(res); setStatus(null);
-      setQr(await QRCode.toDataURL(`${window.location.origin}/v/${res.code}`, { margin: 1, width: 560, errorCorrectionLevel: 'M' }));
+      // PD-022 C: the QR holds the code itself; the customer scans it inside the Hatly app (My vouchers → Scan), no link or website.
+      setQr(await QRCode.toDataURL(res.code, { margin: 1, width: 560, errorCorrectionLevel: 'M' }));
       codes.reload();
-    } catch (e) { setError(apiErrorMessage(e, t('Could not show a new QR.', 'تعذّر عرض رمز جديد.'))); }
+    } catch (e) { setError(apiErrorMessage(e, t('Could not show a new code.', 'تعذّر عرض كود جديد.'))); }
     finally { setBusy(false); }
   };
 
@@ -97,7 +99,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
   const limit = shown?.maxCodes ?? promotion.maxCodes ?? null;
 
   return (
-    <Modal open wide title={welcome ? t(`Vouchers given — ${promotion.name}`, `القسائم الممنوحة — ${promotion.nameAr || promotion.name}`) : t(`Show QR — ${promotion.name}`, `عرض QR — ${promotion.nameAr || promotion.name}`)} onClose={close}>
+    <Modal open wide title={t(`Vouchers — ${promotion.name}`, `القسائم — ${promotion.nameAr || promotion.name}`)} onClose={close}>
       <div className="space-y-4">
         <p className="text-sm text-gray-700" data-testid="voucher-given-count">
           {limit != null
@@ -105,10 +107,11 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
             : t(`Given to customers: ${num(given)} (no limit)`, `مُنحت لعملاء: ${num(given)} (بلا حد)`)}
         </p>
 
-        {!welcome && (
+        {welcome && <p className="text-xs text-gray-600">{t('New customers get these automatically after verification. You can also show the next code of the same pool here (it counts against the same number).', 'يحصل العملاء الجدد عليها تلقائيًا بعد التحقق. ويمكنك أيضًا عرض الكود التالي من نفس المجموعة هنا (يُحسب من نفس العدد).')}</p>}
+        {(
           <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-center">
             {!shown && (
-              <p className="max-w-md text-sm text-gray-600">{t('Ask the customer to install the Hatly app and sign up. Then press "Show next QR" and let them scan it with their phone camera: the Hatly app opens and the voucher is added to their account (My vouchers).', 'اطلب من العميل تثبيت تطبيق هاتلي والتسجيل. ثم اضغط «عرض QR التالي» ودعه يمسحه بكاميرا موبايله: يفتح تطبيق هاتلي وتُضاف القسيمة إلى حسابه («قسائمي»).')}</p>
+              <p className="max-w-md text-sm text-gray-600">{t('Ask the customer to install the Hatly app and sign up. Then press "Show next code": they open My vouchers in the app, tap Scan and scan the QR (or type the code under it). The voucher appears in My vouchers.', 'اطلب من العميل تثبيت تطبيق هاتلي والتسجيل. ثم اضغط «عرض الكود التالي»: يفتح «قسائمي» في التطبيق ويضغط «مسح» ويمسح الرمز (أو يكتب الكود المكتوب تحته). تظهر القسيمة في «قسائمي».')}</p>
             )}
             {shown && qr && (
               <>
@@ -121,16 +124,16 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
                 {dead && !claimed
                   ? <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" data-testid="voucher-dead">
                       {status?.timedOut
-                        ? t('This QR was not scanned in time and no longer works. Show the next one.', 'لم يُمسح هذا الرمز في الوقت المحدد ولم يعد يعمل. اعرض التالي.')
-                        : t('This QR was switched off. Show the next one.', 'تم إيقاف هذا الرمز. اعرض التالي.')}
+                        ? t('This code was not used in time and no longer works. Show the next one.', 'لم يُستخدم هذا الكود في الوقت المحدد ولم يعد يعمل. اعرض التالي.')
+                        : t('This code was switched off. Show the next one.', 'تم إيقاف هذا الكود. اعرض التالي.')}
                     </p>
                   : claimed
                   ? <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="voucher-claimed">{t(`Added to ${status?.customerName ?? 'the customer'}'s account.`, `تمت إضافتها إلى حساب ${status?.customerName ?? 'العميل'}.`)}</p>
-                  : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it with the phone camera…', 'بانتظار أن يمسحه العميل بكاميرا الموبايل…')}</p>}
+                  : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it in the Hatly app (My vouchers → Scan)…', 'بانتظار أن يمسحه العميل من تطبيق هاتلي («قسائمي» ← «مسح»)…')}</p>}
               </>
             )}
             <Button variant="primary" loading={busy} onClick={() => void next()} data-testid="voucher-next-qr">
-              {!shown ? t('Show next QR', 'عرض QR التالي') : claimed || dead ? t('Next QR', 'QR التالي') : t('Skip — show another QR', 'تخطٍّ — عرض QR آخر')}
+              {!shown ? t('Show next code', 'عرض الكود التالي') : claimed || dead ? t('Next code', 'الكود التالي') : t('Skip — show another code', 'تخطٍّ — عرض كود آخر')}
             </Button>
           </div>
         )}

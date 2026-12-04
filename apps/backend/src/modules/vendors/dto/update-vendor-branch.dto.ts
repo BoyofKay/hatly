@@ -59,6 +59,11 @@ export class UpdateVendorBranchDto {
   @IsBoolean()
   pickupEnabled?: boolean;
 
+  /** PD-022 B: the store has its own delivery drivers (recorded only; the process for such stores is not built yet). */
+  @IsOptional()
+  @IsBoolean()
+  hasOwnDrivers?: boolean;
+
   @IsOptional()
   @IsInt()
   @Min(0)
