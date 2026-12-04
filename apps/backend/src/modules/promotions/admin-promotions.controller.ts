@@ -40,4 +40,35 @@ export class AdminPromotionsController {
   async setActive(@Param('id', ParseUUIDPipe) id: string, @Body() body: { active: boolean }) {
     return { data: await this.promotions.setActive(id, body?.active === true) };
   }
+
+  // ---- unique voucher codes (owner decisions 2026-12-04) ----
+  @Post(':id/batches')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async createBatch(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: { label?: string; quantity?: number; prefix?: string; customerId?: string | null }) {
+    return { data: await this.promotions.createBatch(id, body ?? {}, user.id) };
+  }
+
+  @Get(':id/batches')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async batches(@Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.promotions.batches(id) };
+  }
+
+  @Get('batches/:batchId/codes')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async batchCodes(@Param('batchId', ParseUUIDPipe) batchId: string) {
+    return { data: await this.promotions.batchCodes(batchId) };
+  }
+
+  @Post('batches/:batchId/disable')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async disableBatch(@Param('batchId', ParseUUIDPipe) batchId: string, @Body() body: { disabled?: boolean }) {
+    return { data: await this.promotions.setBatchDisabled(batchId, body?.disabled !== false) };
+  }
+
+  @Post('codes/:codeId/disable')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async disableCode(@Param('codeId', ParseUUIDPipe) codeId: string, @Body() body: { disabled?: boolean }) {
+    return { data: await this.promotions.setCodeDisabled(codeId, body?.disabled !== false) };
+  }
 }

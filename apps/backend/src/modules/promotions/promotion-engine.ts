@@ -18,7 +18,8 @@
  *  - deals for new accounts (newCustomersOnly or maxDeliveredOrders) need a verified customer (operations call / SMS) and a phone that has
  *    not already taken this deal under another account (unless operations waived the device check for this customer).
  */
-export type PromotionKind = 'CODE' | 'AUTOMATIC';
+/** VOUCHER (2026-12-04): used through its own unique codes (promotion_codes), one use per code. */
+export type PromotionKind = 'CODE' | 'AUTOMATIC' | 'VOUCHER';
 export type PromotionTarget = 'ITEMS' | 'DELIVERY_FEE';
 export type PromotionDiscountType = 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE';
 export type PromotionScope = 'ALL' | 'SECTORS' | 'BRANCHES';
@@ -110,7 +111,9 @@ export type PromotionRejection =
   | 'PROMO_ORDER_LIMIT_REACHED'
   | 'PROMO_VERIFICATION_REQUIRED'
   | 'PROMO_APP_UPDATE_REQUIRED'
-  | 'PROMO_DEVICE_ALREADY_USED';
+  | 'PROMO_DEVICE_ALREADY_USED'
+  | 'PROMO_CODE_USED'
+  | 'PROMO_CODE_NOT_YOURS';
 
 /** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
 export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders'>) => p.newCustomersOnly || p.maxDeliveredOrders != null;
@@ -123,6 +126,32 @@ export interface PromotionDecision {
   deliveryFeeBearer: FeeBearer | null;
   /** The entered code's outcome (null when no code was entered or it is not a Hatly promotion). */
   code: { code: string; status: 'APPLIED' | 'REJECTED'; reason?: PromotionRejection; minSubtotalMinor?: number } | null;
+  /** The unique voucher code used on this order (promotion_codes.id), when the entered code is one. */
+  voucherCodeId?: string | null;
+  /** "Deals for you" (2026-12-04): what the checkout shows — applied, available vouchers, "spend X more", and fixable blockers. */
+  deals?: Deal[];
+}
+
+export interface Deal {
+  promotionId: string;
+  name: string;
+  nameAr: string | null;
+  /** AUTOMATIC campaign, a public CODE the customer typed, or one of the customer's own VOUCHER codes. */
+  kind: 'AUTOMATIC' | 'CODE' | 'VOUCHER';
+  /** The code to apply it with (a voucher's own code, or the typed code). */
+  code: string | null;
+  target: PromotionTarget;
+  discountType: PromotionDiscountType;
+  discountValue: number;
+  maxDiscountMinor: number | null;
+  minSubtotalMinor: number | null;
+  maxDeliveredOrders: number | null;
+  newCustomersOnly: boolean;
+  endsAt: string;
+  status: DealStatus['status'];
+  discountMinor?: number;
+  shortByMinor?: number;
+  reason?: PromotionRejection;
 }
 
 const inScope = (p: PromotionRule, g: OrderContextGroup) =>
@@ -131,7 +160,7 @@ const inScope = (p: PromotionRule, g: OrderContextGroup) =>
   (p.scopeType === 'SECTORS' && !!g.sectorId && p.scopeIds.includes(g.sectorId));
 
 /** Why this promotion cannot apply to this order (null = it can), and the discount it gives. */
-export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: PromotionRejection } | { discountMinor: number } {
+export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: PromotionRejection; shortByMinor?: number } | { discountMinor: number } {
   if (!p.isActive) return { reason: 'PROMO_NOT_ACTIVE' };
   if (ctx.now < p.startsAt) return { reason: 'PROMO_NOT_STARTED' };
   if (ctx.now >= p.endsAt) return { reason: 'PROMO_EXPIRED' };
@@ -152,7 +181,7 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   if (groups.length === 0) return { reason: 'PROMO_NOT_IN_SCOPE' };
   if (groups.some((g) => g.subtotalMinor == null) && (p.target === 'ITEMS' || p.minSubtotalMinor != null)) return { reason: 'PROMO_PRICE_PENDING' };
   const scopedSubtotal = groups.reduce((s, g) => s + (g.subtotalMinor ?? 0), 0);
-  if (p.minSubtotalMinor != null && scopedSubtotal < p.minSubtotalMinor) return { reason: 'PROMO_MIN_SUBTOTAL' };
+  if (p.minSubtotalMinor != null && scopedSubtotal < p.minSubtotalMinor) return { reason: 'PROMO_MIN_SUBTOTAL', shortByMinor: p.minSubtotalMinor - scopedSubtotal };
 
   let base: number;
   if (p.target === 'ITEMS') base = scopedSubtotal;
@@ -229,4 +258,29 @@ export function decide(candidates: PromotionRule[], ctx: PromotionContext, enter
     deliveryFeeBearer: feeApplied.length === 0 ? null : feeApplied.every((a) => a.feeBearer === 'DRIVER') ? 'DRIVER' : 'HATLY',
     code: codeOutcome,
   };
+}
+
+/** What the checkout shows for one deal (owner decision 2026-12-04: "deals for you", conditions, "spend X more"). */
+export type DealStatus =
+  | { status: 'APPLIED'; discountMinor: number }
+  | { status: 'AVAILABLE'; discountMinor: number }
+  | { status: 'NEEDS_MORE'; shortByMinor: number }
+  | { status: 'LOCKED'; reason: PromotionRejection };
+
+/** The state of each deal for this order: applied, available (a voucher not chosen), needs more spend, or locked (with the reason). */
+export function dealStatuses(candidates: PromotionRule[], ctx: PromotionContext, decision: PromotionDecision): Map<string, DealStatus> {
+  const applied = new Map(decision.applied.map((a) => [a.promotionId, a.discountMinor]));
+  const out = new Map<string, DealStatus>();
+  for (const p of candidates) {
+    const took = applied.get(p.id);
+    if (took != null) {
+      out.set(p.id, { status: 'APPLIED', discountMinor: took });
+      continue;
+    }
+    const r = evaluate(p, ctx);
+    if ('discountMinor' in r) out.set(p.id, { status: 'AVAILABLE', discountMinor: r.discountMinor });
+    else if (r.reason === 'PROMO_MIN_SUBTOTAL' && r.shortByMinor) out.set(p.id, { status: 'NEEDS_MORE', shortByMinor: r.shortByMinor });
+    else out.set(p.id, { status: 'LOCKED', reason: r.reason });
+  }
+  return out;
 }
