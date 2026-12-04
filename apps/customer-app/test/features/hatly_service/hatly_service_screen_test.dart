@@ -367,11 +367,14 @@ Widget _app({
   SavedAddress? addedByAddScreen,
   RouteDefaults defaults = RouteDefaults.none,
   bool buyOnly = false,
+  RouteEndpoint? storeOrigin,
+  Locale locale = const Locale('ar'),
   _FakeVoiceEngine? voice,
   Duration? voiceLimit,
 }) {
   var pickIndex = 0;
   return hatlyRouterApp(
+    locale: locale,
     overrides: [
       cartApiProvider.overrideWithValue(cartApi),
       uploadsApiProvider.overrideWithValue(uploadsApi),
@@ -387,7 +390,9 @@ Widget _app({
       GoRoute(
         path: '/hatly-service',
         builder: (context, state) => HatlyServiceScreen(
-          buyFromPlaceOnly: buyOnly,
+          buyFromPlaceOnly: buyOnly || storeOrigin != null,
+          initialPlaceName: storeOrigin?.label,
+          storeOrigin: storeOrigin,
           pickImageOverride: imagesToPick == null
               ? null
               : () async {
@@ -703,6 +708,124 @@ void main() {
       expect(_label(tester, 'route-origin-label'), 'المنزل');
       expect(_label(tester, 'route-destination-label'),
           'عنوان التوصيل (تختاره عند إتمام الطلب)');
+    });
+  });
+
+  group('a store with no items (owner 2026-12-05): like the store bubble, no From/To questions', () {
+    const store = RouteEndpoint(
+        latitude: 30.61, longitude: 31.49, label: 'فرن الناصية');
+    Future<void> submit(WidgetTester tester) async {
+      await tester.ensureVisible(_continueButton());
+      await tester.tap(_continueButton()); // -> review
+      await _settle(tester);
+      await tester.tap(find.byType(ElevatedButton).first); // add to cart
+      await _settle(tester);
+    }
+
+    testWidgets(
+        'From is the store, To is the delivery address; no type, place or route step',
+        (tester) async {
+      _tallViewport(tester);
+      const homeDefault = SavedAddress(
+          id: 'addr-home',
+          label: 'المنزل',
+          line1: 'شارع الجمهورية',
+          latitude: 30.42,
+          longitude: 31.56,
+          isDefault: true);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults,
+          saved: const [homeDefault],
+          storeOrigin: store));
+      await _settle(tester);
+      expect(find.byKey(const Key('hatly-service-type-buy')), findsNothing);
+      expect(find.byKey(const Key('hatly-service-type-deliver')), findsNothing);
+      expect(find.byKey(const Key('hatly-service-place-name')), findsNothing);
+      expect(find.byKey(const Key('hatly-service-route')), findsNothing);
+      expect(_label(tester, 'store-hatly-from'), 'فرن الناصية');
+      expect(_label(tester, 'store-hatly-to'), 'المنزل — شارع الجمهورية');
+      expect(find.text('يمكنك تغيير عنوان التوصيل في صفحة إتمام الطلب.'),
+          findsOneWidget);
+      expect(_canContinue(tester), isFalse, reason: 'still needs what to buy');
+      await tester.enterText(
+          find.byKey(const Key('hatly-service-description')), 'عيش بلدي');
+      await _settle(tester);
+      expect(_canContinue(tester), isTrue);
+    });
+
+    testWidgets('no saved address yet: To reads "your delivery address"',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          saved: const [],
+          storeOrigin: store));
+      await _settle(tester);
+      expect(_label(tester, 'store-hatly-to'), 'عنوان التوصيل الخاص بك');
+    });
+
+    testWidgets(
+        'sends the store as the Hatly pickup (its location and name); the destination stays the delivery address',
+        (tester) async {
+      _tallViewport(tester);
+      final cartApi = _FakeCartApi();
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          storeOrigin: store));
+      await _settle(tester);
+      await tester.enterText(
+          find.byKey(const Key('hatly-service-description')), 'عيش بلدي');
+      await _settle(tester);
+      await submit(tester);
+      final call = cartApi.addAdHocCalls.single;
+      expect(call['adHocServiceType'], 'BUY_FROM_PLACE');
+      expect(call['adHocPlaceName'], 'فرن الناصية');
+      expect(call['pickupLatitude'], 30.61);
+      expect(call['pickupLongitude'], 31.49);
+      expect(call['pickupLabel'], 'فرن الناصية');
+      expect(call['destinationLatitude'], isNull);
+      expect(call['cartVendorGroupId'], isNull);
+    });
+
+    testWidgets(
+        'never merged into a Hatly request already in the cart (it has its own From)',
+        (tester) async {
+      _tallViewport(tester);
+      final api = _FakeCartApi(initialGroups: [
+        const CartGroup(
+            id: 'existing-hatly',
+            groupType: 'AD_HOC_SERVICE',
+            adHocPlaceName: 'Carrefour',
+            adHocServiceType: 'BUY_FROM_PLACE',
+            items: []),
+      ]);
+      await tester.pumpWidget(_app(
+          cartApi: api, uploadsApi: _FakeUploadsApi(), storeOrigin: store));
+      await _settle(tester);
+      expect(find.byKey(const Key('store-hatly-existing-request')),
+          findsOneWidget);
+      expect(find.byKey(const Key('hatly-service-description')), findsNothing);
+      expect(api.addAdHocCalls, isEmpty);
+    });
+
+    testWidgets('English wording', (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          saved: const [],
+          storeOrigin: store,
+          locale: const Locale('en')));
+      await _settle(tester);
+      expect(find.text('From'), findsOneWidget);
+      expect(find.text('To'), findsOneWidget);
+      expect(_label(tester, 'store-hatly-to'), 'Your delivery address');
+      expect(find.text('You can change the delivery address at checkout.'),
+          findsOneWidget);
     });
   });
 

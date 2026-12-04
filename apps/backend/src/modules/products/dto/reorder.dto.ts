@@ -25,3 +25,13 @@ export class ReorderProductsDto {
   @IsUUID('all', { each: true })
   ids: string[];
 }
+
+/** The complete new order of one product's option groups (owner request 2026-12-05: customers see them in this order). */
+export class ReorderOptionGroupsDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids: string[];
+}

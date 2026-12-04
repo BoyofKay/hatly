@@ -1514,5 +1514,11 @@
   "promoCodeNotYours": "هذه القسيمة تخص عميلًا آخر.",
   "promoAlreadyHave": "لديك قسيمة من هذا العرض بالفعل. تجدها في «قسائمي».",
   "promoQrExpired": "انتهت صلاحية رمز QR هذا. اطلب رمزًا جديدًا.",
-  "promoCodeUsed": "تم استخدام هذه القسيمة بالفعل."
+  "promoCodeUsed": "تم استخدام هذه القسيمة بالفعل.",
+  "storeHatlyFromLabel": "من",
+  "storeHatlyToLabel": "إلى",
+  "storeHatlyToDeliveryAddress": "عنوان التوصيل الخاص بك",
+  "storeHatlyChangeAtCheckout": "يمكنك تغيير عنوان التوصيل في صفحة إتمام الطلب.",
+  "storeHatlyExistingRequest": "لديك طلب خدمة هاتلي موجود بالفعل في السلة. أكمله أو احذفه أولاً، ثم اطلب من هذا المتجر.",
+  "sortStoreMenu": "ترتيب المتجر"
 }

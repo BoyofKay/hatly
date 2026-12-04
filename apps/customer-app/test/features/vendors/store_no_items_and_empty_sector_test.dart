@@ -103,6 +103,25 @@ void main() {
     expect(find.byType(CustomRequestAction), findsOneWidget);
   });
 
+  testWidgets(
+      "the default sort reads as the store's menu (owner 2026-12-05), with Newest a separate choice",
+      (tester) async {
+    await _pump(tester, locale: const Locale('en'), products: const [
+      Product(
+          id: 'p1',
+          vendorBranchId: 'b1',
+          categoryId: 'c1',
+          name: 'Bread',
+          priceMinor: 500,
+          isAvailable: true),
+    ]);
+    expect(find.text("Store's menu"), findsOneWidget);
+    await tester.tap(find.byKey(const Key('product-sort-menu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Newest'), findsOneWidget);
+    expect(find.text("Store's menu"), findsNWidgets(2));
+  });
+
   group('empty sector wording', () {
     test('names the sector in English and Arabic', () {
       expect(

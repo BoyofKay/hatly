@@ -31,6 +31,7 @@ import '../../home/presentation/widgets/home_promo_actions.dart'
     show handleQuickAdd;
 import '../../favorites/data/favorites_providers.dart';
 import 'widgets/custom_request_action.dart';
+import '../../hatly_service/domain/store_hatly_route.dart';
 
 /// Real Vendor Details screen (Phase 2C) — was a placeholder in Phase
 /// 2B. Composed of: vendor identity header, branch info section
@@ -38,6 +39,9 @@ import 'widgets/custom_request_action.dart';
 /// — see vendor_details.dart), a category filter row scoped to this
 /// vendor's own menu, and the filtered product list. No cart/checkout
 /// entry point anywhere on this screen — out of scope for this phase.
+/// The menu's own order (the server default; never sent as a `sort` value).
+const String storeMenuSortValue = 'menu';
+
 class VendorDetailsScreen extends ConsumerStatefulWidget {
   const VendorDetailsScreen({super.key, required this.vendorId});
 
@@ -303,8 +307,11 @@ class _VendorDetailsContent extends ConsumerWidget {
                           label: isArabic
                               ? 'اطلب بخدمة هاتلي'
                               : 'Order with Hatly Service',
-                          onPressed: () => context.push(
-                              '/hatly-service?entry=sector&place=${Uri.encodeQueryComponent(vendorName)}'),
+                          // Owner 2026-12-05: like the store's own bubble — From is this store, To the customer's address.
+                          onPressed: () => context.push(storeHatlyServiceRoute(
+                              placeName: vendorName,
+                              latitude: details.branch.latitude,
+                              longitude: details.branch.longitude)),
                         ),
                       ),
                     ),
@@ -616,11 +623,14 @@ class _ProductSearchAndSortBar extends StatelessWidget {
         if (result != null) onFiltersChanged(result);
       },
     );
+    // Owner 2026-12-05: the default is the store's menu as arranged in the admin panel (category by category), not "Newest".
     final sortButton = SortMenuButton(
-      value: sortOption,
-      label: l10n.sortNewest,
-      onChanged: onSortChanged,
+      key: const Key('product-sort-menu'),
+      value: sortOption ?? storeMenuSortValue,
+      label: l10n.sortStoreMenu,
+      onChanged: (v) => onSortChanged(v == storeMenuSortValue ? null : v),
       options: [
+        (storeMenuSortValue, l10n.sortStoreMenu),
         ('newest', l10n.sortNewest),
         ('highestRated', l10n.sortHighestRated),
         ('bestSelling', l10n.sortBestSelling),

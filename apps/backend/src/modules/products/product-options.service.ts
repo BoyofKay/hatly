@@ -2,7 +2,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Product } from './entities/product.entity';
-import { ProductOption } from './entities/product-option.entity';
+import { OPTION_GROUP_ORDER, ProductOption } from './entities/product-option.entity';
+import { assertSameSet } from './products.service';
 import { ProductOptionValue } from './entities/product-option-value.entity';
 import {
   CreateProductOptionDto,
@@ -80,9 +81,10 @@ export class ProductOptionsService {
       this.assertValuesValid(valueDtos, Number(product.priceMinor));
       this.assertShapeFitsValueCount(shape, valueDtos.length);
 
+      const sortOrder = existing.reduce((max, o) => Math.max(max, (o.sortOrder ?? 0) + 1), 0); // a new group goes last
       const option = await manager.save(
         ProductOption,
-        manager.create(ProductOption, { productId: product.id, name, nameAr: dto.nameAr?.trim() || null, ...shape }),
+        manager.create(ProductOption, { productId: product.id, name, nameAr: dto.nameAr?.trim() || null, ...shape, sortOrder }),
       );
       for (const v of valueDtos) {
         await manager.save(
@@ -117,6 +119,24 @@ export class ProductOptionsService {
       Object.assign(option, shape);
       await manager.save(ProductOption, option);
       return (await this.loadGroup(manager, option.id))!;
+    });
+  }
+
+  /**
+   * Owner request 2026-12-05: the complete new order of a product's option groups — customers see them in this order on the item.
+   * Display only: prices, rules and carts are untouched. The list must name every group of the product exactly once.
+   */
+  async reorderOptions(productId: string, ids: string[], authorize: ProductAuthorizer): Promise<ProductOption[]> {
+    return this.dataSource.transaction(async (manager) => {
+      const product = await this.requireProduct(productId, authorize, manager, true);
+      const rows: Array<{ id: string }> = await manager.query(`SELECT id FROM product_options WHERE product_id = $1`, [product.id]);
+      assertSameSet(rows.map((r) => r.id), ids, 'option groups');
+      await manager.query(
+        `UPDATE product_options o SET sort_order = x.ord - 1, updated_at = now()
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, ord) WHERE o.id = x.id AND o.product_id = $2`,
+        [ids, product.id],
+      );
+      return this.loadGroups(manager, product.id);
     });
   }
 
@@ -211,7 +231,7 @@ export class ProductOptionsService {
   }
 
   private loadGroups(manager: EntityManager, productId: string): Promise<ProductOption[]> {
-    return manager.find(ProductOption, { where: { productId }, relations: { values: true }, order: { createdAt: 'ASC', values: { createdAt: 'ASC' } } });
+    return manager.find(ProductOption, { where: { productId }, relations: { values: true }, order: OPTION_GROUP_ORDER });
   }
 
   private loadGroup(manager: EntityManager, optionId: string): Promise<ProductOption | null> {

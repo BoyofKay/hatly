@@ -10,6 +10,7 @@ import {
   deleteOptionValue,
   formatSignedMinor,
   listOptionGroups,
+  reorderOptionGroups,
   parseSignedEgpToMinor,
   updateOptionGroup,
   updateOptionValue,
@@ -43,6 +44,27 @@ export function ProductOptionsEditor({ scope, productId }: { scope: OptionsScope
     refresh();
   }, [refresh]);
 
+  const [moving, setMoving] = useState(false);
+  // Admin only (owner 2026-12-05): customers see the groups in this order on the item.
+  async function move(index: number, by: -1 | 1) {
+    if (!groups || moving) return;
+    const to = index + by;
+    if (to < 0 || to >= groups.length) return;
+    const next = [...groups];
+    [next[index], next[to]] = [next[to], next[index]];
+    setMoving(true);
+    setError(null);
+    setGroups(next);
+    try {
+      setGroups(await reorderOptionGroups(productId, next.map((g) => g.id)));
+    } catch (err) {
+      setError(apiErrorMessage(err, t('The new order was not saved.', 'لم يتم حفظ الترتيب الجديد.')));
+      await refresh();
+    } finally {
+      setMoving(false);
+    }
+  }
+
   const replaceGroup = (updated: ProductOptionGroup) => setGroups((all) => (all ?? []).map((g) => (g.id === updated.id ? updated : g)));
 
   return (
@@ -75,11 +97,15 @@ export function ProductOptionsEditor({ scope, productId }: { scope: OptionsScope
         />
       )}
       <div className="mt-2 space-y-3">
-        {groups?.map((g) => (
+        {scope === 'admin' && (groups?.length ?? 0) > 1 && (
+          <p className="text-xs text-gray-500">{t('Customers see the groups in this order — use the arrows to arrange them.', 'يرى العملاء المجموعات بهذا الترتيب — استخدم الأسهم لترتيبها.')}</p>
+        )}
+        {groups?.map((g, i) => (
           <GroupCard
             key={g.id}
             group={g}
             scope={scope}
+            order={scope === 'admin' && groups.length > 1 ? { first: i === 0, last: i === groups.length - 1, busy: moving, up: () => move(i, -1), down: () => move(i, 1) } : undefined}
             onChanged={replaceGroup}
             onDeleted={() => setGroups((all) => (all ?? []).filter((x) => x.id !== g.id))}
           />
@@ -101,11 +127,13 @@ function describe(g: ProductOptionGroup, t: (en: string, ar: string) => string):
 function GroupCard({
   group,
   scope,
+  order,
   onChanged,
   onDeleted,
 }: {
   group: ProductOptionGroup;
   scope: OptionsScope;
+  order?: { first: boolean; last: boolean; busy: boolean; up: () => void; down: () => void };
   onChanged: (g: ProductOptionGroup) => void;
   onDeleted: () => void;
 }) {
@@ -143,6 +171,14 @@ function GroupCard({
           </p>
         </div>
         <div className="flex gap-2 text-xs">
+          {order && (
+            <span className="inline-flex">
+              <button type="button" data-testid="option-group-move-up" title={t('Move up', 'نقل لأعلى')} aria-label={t(`Move ${group.name} up`, `نقل ${group.nameAr || group.name} لأعلى`)}
+                disabled={order.first || order.busy} onClick={order.up} className="rounded-s border px-2 disabled:opacity-40">↑</button>
+              <button type="button" data-testid="option-group-move-down" title={t('Move down', 'نقل لأسفل')} aria-label={t(`Move ${group.name} down`, `نقل ${group.nameAr || group.name} لأسفل`)}
+                disabled={order.last || order.busy} onClick={order.down} className="-ms-px rounded-e border px-2 disabled:opacity-40">↓</button>
+            </span>
+          )}
           <button data-testid="option-group-edit" onClick={() => setEditing((v) => !v)} className="underline">
             {editing ? t("Close", "إغلاق") : t("Edit", "تعديل")}
           </button>
