@@ -39,6 +39,11 @@ export class DeliveryZonesService {
   async create(dto: CreateDeliveryZoneDto): Promise<DeliveryZone> {
     await this.assertServiceArea(dto.serviceAreaId);
     const point = this.point(dto.representativeLatitude, dto.representativeLongitude);
+    // A village added on its own goes last in its zone, after the ones the admin already arranged.
+    const [{ next }] = await this.zonesRepository.query(
+      `SELECT COALESCE(MAX(area_order) + 1, 0)::int AS next FROM delivery_zones WHERE service_area_id = $1 AND zone_name = $2 AND zone_name_ar = $3`,
+      [dto.serviceAreaId, dto.zoneName.trim(), dto.zoneNameAr.trim()],
+    );
     return this.save(
       this.zonesRepository.create({
         serviceAreaId: dto.serviceAreaId,
@@ -52,6 +57,7 @@ export class DeliveryZonesService {
         zoneNameAr: dto.zoneNameAr.trim(),
         deliveryFeeMinor: dto.deliveryFeeMinor,
         displayOrder: dto.displayOrder ?? 0,
+        areaOrder: next,
         isActive: true,
         representativeLatitude: point.latitude,
         representativeLongitude: point.longitude,

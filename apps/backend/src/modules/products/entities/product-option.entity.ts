@@ -52,7 +52,7 @@ export class ProductOption extends BaseEntity {
 }
 
 /**
- * The one order of an item's option groups everywhere a customer sees or pays for them (item page, cart, checkout): the admin's
+ * The order of an item's option groups wherever they are listed (item page, admin editor): the admin's
  * arrangement, then the order they were added; values in the order they were added.
  */
-export const OPTION_GROUP_ORDER: FindOptionsOrder<ProductOption> = { sortOrder: 'ASC', createdAt: 'ASC', values: { createdAt: 'ASC' } };
+export const OPTION_GROUP_ORDER: FindOptionsOrder<ProductOption> = { sortOrder: 'ASC', createdAt: 'ASC', id: 'ASC', values: { createdAt: 'ASC', id: 'ASC' } };

@@ -110,6 +110,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       };
 
   bool _isSubmitting = false;
+
+  /// Set once this screen's own request reached the cart (a store request then never shows the "already in your cart" notice).
+  bool _addedHere = false;
   String? _errorMessage;
 
   @override
@@ -241,6 +244,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
             () => _errorMessage = localizedCartErrorMessage(context, error));
         return;
       }
+      _addedHere = true;
       final messenger = ScaffoldMessenger.of(context);
       final router = GoRouter.of(context);
       messenger.showSnackBar(
@@ -414,7 +418,8 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       );
     }
     // A store request has its own From (the store); it is never merged into another Hatly / Wasaly request already in the cart.
-    if (widget.storeOrigin != null && existingGroup != null) {
+    // Only a request that was there BEFORE this screen added one: after our own add the cart holds it, and that is expected.
+    if (widget.storeOrigin != null && existingGroup != null && !_addedHere) {
       return Scaffold(
         appBar: AppBar(title: Text(l10n.hatlyServiceScreenTitle)),
         body: Center(

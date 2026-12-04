@@ -129,7 +129,7 @@ export class ProductOptionsService {
   async reorderOptions(productId: string, ids: string[], authorize: ProductAuthorizer): Promise<ProductOption[]> {
     return this.dataSource.transaction(async (manager) => {
       const product = await this.requireProduct(productId, authorize, manager, true);
-      const rows: Array<{ id: string }> = await manager.query(`SELECT id FROM product_options WHERE product_id = $1`, [product.id]);
+      const rows: Array<{ id: string }> = await manager.query(`SELECT id FROM product_options WHERE product_id = $1 AND deleted_at IS NULL`, [product.id]);
       assertSameSet(rows.map((r) => r.id), ids, 'option groups');
       await manager.query(
         `UPDATE product_options o SET sort_order = x.ord - 1, updated_at = now()
