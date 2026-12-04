@@ -30,6 +30,7 @@ import '../../features/addresses/presentation/add_address_screen.dart';
 import '../../features/addresses/presentation/my_addresses_screen.dart';
 import '../../features/addresses/domain/saved_address.dart';
 import '../../features/hatly_service/presentation/hatly_service_screen.dart';
+import '../../features/hatly_service/domain/store_hatly_route.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/loyalty/presentation/loyalty_screen.dart';
@@ -137,10 +138,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // branch screen instead).
       GoRoute(
         path: '/hatly-service',
-        builder: (context, state) => HatlyServiceScreen(
-          buyFromPlaceOnly: state.uri.queryParameters['entry'] == 'sector',
-          initialPlaceName: state.uri.queryParameters['place'],
-        ),
+        builder: (context, state) {
+          final q = state.uri.queryParameters;
+          // A store with no items listed (owner 2026-12-05): From is that store's own location, so the customer is not asked.
+          final storeOrigin = q['entry'] == 'store'
+              ? storeOriginFromQuery(q['place'], q['lat'], q['lng'])
+              : null;
+          return HatlyServiceScreen(
+            buyFromPlaceOnly: q['entry'] == 'sector' || q['entry'] == 'store',
+            initialPlaceName: q['place'],
+            storeOrigin: storeOrigin,
+          );
+        },
       ),
       GoRoute(
         path: '/vendors',

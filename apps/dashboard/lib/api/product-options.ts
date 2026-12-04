@@ -54,6 +54,12 @@ export async function listOptionGroups(scope: OptionsScope, productId: string): 
   return res.data.data;
 }
 
+/** Owner request 2026-12-05 (admin only): the complete new order of the product's option groups — the order customers see. */
+export async function reorderOptionGroups(productId: string, ids: string[]): Promise<ProductOptionGroup[]> {
+  const res = await apiClient.put(`/admin/products/${productId}/options/order`, { ids });
+  return res.data.data;
+}
+
 export async function createOptionGroup(scope: OptionsScope, productId: string, input: OptionGroupInput & { values: OptionValueInput[] }): Promise<ProductOptionGroup> {
   const { maxSelections, ...rest } = input;
   const res = await apiClient.post(`/${scope}/products/${productId}/options`, maxSelections == null ? rest : { ...rest, maxSelections });

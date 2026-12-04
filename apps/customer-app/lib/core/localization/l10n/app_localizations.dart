@@ -5635,6 +5635,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'تم استخدام هذه القسيمة بالفعل.'**
   String get promoCodeUsed;
+
+  /// No description provided for @storeHatlyFromLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'من'**
+  String get storeHatlyFromLabel;
+
+  /// No description provided for @storeHatlyToLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلى'**
+  String get storeHatlyToLabel;
+
+  /// No description provided for @storeHatlyToDeliveryAddress.
+  ///
+  /// In ar, this message translates to:
+  /// **'عنوان التوصيل الخاص بك'**
+  String get storeHatlyToDeliveryAddress;
+
+  /// No description provided for @storeHatlyChangeAtCheckout.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك تغيير عنوان التوصيل في صفحة إتمام الطلب.'**
+  String get storeHatlyChangeAtCheckout;
+
+  /// No description provided for @storeHatlyExistingRequest.
+  ///
+  /// In ar, this message translates to:
+  /// **'لديك طلب خدمة هاتلي موجود بالفعل في السلة. أكمله أو احذفه أولاً، ثم اطلب من هذا المتجر.'**
+  String get storeHatlyExistingRequest;
+
+  /// No description provided for @sortStoreMenu.
+  ///
+  /// In ar, this message translates to:
+  /// **'ترتيب المتجر'**
+  String get sortStoreMenu;
 }
 
 class _AppLocalizationsDelegate

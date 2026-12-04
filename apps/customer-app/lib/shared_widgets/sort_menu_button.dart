@@ -16,8 +16,7 @@ class SortMenuButton extends StatelessWidget {
     required this.label,
   });
 
-  /// Null means "no explicit sort" (the backend's own default —
-  /// currently Newest).
+  /// Null means "no explicit sort" (the backend's own default — for a store's items, the store's menu order).
   final String? value;
 
   /// (sortValue, displayLabel) pairs, in display order.
@@ -59,9 +58,15 @@ class SortMenuButton extends StatelessWidget {
           children: [
             Icon(Icons.sort_rounded, size: 16, color: p.textPrimary),
             const SizedBox(width: 6),
-            Text(
-              selectedLabel,
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            // Long labels ("Store's menu" at 2× text on a 320 px phone) shorten instead of overflowing.
+            Flexible(
+              child: Text(
+                selectedLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style:
+                    const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),

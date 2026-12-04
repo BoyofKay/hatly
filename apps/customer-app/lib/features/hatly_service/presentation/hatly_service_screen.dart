@@ -45,7 +45,12 @@ class HatlyServiceScreen extends ConsumerStatefulWidget {
       {super.key,
       this.pickImageOverride,
       this.buyFromPlaceOnly = false,
-      this.initialPlaceName});
+      this.initialPlaceName,
+      this.storeOrigin});
+
+  /// Owner 2026-12-05: asked from a store with no items listed, like that store's own bubble — From is fixed to the store's
+  /// location and To is the customer's delivery address (changeable at checkout), so neither end is asked for here.
+  final RouteEndpoint? storeOrigin;
 
   /// Opened from a store that has no items listed yet: the place is that store (the customer can still change it).
   final String? initialPlaceName;
@@ -72,7 +77,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.buyFromPlaceOnly) _serviceType = HatlyServiceType.buyFromPlace;
+    if (widget.buyFromPlaceOnly || widget.storeOrigin != null) {
+      _serviceType = HatlyServiceType.buyFromPlace;
+    }
+    _originChoice = widget.storeOrigin;
     final place = widget.initialPlaceName?.trim();
     if (place != null && place.isNotEmpty) _placeNameController.text = place;
   }
@@ -102,6 +110,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       };
 
   bool _isSubmitting = false;
+
+  /// Set once this screen's own request reached the cart (a store request then never shows the "already in your cart" notice).
+  bool _addedHere = false;
   String? _errorMessage;
 
   @override
@@ -233,6 +244,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
             () => _errorMessage = localizedCartErrorMessage(context, error));
         return;
       }
+      _addedHere = true;
       final messenger = ScaffoldMessenger.of(context);
       final router = GoRouter.of(context);
       messenger.showSnackBar(
@@ -405,6 +417,30 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
         )),
       );
     }
+    // A store request has its own From (the store); it is never merged into another Hatly / Wasaly request already in the cart.
+    // Only a request that was there BEFORE this screen added one: after our own add the cart holds it, and that is expected.
+    if (widget.storeOrigin != null && existingGroup != null && !_addedHere) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l10n.hatlyServiceScreenTitle)),
+        body: Center(
+            child: Padding(
+          padding: const EdgeInsets.all(HatlySpacing.lg),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.info_outline_rounded, size: 42),
+            const SizedBox(height: HatlySpacing.md),
+            Text(l10n.storeHatlyExistingRequest,
+                key: const Key('store-hatly-existing-request'),
+                textAlign: TextAlign.center,
+                style: context.type.body),
+            const SizedBox(height: HatlySpacing.md),
+            TextButton.icon(
+                onPressed: () => context.push('/cart'),
+                icon: const Icon(Icons.shopping_cart_outlined),
+                label: Text(l10n.cartSummaryViewCart)),
+          ]),
+        )),
+      );
+    }
     // While the defaults load (or if they cannot be read) nothing is configured: the customer simply chooses the ends themselves.
     final defaults =
         ref.watch(routeDefaultsProvider).valueOrNull ?? RouteDefaults.none;
@@ -421,6 +457,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 existingGroup: existingGroup,
                 serviceType: _serviceType,
                 buyFromPlaceOnly: widget.buyFromPlaceOnly,
+                storeName: widget.storeOrigin?.label,
                 onServiceTypeChanged: (t) => setState(() {
                   // The two services have different defaults and rules, so a choice made for the other one is dropped.
                   if (t != _serviceType) {
@@ -490,6 +527,7 @@ class _FormPhase extends StatelessWidget {
     required this.existingGroup,
     required this.serviceType,
     required this.buyFromPlaceOnly,
+    this.storeName,
     required this.onServiceTypeChanged,
     required this.placeNameController,
     required this.descriptionController,
@@ -516,6 +554,9 @@ class _FormPhase extends StatelessWidget {
   final CartGroup? existingGroup;
   final String? serviceType;
   final bool buyFromPlaceOnly;
+
+  /// Set for a store request: the type, the request's place and both route ends are known, so none is asked for.
+  final String? storeName;
   final ValueChanged<String> onServiceTypeChanged;
   final TextEditingController placeNameController;
   final TextEditingController descriptionController;
@@ -554,6 +595,12 @@ class _FormPhase extends StatelessWidget {
             child: Text(l10n.hatlyServiceExistingGroupNotice,
                 style: context.type.small),
           ),
+          const SizedBox(height: HatlySpacing.lg),
+        ] else if (storeName != null) ...[
+          _StoreRoute(
+              key: const Key('store-hatly-route'),
+              storeName: storeName!,
+              addressLabel: addressLabel),
           const SizedBox(height: HatlySpacing.lg),
         ] else ...[
           HatlySection(
@@ -694,7 +741,7 @@ class _FormPhase extends StatelessWidget {
               value: voice,
               onChanged: onVoiceChanged),
         ),
-        if (effectiveType != null) ...[
+        if (effectiveType != null && storeName == null) ...[
           const SizedBox(height: HatlySpacing.lg),
           // The route (PD-012): origin → destination, each end the customer's choice or the service's configured default, each
           // changeable on its own. Shown for a request already in the cart too — its ends are edited in place.
@@ -733,6 +780,49 @@ class _FormPhase extends StatelessWidget {
           onPressed: isValid ? onContinue : null,
         ),
       ],
+    );
+  }
+}
+
+/// A store request's route, read-only: From = the store, To = the delivery address (changed at checkout).
+class _StoreRoute extends StatelessWidget {
+  const _StoreRoute({super.key, required this.storeName, this.addressLabel});
+
+  final String storeName;
+  final String? addressLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    Widget end(String keyName, IconData icon, String title, String value) =>
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 20, color: p.accent),
+          const SizedBox(width: HatlySpacing.sm),
+          Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: context.type.caption),
+                  Text(value,
+                      key: Key(keyName),
+                      style: context.type.body
+                          .copyWith(fontWeight: FontWeight.w700)),
+                ]),
+          ),
+        ]);
+    return HatlySurface(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        end('store-hatly-from', Icons.storefront_outlined,
+            l10n.storeHatlyFromLabel, storeName),
+        const SizedBox(height: HatlySpacing.sm),
+        end('store-hatly-to', Icons.home_outlined, l10n.storeHatlyToLabel,
+            addressLabel ?? l10n.storeHatlyToDeliveryAddress),
+        const SizedBox(height: HatlySpacing.sm),
+        Text(l10n.storeHatlyChangeAtCheckout,
+            key: const Key('store-hatly-change-at-checkout'),
+            style: context.type.small.copyWith(color: p.textMuted)),
+      ]),
     );
   }
 }

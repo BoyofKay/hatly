@@ -64,6 +64,10 @@ export class DeliveryZone extends BaseEntity {
   @Column({ name: 'display_order', type: 'int', default: 0 })
   displayOrder: number;
 
+  /** Order of this neighborhood / village inside its delivery zone (admin-arranged; 0 = first). The zone's own order is `displayOrder`. */
+  @Column({ name: 'area_order', type: 'int', default: 0 })
+  areaOrder: number;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 

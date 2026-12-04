@@ -52,6 +52,27 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-05 — display orders and Hatly Service from a store with no items (PD-023): QA candidate in progress, by Claude
+- Owner request 2026-12-05 (PD-023 A–E). Branch `iteration/2026-12-05-sorting-and-store-hatly` from `61c4fdf`.
+- Changes:
+  - **Zones:** ↑ / ↓ arrows for the neighborhoods / villages in the zone form; customers see that order.
+  - **Option groups:** ↑ / ↓ arrows in the admin item editor (`PUT /admin/products/:id/options/order`); the item page, the admin list and the menu export follow it.
+  - **Store item list:** the default is the admin menu, category by category (it used to mix the categories). The customer sort button reads "Store's menu"; "Newest" is now a real newest-first sort.
+  - **Empty store → Hatly Service:** From = the store's location, To = the delivery address (changeable at checkout); no From/To step.
+- Store list: unchanged (newest first); an admin store order is an open option for the owner.
+- Migration (additive, QA first): `1700011800000-ZoneAreaOrderAndOptionGroupOrder` adds `delivery_zones.area_order` and `product_options.sort_order`, both backfilled from today's order.
+- Verified locally:
+  - backend: 2,543 unit tests, 321 integration tests, e2e 42/82/99/135/146 and the new 179;
+  - customer app: full test suite (1,270);
+  - dashboard: typecheck and 77 unit tests.
+- Apps: customer 1.4.3+35; driver unchanged (1.2.7+31).
+
+### 2026-12-05 — PD-022 results
+- PR #25 merged to `main` as `61c4fdf`, after CI passed.
+- QA refresh: release `20261204T182050Z-72e886c25d2a`; migration `1700011700000` applied.
+- Customer QA APK `customer-qa-v1.4.2-b34-run47396883796` (`hatly-customer-QA-1.4.2+34.apk`). Driver unchanged.
+- UAT cases DV-01..DV-11 (UAT sheet v9).
+
 ### 2026-12-05 — discounts and vouchers revamp (PD-022): QA candidate in progress, by Claude
 - Owner decisions 2026-12-05 (PD-022 A–E). Branch `iteration/2026-12-05-discounts-vouchers-revamp` from `c95c6eb`.
 - Changes:

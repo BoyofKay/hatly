@@ -30,7 +30,7 @@ function toDraft(group: Group): Draft {
     original: {serviceAreaId:group.serviceAreaId,zoneName:group.zoneName,zoneNameAr:group.zoneNameAr},
     serviceAreaId: group.serviceAreaId, zoneName:group.zoneName, zoneNameAr:group.zoneNameAr,
     displayOrder:String(group.displayOrder), isActive:group.isActive,
-    children:group.children.map(c=>({key:c.id,id:c.id,name:c.name,nameAr:c.nameAr,fee:formatMinor(c.deliveryFeeMinor),isActive:c.isActive,lat:c.representativeLatitude,lng:c.representativeLongitude})),
+    children:[...group.children].sort((a,b)=>(a.areaOrder??0)-(b.areaOrder??0)).map(c=>({key:c.id,id:c.id,name:c.name,nameAr:c.nameAr,fee:formatMinor(c.deliveryFeeMinor),isActive:c.isActive,lat:c.representativeLatitude,lng:c.representativeLongitude})),
   };
 }
 
@@ -113,6 +113,15 @@ export default function DeliveryZonesPage() {
   const changeChild=(key:string, patch:Partial<Child>)=>setDraft(d=>d?{
     ...d,children:d.children.map(c=>c.key===key?{...c,...patch}:c)
   }:d);
+  // Owner 2026-12-05: customers see the neighborhoods / villages in this order (saved with the zone).
+  const moveChild=(index:number, by:-1|1)=>setDraft(d=>{
+    if(!d) return d;
+    const to=index+by;
+    if(to<0||to>=d.children.length) return d;
+    const children=[...d.children];
+    [children[index],children[to]]=[children[to],children[index]];
+    return {...d,children};
+  });
   const cancel=()=>{setExpanded(null);setDraft(null);setRemoveConfirm(false);setFormError(null);};
   async function save() {
     if(!draft || busy) return;
@@ -191,7 +200,7 @@ export default function DeliveryZonesPage() {
       </p>
       <div className="border-t border-gray-200 pt-4">
         <h3 className="font-semibold">{t('Neighborhoods / Villages','الأحياء / القرى')}</h3>
-        <p className="mb-3 text-xs text-gray-500">{t('One entry per neighborhood, with its own fee and status.','سجل مستقل لكل حي أو قرية برسوم وحالة منفصلة.')}</p>
+        <p className="mb-3 text-xs text-gray-500">{t('One entry per neighborhood, with its own fee and status. Customers see them in this order — use the arrows to arrange them.','سجل مستقل لكل حي أو قرية برسوم وحالة منفصلة. يراها العملاء بهذا الترتيب — استخدم الأسهم لترتيبها.')}</p>
         <div className="space-y-3">
           {draft.children.map((c,i)=><div key={c.key} data-testid="group-child-row" className="rounded-lg border border-gray-200 bg-white p-3">
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]">
@@ -207,6 +216,12 @@ export default function DeliveryZonesPage() {
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex">
+                <button type="button" data-testid="child-move-up" aria-label={t(`Move ${c.name||'up'} up`,`نقل ${c.nameAr||''} لأعلى`)} title={t('Move up','نقل لأعلى')}
+                  className="rounded-s-md border px-3 py-2 disabled:opacity-40" disabled={!canSave||busy||i===0} onClick={()=>moveChild(i,-1)}>↑</button>
+                <button type="button" data-testid="child-move-down" aria-label={t(`Move ${c.name||'down'} down`,`نقل ${c.nameAr||''} لأسفل`)} title={t('Move down','نقل لأسفل')}
+                  className="-ms-px rounded-e-md border px-3 py-2 disabled:opacity-40" disabled={!canSave||busy||i===draft.children.length-1} onClick={()=>moveChild(i,1)}>↓</button>
+              </span>
               <button type="button" className="rounded-md border px-3 py-2" onClick={()=>changeChild(c.key,{isActive:!c.isActive})} disabled={!canSave||busy}>
                 {c.isActive?t('Active — Deactivate','نشط — إيقاف'):t('Inactive — Activate','غير نشط — تفعيل')}
               </button>

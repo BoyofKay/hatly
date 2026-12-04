@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -10,6 +10,7 @@ import { VendorStaffAuthorizationService } from '../vendors/vendor-staff-authori
 import { Product } from './entities/product.entity';
 import { CreateProductOptionDto, ProductOptionValueDto, UpdateProductOptionDto, UpdateProductOptionValueDto } from './dto/product-option.dto';
 import { ProductAuthorizer, ProductOptionsService } from './product-options.service';
+import { ReorderOptionGroupsDto } from './dto/reorder.dto';
 import { ProductChangeRequestsService, isDirectValueChange } from './product-change-requests.service';
 
 /**
@@ -33,6 +34,13 @@ export class AdminProductOptionsController {
   @RequiresPermission(Permission.MANAGE_CATALOG)
   async create(@Param('productId') productId: string, @Body() dto: CreateProductOptionDto) {
     return { data: await this.service.createOption(productId, dto, this.allow) };
+  }
+
+  /** Owner request 2026-12-05: the order customers see the item's option groups in (the complete list, every group once). */
+  @Put('products/:productId/options/order')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  async reorder(@Param('productId') productId: string, @Body() dto: ReorderOptionGroupsDto) {
+    return { data: await this.service.reorderOptions(productId, dto.ids, this.allow) };
   }
 
   @Patch('product-options/:optionId')
