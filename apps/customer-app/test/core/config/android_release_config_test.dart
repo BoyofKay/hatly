@@ -48,7 +48,7 @@ void main() {
   });
 
   test(
-      'only the permissions the app needs: internet, location (foreground), microphone (voice notes, asked only when recording) — no background location, advertising ID, contacts, SMS or storage',
+      'only the permissions the app needs: internet, location (foreground), microphone (voice notes, asked only when recording), camera (voucher QR scan, asked only when scanning) — no background location, advertising ID, contacts, SMS or storage',
       () {
     final declared = RegExp(r'<uses-permission android:name="([^"]+)"')
         .allMatches(manifest)
@@ -58,7 +58,8 @@ void main() {
       'android.permission.INTERNET',
       'android.permission.ACCESS_FINE_LOCATION',
       'android.permission.ACCESS_COARSE_LOCATION',
-      'android.permission.RECORD_AUDIO'
+      'android.permission.RECORD_AUDIO',
+      'android.permission.CAMERA'
     });
   });
 
