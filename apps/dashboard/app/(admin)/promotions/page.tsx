@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Badge, Button, ErrorState, LabeledInput, LabeledSelect, Modal, PageHeader, useToast } from '../../../components/ui';
 import { send, useApi } from '../../../lib/ui/api';
@@ -98,11 +97,7 @@ export default function PromotionsPage() {
     <div className="max-w-6xl space-y-4" data-testid="promotions-page">
       <PageHeader title={t('Promotions', 'العروض الترويجية')}
         subtitle={t('Promo codes and automatic campaigns, Hatly-wide or for chosen sectors / stores, on items or on the delivery fee. Store coupons stay under Offers.', 'أكواد خصم وحملات تلقائية، لكل هتلي أو لأقسام / متاجر محددة، على المنتجات أو رسوم التوصيل. كوبونات المتاجر تبقى في «العروض».')}
-        actions={<div className="flex flex-wrap gap-2">
-          <Link href="/promotions/board" className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50" data-testid="promo-board-link">{t('Campaign board', 'لوحة الحملات')}</Link>
-          <Link href="/promotions/alerts" className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50" data-testid="promo-alerts-link">{t('Promo alerts', 'تنبيهات العروض')}</Link>
-          <Button variant="primary" onClick={() => open()} data-testid="promo-new">{t('New promotion', 'عرض ترويجي جديد')}</Button>
-        </div>} />
+        actions={<Button variant="primary" onClick={() => open()} data-testid="promo-new">{t('New promotion', 'عرض ترويجي جديد')}</Button>} />
       {list.error && <ErrorState message={list.error} status={list.status} onRetry={list.reload} />}
       <ul className="space-y-2">
         {(list.data ?? []).map((p) => {

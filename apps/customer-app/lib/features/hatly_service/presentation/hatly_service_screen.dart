@@ -42,7 +42,13 @@ const int hatlyServiceMaxImages = 2;
 
 class HatlyServiceScreen extends ConsumerStatefulWidget {
   const HatlyServiceScreen(
-      {super.key, this.pickImageOverride, this.buyFromPlaceOnly = false});
+      {super.key,
+      this.pickImageOverride,
+      this.buyFromPlaceOnly = false,
+      this.initialPlaceName});
+
+  /// Opened from a store that has no items listed yet: the place is that store (the customer can still change it).
+  final String? initialPlaceName;
 
   /// Sector-listing entry: present only Hatly/Buys From Place. Never alters cart rules.
   final bool buyFromPlaceOnly;
@@ -67,6 +73,8 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   void initState() {
     super.initState();
     if (widget.buyFromPlaceOnly) _serviceType = HatlyServiceType.buyFromPlace;
+    final place = widget.initialPlaceName?.trim();
+    if (place != null && place.isNotEmpty) _placeNameController.text = place;
   }
 
   final _placeNameController = TextEditingController();

@@ -95,4 +95,19 @@ describe('E2E — vouchers shown as a QR on the Admin screen', () => {
     const [row] = await world.ds.query(`SELECT expires_at - assigned_at AS valid FROM promotion_codes WHERE id = $1`, [fresh.id]);
     expect(row.valid.days).toBe(7);
   });
+
+  it('a voucher QR cannot be used twice: not the same code by someone else, not a second code of the same deal by the same customer', async () => {
+    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: voucher({ name: 'Once each' }) }), 201);
+    const next = async () => expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/next-qr`, { token: ops.accessToken, body: {} }), 201);
+    const claim = (token: string, code: string) => world.api('post', '/customer/vouchers/claim', { token, body: { code } });
+    const a = await next();
+    const amira = await s.customer('Amira');
+    expectData(await claim(amira.accessToken, a.code), 201);
+    expectData(await claim(amira.accessToken, a.code), 201); // scanning her own QR again just shows it
+    const other = await s.customer('Other');
+    expect(JSON.stringify((await claim(other.accessToken, a.code)).body)).toContain('PROMO_CODE_NOT_YOURS');
+    const b = await next();
+    expect(JSON.stringify((await claim(amira.accessToken, b.code)).body)).toContain('PROMO_ALREADY_HAVE');
+    expectData(await claim(other.accessToken, b.code), 201); // the second QR still works for someone else
+  });
 });

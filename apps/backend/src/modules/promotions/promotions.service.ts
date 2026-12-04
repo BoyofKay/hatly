@@ -692,7 +692,7 @@ export class PromotionsService {
     const code = String(rawCode ?? '').trim().toUpperCase();
     if (await this.tooManyFailedCodes(customerId)) throw new BadRequestException({ message: 'Too many wrong codes. Try again in an hour.', details: { code: 'PROMO_TOO_MANY_ATTEMPTS' } });
     const [v] = await this.ds.query(
-      `SELECT c.id, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at, b.disabled_at AS batch_disabled_at, p.is_active, p.auto_issue,
+      `SELECT c.id, c.promotion_id, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at, b.disabled_at AS batch_disabled_at, p.is_active, p.auto_issue,
               (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out,
               least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id WHERE upper(c.code) = $1`,
@@ -715,23 +715,48 @@ export class PromotionsService {
     if (!v.assigned_customer_id && v.shown_timed_out) {
       throw new BadRequestException({ message: 'This QR code has expired. Ask for a new one.', details: { code: 'PROMO_QR_EXPIRED' } });
     }
-    const took = rows<any>(
-      await this.ds.query(
-        // Re-checks "not switched off" in the same statement: a Skip / close on the Admin screen can land between the read above and here.
-        // The voucher's "valid for N days after it is given" starts now, when the customer takes it.
-        `UPDATE promotion_codes c SET assigned_customer_id = $2, assigned_at = coalesce(c.assigned_at, now()),
-                expires_at = CASE WHEN c.assigned_customer_id IS NULL AND c.expires_at IS NULL AND p.voucher_valid_days IS NOT NULL
-                                  THEN now() + make_interval(days => p.voucher_valid_days) ELSE c.expires_at END
-           FROM promotions p
-          WHERE c.id = $1 AND p.id = c.promotion_id AND (c.assigned_customer_id IS NULL OR c.assigned_customer_id = $2) AND c.disabled_at IS NULL
-          RETURNING c.id`,
-        [v.id, customerId],
-      ),
-    );
-    if (took.length === 0) {
-      const [now] = await this.ds.query(`SELECT disabled_at FROM promotion_codes WHERE id = $1`, [v.id]);
-      if (now?.disabled_at) throw new BadRequestException({ message: 'This voucher is no longer active.', details: { code: 'PROMO_NOT_ACTIVE' } });
-    }
+    // One voucher of a promotion per customer, and per phone (owner, 2026-12-04: a QR can't be "scanned twice" — not the same code,
+    // and not a second code of the same deal by the same person or another account on the same phone). Checked and taken under the
+    // customer's and phone's locks, the same keys the welcome voucher and checkout use.
+    const took = await this.ds.transaction(async (m) => {
+      if (!v.assigned_customer_id) {
+        await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
+        const [u] = await m.query(`SELECT promo_device_check_waived FROM users WHERE id = $1`, [customerId]);
+        const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
+        for (const d of [...devices].sort()) await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
+        const [mine] = await m.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 AND id <> $3 LIMIT 1`, [v.promotion_id, customerId, v.id]);
+        if (mine) throw new BadRequestException({ message: 'You already have a voucher from this deal (see My vouchers).', details: { code: 'PROMO_ALREADY_HAVE' } });
+        if (!u?.promo_device_check_waived && devices.length > 0) {
+          const [other] = await m.query(
+            `SELECT 1 FROM promotion_codes pc
+              WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
+                AND (pc.issued_device_hash = ANY($2)
+                     OR EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = pc.assigned_customer_id AND d.device_hash = ANY($2)))
+              LIMIT 1`,
+            [v.promotion_id, devices, customerId],
+          );
+          if (other) throw new BadRequestException({ message: 'This deal was already given to another account on this phone.', details: { code: 'PROMO_DEVICE_ALREADY_USED' } });
+        }
+      }
+      const r = rows<any>(
+        await m.query(
+          // Re-checks "not switched off" in the same statement: a Skip / close on the Admin screen can land between the read above and here.
+          // The voucher's "valid for N days after it is given" starts now, when the customer takes it.
+          `UPDATE promotion_codes c SET assigned_customer_id = $2, assigned_at = coalesce(c.assigned_at, now()),
+                  expires_at = CASE WHEN c.assigned_customer_id IS NULL AND c.expires_at IS NULL AND p.voucher_valid_days IS NOT NULL
+                                    THEN now() + make_interval(days => p.voucher_valid_days) ELSE c.expires_at END
+             FROM promotions p
+            WHERE c.id = $1 AND p.id = c.promotion_id AND (c.assigned_customer_id IS NULL OR c.assigned_customer_id = $2) AND c.disabled_at IS NULL
+            RETURNING c.id`,
+          [v.id, customerId],
+        ),
+      );
+      if (r.length === 0) {
+        const [now] = await m.query(`SELECT disabled_at FROM promotion_codes WHERE id = $1`, [v.id]);
+        if (now?.disabled_at) throw new BadRequestException({ message: 'This voucher is no longer active.', details: { code: 'PROMO_NOT_ACTIVE' } });
+      }
+      return r;
+    });
     if (took.length === 0) throw new BadRequestException({ message: 'This voucher belongs to another customer.', details: { code: 'PROMO_CODE_NOT_YOURS' } });
     return (await this.customerVouchers(customerId)).find((x: any) => x.code.toUpperCase() === code) ?? { code };
   }

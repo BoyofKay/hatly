@@ -345,18 +345,14 @@ class _SectorEmptyState extends StatelessWidget {
   return (
     title: arabic
         ? (named
-            ? 'ملقتش اللي بتدور عليه في $name؟'
-            : 'ملقتش المحل اللي بتدور عليه؟')
+            ? 'قول لهاتلي محتاج إيه من $name وإحنا نجيبهولك.'
+            : 'قول لهاتلي محتاج إيه وإحنا نجيبهولك.')
         : (named
-            ? "Can't find what you need in $name?"
-            : "Can't find the store you're looking for?"),
+            ? "Tell Hatly what you need from $name and we'll bring it to you."
+            : "Tell Hatly what you need and we'll bring it to you."),
     description: arabic
-        ? (named
-            ? 'ولا يهمك! مع خدمة هاتلي، اطلب أي حاجة من $name أو من أي مكان تاني، وإحنا نجيبهالك.'
-            : 'ولا يهمك! مع خدمة هاتلي، اطلب اللي محتاجه من أي مكان، وإحنا نجيبهولك.')
-        : (named
-            ? "No worries! With Hatly Service, request anything from $name or any other place, and we'll get it for you."
-            : "No worries! With Hatly Service, you can request what you need from another place, and we'll get it for you."),
+        ? 'خدمة هاتلي بتشتريهولك من أي مكان وتوصّلهولك لحد باب البيت.'
+        : 'Hatly Service buys it for you from any place and delivers it to your door.',
   );
 }
 

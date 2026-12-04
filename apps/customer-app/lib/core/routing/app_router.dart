@@ -139,6 +139,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/hatly-service',
         builder: (context, state) => HatlyServiceScreen(
           buyFromPlaceOnly: state.uri.queryParameters['entry'] == 'sector',
+          initialPlaceName: state.uri.queryParameters['place'],
         ),
       ),
       GoRoute(

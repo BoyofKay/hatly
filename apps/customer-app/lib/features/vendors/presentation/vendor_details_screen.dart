@@ -81,6 +81,24 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
       data: (details) => Scaffold(
         bottomNavigationBar: const CartSummaryBar(),
         body: LayoutBuilder(builder: (context, constraints) {
+          // Owner decision 2026-12-04: a store with no items listed shows the "Order with Hatly Service" card and NOT the floating
+          // custom-request bubble; a store with items shows the bubble only. (Same request as the unfiltered menu, so it is shared.)
+          final storeHasNoItems = ref
+                  .watch(productListProvider((
+                    vendorBranchId: details.branch.id,
+                    categoryId: null,
+                    sort: _sortOption,
+                    search: null,
+                    page: null,
+                    limit: null,
+                    availableOnly: ProductFilters.empty.availableOnly,
+                    hasOffers: ProductFilters.empty.hasOffers,
+                    minPriceMinor: ProductFilters.empty.minPriceMinor,
+                    maxPriceMinor: ProductFilters.empty.maxPriceMinor,
+                  )))
+                  .valueOrNull
+                  ?.isEmpty ==
+              true;
           // Overlay never becomes a menu sliver: lazy paging and cached pages survive.
           final maxTop = (constraints.maxHeight - 80)
               .clamp(0.0, double.infinity)
@@ -103,7 +121,9 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
               filters: _filters,
               onFiltersChanged: (filters) => setState(() => _filters = filters),
             )),
-            if (details.branch.allowsCustomRequests && details.branch.isOpen)
+            if (details.branch.allowsCustomRequests &&
+                details.branch.isOpen &&
+                !storeHasNoItems)
               PositionedDirectional(
                 end: HatlySpacing.sm,
                 top: top,
@@ -273,17 +293,18 @@ class _VendorDetailsContent extends ConsumerWidget {
                         key: const Key('store-no-items-invite'),
                         icon: Icons.delivery_dining_outlined,
                         title: isArabic
-                            ? '$vendorName لسه منزّلش منتجاته على هاتلي'
-                            : "$vendorName hasn't listed its items on Hatly yet",
+                            ? 'قول لهاتلي محتاج إيه من $vendorName وإحنا نجيبهولك.'
+                            : "Tell Hatly what you need from $vendorName and we'll bring it to you.",
                         description: isArabic
-                            ? 'ولا يهمك! اكتب اللي محتاجه من $vendorName بخدمة هاتلي، وإحنا نشتريهولك ونوصّلهولك.'
-                            : "No worries! Tell us what you need from $vendorName with Hatly Service, and we'll buy it and bring it to you.",
+                            ? 'خدمة هاتلي بتشتريهولك وتوصّلهولك لحد باب البيت.'
+                            : 'Hatly Service buys it for you and delivers it to your door.',
                         action: HatlyCtaButton(
+                          key: const Key('store-no-items-hatly-service'),
                           label: isArabic
                               ? 'اطلب بخدمة هاتلي'
                               : 'Order with Hatly Service',
-                          onPressed: () =>
-                              context.push('/hatly-service?entry=sector'),
+                          onPressed: () => context.push(
+                              '/hatly-service?entry=sector&place=${Uri.encodeQueryComponent(vendorName)}'),
                         ),
                       ),
                     ),

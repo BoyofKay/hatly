@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hatly_customer/features/products/data/product_providers.dart';
+import 'package:hatly_customer/features/products/domain/product.dart';
 import 'package:hatly_customer/features/vendors/data/vendor_providers.dart';
 import 'package:hatly_customer/features/vendors/domain/vendor_branch_summary.dart';
 import 'package:hatly_customer/features/vendors/domain/vendor_details.dart';
 import 'package:hatly_customer/features/vendors/domain/vendor_profile.dart';
 import 'package:hatly_customer/features/vendors/presentation/vendor_details_screen.dart';
 import 'package:hatly_customer/features/vendors/presentation/vendor_list_screen.dart';
+import 'package:hatly_customer/features/vendors/presentation/widgets/custom_request_action.dart';
 
 import '../../support/test_app.dart';
 
-/// Owner decision 2026-12-04: a store with no items listed yet shows a themed Hatly Service invitation, and the
-/// empty-sector card names the sector in the customer's language.
-VendorDetails _details() => VendorDetails(
+/// Owner decisions 2026-12-04: a store with no items listed shows "Tell Hatly what you need from <store>…" with an
+/// "Order with Hatly Service" button and no floating custom-request bubble (a store with items: the bubble only). The
+/// empty-sector card uses the same idea with the sector's name.
+VendorDetails _details({bool allowsCustom = true}) => VendorDetails(
       vendor: const VendorProfile(
           id: 'v1', name: 'Corner Bakery', nameAr: 'فرن الناصية', category: ''),
       branch: VendorBranchSummary(
@@ -24,6 +27,7 @@ VendorDetails _details() => VendorDetails(
         longitude: 31,
         isOpen: true,
         openingHours: const {},
+        allowsCustomRequests: allowsCustom,
       ),
       ratingAverage: 0,
       ratingCount: 0,
@@ -33,19 +37,21 @@ VendorDetails _details() => VendorDetails(
     );
 
 Future<void> _pump(WidgetTester tester,
-    {Locale locale = const Locale('ar'), double width = 390, double textScale = 1}) async {
+    {Locale locale = const Locale('ar'),
+    double width = 390,
+    double textScale = 1,
+    List<Product> products = const []}) async {
   tester.view.physicalSize = Size(width * 3, 2000 * 3);
   tester.view.devicePixelRatio = 3;
-  tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
-  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(hatlyTestApp(
     const VendorDetailsScreen(vendorId: 'b1'),
     locale: locale,
+    textScale: textScale,
     overrides: [
       vendorDetailsProvider('b1').overrideWith((ref) async => _details()),
       productCategoriesProvider('b1').overrideWith((ref) async => []),
-      productListProvider.overrideWith((ref, params) async => []),
+      productListProvider.overrideWith((ref, params) async => products),
     ],
   ));
   await tester.pumpAndSettle();
@@ -54,40 +60,61 @@ Future<void> _pump(WidgetTester tester,
 void main() {
   group('a store with no items listed', () {
     testWidgets(
-        'shows the Hatly Service invitation with the store name (English)',
+        'invites Hatly Service with the store name and hides the bubble (English)',
         (tester) async {
       await _pump(tester, locale: const Locale('en'));
       expect(find.byKey(const Key('store-no-items-invite')), findsOneWidget);
-      expect(find.textContaining("Corner Bakery hasn't listed its items"),
+      expect(
+          find.text(
+              "Tell Hatly what you need from Corner Bakery and we'll bring it to you."),
           findsOneWidget);
       expect(find.text('Order with Hatly Service'), findsOneWidget);
+      expect(find.byType(CustomRequestAction), findsNothing,
+          reason: 'no items: the card, not the bubble');
       expect(tester.takeException(), isNull);
     });
 
     testWidgets('Arabic wording uses the Arabic store name', (tester) async {
-      await _pump(tester, locale: const Locale('ar'));
-      expect(find.textContaining('فرن الناصية لسه منزّلش منتجاته'),
+      await _pump(tester);
+      expect(find.text('قول لهاتلي محتاج إيه من فرن الناصية وإحنا نجيبهولك.'),
           findsOneWidget);
       expect(find.text('اطلب بخدمة هاتلي'), findsOneWidget);
     });
 
     testWidgets('no overflow on a 320 px phone with 2x text', (tester) async {
-      await _pump(tester, locale: const Locale('ar'), width: 320, textScale: 2);
+      await _pump(tester, width: 320, textScale: 2);
       expect(find.byKey(const Key('store-no-items-invite')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   });
 
+  testWidgets('a store with items shows the bubble and no Hatly Service card',
+      (tester) async {
+    await _pump(tester, products: const [
+      Product(
+          id: 'p1',
+          vendorBranchId: 'b1',
+          categoryId: 'c1',
+          name: 'Bread',
+          priceMinor: 500,
+          isAvailable: true),
+    ]);
+    expect(find.byKey(const Key('store-no-items-invite')), findsNothing);
+    expect(find.byType(CustomRequestAction), findsOneWidget);
+  });
+
   group('empty sector wording', () {
     test('names the sector in English and Arabic', () {
-      final en = sectorEmptyCopy(
-          arabic: false, hasFilters: false, sectorName: 'Pharmacies');
-      expect(en.title, "Can't find what you need in Pharmacies?");
-      expect(en.description, contains('from Pharmacies or any other place'));
-      final ar = sectorEmptyCopy(
-          arabic: true, hasFilters: false, sectorName: 'الصيدليات');
-      expect(ar.title, 'ملقتش اللي بتدور عليه في الصيدليات؟');
-      expect(ar.description, contains('من الصيدليات'));
+      expect(
+          sectorEmptyCopy(
+                  arabic: false, hasFilters: false, sectorName: 'Pharmacies')
+              .title,
+          "Tell Hatly what you need from Pharmacies and we'll bring it to you.");
+      expect(
+          sectorEmptyCopy(
+                  arabic: true, hasFilters: false, sectorName: 'الصيدليات')
+              .title,
+          'قول لهاتلي محتاج إيه من الصيدليات وإحنا نجيبهولك.');
     });
 
     test('a search with no result names the sector too', () {
@@ -106,11 +133,11 @@ void main() {
       expect(
           sectorEmptyCopy(arabic: false, hasFilters: false, sectorName: null)
               .title,
-          "Can't find the store you're looking for?");
+          "Tell Hatly what you need and we'll bring it to you.");
       expect(
           sectorEmptyCopy(arabic: true, hasFilters: false, sectorName: '  ')
               .title,
-          'ملقتش المحل اللي بتدور عليه؟');
+          'قول لهاتلي محتاج إيه وإحنا نجيبهولك.');
     });
   });
 }

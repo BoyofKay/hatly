@@ -108,7 +108,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
         {!welcome && (
           <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-center">
             {!shown && (
-              <p className="max-w-md text-sm text-gray-600">{t('Ask the customer to install the Hatly app and sign up. Then press "Show next QR" and let them scan it with the app — the voucher is added to their account.', 'اطلب من العميل تثبيت تطبيق هاتلي والتسجيل. ثم اضغط «عرض QR التالي» ودعه يمسحه بالتطبيق — تُضاف القسيمة إلى حسابه.')}</p>
+              <p className="max-w-md text-sm text-gray-600">{t('Ask the customer to install the Hatly app and sign up. Then press "Show next QR" and let them scan it with their phone camera: the Hatly app opens and the voucher is added to their account (My vouchers).', 'اطلب من العميل تثبيت تطبيق هاتلي والتسجيل. ثم اضغط «عرض QR التالي» ودعه يمسحه بكاميرا موبايله: يفتح تطبيق هاتلي وتُضاف القسيمة إلى حسابه («قسائمي»).')}</p>
             )}
             {shown && qr && (
               <>
@@ -126,7 +126,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
                     </p>
                   : claimed
                   ? <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="voucher-claimed">{t(`Added to ${status?.customerName ?? 'the customer'}'s account.`, `تمت إضافتها إلى حساب ${status?.customerName ?? 'العميل'}.`)}</p>
-                  : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it with the Hatly app…', 'بانتظار أن يمسحه العميل بتطبيق هاتلي…')}</p>}
+                  : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it with the phone camera…', 'بانتظار أن يمسحه العميل بكاميرا الموبايل…')}</p>}
               </>
             )}
             <Button variant="primary" loading={busy} onClick={() => void next()} data-testid="voucher-next-qr">
