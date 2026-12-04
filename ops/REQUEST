@@ -1,3 +1,3 @@
 ACTION=qa-refresh
 ARG=
-# 2026-12-04: refresh QA from main 61c4fdf1ecf63717d9a7b9513199f9b3eb597201 — discounts and vouchers revamp (PD-022), migration 1700011700000. Re-copies Production data into QA.
+# 2026-12-05: refresh QA from main 0bd754935a3762c8ba7eb68efc474dd599577ea0 — display orders and empty-store Hatly Service (PD-023), migration 1700011800000. Re-copies Production data into QA.
