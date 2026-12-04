@@ -387,13 +387,31 @@ describe('E2E — authorization / IDOR', () => {
       }
     });
 
-    it('a deactivated staff account loses access IMMEDIATELY (the strategy re-checks vendor/admin staff in the database), not when its 15-minute token expires; reactivating restores it', async () => {
+    it('a deactivated staff account loses access immediately; reactivation requires a fresh login', async () => {
       const staffRows = expectData<Array<{ id: string }>>(await world.api('get', '/admin/vendor-staff', { token: superAdmin.accessToken, query: { vendorBranchId: vendorB.branchId } }));
       expectData(await world.api('patch', `/admin/vendor-staff/${staffRows[0].id}/deactivate`, { token: superAdmin.accessToken }));
       const refused = await world.api('get', '/vendor/orders', { token: vendorB.manager.accessToken });
       expect(refused.status).toBe(401);
       expectData(await world.api('patch', `/admin/vendor-staff/${staffRows[0].id}/activate`, { token: superAdmin.accessToken }));
+      expect((await world.api('get', '/vendor/orders', { token: vendorB.manager.accessToken })).status).toBe(401);
+      vendorB.manager = await s.login('/auth/password/login', vendorB.manager, vendorB.manager.password);
       expect((await world.api('get', '/vendor/orders', { token: vendorB.manager.accessToken })).status).toBe(200);
+    });
+
+    it('blocking a customer rejects an existing access token without waiting for refresh', async () => {
+      const customer = await s.customer('Block regression');
+      const admin = await s.superAdmin();
+      const options = { token: admin.accessToken, body: { reason: 'Session invalidation regression' } };
+      expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(200);
+      expectData(await world.api('post', `/admin/customers/${customer.id}/block`, options), 201);
+      expect((await world.api('get', '/orders', { token: customer.accessToken })).status).toBe(401);
+      expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(401);
+      expect((await world.api('post', '/orders', { token: customer.accessToken, body: {} })).status).toBe(401);
+      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: customer.refreshToken } })).status).toBe(401);
+      expectData(await world.api('post', `/admin/customers/${customer.id}/unblock`, options), 201);
+      expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(401);
+      const fresh = await s.login('/auth/customer/password/login', customer, customer.password);
+      expect((await world.api('get', '/auth/session', { token: fresh.accessToken })).status).toBe(200);
     });
   });
 

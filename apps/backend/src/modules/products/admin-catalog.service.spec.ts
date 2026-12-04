@@ -539,7 +539,7 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
     expect(updated.priceMinor).toBe(1500);
   });
 
-  it('pricingUnit remains immutable — never accepted by UpdateProductDto/adminUpdateProduct', async () => {
+  it('owner decision 2026-12-02: changing piece / per kg without the new price is refused and changes nothing', async () => {
     const { service, products } = seededHarness();
     products.set('p1', {
       id: 'p1',
@@ -549,9 +549,8 @@ describe('ProductsService — Inventory Foundation (Chunk 12A)', () => {
       quantity: null,
       pricingUnit: PricingUnit.PIECE,
     });
-    const updated = await service.adminUpdateProduct('p1', { pricingUnit: PricingUnit.WEIGHT } as any);
-    // The field isn't even read by the service — pricingUnit stays PIECE regardless of what's smuggled in.
-    expect(updated.pricingUnit).toBe(PricingUnit.PIECE);
+    await expect(service.adminUpdateProduct('p1', { pricingUnit: PricingUnit.WEIGHT })).rejects.toThrow(BadRequestException);
+    expect(products.get('p1').pricingUnit).toBe(PricingUnit.PIECE);
   });
 });
 

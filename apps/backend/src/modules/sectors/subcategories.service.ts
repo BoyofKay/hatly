@@ -112,6 +112,12 @@ export class SubcategoriesService {
    * subcategory of a sector it doesn't operate in, which would make
    * the "select a subcategory -> see this branch" flow nonsensical).
    */
+  /** The subcategories a branch is listed under (admin branch page, owner decision 2026-12-02). */
+  async listBranchSubcategoryIds(branchId: string): Promise<string[]> {
+    const rows = await this.branchSubcategoriesRepository.find({ where: { vendorBranchId: branchId } });
+    return rows.map((r) => r.subcategoryId);
+  }
+
   async setBranchSubcategories(branchId: string, subcategoryIds: string[]): Promise<MarketplaceSubcategory[]> {
     const branch = await this.branchesRepository.findOne({ where: { id: branchId } });
     if (!branch) {

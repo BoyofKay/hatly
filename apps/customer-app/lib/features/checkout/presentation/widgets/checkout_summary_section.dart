@@ -200,6 +200,28 @@ class CheckoutTotals extends StatelessWidget {
           if (summary.walletAppliedMinor > 0 && summary.amountDueMinor != null)
             row(l10n.checkoutAmountDue,
                 formatMinorUnits(summary.amountDueMinor!, context)),
+          // 2026-12-04: one clear "You saved X on this order" line (items + delivery discounts).
+          if (quote.savedMinor > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: HatlySpacing.sm),
+              child: Container(
+                key: const Key('checkout-you-saved'),
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                    horizontal: HatlySpacing.sm, vertical: 6),
+                decoration: BoxDecoration(
+                  color: p.success.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  l10n.dealsYouSaved(
+                      formatMinorUnits(quote.savedMinor, context)),
+                  textAlign: TextAlign.center,
+                  style:
+                      TextStyle(color: p.success, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
         ],
       ),
     );

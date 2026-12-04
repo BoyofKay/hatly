@@ -278,6 +278,10 @@ export class CheckoutQuoteService {
         // Hatly promotions (2026-11-27): already inside discountMinor (items) and deliveryFeeMinor (fee, as charged) — listed by name.
         promotions: (plan.promotions?.applied ?? []).map((p) => ({ name: p.name, nameAr: p.nameAr, code: p.code, target: p.target, discountMinor: p.discountMinor })),
         deliveryFeeDiscountMinor: plan.promotions?.deliveryFeeDiscountMinor ?? 0,
+        // "Deals for you" (2026-12-04): applied deals, the customer's vouchers, "spend X more", and blockers the customer can fix.
+        deals: plan.promotions?.deals ?? [],
+        // everything the customer saves on this order: store offers / coupons + Hatly item deals (discountMinor) + delivery deals
+        savedMinor: plan.discountMinor + (plan.promotions?.deliveryFeeDiscountMinor ?? 0),
         payment: {
           selected: { method: plan.payment.method, electronicMethod: plan.payment.electronicMethod },
           awaitsPaymentApproval: plan.payment.awaitsPaymentApproval,

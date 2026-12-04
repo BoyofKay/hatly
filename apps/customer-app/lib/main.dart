@@ -11,6 +11,8 @@ import 'core/config/api_config.dart';
 import 'core/error/error_reporting.dart';
 import 'core/localization/l10n/app_localizations.dart';
 import 'core/network/providers.dart';
+import 'core/network/session_monitor.dart';
+import 'features/auth/presentation/session_controller.dart';
 import 'core/routing/app_router.dart';
 import 'core/storage/theme_preference_storage.dart';
 import 'core/theme/hatly_theme.dart';
@@ -108,87 +110,94 @@ class HatlyCustomerApp extends ConsumerWidget {
     ref.read(fcmServiceProvider).onNotificationTapped =
         notificationNavigation.handleTappedPayload;
 
-    return MaterialApp.router(
-      title: 'Hatly',
-      debugShowCheckedModeBanner: false,
-      theme: HatlyTheme.light(),
-      darkTheme: HatlyTheme.dark(),
-      themeMode: ref.watch(themeModeProvider),
-      routeInformationProvider: router.routeInformationProvider,
-      routeInformationParser: router.routeInformationParser,
-      routerDelegate: router.routerDelegate,
-      backButtonDispatcher: ref.watch(_customerBackDispatcherProvider),
-      builder: (context, child) => AnimatedBuilder(
-        animation: router.routerDelegate,
-        builder: (context, _) {
-          final matches = router.routerDelegate.currentConfiguration.matches;
-          final onHome = matches.length == 1 &&
-              router.routerDelegate.currentConfiguration.uri.path == '/' &&
-              shellTab == ShellTab.home;
-          final surface = Theme.of(context).scaffoldBackgroundColor;
-          final dark = Theme.of(context).brightness == Brightness.dark;
-          final topInset = MediaQuery.viewPaddingOf(context).top;
-          final routeContent = MediaQuery.removePadding(
-            context: context,
-            removeTop: true,
-            child: HomePinnedSearchScope(
-              pinned: onHome,
-              hasArtwork: banners.isNotEmpty,
-              child: child ?? const SizedBox.shrink(),
-            ),
-          );
-          final header = Column(mainAxisSize: MainAxisSize.min, children: [
-            CustomerGlobalHeader(router: router),
-            if (onHome)
-              Padding(
-                padding: const EdgeInsets.only(top: 6, bottom: 8),
-                child: HomeSearchEntry(onTap: () => router.push('/search')),
+    return SessionMonitor(
+      authenticated: ref.watch(sessionControllerProvider).status ==
+          SessionStatus.authenticated,
+      check: () async {
+        await ref.read(apiClientProvider).dio.get('/auth/session');
+      },
+      child: MaterialApp.router(
+        title: 'Hatly',
+        debugShowCheckedModeBanner: false,
+        theme: HatlyTheme.light(),
+        darkTheme: HatlyTheme.dark(),
+        themeMode: ref.watch(themeModeProvider),
+        routeInformationProvider: router.routeInformationProvider,
+        routeInformationParser: router.routeInformationParser,
+        routerDelegate: router.routerDelegate,
+        backButtonDispatcher: ref.watch(_customerBackDispatcherProvider),
+        builder: (context, child) => AnimatedBuilder(
+          animation: router.routerDelegate,
+          builder: (context, _) {
+            final matches = router.routerDelegate.currentConfiguration.matches;
+            final onHome = matches.length == 1 &&
+                router.routerDelegate.currentConfiguration.uri.path == '/' &&
+                shellTab == ShellTab.home;
+            final surface = Theme.of(context).scaffoldBackgroundColor;
+            final dark = Theme.of(context).brightness == Brightness.dark;
+            final topInset = MediaQuery.viewPaddingOf(context).top;
+            final routeContent = MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: HomePinnedSearchScope(
+                pinned: onHome,
+                hasArtwork: banners.isNotEmpty,
+                child: child ?? const SizedBox.shrink(),
               ),
-          ]);
-          return AnnotatedRegion<SystemUiOverlayStyle>(
-            value:
-                (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-                    .copyWith(statusBarColor: surface),
-            child: Column(children: [
-              ColoredBox(
-                  color: surface,
-                  child: SizedBox(width: double.infinity, height: topInset)),
-              Expanded(
-                  child: Stack(children: [
-                Positioned.fill(top: onHome ? 0 : 52, child: routeContent),
-                Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: Material(
-                      type: MaterialType.transparency,
-                      child: ColoredBox(
-                        color: onHome && banners.isNotEmpty && !homeScrolled
-                            ? Colors.transparent
-                            : surface,
-                        child: header,
-                      ),
-                    )),
-              ])),
-            ]),
-          );
-        },
-      ),
+            );
+            final header = Column(mainAxisSize: MainAxisSize.min, children: [
+              CustomerGlobalHeader(router: router),
+              if (onHome)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
+                  child: HomeSearchEntry(onTap: () => router.push('/search')),
+                ),
+            ]);
+            return AnnotatedRegion<SystemUiOverlayStyle>(
+              value:
+                  (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+                      .copyWith(statusBarColor: surface),
+              child: Column(children: [
+                ColoredBox(
+                    color: surface,
+                    child: SizedBox(width: double.infinity, height: topInset)),
+                Expanded(
+                    child: Stack(children: [
+                  Positioned.fill(top: onHome ? 0 : 52, child: routeContent),
+                  Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ColoredBox(
+                          color: onHome && banners.isNotEmpty && !homeScrolled
+                              ? Colors.transparent
+                              : surface,
+                          child: header,
+                        ),
+                      )),
+                ])),
+              ]),
+            );
+          },
+        ),
 
-      // Arabic is primary (spec section 4/19) and the default; the customer
-      // can switch to English in Settings (localeProvider, persisted).
-      // Flutter derives RTL/LTR automatically from the active locale via
-      // Directionality, so no manual RTL flag is needed as long as every
-      // widget uses logical (start/end) properties instead of hard-coded
-      // left/right.
-      locale: ref.watch(localeProvider),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+        // Arabic is primary (spec section 4/19) and the default; the customer
+        // can switch to English in Settings (localeProvider, persisted).
+        // Flutter derives RTL/LTR automatically from the active locale via
+        // Directionality, so no manual RTL flag is needed as long as every
+        // widget uses logical (start/end) properties instead of hard-coded
+        // left/right.
+        locale: ref.watch(localeProvider),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+      ),
     );
   }
 }

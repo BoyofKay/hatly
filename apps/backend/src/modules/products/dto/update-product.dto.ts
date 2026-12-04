@@ -1,5 +1,6 @@
 import { IsInt, IsOptional, IsString, IsUUID, IsUrl, Min, MaxLength, IsEnum } from 'class-validator';
 import { InventoryMode } from '../inventory-mode.enum';
+import { PricingUnit } from '../pricing-unit.enum';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 2): `vendorBranchId` is deliberately NOT
@@ -8,11 +9,9 @@ import { InventoryMode } from '../inventory-mode.enum';
  * validated in AdminProductsService to still belong to the product's
  * own (unchangeable) branch, never a cross-branch move.
  *
- * `pricingUnit` is deliberately NOT here — CONFIRMED CLOSED (Phase
- * I-A, Chunk 3): immutable after creation. (Superseded note: an
- * earlier comment here called this "unresolved" — that was true only
- * until Chunk 3's locked decision; kept immutable regardless, so no
- * behavior change, just correcting a stale comment.)
+ * `pricingUnit`: owner decision 2026-12-02 (reverses the Chunk 3 lock — "everything must be editable"): an admin may switch a
+ * product between PIECE and WEIGHT. The price must be re-entered in the new unit in the same request (and the quantity when
+ * stock is TRACKED); the product leaves every open cart; placed orders keep their own unit snapshot. Rules in ProductsService.
  *
  * `isAvailable` has its own dedicated activate/deactivate endpoints.
  * Rating/Best-Selling cache fields are never present here — see
@@ -25,6 +24,11 @@ import { InventoryMode } from '../inventory-mode.enum';
  * shape-only-validation convention.
  */
 export class UpdateProductDto {
+  /** Sold by PIECE or by WEIGHT (per kg). Changing it needs priceMinor (and quantity when TRACKED) in the same request. */
+  @IsOptional()
+  @IsEnum(PricingUnit)
+  pricingUnit?: PricingUnit;
+
   @IsOptional()
   @IsUUID()
   categoryId?: string;

@@ -1,10 +1,10 @@
-import { decide, evaluate, PromotionContext, PromotionRule } from './promotion-engine';
+import { decide, evaluate, isNewAccountDeal, PromotionContext, PromotionRule } from './promotion-engine';
 
 const now = new Date('2026-12-01T12:00:00Z');
 const rule = (over: Partial<PromotionRule> = {}): PromotionRule => ({
   id: 'p1', name: 'P', nameAr: null, kind: 'CODE', code: 'SAVE10', target: 'ITEMS', discountType: 'PERCENTAGE', discountValue: 10,
   maxDiscountMinor: null, minSubtotalMinor: null, scopeType: 'ALL', scopeIds: [], startsAt: new Date('2026-11-01'), endsAt: new Date('2027-01-01'),
-  isActive: true, perCustomerLimit: null, totalUsesLimit: null, budgetCapMinor: null, newCustomersOnly: false, stackable: true, feeBearer: 'HATLY',
+  isActive: true, perCustomerLimit: null, totalUsesLimit: null, budgetCapMinor: null, newCustomersOnly: false, stackable: true, feeBearer: 'HATLY', maxDeliveredOrders: null,
   usesCount: 0, discountGivenMinor: 0, ...over,
 });
 const ctx = (over: Partial<PromotionContext> = {}): PromotionContext => ({
@@ -17,7 +17,7 @@ describe('promotion engine', () => {
     expect(evaluate(rule(), ctx())).toEqual({ discountMinor: 2000 });
     expect(evaluate(rule({ maxDiscountMinor: 1500 }), ctx())).toEqual({ discountMinor: 1500 });
     expect(evaluate(rule({ discountType: 'FIXED', discountValue: 5000 }), ctx())).toEqual({ discountMinor: 5000 });
-    expect(evaluate(rule({ minSubtotalMinor: 25000 }), ctx())).toEqual({ reason: 'PROMO_MIN_SUBTOTAL' });
+    expect(evaluate(rule({ minSubtotalMinor: 25000 }), ctx())).toEqual({ reason: 'PROMO_MIN_SUBTOTAL', shortByMinor: 5000 });
   });
 
   it('dates, active flag, usage, budget, per-customer, new customers', () => {
@@ -29,7 +29,7 @@ describe('promotion engine', () => {
     expect(evaluate(rule({ budgetCapMinor: 10000, discountGivenMinor: 9500 }), ctx())).toEqual({ discountMinor: 500 }); // never above the budget left
     expect(evaluate(rule({ perCustomerLimit: 1 }), ctx({ customerUses: { p1: 1 } }))).toEqual({ reason: 'PROMO_CUSTOMER_LIMIT' });
     expect(evaluate(rule({ newCustomersOnly: true }), ctx())).toEqual({ reason: 'PROMO_NEW_CUSTOMERS_ONLY' });
-    expect(evaluate(rule({ newCustomersOnly: true }), ctx({ isNewCustomer: true }))).toEqual({ discountMinor: 2000 });
+    expect(evaluate(rule({ newCustomersOnly: true }), ctx({ isNewCustomer: true, promoVerified: true, hasDevice: true }))).toEqual({ discountMinor: 2000 });
   });
 
   it('scope: branches / sectors; only the in-scope part is discounted', () => {
@@ -80,5 +80,64 @@ describe('promotion engine', () => {
     const capped = decide([rule({ discountType: 'FIXED', discountValue: 19000 })], ctx({ existingStoreDiscountMinor: 5000, groups: [{ vendorBranchId: 'b1', sectorId: 's1', subtotalMinor: 15000 }] }), 'SAVE10');
     expect(capped.itemsDiscountMinor).toBe(15000);
     expect(decide([], ctx(), 'nope').code).toBeNull(); // not a Hatly promotion: the store-coupon path handles it
+  });
+});
+
+describe('owner decisions 2026-12-04 — safety and one deal of each kind', () => {
+  const fee = (id: string, value: number, over: Partial<PromotionRule> = {}) =>
+    rule({ id, kind: 'AUTOMATIC', code: null, target: 'DELIVERY_FEE', discountValue: value, ...over });
+  const ok = { promoVerified: true, hasDevice: true };
+
+  it('at most one delivery deal and one items deal: the best of each', () => {
+    const d = decide(
+      [fee('free', 100), fee('half', 50), rule({ id: 'items10', kind: 'AUTOMATIC', code: null }), rule({ id: 'items5', kind: 'AUTOMATIC', code: null, discountValue: 5 })],
+      ctx(ok),
+      null,
+    );
+    expect(d.applied.map((a) => a.promotionId).sort()).toEqual(['free', 'items10']);
+    expect(d.deliveryFeeDiscountMinor).toBe(1500);
+  });
+
+  it('"first N orders" counts delivered orders', () => {
+    const p = fee('first5', 50, { maxDeliveredOrders: 5 });
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 4 }))).toEqual({ discountMinor: 750 });
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 5 }))).toEqual({ reason: 'PROMO_ORDER_LIMIT_REACHED' });
+    // orders on their way that used it count too: 3 delivered + 2 open = 5
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 3, openUses: { first5: 2 } }))).toEqual({ reason: 'PROMO_ORDER_LIMIT_REACHED' });
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 3, openUses: { first5: 1 } }))).toEqual({ discountMinor: 750 });
+  });
+
+  it('a new-account deal needs a verified customer and a phone that has not taken it under another account', () => {
+    const p = fee('welcome', 100, { newCustomersOnly: true });
+    expect(evaluate(p, ctx({ isNewCustomer: true, hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
+    expect(evaluate(p, ctx({ isNewCustomer: true, promoVerified: true }))).toEqual({ reason: 'PROMO_APP_UPDATE_REQUIRED' });
+    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
+    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok, deviceUsedElsewhere: { welcome: true }, deviceCheckWaived: true }))).toEqual({ discountMinor: 1500 });
+    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok }))).toEqual({ discountMinor: 1500 });
+  });
+
+  it('ordinary deals need neither verification nor a device', () => {
+    expect(evaluate(fee('all', 50), ctx())).toEqual({ discountMinor: 750 });
+  });
+});
+
+describe('phase 3 — welcome vouchers', () => {
+  const ok = { promoVerified: true, hasDevice: true };
+  const welcome = (over: Partial<PromotionRule> = {}) =>
+    rule({ id: 'welcome', kind: 'VOUCHER', code: null, discountType: 'FIXED', discountValue: 10000, autoIssue: 'ON_VERIFICATION', ...over });
+
+  it('a welcome voucher is capped at its share of the order', () => {
+    // 100 EGP voucher, at most 30% of the items
+    const p = welcome({ maxOrderSharePercent: 30 });
+    const items = (subtotalMinor: number) => [{ vendorBranchId: 'b1', sectorId: 's1', subtotalMinor }];
+    expect(evaluate(p, ctx({ ...ok, groups: items(20000) }))).toEqual({ discountMinor: 6000 });
+    expect(evaluate(p, ctx({ ...ok, groups: items(50000) }))).toEqual({ discountMinor: 10000 });
+  });
+
+  it('a welcome voucher is a new-account deal: verified customer, one per phone', () => {
+    const p = welcome();
+    expect(isNewAccountDeal(p)).toBe(true);
+    expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
+    expect(evaluate(p, ctx({ ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
   });
 });

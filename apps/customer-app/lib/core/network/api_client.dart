@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+
+import 'device_id.dart';
 import 'api_exception.dart';
 import '../storage/token_storage.dart';
 
@@ -43,16 +45,30 @@ class ApiClient {
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
+          final device = await DeviceId.value();
+          if (device != null) options.headers['x-hatly-device'] = device;
           handler.next(options);
         },
         onError: (error, handler) async {
           final alreadyRetried =
               error.requestOptions.extra['retriedAfterRefresh'] == true;
-          final isAuthEndpoint = error.requestOptions.path.startsWith('/auth/');
+          final path = error.requestOptions.path;
+          final isAuthEndpoint = path.startsWith('/auth/') &&
+              path != '/auth/customer/me' &&
+              path != '/auth/session';
 
           // Signed in with a temporary password set by Hatly (owner decision 2026-11-23): the server refuses everything except
           // the password change until the customer chooses a new one — send them to that screen.
           final body = error.response?.data;
+          // Blocking is authoritative even for a still-unexpired access token.
+          if (error.response?.statusCode == 401 &&
+              body is Map &&
+              body['error'] is Map &&
+              ((body['error'] as Map)['details'] as Map?)?['code'] ==
+                  'ACCOUNT_INACTIVE') {
+            await _notifySessionExpiredOnce();
+            return handler.next(error);
+          }
           if (error.response?.statusCode == 403 &&
               body is Map &&
               body['error'] is Map &&

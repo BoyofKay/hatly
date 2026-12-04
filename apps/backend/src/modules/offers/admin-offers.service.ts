@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource, In } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { Offer } from './entities/offer.entity';
 import { OfferProduct } from './entities/offer-product.entity';
 import { OfferCategory } from './entities/offer-category.entity';
@@ -32,6 +32,67 @@ export class AdminOffersService {
   constructor(private readonly dataSource: DataSource) {}
 
   async create(dto: CreateOfferDto): Promise<Offer> {
+    return this.save(dto);
+  }
+
+  /**
+   * Owner decision 2026-12-02 ("everything must be editable"): an offer's rules can be edited. The edit goes through exactly the
+   * checks a new offer gets (mechanism fields, store-only targets, no clash with the other mechanism, unique coupon), the offer itself
+   * excluded. Before its first use everything can change; once used, the kind of offer (mechanism), percent-vs-fixed and the store stay
+   * (that would be a different offer — clone it), and everything else applies to future orders only (each order keeps its own discount).
+   */
+  async updateRules(id: string, input: Partial<CreateOfferDto>): Promise<Offer & { productIds: string[]; categoryIds: string[] }> {
+    const current = await this.getOne(id);
+    // Checked inside the save transaction with the offer row locked, so a checkout cannot record the first use in between.
+    const guard = async (m: EntityManager) => {
+      await m.query(`SELECT id FROM offers WHERE id = $1 FOR UPDATE`, [id]);
+      const [{ n }] = await m.query(`SELECT count(*)::int AS n FROM offer_consumptions WHERE offer_id = $1`, [id]);
+      if (n === 0) return;
+      const changes = (k: keyof CreateOfferDto, cur: unknown) => input[k] !== undefined && (input[k] ?? null) !== (cur ?? null);
+      // once used: the kind of offer, percent-vs-fixed, the store, the start and the coupon customers already hold stay fixed
+      const locked: string[] = (['mechanism', 'discountType', 'vendorBranchId', 'couponCode'] as const).filter((k) => changes(k, (current as any)[k]));
+      if (input.startAt !== undefined && new Date(input.startAt).getTime() !== new Date(current.startAt).getTime()) locked.push('startAt');
+      if (locked.length > 0) {
+        throw new BadRequestException({
+          message: `This offer has already been used ${n} time(s): ${locked.join(', ')} can no longer change. Clone the offer and edit the copy.`,
+          details: { code: 'OFFER_FIELD_LOCKED', fields: locked },
+        });
+      }
+      for (const k of ['totalAllocationLimit', 'budgetCapMinor', 'perCustomerLifetimeLimit'] as const) {
+        const cur = (current as any)[k];
+        if (input[k] !== undefined && cur !== null && cur !== undefined && (input[k] === null || Number(input[k]) < Number(cur))) {
+          throw new BadRequestException({ message: `${k} can only be raised once the offer has been used.`, details: { code: 'LIMIT_CAN_ONLY_RISE', field: k } });
+        }
+      }
+    };
+    const merged: CreateOfferDto = {
+      vendorBranchId: current.vendorBranchId,
+      name: current.name,
+      nameAr: current.nameAr ?? undefined,
+      mechanism: current.mechanism,
+      discountType: current.discountType ?? undefined,
+      discountValue: current.discountValue ?? undefined,
+      minimumEligibleSubtotalMinor: current.minimumEligibleSubtotalMinor ?? undefined,
+      maximumDiscountMinor: current.maximumDiscountMinor ?? undefined,
+      specialPriceMinor: current.specialPriceMinor ?? undefined,
+      couponCode: current.couponCode ?? undefined,
+      startAt: new Date(current.startAt).toISOString(),
+      endAt: new Date(current.endAt).toISOString(),
+      perOrderLimit: current.perOrderLimit ?? undefined,
+      perCustomerLifetimeLimit: current.perCustomerLifetimeLimit ?? undefined,
+      totalAllocationLimit: current.totalAllocationLimit ?? undefined,
+      budgetCapMinor: current.budgetCapMinor ?? undefined,
+      productIds: current.productIds,
+      categoryIds: current.categoryIds,
+      ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
+    } as CreateOfferDto;
+    // "no coupon" is sent as an empty string / null
+    if ((input as any).couponCode === null || (input as any).couponCode === '') merged.couponCode = undefined;
+    await this.save(merged, current, guard);
+    return this.getOne(id);
+  }
+
+  private async save(dto: CreateOfferDto, existing?: Offer, guard?: (m: EntityManager) => Promise<void>): Promise<Offer> {
     if (new Date(dto.endAt) <= new Date(dto.startAt)) {
       throw new BadRequestException({
         message: 'endAt must be after startAt.',
@@ -52,6 +113,7 @@ export class AdminOffersService {
     const categoryIds = dto.categoryIds ?? [];
 
     return this.dataSource.transaction(async (manager) => {
+      if (guard) await guard(manager);
       if (productIds.length > 0) {
         const products = await manager.find(Product, { where: { id: In(productIds) } });
         if (products.length !== productIds.length || products.some((p) => p.vendorBranchId !== dto.vendorBranchId)) {
@@ -80,9 +142,9 @@ export class AdminOffersService {
       // targets any of the same products.
       const opposite = dto.mechanism === OfferMechanism.FLASH_SALE ? OfferMechanism.SUBTOTAL_DISCOUNT : OfferMechanism.FLASH_SALE;
 
-      const oppositeOffers = await manager.find(Offer, {
+      const oppositeOffers = (await manager.find(Offer, {
         where: { vendorBranchId: dto.vendorBranchId, mechanism: opposite, isActive: true },
-      });
+      })).filter((o) => o.id !== existing?.id);
       const newStart = new Date(dto.startAt);
       const newEnd = new Date(dto.endAt);
       // CONFIRMED bug fix: "branch-wide" must be determined from
@@ -119,6 +181,7 @@ export class AdminOffersService {
         const taken = await manager
           .createQueryBuilder(Offer, 'o')
           .where('lower(o.coupon_code) = lower(:couponCode)', { couponCode })
+          .andWhere(existing ? 'o.id <> :selfId' : '1=1', existing ? { selfId: existing.id } : {})
           .getCount();
         if (taken > 0) {
           throw new BadRequestException({
@@ -128,9 +191,7 @@ export class AdminOffersService {
         }
       }
 
-      const offer = await manager.save(
-        Offer,
-        manager.create(Offer, {
+      const fields = {
           couponCode,
           vendorBranchId: dto.vendorBranchId,
           name: dto.name,
@@ -148,8 +209,18 @@ export class AdminOffersService {
           perCustomerLifetimeLimit: dto.perCustomerLifetimeLimit ?? null,
           totalAllocationLimit: dto.totalAllocationLimit ?? null,
           budgetCapMinor: dto.budgetCapMinor ?? null,
-        }),
-      );
+      };
+      let offer: Offer;
+      if (existing) {
+        // an edit keeps the offer's on/off state and its usage counters; targets are replaced
+        const { isActive: _keep, ...rest } = fields;
+        await manager.update(Offer, { id: existing.id }, rest);
+        await manager.delete(OfferProduct, { offerId: existing.id });
+        await manager.delete(OfferCategory, { offerId: existing.id });
+        offer = (await manager.findOne(Offer, { where: { id: existing.id } }))!;
+      } else {
+        offer = await manager.save(Offer, manager.create(Offer, fields));
+      }
 
       for (const productId of productIds) {
         await manager.save(OfferProduct, manager.create(OfferProduct, { offerId: offer.id, productId }));

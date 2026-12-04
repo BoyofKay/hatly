@@ -52,6 +52,13 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-04 — promotions hardened (PD-020), phases 1–3: QA candidate, by Claude
+- Owner request: phase 1 (safety), phase 2 (unique codes, QR vouchers, deals at checkout), phase 3 (welcome vouchers, fraud alerts, campaign board), then QA. Branch `iteration/2026-12-04-promotions-hardening` (includes PR #21 CRUD fixes and PR #22 cleanup).
+- Migrations (additive, QA first): `1700011100000`, `1700011200000-PromotionsSafety`, `1700011300000`, `1700011400000-PromotionsWelcomeAndAlerts`. Once Voucher promotions exist, rolling back `1700011300000` fails by design — roll back by restoring the backup.
+- Apps: customer 1.4.0+32 (deals, My vouchers, `/v/<code>` links, sends a device id → Play Data safety must declare "Device or other IDs" before the Production upload), driver 1.2.6+30.
+- Before Production: set `TRUST_PROXY` on QA/Production so the per-network guessing limit sees real addresses; owner questions open in PD-020.
+- Verified locally: backend 2,537 unit tests, promotions/checkout/authorization e2e 109/109, customer app 1,250 tests, driver app 126, dashboard typecheck + 77 unit tests. PR, CI, QA refresh and QA APK results are added below when done.
+
 ### 2026-11-30 — Backend ESLint (owner: "go"), by Claude
 - `apps/backend/eslint.config.mjs`: ESLint 9 + typescript-eslint with type information. **Errors only for real bugs** (floating or misused promises, awaiting non-promises, unreachable code, duplicate keys, self-assignment); everything else is a warning. CI backend job gains "Lint (bugs only)" (`--quiet`); Claude's turn-end check runs it too.
 - First run on 1,029 files: no floating promises; 244 redundant type assertions removed automatically (type-only, no runtime change); the unreachable block in `ad-hoc-purchase-record.service.ts` is intentional (VN-09) and is now marked as such; test-only patterns allowed in tests. Result: 0 errors, 27,802 warnings (mostly untyped `any` data) to reduce over time.

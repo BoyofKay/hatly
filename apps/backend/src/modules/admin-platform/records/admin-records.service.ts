@@ -296,6 +296,28 @@ export class AdminRecordsService {
     if (!rows?.length) throw new NotFoundException('No open request with this id.');
   }
 
+  /** Edit a customer (by user id): name, sign-in phone, email. */
+  async editCustomer(id: string, input: { fullName?: string; phone?: string; email?: string | null }): Promise<{ id: string; fullName: string; phone: string; email: string | null }> {
+    const [u] = await this.ds.query(`SELECT id FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL`, [id]);
+    if (!u) throw new NotFoundException('Customer not found.');
+    // check the phone before anything is saved, so a refused edit changes nothing
+    if (input.phone) {
+      const [takenPhone] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 LIMIT 1`, [input.phone, id]);
+      if (takenPhone) blocked('An account with this phone number already exists.', 'PHONE_IN_USE');
+    }
+    if (input.email !== undefined) {
+      const email = input.email ? input.email.trim().toLowerCase() : null;
+      if (email) {
+        const [taken] = await this.ds.query(`SELECT 1 FROM users WHERE lower(email) = $1 AND id <> $2 AND deleted_at IS NULL LIMIT 1`, [email, id]);
+        if (taken) blocked('Another account already uses this email.', 'EMAIL_IN_USE');
+      }
+      await this.ds.query(`UPDATE users SET email = $2, updated_at = now() WHERE id = $1`, [id, email]);
+    }
+    const person = input.fullName !== undefined || input.phone !== undefined ? await this.editPerson(id, input, id) : null;
+    const [row] = await this.ds.query(`SELECT full_name, phone, email FROM users WHERE id = $1`, [id]);
+    return { id, fullName: person?.fullName ?? row.full_name, phone: person?.phone ?? row.phone, email: row.email };
+  }
+
   /** Edit a store staff member (by vendor_staff row id): name, sign-in phone, and manager/operator role. */
   async editVendorStaff(id: string, input: { fullName?: string; phone?: string; role?: 'VENDOR' | 'VENDOR_MANAGER' }): Promise<{ id: string; fullName: string; phone: string }> {
     const [row] = await this.ds.query(`SELECT user_id FROM vendor_staff WHERE id = $1 AND deleted_at IS NULL`, [id]);

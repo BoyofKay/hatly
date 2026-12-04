@@ -1,3 +1,4 @@
+import '../../promotions/presentation/deals_section.dart';
 import 'package:flutter/material.dart';
 import '../../../shared_widgets/hatly_surface.dart';
 import '../../hatly_service/presentation/widgets/route_summary.dart';
@@ -237,6 +238,17 @@ class _Content extends ConsumerWidget {
             ),
             const SizedBox(height: HatlySpacing.lg),
           ],
+        ],
+        // 2026-12-04: "Deals for you" — applied deals, the customer's vouchers (one tap to use), and "add X more" nudges.
+        if (quote.deals.isNotEmpty) ...[
+          DealsSection(
+            deals: quote.deals,
+            busy: checkout.isQuoting || checkout.isSubmitting,
+            onUse: controller.applyCoupon,
+            lockedReason: (code) =>
+                promoReasonMessage(AppLocalizations.of(context), code),
+          ),
+          const SizedBox(height: HatlySpacing.lg),
         ],
         CheckoutCouponSection(
           coupon: quote.coupon,

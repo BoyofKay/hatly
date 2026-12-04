@@ -1,0 +1,187 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/localization/l10n/app_localizations.dart';
+import '../../../core/network/api_exception.dart';
+import '../../../core/theme/hatly_theme.dart';
+import '../../../shared_widgets/hatly_surface.dart';
+import '../../../shared_widgets/ltr_text.dart';
+import '../../checkout/presentation/widgets/checkout_coupon_section.dart';
+import '../data/promotions_api.dart';
+import 'deals_section.dart';
+
+/// "My vouchers" (owner decisions 2026-12-04): the customer's own unique codes, plus a box to add one (typed, or from a
+/// scanned street-marketing QR — `/v/:code` opens this screen with [initialCode] and adds it straight away).
+class VouchersScreen extends ConsumerStatefulWidget {
+  const VouchersScreen({super.key, this.initialCode});
+  final String? initialCode;
+
+  @override
+  ConsumerState<VouchersScreen> createState() => _VouchersScreenState();
+}
+
+class _VouchersScreenState extends ConsumerState<VouchersScreen> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  String? _done;
+
+  @override
+  void initState() {
+    super.initState();
+    final c = widget.initialCode?.trim();
+    if (c != null && c.isNotEmpty) {
+      _code.text = c.toUpperCase();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _claim());
+    }
+  }
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _claim() async {
+    final code = _code.text.trim();
+    if (code.isEmpty || _busy) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+      _done = null;
+    });
+    try {
+      await ref.read(promotionsApiProvider).claim(code);
+      if (!mounted) return;
+      _code.clear();
+      setState(() => _done = l10n.vouchersAdded);
+      ref.invalidate(myVouchersProvider);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _error = promoReasonMessage(l10n, e.code));
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = l10n.somethingWentWrong);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final vouchers = ref.watch(myVouchersProvider);
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.vouchersTitle)),
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(myVouchersProvider),
+        child: ListView(
+          padding: const EdgeInsets.all(HatlySpacing.screenPadding),
+          children: [
+            HatlySurface(
+              padding: const EdgeInsets.all(HatlySpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('vouchers-code-field'),
+                        controller: _code,
+                        textCapitalization: TextCapitalization.characters,
+                        textDirection: TextDirection.ltr,
+                        decoration:
+                            InputDecoration(hintText: l10n.vouchersCodeHint),
+                        onSubmitted: (_) => _claim(),
+                      ),
+                    ),
+                    const SizedBox(width: HatlySpacing.sm),
+                    FilledButton(
+                      key: const Key('vouchers-add'),
+                      style: FilledButton.styleFrom(
+                          minimumSize: const Size(64, 48)),
+                      onPressed: _busy ? null : _claim,
+                      child:
+                          Text(_busy ? l10n.vouchersAdding : l10n.vouchersAdd),
+                    ),
+                  ]),
+                  if (_error != null) ...[
+                    const SizedBox(height: HatlySpacing.sm),
+                    Text(_error!,
+                        key: const Key('vouchers-error'),
+                        style: context.type.small.copyWith(color: p.urgent)),
+                  ],
+                  if (_done != null) ...[
+                    const SizedBox(height: HatlySpacing.sm),
+                    Text(_done!,
+                        key: const Key('vouchers-done'),
+                        style: context.type.small.copyWith(color: p.success)),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: HatlySpacing.lg),
+            vouchers.when(
+              loading: () => const Center(
+                  child: Padding(
+                      padding: EdgeInsets.all(HatlySpacing.lg),
+                      child: CircularProgressIndicator())),
+              error: (_, __) =>
+                  Text(l10n.somethingWentWrong, style: context.type.caption),
+              data: (list) => list.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsets.all(HatlySpacing.lg),
+                      child: Text(l10n.vouchersEmpty,
+                          key: const Key('vouchers-empty'),
+                          textAlign: TextAlign.center,
+                          style: context.type.caption),
+                    )
+                  : Column(children: [
+                      for (final v in list) ...[
+                        HatlySurface(
+                          key: Key('voucher-${v.code}'),
+                          padding: const EdgeInsets.all(HatlySpacing.md),
+                          child: Row(children: [
+                            Icon(Icons.confirmation_number_outlined,
+                                color: p.accent),
+                            const SizedBox(width: HatlySpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(v.deal.displayName(arabic),
+                                      style: context.type.body.copyWith(
+                                          fontWeight: FontWeight.w700)),
+                                  Text(dealValueText(context, l10n, v.deal),
+                                      style: context.type.small.copyWith(
+                                          color: p.accent,
+                                          fontWeight: FontWeight.w600)),
+                                  if (dealConditionsText(context, l10n, v.deal)
+                                      .isNotEmpty)
+                                    Text(
+                                        dealConditionsText(
+                                            context, l10n, v.deal),
+                                        style: context.type.caption),
+                                  LtrText(v.code,
+                                      style: context.type.caption.copyWith(
+                                          fontWeight: FontWeight.w700)),
+                                  Text(l10n.vouchersUseAtCheckout,
+                                      style: context.type.caption),
+                                ],
+                              ),
+                            ),
+                          ]),
+                        ),
+                        const SizedBox(height: HatlySpacing.sm),
+                      ],
+                    ]),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

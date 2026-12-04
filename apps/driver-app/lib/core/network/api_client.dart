@@ -38,6 +38,14 @@ class ApiClient {
         onError: (error, handler) async {
           // Signed in with a temporary password (owner decision 2026-11-23): the server refuses everything but the password change.
           final body = error.response?.data;
+          if (error.response?.statusCode == 401 &&
+              body is Map &&
+              body['error'] is Map &&
+              ((body['error'] as Map)['details'] as Map?)?['code'] ==
+                  'ACCOUNT_INACTIVE') {
+            await _notifySessionExpiredOnce();
+            return handler.next(error);
+          }
           if (error.response?.statusCode == 403 &&
               body is Map &&
               body['error'] is Map &&

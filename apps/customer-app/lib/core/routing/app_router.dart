@@ -33,6 +33,7 @@ import '../../features/hatly_service/presentation/hatly_service_screen.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/loyalty/presentation/loyalty_screen.dart';
+import '../../features/promotions/presentation/vouchers_screen.dart';
 
 /// Route table for the customer app.
 ///
@@ -221,6 +222,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/profile/loyalty',
         builder: (context, state) => const LoyaltyScreen(),
+      ),
+      // Promotions (2026-12-04): "My vouchers", and the street-marketing QR link (`https://<host>/v/CODE`) — signs in first, then adds the code.
+      GoRoute(
+        path: '/profile/vouchers',
+        builder: (context, state) => const VouchersScreen(),
+      ),
+      GoRoute(
+        path: '/v/:code',
+        builder: (context, state) =>
+            VouchersScreen(initialCode: state.pathParameters['code']),
       ),
       GoRoute(
         path: '/profile/settings',

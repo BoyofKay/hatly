@@ -92,9 +92,11 @@ class ProductListTile extends StatelessWidget {
                         children: [
                           Text(
                             displayName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.titleMedium,
+                            softWrap: true,
+                            style: context.type.body.copyWith(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w600,
+                                height: 1.3),
                           ),
                           if (displayDescription != null) ...[
                             const SizedBox(height: 2),

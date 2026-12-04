@@ -17,6 +17,10 @@ const PROMO_MESSAGES: Record<string, string> = {
   PROMO_NOTHING_TO_DISCOUNT: 'There is nothing in this order this code can discount.',
   PROMO_NOT_COMBINABLE: 'This code cannot be combined with the offers already on your order.',
   PROMO_PRICE_PENDING: 'This code can be used once the order is priced.',
+  PROMO_ORDER_LIMIT_REACHED: 'This deal is only for your first orders.',
+  PROMO_VERIFICATION_REQUIRED: 'This deal is for verified new customers. Our team will call you to verify your number.',
+  PROMO_APP_UPDATE_REQUIRED: 'Update the Hatly app to use this deal.',
+  PROMO_DEVICE_ALREADY_USED: 'This deal was already used on this phone with another account.',
 };
 import { branchIdsUnderClosure, isWithinOpeningHours } from '../../../common/branch-availability';
 import { AddressMode } from '../../addresses/address-mode';
@@ -521,6 +525,11 @@ export class CheckoutPlannerService {
     let walletBalanceMinor = 0;
     let walletAppliedMinor = 0;
     let effectiveMethod: OrderPaymentMethod | null = requestedMethod ?? null;
+    // Quotes must expose the balance before the customer can enable the wallet.
+    // Order creation still reads/locks only when wallet payment is requested.
+    if (!isOrder && !walletRequested && !hasUnpricedItem && !isAdHocCart && !pickupCashOnly && !hasWeightedItem) {
+      walletBalanceMinor = Math.max(0, await this.walletService.getBalance(input.customerId, manager));
+    }
     if (walletRequested) {
       // The wallet is an independent payment source (PD-001): it may be combined with COD, Pay at Delivery AND Manual Transfer.
       // With a transfer, the wallet part needs no approval and the Payment row holds only the remainder.

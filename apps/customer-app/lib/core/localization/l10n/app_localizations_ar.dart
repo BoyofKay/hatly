@@ -2667,7 +2667,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لديك طلب «وصّلي لمكان» موجود بالفعل في السلة. هذه الصفحة تتيح «هاتلي من مكان» فقط. راجع السلة أولاً؛ لن يتم تغيير طلبك الحالي.';
 
   @override
-  String get checkoutPromoNewCustomersOnly => 'هذا الكود للعملاء الجدد فقط.';
+  String get checkoutPromoNewCustomersOnly => 'هذا العرض للعملاء الجدد فقط.';
 
   @override
   String get checkoutPromoTooManyAttempts =>
@@ -3011,4 +3011,140 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeDeliveryAddressSheetTitle => 'عنوان التوصيل';
+
+  @override
+  String get checkoutPromoOrderLimitReached => 'هذا العرض لأول طلباتك فقط.';
+
+  @override
+  String get checkoutPromoVerificationRequired =>
+      'هذا العرض للعملاء الجدد بعد التحقق. سيتصل بك فريقنا للتحقق من رقمك.';
+
+  @override
+  String get checkoutPromoAppUpdateRequired =>
+      'حدّث تطبيق هاتلي لاستخدام هذا العرض.';
+
+  @override
+  String get checkoutPromoDeviceAlreadyUsed =>
+      'تم استخدام هذا العرض على هذا الهاتف بحساب آخر.';
+
+  @override
+  String get checkoutPromoJustRanOut =>
+      'نفدت الكمية المتاحة لأحد العروض في طلبك. راجع طلبك وحاول مرة أخرى.';
+
+  @override
+  String get dealsTitle => 'عروض لك';
+
+  @override
+  String get dealApplied => 'مُطبَّق';
+
+  @override
+  String get dealUse => 'استخدام';
+
+  @override
+  String dealAddMore(String amount) {
+    return 'أضف منتجات بقيمة $amount لتحصل عليه';
+  }
+
+  @override
+  String dealMinSpend(String amount) {
+    return 'حد أدنى للطلب $amount';
+  }
+
+  @override
+  String dealUntil(String date) {
+    return 'ساري حتى $date';
+  }
+
+  @override
+  String dealFirstOrders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أول $count طلب',
+      many: 'أول $count طلبًا',
+      few: 'أول $count طلبات',
+      two: 'أول طلبين',
+      one: 'أول طلب فقط',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dealNewCustomers => 'للعملاء الجدد';
+
+  @override
+  String dealMaxShare(String percent) {
+    return 'بحد أقصى $percent% من الطلب';
+  }
+
+  @override
+  String dealPercentOffDelivery(String value) {
+    return 'خصم $value% على التوصيل';
+  }
+
+  @override
+  String dealAmountOffDelivery(String amount) {
+    return 'خصم $amount على التوصيل';
+  }
+
+  @override
+  String dealDeliveryFor(String amount) {
+    return 'التوصيل بـ $amount';
+  }
+
+  @override
+  String get dealFreeDelivery => 'توصيل مجاني';
+
+  @override
+  String dealPercentOff(String value) {
+    return 'خصم $value%';
+  }
+
+  @override
+  String dealAmountOff(String amount) {
+    return 'خصم $amount';
+  }
+
+  @override
+  String dealUpTo(String amount) {
+    return 'بحد أقصى $amount';
+  }
+
+  @override
+  String dealsYouSaved(String amount) {
+    return '🎉 وفّرت $amount في هذا الطلب';
+  }
+
+  @override
+  String cartDealNudge(String amount, String deal) {
+    return 'أضف منتجات بقيمة $amount لتحصل على: $deal';
+  }
+
+  @override
+  String get vouchersTitle => 'قسائمي';
+
+  @override
+  String get vouchersEmpty =>
+      'لا توجد قسائم بعد. اكتب كود القسيمة أو امسح رمز QR الخاص بها لإضافتها.';
+
+  @override
+  String get vouchersCodeHint => 'كود القسيمة';
+
+  @override
+  String get vouchersAdd => 'إضافة';
+
+  @override
+  String get vouchersAdded => 'تمت إضافة القسيمة إلى قسائمك.';
+
+  @override
+  String get vouchersUseAtCheckout => 'تظهر عند إتمام الطلب — اضغط «استخدام».';
+
+  @override
+  String get vouchersAdding => 'جارٍ الإضافة…';
+
+  @override
+  String get promoCodeNotYours => 'هذه القسيمة تخص عميلًا آخر.';
+
+  @override
+  String get promoCodeUsed => 'تم استخدام هذه القسيمة بالفعل.';
 }

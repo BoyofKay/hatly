@@ -1,0 +1,46 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/providers.dart';
+import '../../cart/data/cart_providers.dart';
+import '../domain/deal.dart';
+
+/// Customer deals and vouchers (owner decisions 2026-12-04). Failures surface as ApiException (with the server's error code).
+class PromotionsApi {
+  PromotionsApi(this._ref);
+  final Ref _ref;
+
+  List<T> _list<T>(dynamic data, T Function(Map<String, dynamic>) f) =>
+      (((data as Map?)?['data'] as List?) ?? const [])
+          .map((e) => f(e as Map<String, dynamic>))
+          .toList();
+
+  Future<List<Voucher>> vouchers() => _ref.read(apiClientProvider).request(
+      (dio) => dio.get('/customer/vouchers'),
+      (d) => _list(d, Voucher.fromJson));
+
+  Future<void> claim(String code) => _ref.read(apiClientProvider).request(
+      (dio) =>
+          dio.post('/customer/vouchers/claim', data: {'code': code.trim()}),
+      (_) {});
+
+  /// The basket's deals ("spend X more"); delivery deals show their minimum only (no address yet).
+  Future<List<Deal>> cartDeals() => _ref.read(apiClientProvider).request(
+      (dio) => dio.get('/customer/deals'), (d) => _list(d, Deal.fromJson));
+}
+
+final promotionsApiProvider =
+    Provider<PromotionsApi>((ref) => PromotionsApi(ref));
+
+final myVouchersProvider = FutureProvider.autoDispose<List<Voucher>>(
+    (ref) => ref.read(promotionsApiProvider).vouchers());
+
+/// The basket's deals, refreshed whenever the basket changes. A failure only hides the nudge (never blocks the basket).
+final cartDealsProvider = FutureProvider.autoDispose<List<Deal>>((ref) async {
+  final cart = ref.watch(cartControllerProvider).valueOrNull;
+  if (cart == null || cart.isEmpty) return const [];
+  try {
+    return await ref.read(promotionsApiProvider).cartDeals();
+  } catch (_) {
+    return const [];
+  }
+});

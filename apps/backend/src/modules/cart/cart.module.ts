@@ -26,5 +26,7 @@ import { OffersModule } from '../offers/offers.module';
   ],
   controllers: [CartController],
   providers: [CartService, CartPricingService, CartCompatibilityService],
+  // Promotions (2026-12-04) read the cart for the basket's "deals for you" / "spend X more".
+  exports: [CartService],
 })
 export class CartModule {}

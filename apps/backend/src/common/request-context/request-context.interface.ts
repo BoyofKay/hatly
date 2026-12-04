@@ -10,4 +10,8 @@ export interface RequestContext {
   correlationId: string;
   method: string;
   path: string;
+  /** Promotions anti-abuse (2026-12-04): the app's device id (header `x-hatly-device`), hashed; null when not sent. */
+  deviceHash?: string | null;
+  /** The caller's network address (as seen behind the proxy), for promo-code guessing limits. */
+  clientIp?: string | null;
 }

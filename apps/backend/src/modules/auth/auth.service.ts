@@ -86,7 +86,7 @@ export class AuthService {
    * and its documented limitations.
    */
   async refresh(refreshToken: string): Promise<TokenPair> {
-    let payload: { sub: string; jti?: string };
+    let payload: { sub: string; jti?: string; sv?: number };
     try {
       payload = this.jwtService.verify(refreshToken, {
         secret: this.configService.get<string>('auth.refreshSecret'),
@@ -115,7 +115,7 @@ export class AuthService {
     }
 
     const user = await this.usersService.findById(payload.sub);
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || (payload.sv ?? 0) !== (user.sessionVersion ?? 0)) {
       await this.refreshTokenStore.revoke(payload.sub);
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
@@ -482,7 +482,7 @@ export class AuthService {
 
     // `pwc`: signed in with a temporary password — JwtStrategy then allows only the password-change routes until it is changed.
     const mustChangePassword = user.mustChangePassword === true;
-    const basePayload = { sub: user.id, role: user.role, phone: user.phone, ...(mustChangePassword ? { pwc: true } : {}) };
+    const basePayload = { sub: user.id, role: user.role, phone: user.phone, sv: user.sessionVersion ?? 0, ...(mustChangePassword ? { pwc: true } : {}) };
 
     const accessToken = this.jwtService.sign(basePayload, {
       secret: this.configService.get<string>('auth.accessSecret'),

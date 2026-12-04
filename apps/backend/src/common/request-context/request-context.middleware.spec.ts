@@ -1,4 +1,4 @@
-import { RequestContextMiddleware } from './request-context.middleware';
+import { RequestContextMiddleware, deviceHashOf } from './request-context.middleware';
 import { RequestContextService } from './request-context.service';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -57,7 +57,7 @@ describe('RequestContextMiddleware', () => {
     expect(headerValue).not.toContain('\n');
   });
 
-  it('establishes a request context that is readable from inside next(), containing only correlationId/method/path', () => {
+  it('establishes a request context that is readable from inside next(), containing correlationId/method/path (+ device hash and client address for promotions)', () => {
     const service = new RequestContextService();
     const middleware = new RequestContextMiddleware(service);
     const { req, res } = buildReqRes({ method: 'POST', originalUrl: '/orders', headers: { 'x-correlation-id': 'corr-xyz' } });
@@ -69,7 +69,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware.use(req, res, next);
 
-    expect(observed).toEqual({ correlationId: 'corr-xyz', method: 'POST', path: '/orders' });
+    expect(observed).toEqual({ correlationId: 'corr-xyz', method: 'POST', path: '/orders', deviceHash: null, clientIp: null });
   });
 
   it('CRITICAL: the established context never contains the Authorization header, cookies, or request body (passwords/OTP/payment data)', () => {
@@ -90,5 +90,14 @@ describe('RequestContextMiddleware', () => {
     expect(serialized).not.toContain('hunter2');
     expect(serialized).not.toContain('123456');
     expect(serialized).not.toContain('4111111111111111');
+  });
+
+  it('keeps only a hash of the app device id, and ignores malformed ones', () => {
+    const h = deviceHashOf('a1b2c3d4e5f60718');
+    expect(h).toMatch(/^[0-9a-f]{64}$/);
+    expect(h).not.toContain('a1b2c3d4');
+    expect(deviceHashOf('short')).toBeNull();
+    expect(deviceHashOf('has spaces in it')).toBeNull();
+    expect(deviceHashOf(undefined)).toBeNull();
   });
 });

@@ -5,6 +5,9 @@ import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { CustomerExtras } from '../../../../components/customers/CustomerExtras';
 import { ResetPasswordButton } from '../../../../components/admin/ResetPasswordButton';
+import { SimpleEditModal } from '../../../../components/admin/SimpleEditModal';
+import { GiveVoucher } from '../../../../components/customers/GiveVoucher';
+import { Button } from '../../../../components/ui';
 import { getMyAdminPermissions } from '../../../../lib/api/admin-me';
 import { AdminCustomerDetail, getAdminCustomerDetail } from '../../../../lib/api/admin-customers';
 import { apiErrorMessage } from '../../../../lib/api/errors';
@@ -29,6 +32,7 @@ export default function CustomerDetailPage() {
       .catch(() => setCanManage(false));
   }, []);
   const [error, setError] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -54,7 +58,29 @@ export default function CustomerDetailPage() {
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{detail.fullName}</h1>
         <Badge tone={detail.isActive ? 'green' : 'gray'}>{detail.isActive ? t('Active', 'نشط') : t('Inactive', 'غير نشط')}</Badge>
-        {canManage && <span className="ms-auto"><ResetPasswordButton path={`/admin/customers/${detail.id}/reset-password`} name={detail.fullName} /></span>}
+        {canManage && (
+          <span className="ms-auto flex gap-2">
+            {/* Owner decision 2026-12-02: a customer's details are editable by staff who manage customers. */}
+            <Button size="sm" data-testid="customer-edit" onClick={() => setEditing(true)}>{t('Edit details', 'تعديل البيانات')}</Button>
+            <GiveVoucher customerId={detail.id} customerName={detail.fullName} />
+            <ResetPasswordButton path={`/admin/customers/${detail.id}/reset-password`} name={detail.fullName} />
+          </span>
+        )}
+        {editing && (
+          <SimpleEditModal
+            title={['Edit customer', 'تعديل بيانات العميل']}
+            path={`/admin/customers/${detail.id}/profile`}
+            initial={detail as unknown as Record<string, unknown>}
+            fields={[
+              { key: 'fullName', label: ['Full name', 'الاسم بالكامل'], required: true },
+              // a masked phone (staff without the personal-data permission) is not offered for editing
+              ...(String(detail.phone ?? '').includes('*') ? [] : [{ key: 'phone', label: ['Sign-in phone (signs the customer out)', 'هاتف الدخول (يُخرج العميل من حسابه)'] as [string, string], kind: 'phone' as const }]),
+              { key: 'email', label: ['Email', 'البريد الإلكتروني'] },
+            ]}
+            onClose={() => setEditing(false)}
+            onSaved={async () => { setEditing(false); await refresh(); }}
+          />
+        )}
       </div>
 
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
