@@ -3064,6 +3064,11 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dealNewCustomers => 'للعملاء الجدد';
 
   @override
+  String dealMaxShare(String percent) {
+    return 'بحد أقصى $percent% من الطلب';
+  }
+
+  @override
   String dealPercentOffDelivery(String value) {
     return 'خصم $value% على التوصيل';
   }

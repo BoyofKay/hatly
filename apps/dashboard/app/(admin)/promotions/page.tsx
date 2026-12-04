@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useMemo, useState } from 'react';
 import { Badge, Button, ErrorState, LabeledInput, LabeledSelect, Modal, PageHeader, useToast } from '../../../components/ui';
 import { send, useApi } from '../../../lib/ui/api';
@@ -13,6 +14,7 @@ type Promo = {
   discountType: 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE'; discountValue: number; maxDiscountMinor: number | null; minSubtotalMinor: number | null;
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
+  autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null;
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -22,6 +24,7 @@ const blank = () => ({
   name: '', nameAr: '', kind: 'CODE', code: '', target: 'ITEMS', discountType: 'PERCENTAGE', discountValue: '10', maxDiscount: '', minSubtotal: '',
   scopeType: 'ALL', scopeIds: [] as string[], startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
   perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
+  autoIssue: false, voucherValidDays: '', maxOrderSharePercent: '',
 });
 
 /**
@@ -53,6 +56,7 @@ export default function PromotionsPage() {
       discountValue: p.discountType === 'PERCENTAGE' ? String(p.discountValue) : egp(p.discountValue), maxDiscount: egp(p.maxDiscountMinor), minSubtotal: egp(p.minSubtotalMinor),
       scopeType: p.scopeType, scopeIds: p.scopeIds, startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
       totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
+      autoIssue: p.autoIssue === 'ON_VERIFICATION', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '',
     } : blank());
   };
 
@@ -68,6 +72,9 @@ export default function PromotionsPage() {
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
         budgetCapMinor: minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
+        autoIssue: form.kind === 'VOUCHER' && form.autoIssue ? 'ON_VERIFICATION' : null,
+        voucherValidDays: form.voucherValidDays ? Number(form.voucherValidDays) : null,
+        maxOrderSharePercent: form.maxOrderSharePercent ? Number(form.maxOrderSharePercent) : null,
       };
       if (editing) await send('put', `/admin/promotions/${editing.id}`, body); else await send('post', '/admin/promotions', body);
       toast.push('success', t('Promotion saved.', 'تم حفظ العرض الترويجي.'));
@@ -90,7 +97,11 @@ export default function PromotionsPage() {
     <div className="max-w-6xl space-y-4" data-testid="promotions-page">
       <PageHeader title={t('Promotions', 'العروض الترويجية')}
         subtitle={t('Promo codes and automatic campaigns, Hatly-wide or for chosen sectors / stores, on items or on the delivery fee. Store coupons stay under Offers.', 'أكواد خصم وحملات تلقائية، لكل هتلي أو لأقسام / متاجر محددة، على المنتجات أو رسوم التوصيل. كوبونات المتاجر تبقى في «العروض».')}
-        actions={<Button variant="primary" onClick={() => open()} data-testid="promo-new">{t('New promotion', 'عرض ترويجي جديد')}</Button>} />
+        actions={<div className="flex flex-wrap gap-2">
+          <Link href="/promotions/board" className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50" data-testid="promo-board-link">{t('Campaign board', 'لوحة الحملات')}</Link>
+          <Link href="/promotions/alerts" className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50" data-testid="promo-alerts-link">{t('Promo alerts', 'تنبيهات العروض')}</Link>
+          <Button variant="primary" onClick={() => open()} data-testid="promo-new">{t('New promotion', 'عرض ترويجي جديد')}</Button>
+        </div>} />
       {list.error && <ErrorState message={list.error} status={list.status} onRetry={list.reload} />}
       <ul className="space-y-2">
         {(list.data ?? []).map((p) => {
@@ -117,6 +128,9 @@ export default function PromotionsPage() {
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
                 {p.perCustomerLimit != null && <> · {t(`${p.perCustomerLimit} per customer`, `${p.perCustomerLimit} لكل عميل`)}</>}
                 {p.newCustomersOnly && <> · {t('new customers', 'عملاء جدد')}</>}
+                {p.autoIssue && <> · {t('welcome voucher for verified sign-ups', 'قسيمة ترحيب للتسجيلات المُتحقَّق منها')}</>}
+                {p.voucherValidDays != null && <> · {t(`valid ${p.voucherValidDays} days`, `صالحة ${p.voucherValidDays} يومًا`)}</>}
+                {p.maxOrderSharePercent != null && <> · {t(`max ${p.maxOrderSharePercent}% of the order`, `بحد أقصى ${p.maxOrderSharePercent}% من الطلب`)}</>}
                 {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `أول ${p.maxDeliveredOrders} طلبات مُسلَّمة`)}</>}
                 {' · '}{p.stackable ? t('combines with others', 'يجتمع مع غيره') : t('not combinable', 'لا يجتمع مع غيره')}
                 {p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
@@ -179,6 +193,14 @@ export default function PromotionsPage() {
                     </label>
                   ))}
                 </div>
+              </div>
+            )}
+            <LabeledInput label={t('Discount at most this % of the order (empty = no such cap)', 'الخصم بحد أقصى هذه النسبة % من الطلب (فارغ = بلا حد)')} inputMode="numeric" value={form.maxOrderSharePercent} onChange={(e) => set('maxOrderSharePercent', e.target.value.replace(/\D/g, ''))} data-testid="promo-share" />
+            {form.kind === 'VOUCHER' && (
+              <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
+                <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Welcome voucher: give one code automatically to each new customer when our team verifies the sign-up', 'قسيمة ترحيب: تُعطى تلقائيًا كود لكل عميل جديد عند تحقق فريقنا من تسجيله')}</label>
+                {form.autoIssue && <p className="text-xs text-blue-800">{t('Generate the codes with "Codes & QR": the number of codes is the limit (e.g. 200 codes = the first 200 verified sign-ups). One per phone. The spare codes cannot be typed in by customers.', 'أنشئ الأكواد من «الأكواد و QR»: عدد الأكواد هو الحد (مثلًا 200 كود = أول 200 تسجيل تم التحقق منه). واحدة لكل هاتف. لا يمكن للعملاء كتابة الأكواد المتبقية.')}</p>}
+                <LabeledInput label={t('Each code is valid for N days from the day it is given (empty = until the promotion ends)', 'كل كود صالح N يومًا من يوم منحه (فارغ = حتى نهاية العرض)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
               </div>
             )}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} />{t('New customers only (first order)', 'للعملاء الجدد فقط (أول طلب)')}</label>

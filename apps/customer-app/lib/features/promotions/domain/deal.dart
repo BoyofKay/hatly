@@ -13,6 +13,7 @@ class Deal {
     this.maxDiscountMinor,
     this.minSubtotalMinor,
     this.maxDeliveredOrders,
+    this.maxOrderSharePercent,
     this.newCustomersOnly = false,
     this.endsAt,
     required this.status,
@@ -38,6 +39,9 @@ class Deal {
   final int? maxDiscountMinor;
   final int? minSubtotalMinor;
   final int? maxDeliveredOrders;
+
+  /// The discount is at most this % of the order's items (welcome vouchers).
+  final int? maxOrderSharePercent;
   final bool newCustomersOnly;
   final DateTime? endsAt;
 
@@ -77,6 +81,7 @@ class Deal {
         maxDiscountMinor: (j['maxDiscountMinor'] as num?)?.toInt(),
         minSubtotalMinor: (j['minSubtotalMinor'] as num?)?.toInt(),
         maxDeliveredOrders: (j['maxDeliveredOrders'] as num?)?.toInt(),
+        maxOrderSharePercent: (j['maxOrderSharePercent'] as num?)?.toInt(),
         newCustomersOnly: j['newCustomersOnly'] as bool? ?? false,
         endsAt: DateTime.tryParse(j['endsAt'] as String? ?? '')?.toLocal(),
         status: j['status'] as String? ?? 'LOCKED',

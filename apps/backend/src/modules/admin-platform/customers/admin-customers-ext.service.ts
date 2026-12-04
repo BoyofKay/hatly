@@ -1,3 +1,4 @@
+import { PromotionsService } from '../../promotions/promotions.service';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { WalletService } from '../../wallet/wallet.service';
@@ -22,6 +23,7 @@ export class AdminCustomersExtService {
     private readonly ds: DataSource,
     private readonly wallet: WalletService,
     private readonly refreshTokens: RefreshTokenStore,
+    private readonly promotions: PromotionsService,
   ) {}
 
   private async customer(id: string) {
@@ -147,16 +149,20 @@ export class AdminCustomersExtService {
     };
   }
 
-  async setPromoVerified(id: string, verified: boolean, method: string | undefined, actorId: string): Promise<{ verified: boolean }> {
+  /** Verifying a new sign-up also gives them any running welcome voucher (same transaction: both happen or neither). */
+  async setPromoVerified(id: string, verified: boolean, method: string | undefined, actorId: string): Promise<{ verified: boolean; welcomeVouchers: string[] }> {
     await this.customer(id);
     const m = ['OPS_CALL', 'FIELD_SALES'].includes(String(method)) ? method : 'OPS_CALL';
-    await this.ds.query(
-      verified
-        ? `UPDATE users SET promo_verified_at = coalesce(promo_verified_at, now()), promo_verification_method = coalesce(promo_verification_method, $2), promo_verified_by_user_id = coalesce(promo_verified_by_user_id, $3), updated_at = now() WHERE id = $1`
-        : `UPDATE users SET promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL, updated_at = now() WHERE id = $1`,
-      verified ? [id, m, actorId] : [id],
-    );
-    return { verified };
+    return this.ds.transaction(async (tx) => {
+      await tx.query(
+        verified
+          ? `UPDATE users SET promo_verified_at = coalesce(promo_verified_at, now()), promo_verification_method = coalesce(promo_verification_method, $2), promo_verified_by_user_id = coalesce(promo_verified_by_user_id, $3), updated_at = now() WHERE id = $1`
+          : `UPDATE users SET promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL, updated_at = now() WHERE id = $1`,
+        verified ? [id, m, actorId] : [id],
+      );
+      const welcomeVouchers = verified ? await this.promotions.issueWelcomeVouchers(tx, id) : [];
+      return { verified, welcomeVouchers };
+    });
   }
 
   async setDeviceCheckWaived(id: string, waived: boolean): Promise<{ waived: boolean }> {

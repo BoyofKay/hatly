@@ -403,12 +403,12 @@ describe('E2E — authorization / IDOR', () => {
       const admin = await s.superAdmin();
       const options = { token: admin.accessToken, body: { reason: 'Session invalidation regression' } };
       expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(200);
-      expectData(await world.api('post', `/admin/customers/${customer.id}/block`, options));
+      expectData(await world.api('post', `/admin/customers/${customer.id}/block`, options), 201);
       expect((await world.api('get', '/orders', { token: customer.accessToken })).status).toBe(401);
       expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(401);
       expect((await world.api('post', '/orders', { token: customer.accessToken, body: {} })).status).toBe(401);
       expect((await world.api('post', '/auth/refresh', { body: { refreshToken: customer.refreshToken } })).status).toBe(401);
-      expectData(await world.api('post', `/admin/customers/${customer.id}/unblock`, options));
+      expectData(await world.api('post', `/admin/customers/${customer.id}/unblock`, options), 201);
       expect((await world.api('get', '/auth/session', { token: customer.accessToken })).status).toBe(401);
       const fresh = await s.login('/auth/customer/password/login', customer, customer.password);
       expect((await world.api('get', '/auth/session', { token: fresh.accessToken })).status).toBe(200);

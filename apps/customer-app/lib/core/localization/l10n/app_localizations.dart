@@ -5474,6 +5474,12 @@ abstract class AppLocalizations {
   /// **'للعملاء الجدد'**
   String get dealNewCustomers;
 
+  /// No description provided for @dealMaxShare.
+  ///
+  /// In ar, this message translates to:
+  /// **'بحد أقصى {percent}% من الطلب'**
+  String dealMaxShare(String percent);
+
   /// No description provided for @dealPercentOffDelivery.
   ///
   /// In ar, this message translates to:

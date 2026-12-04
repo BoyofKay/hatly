@@ -27,7 +27,12 @@ export default function VerifySignupsPage() {
 
   const act = async (id: string, path: string, body: unknown, ok: [string, string]) => {
     setBusy(id);
-    try { await send('post', `/admin/customers/${id}/${path}`, body); toast.push('success', t(ok[0], ok[1])); list.reload(); }
+    try {
+      const res = await send<{ welcomeVouchers?: string[] }>('post', `/admin/customers/${id}/${path}`, body);
+      const given = res?.welcomeVouchers?.length ?? 0;
+      toast.push('success', given > 0 ? t(`${ok[0]} A welcome voucher was given (it shows in the customer's app).`, `${ok[1]} تم منح قسيمة ترحيب (تظهر في تطبيق العميل).`) : t(ok[0], ok[1]));
+      list.reload();
+    }
     catch (e) { toast.push('error', apiErrorMessage(e, t('The change was refused.', 'لم يتم قبول التغيير.'))); }
     finally { setBusy(null); }
   };

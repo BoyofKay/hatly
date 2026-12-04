@@ -1479,6 +1479,8 @@
   "dealFirstOrders": "أول {count} طلبات",
   "@dealFirstOrders": {"placeholders": {"count": {"type": "String"}}},
   "dealNewCustomers": "للعملاء الجدد",
+  "dealMaxShare": "بحد أقصى {percent}% من الطلب",
+  "@dealMaxShare": {"placeholders": {"percent": {"type": "String"}}},
   "dealPercentOffDelivery": "خصم {value}% على التوصيل",
   "@dealPercentOffDelivery": {"placeholders": {"value": {"type": "String"}}},
   "dealAmountOffDelivery": "خصم {amount} على التوصيل",

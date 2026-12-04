@@ -49,6 +49,10 @@ export interface PromotionRule {
   feeBearer: FeeBearer;
   /** Applies only while the customer has fewer than this many DELIVERED orders (null = no such rule). */
   maxDeliveredOrders: number | null;
+  /** The discount is at most this share (%) of the order's items in scope (welcome vouchers; null = no such cap). */
+  maxOrderSharePercent?: number | null;
+  /** Given automatically to new customers when Operations verify them (a welcome voucher). */
+  autoIssue?: 'ON_VERIFICATION' | null;
   usesCount: number;
   discountGivenMinor: number;
 }
@@ -116,7 +120,8 @@ export type PromotionRejection =
   | 'PROMO_CODE_NOT_YOURS';
 
 /** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
-export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders'>) => p.newCustomersOnly || p.maxDeliveredOrders != null;
+export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders' | 'autoIssue'>) =>
+  p.newCustomersOnly || p.maxDeliveredOrders != null || p.autoIssue === 'ON_VERIFICATION';
 
 export interface PromotionDecision {
   applied: AppliedPromotion[];
@@ -146,6 +151,8 @@ export interface Deal {
   maxDiscountMinor: number | null;
   minSubtotalMinor: number | null;
   maxDeliveredOrders: number | null;
+  /** The discount is at most this % of the order's items (shown so a smaller-than-face-value discount is not a surprise). */
+  maxOrderSharePercent?: number | null;
   newCustomersOnly: boolean;
   endsAt: string;
   status: DealStatus['status'];
@@ -194,6 +201,7 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   else if (p.discountType === 'FIXED') d = p.discountValue;
   else d = p.target === 'DELIVERY_FEE' ? base - Math.max(0, p.discountValue) : 0; // FIXED_FEE: the fee becomes the set amount
   if (p.maxDiscountMinor != null) d = Math.min(d, p.maxDiscountMinor);
+  if (p.maxOrderSharePercent != null) d = Math.min(d, Math.floor((scopedSubtotal * p.maxOrderSharePercent) / 100));
   d = Math.max(0, Math.min(d, base, budgetLeft));
   if (d <= 0) return { reason: 'PROMO_NOTHING_TO_DISCOUNT' };
   return { discountMinor: d };

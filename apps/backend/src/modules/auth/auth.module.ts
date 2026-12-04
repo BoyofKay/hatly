@@ -1,3 +1,4 @@
+import { PromotionsModule } from '../promotions/promotions.module';
 import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
@@ -22,7 +23,7 @@ import { AdminAccountDeletionRequestsController, PublicAccountDeletionController
 import { UploadsModule } from '../uploads/uploads.module';
 
 @Module({
-  imports: [UsersModule, PassportModule, JwtModule.register({}), BusinessConfigModule, TypeOrmModule.forFeature([StaffMfaCredential, AccountDeletionRequest]), UploadsModule],
+  imports: [UsersModule, PassportModule, JwtModule.register({}), BusinessConfigModule, TypeOrmModule.forFeature([StaffMfaCredential, AccountDeletionRequest]), UploadsModule, PromotionsModule],
   controllers: [AuthController, DashboardSessionController, StaffMfaController, StaffMfaAdminController, PublicAccountDeletionController, AdminAccountDeletionRequestsController],
   providers: [
     AuthService,

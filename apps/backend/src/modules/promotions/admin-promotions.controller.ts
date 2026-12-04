@@ -1,15 +1,38 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
+import { PromotionAlertsService } from './promotion-alerts.service';
 import { PromotionInput, PromotionsService } from './promotions.service';
 
 /** Admin › Offers › Promotions: Hatly-wide / per-store codes and delivery-fee campaigns, with their uses (owner decision 2026-11-27). */
 @ApiTags('admin-promotions')
 @Controller('admin/promotions')
 export class AdminPromotionsController {
-  constructor(private readonly promotions: PromotionsService) {}
+  constructor(
+    private readonly promotions: PromotionsService,
+    private readonly alerts: PromotionAlertsService,
+  ) {}
+
+  /** Campaign board: every promotion's uses, spend against budget, orders kept / cancelled, codes given / used. */
+  @Get('board')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async board() {
+    return { data: await this.promotions.board() };
+  }
+
+  @Get('alerts')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async listAlerts(@Query('status') status?: string) {
+    return { data: await this.alerts.list(status), meta: { open: await this.alerts.openCount() } };
+  }
+
+  @Post('alerts/:alertId/resolve')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async resolveAlert(@CurrentUser() user: AuthenticatedUser, @Param('alertId', ParseUUIDPipe) alertId: string, @Body() body: { status?: string; note?: string }) {
+    return { data: await this.alerts.resolve(alertId, String(body?.status ?? ''), body?.note, user.id) };
+  }
 
   @Get()
   @RequiresPermission(Permission.MANAGE_OFFERS)

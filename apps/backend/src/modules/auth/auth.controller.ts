@@ -1,3 +1,4 @@
+import { PromotionsService } from '../promotions/promotions.service';
 import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Post, Patch, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AllowWithoutMfa } from '../../common/decorators/csrf-mfa.decorators';
@@ -41,6 +42,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly accountDeletion: AccountDeletionService,
+    private readonly promotions: PromotionsService,
   ) {}
 
   /**
@@ -276,6 +278,8 @@ export class AuthController {
   @Get('customer/me')
   @HttpCode(HttpStatus.OK)
   async me(@CurrentUser() user: AuthenticatedUser) {
+    // The app checks its session on start: remember the phone it runs on (one welcome deal per phone, 2026-12-04). Never fails the call.
+    await this.promotions.recordDevice(null, user.id).catch(() => undefined);
     return { data: { ...(await this.authService.getPhoneVerificationStatus(user.id)), mustChangePassword: await this.authService.mustChangePassword(user.id) } };
   }
 }

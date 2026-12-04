@@ -1465,6 +1465,8 @@
   "dealFirstOrders": "Your first {count} orders",
   "@dealFirstOrders": {"placeholders": {"count": {"type": "String"}}},
   "dealNewCustomers": "New customers",
+  "dealMaxShare": "Up to {percent}% of the order",
+  "@dealMaxShare": {"placeholders": {"percent": {"type": "String"}}},
   "dealPercentOffDelivery": "{value}% off delivery",
   "@dealPercentOffDelivery": {"placeholders": {"value": {"type": "String"}}},
   "dealAmountOffDelivery": "{amount} off delivery",

@@ -1,4 +1,4 @@
-import { decide, evaluate, PromotionContext, PromotionRule } from './promotion-engine';
+import { decide, evaluate, isNewAccountDeal, PromotionContext, PromotionRule } from './promotion-engine';
 
 const now = new Date('2026-12-01T12:00:00Z');
 const rule = (over: Partial<PromotionRule> = {}): PromotionRule => ({
@@ -17,7 +17,7 @@ describe('promotion engine', () => {
     expect(evaluate(rule(), ctx())).toEqual({ discountMinor: 2000 });
     expect(evaluate(rule({ maxDiscountMinor: 1500 }), ctx())).toEqual({ discountMinor: 1500 });
     expect(evaluate(rule({ discountType: 'FIXED', discountValue: 5000 }), ctx())).toEqual({ discountMinor: 5000 });
-    expect(evaluate(rule({ minSubtotalMinor: 25000 }), ctx())).toEqual({ reason: 'PROMO_MIN_SUBTOTAL' });
+    expect(evaluate(rule({ minSubtotalMinor: 25000 }), ctx())).toEqual({ reason: 'PROMO_MIN_SUBTOTAL', shortByMinor: 5000 });
   });
 
   it('dates, active flag, usage, budget, per-customer, new customers', () => {
@@ -115,5 +115,26 @@ describe('owner decisions 2026-12-04 — safety and one deal of each kind', () =
 
   it('ordinary deals need neither verification nor a device', () => {
     expect(evaluate(fee('all', 50), ctx())).toEqual({ discountMinor: 750 });
+  });
+});
+
+describe('phase 3 — welcome vouchers', () => {
+  const ok = { promoVerified: true, hasDevice: true };
+  const welcome = (over: Partial<PromotionRule> = {}) =>
+    rule({ id: 'welcome', kind: 'VOUCHER', code: null, discountType: 'FIXED', discountValue: 10000, autoIssue: 'ON_VERIFICATION', ...over });
+
+  it('a welcome voucher is capped at its share of the order', () => {
+    // 100 EGP voucher, at most 30% of the items
+    const p = welcome({ maxOrderSharePercent: 30 });
+    const items = (subtotalMinor: number) => [{ vendorBranchId: 'b1', sectorId: 's1', subtotalMinor }];
+    expect(evaluate(p, ctx({ ...ok, groups: items(20000) }))).toEqual({ discountMinor: 6000 });
+    expect(evaluate(p, ctx({ ...ok, groups: items(50000) }))).toEqual({ discountMinor: 10000 });
+  });
+
+  it('a welcome voucher is a new-account deal: verified customer, one per phone', () => {
+    const p = welcome();
+    expect(isNewAccountDeal(p)).toBe(true);
+    expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
+    expect(evaluate(p, ctx({ ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
   });
 });

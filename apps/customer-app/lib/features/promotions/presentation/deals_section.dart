@@ -41,6 +41,8 @@ String dealConditionsText(BuildContext context, AppLocalizations l10n, Deal d) {
   return [
     if (d.minSubtotalMinor != null && d.minSubtotalMinor! > 0)
       l10n.dealMinSpend(formatMinorUnits(d.minSubtotalMinor!, context)),
+    if (d.maxOrderSharePercent != null)
+      l10n.dealMaxShare('${d.maxOrderSharePercent}'),
     if (d.maxDeliveredOrders != null)
       l10n.dealFirstOrders('${d.maxDeliveredOrders}'),
     if (d.newCustomersOnly) l10n.dealNewCustomers,
