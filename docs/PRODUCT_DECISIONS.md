@@ -710,6 +710,15 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
 - **Rollback note:** migrations 1700011200000–1700011400000 are additive; once Voucher promotions exist, rolling back 1700011300000 fails by design — roll back by restoring the backup.
 - **Privacy:** the device id is declared in the privacy policy and the Play Data safety form (Device or other IDs → fraud prevention) from customer app 1.4.0.
 
+### PD-021 — Owner decisions of 2026-12-04 (round 2): on-screen voucher QR, phone per account type, pinned item bar, stores with no items (APPROVED; `iteration/2026-12-04-vouchers-accounts-dispatch`)
+
+- **A. Vouchers are shown, not printed.** Admin › Promotions › a voucher deal › "Show QR" makes ONE new code and shows it as a QR on the screen. The customer scans it with the Hatly app and it is added to their account; the screen shows "Added to <name>'s account" and offers the next QR. A QR nobody scanned is switched off when the marketer skips it or closes the window, so a photo of it cannot be used later. A voucher deal has an optional "up to N vouchers" limit; a welcome voucher (given automatically to new verified customers) must have one. The codes list shows used / in the customer's account / shown, not scanned / switched off, and downloads as a spreadsheet. The printable QR sheet is removed.
+- **B. A phone number is unique per account type, not across the system.** One phone may hold one customer account, one driver account and one dashboard account (Hatly staff — operations or admin — or store staff; they share one sign-in page, so one dashboard account per phone). Each app signs in only to its own account type; "forgot password" requests name the account type. A second account of the same type with the same phone is still refused.
+- **C. Item screen.** Quantity (or weight), the total and "Add to basket" are pinned to the bottom of the item screen; less space above the item name. Weighed items keep their quick amounts in the page and the weight stepper in the bar.
+- **D. A store may have no items listed.** Its page shows a themed card — "<store> hasn't listed its items on Hatly yet" — with an "Order with Hatly Service" button. A search or filter with no result inside a store keeps the plain "no products" message.
+- **E. Empty sector.** The themed empty-sector card names the sector in the customer's language (e.g. "Can't find what you need in Pharmacies?").
+- **Pending (analysis given, waiting for the owner's answers):** the dispatch rule "one delivery zone per driver, except orders on the same route", as a setting under Admin › Settings › Dispatch & drivers (off by default).
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;
