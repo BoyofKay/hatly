@@ -5425,6 +5425,162 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.'**
   String get checkoutPromoJustRanOut;
+
+  /// No description provided for @dealsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'عروض لك'**
+  String get dealsTitle;
+
+  /// No description provided for @dealApplied.
+  ///
+  /// In ar, this message translates to:
+  /// **'مُطبَّق'**
+  String get dealApplied;
+
+  /// No description provided for @dealUse.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدم'**
+  String get dealUse;
+
+  /// No description provided for @dealAddMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف {amount} لتحصل عليه'**
+  String dealAddMore(String amount);
+
+  /// No description provided for @dealMinSpend.
+  ///
+  /// In ar, this message translates to:
+  /// **'حد أدنى {amount}'**
+  String dealMinSpend(String amount);
+
+  /// No description provided for @dealUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'حتى {date}'**
+  String dealUntil(String date);
+
+  /// No description provided for @dealFirstOrders.
+  ///
+  /// In ar, this message translates to:
+  /// **'أول {count} طلبات'**
+  String dealFirstOrders(String count);
+
+  /// No description provided for @dealNewCustomers.
+  ///
+  /// In ar, this message translates to:
+  /// **'للعملاء الجدد'**
+  String get dealNewCustomers;
+
+  /// No description provided for @dealPercentOffDelivery.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم {value}% على التوصيل'**
+  String dealPercentOffDelivery(String value);
+
+  /// No description provided for @dealAmountOffDelivery.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم {amount} على التوصيل'**
+  String dealAmountOffDelivery(String amount);
+
+  /// No description provided for @dealDeliveryFor.
+  ///
+  /// In ar, this message translates to:
+  /// **'التوصيل بـ {amount}'**
+  String dealDeliveryFor(String amount);
+
+  /// No description provided for @dealFreeDelivery.
+  ///
+  /// In ar, this message translates to:
+  /// **'توصيل مجاني'**
+  String get dealFreeDelivery;
+
+  /// No description provided for @dealPercentOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم {value}%'**
+  String dealPercentOff(String value);
+
+  /// No description provided for @dealAmountOff.
+  ///
+  /// In ar, this message translates to:
+  /// **'خصم {amount}'**
+  String dealAmountOff(String amount);
+
+  /// No description provided for @dealUpTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'حتى {amount}'**
+  String dealUpTo(String amount);
+
+  /// No description provided for @dealsYouSaved.
+  ///
+  /// In ar, this message translates to:
+  /// **'🎉 وفّرت {amount} في هذا الطلب'**
+  String dealsYouSaved(String amount);
+
+  /// No description provided for @cartDealNudge.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف {amount} لتحصل على: {deal}'**
+  String cartDealNudge(String amount, String deal);
+
+  /// No description provided for @vouchersTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسائمي'**
+  String get vouchersTitle;
+
+  /// No description provided for @vouchersEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قسائم بعد. اكتب كود قسيمة أو امسح QR لإضافتها.'**
+  String get vouchersEmpty;
+
+  /// No description provided for @vouchersCodeHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'كود القسيمة'**
+  String get vouchersCodeHint;
+
+  /// No description provided for @vouchersAdd.
+  ///
+  /// In ar, this message translates to:
+  /// **'إضافة'**
+  String get vouchersAdd;
+
+  /// No description provided for @vouchersAdded.
+  ///
+  /// In ar, this message translates to:
+  /// **'تمت إضافة القسيمة إلى قسائمك.'**
+  String get vouchersAdded;
+
+  /// No description provided for @vouchersUseAtCheckout.
+  ///
+  /// In ar, this message translates to:
+  /// **'تظهر عند الدفع — اضغط «استخدم».'**
+  String get vouchersUseAtCheckout;
+
+  /// No description provided for @vouchersAdding.
+  ///
+  /// In ar, this message translates to:
+  /// **'جارٍ إضافة القسيمة…'**
+  String get vouchersAdding;
+
+  /// No description provided for @promoCodeNotYours.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذه القسيمة تخص عميلًا آخر.'**
+  String get promoCodeNotYours;
+
+  /// No description provided for @promoCodeUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استخدام هذه القسيمة بالفعل.'**
+  String get promoCodeUsed;
 }
 
 class _AppLocalizationsDelegate

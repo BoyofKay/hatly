@@ -1,3 +1,5 @@
+import '../../promotions/data/promotions_api.dart';
+import '../../promotions/presentation/deals_section.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -106,8 +108,8 @@ class _CartScreenState extends ConsumerState<CartScreen> {
             key: ValueKey(cart.groups[g].id),
             group: cart.groups[g],
             expanded: _isExpanded(cart.groups[g], g),
-            onToggle: () => setState(() => _expanded[cart.groups[g].id] =
-                !_isExpanded(cart.groups[g], g)),
+            onToggle: () => setState(() =>
+                _expanded[cart.groups[g].id] = !_isExpanded(cart.groups[g], g)),
             children: [
               for (final item in cart.groups[g].items)
                 CartItemRow(
@@ -130,12 +132,20 @@ class _CartScreenState extends ConsumerState<CartScreen> {
                       item.id,
                       () => controller.updateItemWeight(
                           itemId: item.id, requestedWeightGrams: grams)),
-                  onRemove: () => _mutate(
-                      item.id, () => controller.removeItem(item.id)),
+                  onRemove: () =>
+                      _mutate(item.id, () => controller.removeItem(item.id)),
                 ),
             ],
           ),
         ],
+        // 2026-12-04: "Add X more to get free delivery / a discount" — the closest deal the basket hasn't reached yet.
+        ...ref.watch(cartDealsProvider).maybeWhen(
+              data: (deals) => [
+                const SizedBox(height: HatlySpacing.md),
+                CartDealNudge(deals: deals),
+              ],
+              orElse: () => const <Widget>[],
+            ),
         if (hasEditable) ...[
           const SizedBox(height: HatlySpacing.md),
           Text(l10n.cartEditHint,

@@ -3030,4 +3030,107 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get checkoutPromoJustRanOut =>
       'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.';
+
+  @override
+  String get dealsTitle => 'عروض لك';
+
+  @override
+  String get dealApplied => 'مُطبَّق';
+
+  @override
+  String get dealUse => 'استخدم';
+
+  @override
+  String dealAddMore(String amount) {
+    return 'أضف $amount لتحصل عليه';
+  }
+
+  @override
+  String dealMinSpend(String amount) {
+    return 'حد أدنى $amount';
+  }
+
+  @override
+  String dealUntil(String date) {
+    return 'حتى $date';
+  }
+
+  @override
+  String dealFirstOrders(String count) {
+    return 'أول $count طلبات';
+  }
+
+  @override
+  String get dealNewCustomers => 'للعملاء الجدد';
+
+  @override
+  String dealPercentOffDelivery(String value) {
+    return 'خصم $value% على التوصيل';
+  }
+
+  @override
+  String dealAmountOffDelivery(String amount) {
+    return 'خصم $amount على التوصيل';
+  }
+
+  @override
+  String dealDeliveryFor(String amount) {
+    return 'التوصيل بـ $amount';
+  }
+
+  @override
+  String get dealFreeDelivery => 'توصيل مجاني';
+
+  @override
+  String dealPercentOff(String value) {
+    return 'خصم $value%';
+  }
+
+  @override
+  String dealAmountOff(String amount) {
+    return 'خصم $amount';
+  }
+
+  @override
+  String dealUpTo(String amount) {
+    return 'حتى $amount';
+  }
+
+  @override
+  String dealsYouSaved(String amount) {
+    return '🎉 وفّرت $amount في هذا الطلب';
+  }
+
+  @override
+  String cartDealNudge(String amount, String deal) {
+    return 'أضف $amount لتحصل على: $deal';
+  }
+
+  @override
+  String get vouchersTitle => 'قسائمي';
+
+  @override
+  String get vouchersEmpty =>
+      'لا توجد قسائم بعد. اكتب كود قسيمة أو امسح QR لإضافتها.';
+
+  @override
+  String get vouchersCodeHint => 'كود القسيمة';
+
+  @override
+  String get vouchersAdd => 'إضافة';
+
+  @override
+  String get vouchersAdded => 'تمت إضافة القسيمة إلى قسائمك.';
+
+  @override
+  String get vouchersUseAtCheckout => 'تظهر عند الدفع — اضغط «استخدم».';
+
+  @override
+  String get vouchersAdding => 'جارٍ إضافة القسيمة…';
+
+  @override
+  String get promoCodeNotYours => 'هذه القسيمة تخص عميلًا آخر.';
+
+  @override
+  String get promoCodeUsed => 'تم استخدام هذه القسيمة بالفعل.';
 }

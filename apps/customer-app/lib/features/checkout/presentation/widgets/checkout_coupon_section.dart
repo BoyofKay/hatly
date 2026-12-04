@@ -39,64 +39,6 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
     super.dispose();
   }
 
-  String _rejectionMessage(AppLocalizations l10n, QuoteCoupon rejection) {
-    switch (rejection.reasonCode) {
-      // Hatly promotions (2026-11-27) answer with PROMO_* codes; same messages where the meaning is the same.
-      case 'PROMO_NEW_CUSTOMERS_ONLY':
-        return l10n.checkoutPromoNewCustomersOnly;
-      case 'PROMO_TOO_MANY_ATTEMPTS':
-        return l10n.checkoutPromoTooManyAttempts;
-      // Owner decisions 2026-12-04: first orders, verification and the one-deal-per-phone check.
-      case 'PROMO_ORDER_LIMIT_REACHED':
-        return l10n.checkoutPromoOrderLimitReached;
-      case 'PROMO_VERIFICATION_REQUIRED':
-        return l10n.checkoutPromoVerificationRequired;
-      case 'PROMO_APP_UPDATE_REQUIRED':
-        return l10n.checkoutPromoAppUpdateRequired;
-      case 'PROMO_DEVICE_ALREADY_USED':
-        return l10n.checkoutPromoDeviceAlreadyUsed;
-      case 'PROMO_NOT_FOUND':
-      case 'PROMO_NOT_ACTIVE':
-        return l10n.checkoutCouponNotFound;
-      case 'PROMO_EXPIRED':
-        return l10n.checkoutCouponExpired;
-      case 'PROMO_NOT_STARTED':
-        return l10n.checkoutCouponNotStarted;
-      case 'PROMO_MIN_SUBTOTAL':
-        return l10n.checkoutCouponMinimumNotMet;
-      case 'PROMO_NOT_IN_SCOPE':
-      case 'PROMO_NOTHING_TO_DISCOUNT':
-      case 'PROMO_PRICE_PENDING':
-        return l10n.checkoutCouponNotApplicable;
-      case 'PROMO_NOT_COMBINABLE':
-        return l10n.checkoutCouponConflictsWithOffer;
-      case 'PROMO_CUSTOMER_LIMIT':
-      case 'PROMO_USAGE_LIMIT':
-      case 'PROMO_BUDGET_EXHAUSTED':
-        return l10n.checkoutCouponLimitReached;
-      case 'COUPON_NOT_FOUND':
-      case 'COUPON_INACTIVE':
-        return l10n.checkoutCouponNotFound;
-      case 'COUPON_EXPIRED':
-        return l10n.checkoutCouponExpired;
-      case 'COUPON_NOT_STARTED':
-        return l10n.checkoutCouponNotStarted;
-      case 'COUPON_MINIMUM_NOT_MET':
-        return l10n.checkoutCouponMinimumNotMet;
-      case 'COUPON_NOT_APPLICABLE_TO_CART':
-      case 'COUPON_NO_ELIGIBLE_ITEMS':
-        return l10n.checkoutCouponNotApplicable;
-      case 'COUPON_CONFLICTS_WITH_OFFER':
-        return l10n.checkoutCouponConflictsWithOffer;
-      case 'COUPON_USAGE_LIMIT_REACHED':
-      case 'COUPON_CUSTOMER_LIMIT_REACHED':
-      case 'COUPON_BUDGET_EXHAUSTED':
-        return l10n.checkoutCouponLimitReached;
-      default:
-        return l10n.checkoutCouponRejected;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -167,7 +109,7 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
                         hintText: l10n.checkoutCouponHint,
                         errorText: rejection == null
                             ? null
-                            : _rejectionMessage(l10n, rejection),
+                            : promoReasonMessage(l10n, rejection.reasonCode),
                       ),
                     ),
                   ),
@@ -191,5 +133,68 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
         ),
       ),
     );
+  }
+}
+
+/// The customer-facing message for a promotion / coupon reason code (also used for locked deals).
+String promoReasonMessage(AppLocalizations l10n, String? reasonCode) {
+  switch (reasonCode) {
+    // Hatly promotions (2026-11-27) answer with PROMO_* codes; same messages where the meaning is the same.
+    case 'PROMO_NEW_CUSTOMERS_ONLY':
+      return l10n.checkoutPromoNewCustomersOnly;
+    case 'PROMO_TOO_MANY_ATTEMPTS':
+      return l10n.checkoutPromoTooManyAttempts;
+    // Owner decisions 2026-12-04: first orders, verification and the one-deal-per-phone check.
+    case 'PROMO_ORDER_LIMIT_REACHED':
+      return l10n.checkoutPromoOrderLimitReached;
+    case 'PROMO_VERIFICATION_REQUIRED':
+      return l10n.checkoutPromoVerificationRequired;
+    case 'PROMO_APP_UPDATE_REQUIRED':
+      return l10n.checkoutPromoAppUpdateRequired;
+    case 'PROMO_DEVICE_ALREADY_USED':
+      return l10n.checkoutPromoDeviceAlreadyUsed;
+    case 'PROMO_CODE_NOT_YOURS':
+      return l10n.promoCodeNotYours;
+    case 'PROMO_CODE_USED':
+      return l10n.promoCodeUsed;
+    case 'PROMO_NOT_FOUND':
+    case 'PROMO_NOT_ACTIVE':
+      return l10n.checkoutCouponNotFound;
+    case 'PROMO_EXPIRED':
+      return l10n.checkoutCouponExpired;
+    case 'PROMO_NOT_STARTED':
+      return l10n.checkoutCouponNotStarted;
+    case 'PROMO_MIN_SUBTOTAL':
+      return l10n.checkoutCouponMinimumNotMet;
+    case 'PROMO_NOT_IN_SCOPE':
+    case 'PROMO_NOTHING_TO_DISCOUNT':
+    case 'PROMO_PRICE_PENDING':
+      return l10n.checkoutCouponNotApplicable;
+    case 'PROMO_NOT_COMBINABLE':
+      return l10n.checkoutCouponConflictsWithOffer;
+    case 'PROMO_CUSTOMER_LIMIT':
+    case 'PROMO_USAGE_LIMIT':
+    case 'PROMO_BUDGET_EXHAUSTED':
+      return l10n.checkoutCouponLimitReached;
+    case 'COUPON_NOT_FOUND':
+    case 'COUPON_INACTIVE':
+      return l10n.checkoutCouponNotFound;
+    case 'COUPON_EXPIRED':
+      return l10n.checkoutCouponExpired;
+    case 'COUPON_NOT_STARTED':
+      return l10n.checkoutCouponNotStarted;
+    case 'COUPON_MINIMUM_NOT_MET':
+      return l10n.checkoutCouponMinimumNotMet;
+    case 'COUPON_NOT_APPLICABLE_TO_CART':
+    case 'COUPON_NO_ELIGIBLE_ITEMS':
+      return l10n.checkoutCouponNotApplicable;
+    case 'COUPON_CONFLICTS_WITH_OFFER':
+      return l10n.checkoutCouponConflictsWithOffer;
+    case 'COUPON_USAGE_LIMIT_REACHED':
+    case 'COUPON_CUSTOMER_LIMIT_REACHED':
+    case 'COUPON_BUDGET_EXHAUSTED':
+      return l10n.checkoutCouponLimitReached;
+    default:
+      return l10n.checkoutCouponRejected;
   }
 }

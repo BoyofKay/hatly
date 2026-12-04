@@ -3068,4 +3068,107 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get checkoutPromoJustRanOut =>
       'An offer on your order just ran out. Review your order and try again.';
+
+  @override
+  String get dealsTitle => 'Deals for you';
+
+  @override
+  String get dealApplied => 'Applied';
+
+  @override
+  String get dealUse => 'Use';
+
+  @override
+  String dealAddMore(String amount) {
+    return 'Add $amount more to get it';
+  }
+
+  @override
+  String dealMinSpend(String amount) {
+    return 'Min. order $amount';
+  }
+
+  @override
+  String dealUntil(String date) {
+    return 'Until $date';
+  }
+
+  @override
+  String dealFirstOrders(String count) {
+    return 'Your first $count orders';
+  }
+
+  @override
+  String get dealNewCustomers => 'New customers';
+
+  @override
+  String dealPercentOffDelivery(String value) {
+    return '$value% off delivery';
+  }
+
+  @override
+  String dealAmountOffDelivery(String amount) {
+    return '$amount off delivery';
+  }
+
+  @override
+  String dealDeliveryFor(String amount) {
+    return 'Delivery for $amount';
+  }
+
+  @override
+  String get dealFreeDelivery => 'Free delivery';
+
+  @override
+  String dealPercentOff(String value) {
+    return '$value% off';
+  }
+
+  @override
+  String dealAmountOff(String amount) {
+    return '$amount off';
+  }
+
+  @override
+  String dealUpTo(String amount) {
+    return 'up to $amount';
+  }
+
+  @override
+  String dealsYouSaved(String amount) {
+    return '🎉 You saved $amount on this order';
+  }
+
+  @override
+  String cartDealNudge(String amount, String deal) {
+    return 'Add $amount more to get: $deal';
+  }
+
+  @override
+  String get vouchersTitle => 'My vouchers';
+
+  @override
+  String get vouchersEmpty =>
+      'No vouchers yet. Type a voucher code or scan its QR to add it.';
+
+  @override
+  String get vouchersCodeHint => 'Voucher code';
+
+  @override
+  String get vouchersAdd => 'Add';
+
+  @override
+  String get vouchersAdded => 'The voucher was added to your vouchers.';
+
+  @override
+  String get vouchersUseAtCheckout => 'Shows at checkout — tap “Use”.';
+
+  @override
+  String get vouchersAdding => 'Adding the voucher…';
+
+  @override
+  String get promoCodeNotYours => 'This voucher belongs to another customer.';
+
+  @override
+  String get promoCodeUsed => 'This voucher has already been used.';
 }
