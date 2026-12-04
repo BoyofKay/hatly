@@ -44,7 +44,7 @@ String dealConditionsText(BuildContext context, AppLocalizations l10n, Deal d) {
     if (d.maxOrderSharePercent != null)
       l10n.dealMaxShare('${d.maxOrderSharePercent}'),
     if (d.maxDeliveredOrders != null)
-      l10n.dealFirstOrders('${d.maxDeliveredOrders}'),
+      l10n.dealFirstOrders(d.maxDeliveredOrders!),
     if (d.newCustomersOnly) l10n.dealNewCustomers,
     if (d.endsAt != null)
       l10n.dealUntil(DateFormat.MMMd(locale).format(d.endsAt!)),
@@ -184,7 +184,7 @@ class _DealRow extends StatelessWidget {
         if (d.isApplied)
           Text(
             d.discountMinor != null
-                ? '-${formatMinorUnits(d.discountMinor!, context)}'
+                ? '\u2066-${formatMinorUnits(d.discountMinor!, context)}\u2069' // the minus stays on the amount in Arabic
                 : l10n.dealApplied,
             style: context.type.small
                 .copyWith(color: p.success, fontWeight: FontWeight.w800),
@@ -233,8 +233,11 @@ class CartDealNudge extends StatelessWidget {
             const SizedBox(width: HatlySpacing.sm),
             Expanded(
               child: Text(
-                l10n.cartDealNudge(formatMinorUnits(d.shortByMinor!, context),
-                    '${d.displayName(arabic)} — ${dealValueText(context, l10n, d)}'),
+                l10n.cartDealNudge(
+                    formatMinorUnits(d.shortByMinor!, context),
+                    (arabic && (d.nameAr ?? '').isEmpty)
+                        ? dealValueText(context, l10n, d)
+                        : '${d.displayName(arabic)} — ${dealValueText(context, l10n, d)}'),
                 style: context.type.small.copyWith(fontWeight: FontWeight.w600),
               ),
             ),

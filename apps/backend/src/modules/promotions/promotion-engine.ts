@@ -77,6 +77,8 @@ export interface PromotionContext {
   customerUses: Record<string, number>;
   /** The customer's delivered orders so far. */
   deliveredOrders?: number;
+  /** Per promotion: this customer's orders that used it and are still open (not delivered, not cancelled). */
+  openUses?: Record<string, number>;
   /** Verified for promotions (operations call, SMS code, field sales, or order history). */
   promoVerified?: boolean;
   /** The app sent its device id (old app versions do not). */
@@ -176,7 +178,8 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   if (budgetLeft <= 0) return { reason: 'PROMO_BUDGET_EXHAUSTED' };
   if (p.perCustomerLimit != null && (ctx.customerUses[p.id] ?? 0) >= p.perCustomerLimit) return { reason: 'PROMO_CUSTOMER_LIMIT' };
   if (p.newCustomersOnly && !ctx.isNewCustomer) return { reason: 'PROMO_NEW_CUSTOMERS_ONLY' };
-  if (p.maxDeliveredOrders != null && (ctx.deliveredOrders ?? 0) >= p.maxDeliveredOrders) return { reason: 'PROMO_ORDER_LIMIT_REACHED' };
+  // "First N orders": delivered orders, plus orders on their way that already used this deal (no N orders placed at once before one arrives).
+  if (p.maxDeliveredOrders != null && (ctx.deliveredOrders ?? 0) + (ctx.openUses?.[p.id] ?? 0) >= p.maxDeliveredOrders) return { reason: 'PROMO_ORDER_LIMIT_REACHED' };
   if (isNewAccountDeal(p)) {
     if (!ctx.promoVerified) return { reason: 'PROMO_VERIFICATION_REQUIRED' };
     if (!ctx.deviceCheckWaived) {

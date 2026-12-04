@@ -59,14 +59,14 @@ export default function VerifySignupsPage() {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <Link href={`/customers/${r.id}`} className="font-semibold text-gray-900 hover:underline"><bdi>{r.fullName}</bdi></Link>
               <a href={`tel:${r.phone}`} dir="ltr" className="text-sm text-hatly-orangeDark">{r.phone}</a>
-              <span className="text-xs text-gray-500">{t('signed up', 'سجّل')} {dateTime(r.createdAt)} · {t(`${r.orders} order(s)`, `${r.orders} طلب`)}</span>
+              <span className="text-xs text-gray-500">{t('signed up', 'سجّل')} {dateTime(r.createdAt)} · {t(`orders: ${r.orders}`, `الطلبات: ${r.orders}`)}</span>
               {!r.isActive && <Badge tone="gray">{t('Blocked', 'محظور')}</Badge>}
               {r.accountsOnSameDevice > 0 && (
                 <Badge tone={r.deviceCheckWaived ? 'gray' : 'red'}>
-                  {t(`${r.accountsOnSameDevice} other account(s) on this phone`, `${r.accountsOnSameDevice} حساب آخر على هذا الهاتف`)}{r.deviceCheckWaived ? t(' · allowed', ' · مسموح') : ''}
+                  {t(`Other accounts on this phone: ${r.accountsOnSameDevice}`, `حسابات أخرى على هذا الهاتف: ${r.accountsOnSameDevice}`)}{r.deviceCheckWaived ? t(' · allowed', ' · مسموح') : ''}
                 </Badge>
               )}
-              {r.promoVerifiedAt && <Badge tone="green">{t('Verified', 'تم التحقق')} · {r.promoVerificationMethod ?? ''}</Badge>}
+              {r.promoVerifiedAt && <Badge tone="green">{t('Verified', 'تم التحقق')}{r.promoVerificationMethod === 'FIELD_SALES' ? ` · ${t('in person', 'مقابلة شخصية')}` : r.promoVerificationMethod === 'OPS_CALL' ? ` · ${t('by call', 'باتصال')}` : ''}</Badge>}
             </div>
             <div className="mt-2 flex flex-wrap gap-2">
               {!r.promoVerifiedAt ? (
@@ -78,8 +78,8 @@ export default function VerifySignupsPage() {
                 <Button size="sm" disabled={busy === r.id} onClick={() => act(r.id, 'promo-verification', { verified: false }, ['Verification removed.', 'تم إلغاء التحقق.'])}>{t('Remove verification', 'إلغاء التحقق')}</Button>
               )}
               {r.accountsOnSameDevice > 0 && (
-                <Button size="sm" disabled={busy === r.id} onClick={() => act(r.id, 'promo-device-waiver', { waived: !r.deviceCheckWaived }, r.deviceCheckWaived ? ['Phone check restored.', 'تمت إعادة فحص الهاتف.'] : ['Phone allowed.', 'تم السماح بالهاتف.'])}>
-                  {r.deviceCheckWaived ? t('Restore phone check', 'إعادة فحص الهاتف') : t('Allow this phone (it changed hands)', 'السماح بهذا الهاتف (تغيّر مالكه)')}
+                <Button size="sm" disabled={busy === r.id} onClick={() => act(r.id, 'promo-device-waiver', { waived: !r.deviceCheckWaived }, r.deviceCheckWaived ? ['Phone check restored.', 'تمت إعادة تفعيل فحص الهاتف.'] : ['Phone allowed.', 'تم السماح بالهاتف.'])}>
+                  {r.deviceCheckWaived ? t('Restore phone check', 'إعادة تفعيل فحص الهاتف') : t('Allow this phone (it changed hands)', 'السماح بهذا الهاتف (تغيّر مالكه)')}
                 </Button>
               )}
             </div>

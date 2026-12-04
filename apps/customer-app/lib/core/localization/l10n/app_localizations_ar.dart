@@ -2667,7 +2667,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'لديك طلب «وصّلي لمكان» موجود بالفعل في السلة. هذه الصفحة تتيح «هاتلي من مكان» فقط. راجع السلة أولاً؛ لن يتم تغيير طلبك الحالي.';
 
   @override
-  String get checkoutPromoNewCustomersOnly => 'هذا الكود للعملاء الجدد فقط.';
+  String get checkoutPromoNewCustomersOnly => 'هذا العرض للعملاء الجدد فقط.';
 
   @override
   String get checkoutPromoTooManyAttempts =>
@@ -3029,7 +3029,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkoutPromoJustRanOut =>
-      'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.';
+      'نفدت الكمية المتاحة لأحد العروض في طلبك. راجع طلبك وحاول مرة أخرى.';
 
   @override
   String get dealsTitle => 'عروض لك';
@@ -3038,26 +3038,35 @@ class AppLocalizationsAr extends AppLocalizations {
   String get dealApplied => 'مُطبَّق';
 
   @override
-  String get dealUse => 'استخدم';
+  String get dealUse => 'استخدام';
 
   @override
   String dealAddMore(String amount) {
-    return 'أضف $amount لتحصل عليه';
+    return 'أضف منتجات بقيمة $amount لتحصل عليه';
   }
 
   @override
   String dealMinSpend(String amount) {
-    return 'حد أدنى $amount';
+    return 'حد أدنى للطلب $amount';
   }
 
   @override
   String dealUntil(String date) {
-    return 'حتى $date';
+    return 'ساري حتى $date';
   }
 
   @override
-  String dealFirstOrders(String count) {
-    return 'أول $count طلبات';
+  String dealFirstOrders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'أول $count طلب',
+      many: 'أول $count طلبًا',
+      few: 'أول $count طلبات',
+      two: 'أول طلبين',
+      one: 'أول طلب فقط',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3098,7 +3107,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String dealUpTo(String amount) {
-    return 'حتى $amount';
+    return 'بحد أقصى $amount';
   }
 
   @override
@@ -3108,7 +3117,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String cartDealNudge(String amount, String deal) {
-    return 'أضف $amount لتحصل على: $deal';
+    return 'أضف منتجات بقيمة $amount لتحصل على: $deal';
   }
 
   @override
@@ -3116,7 +3125,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get vouchersEmpty =>
-      'لا توجد قسائم بعد. اكتب كود قسيمة أو امسح QR لإضافتها.';
+      'لا توجد قسائم بعد. اكتب كود القسيمة أو امسح رمز QR الخاص بها لإضافتها.';
 
   @override
   String get vouchersCodeHint => 'كود القسيمة';
@@ -3128,10 +3137,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get vouchersAdded => 'تمت إضافة القسيمة إلى قسائمك.';
 
   @override
-  String get vouchersUseAtCheckout => 'تظهر عند الدفع — اضغط «استخدم».';
+  String get vouchersUseAtCheckout => 'تظهر عند إتمام الطلب — اضغط «استخدام».';
 
   @override
-  String get vouchersAdding => 'جارٍ إضافة القسيمة…';
+  String get vouchersAdding => 'جارٍ الإضافة…';
 
   @override
   String get promoCodeNotYours => 'هذه القسيمة تخص عميلًا آخر.';

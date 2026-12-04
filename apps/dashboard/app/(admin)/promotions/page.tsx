@@ -115,7 +115,7 @@ export default function PromotionsPage() {
                 <span className="text-sm text-gray-700">{value(p)} {p.target === 'ITEMS' ? t('off items', 'على المنتجات') : t('off delivery', 'على التوصيل')}</span>
                 {p.target === 'DELIVERY_FEE' && <span className="text-xs text-gray-500">{p.feeBearer === 'HATLY' ? t('Hatly pays', 'هتلي تتحمل') : t('driver bears', 'المندوب يتحمل')}</span>}
                 <span className="ms-auto flex gap-2">
-                  {p.kind === 'VOUCHER' && <Button size="sm" data-testid={`promo-codes-${p.id}`} onClick={() => setCodesOf(p)}>{t('Codes & QR', 'الأكواد و QR')}</Button>}
+                  {p.kind === 'VOUCHER' && <Button size="sm" data-testid={`promo-codes-${p.id}`} onClick={() => setCodesOf(p)}>{t('Codes & QR', 'الأكواد ورموز QR')}</Button>}
                   <Button size="sm" onClick={() => setUsesOf(p)}>{t('Uses', 'الاستخدامات')}</Button>
                   <Button size="sm" onClick={() => open(p)}>{t('Edit', 'تعديل')}</Button>
                   <Button size="sm" onClick={() => void toggle(p)}>{p.isActive ? t('Pause', 'إيقاف') : t('Resume', 'تشغيل')}</Button>
@@ -128,10 +128,10 @@ export default function PromotionsPage() {
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
                 {p.perCustomerLimit != null && <> · {t(`${p.perCustomerLimit} per customer`, `${p.perCustomerLimit} لكل عميل`)}</>}
                 {p.newCustomersOnly && <> · {t('new customers', 'عملاء جدد')}</>}
-                {p.autoIssue && <> · {t('welcome voucher for verified sign-ups', 'قسيمة ترحيب للتسجيلات المُتحقَّق منها')}</>}
-                {p.voucherValidDays != null && <> · {t(`valid ${p.voucherValidDays} days`, `صالحة ${p.voucherValidDays} يومًا`)}</>}
+                {p.autoIssue && <> · {t('welcome voucher for verified sign-ups', 'قسيمة ترحيب للعملاء بعد التحقق من تسجيلهم')}</>}
+                {p.voucherValidDays != null && <> · {t(`valid ${p.voucherValidDays} days`, `مدة الصلاحية: ${p.voucherValidDays} يوم`)}</>}
                 {p.maxOrderSharePercent != null && <> · {t(`max ${p.maxOrderSharePercent}% of the order`, `بحد أقصى ${p.maxOrderSharePercent}% من الطلب`)}</>}
-                {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `أول ${p.maxDeliveredOrders} طلبات مُسلَّمة`)}</>}
+                {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `لأول طلبات مُسلَّمة: ${p.maxDeliveredOrders}`)}</>}
                 {' · '}{p.stackable ? t('combines with others', 'يجتمع مع غيره') : t('not combinable', 'لا يجتمع مع غيره')}
                 {p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
               </p>
@@ -174,7 +174,7 @@ export default function PromotionsPage() {
             <LabeledInput label={t('Starts', 'يبدأ')} type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             <LabeledInput label={t('Ends', 'ينتهي')} type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
             <LabeledInput label={t('Uses per customer (empty = no limit)', 'مرات الاستخدام لكل عميل (فارغ = بلا حد)')} inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value)} />
-            <LabeledInput label={t("Only the customer's first N delivered orders (empty = any order)", 'لأول N طلبات مُسلَّمة للعميل فقط (فارغ = أي طلب)')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
+            <LabeledInput label={t("Number of the customer's first delivered orders it covers (empty = any order). Orders on their way that used it count too; clear 'uses per customer' or set it to the same number.", 'عدد أول الطلبات المُسلَّمة التي يشملها العرض (فارغ = أي طلب). الطلبات الجارية التي استخدمته تُحسب أيضًا؛ امسح «مرات الاستخدام لكل عميل» أو اجعلها نفس العدد.')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
             <LabeledInput label={t('Total uses (empty = no limit)', 'إجمالي الاستخدامات (فارغ = بلا حد)')} inputMode="numeric" value={form.totalUsesLimit} onChange={(e) => set('totalUsesLimit', e.target.value)} />
             <LabeledInput label={t('Budget (EGP, empty = no limit)', 'الميزانية (ج.م، فارغ = بلا حد)')} inputMode="decimal" value={form.budgetCap} onChange={(e) => set('budgetCap', e.target.value)} />
             <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); }}>
@@ -195,12 +195,12 @@ export default function PromotionsPage() {
                 </div>
               </div>
             )}
-            <LabeledInput label={t('Discount at most this % of the order (empty = no such cap)', 'الخصم بحد أقصى هذه النسبة % من الطلب (فارغ = بلا حد)')} inputMode="numeric" value={form.maxOrderSharePercent} onChange={(e) => set('maxOrderSharePercent', e.target.value.replace(/\D/g, ''))} data-testid="promo-share" />
+            <LabeledInput label={t('Discount at most this % of the order (empty = no such cap)', 'أقصى نسبة للخصم من قيمة الطلب % (فارغ = بلا حد)')} inputMode="numeric" value={form.maxOrderSharePercent} onChange={(e) => set('maxOrderSharePercent', e.target.value.replace(/\D/g, ''))} data-testid="promo-share" />
             {form.kind === 'VOUCHER' && (
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
-                <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Welcome voucher: give one code automatically to each new customer when our team verifies the sign-up', 'قسيمة ترحيب: تُعطى تلقائيًا كود لكل عميل جديد عند تحقق فريقنا من تسجيله')}</label>
-                {form.autoIssue && <p className="text-xs text-blue-800">{t('Generate the codes with "Codes & QR": the number of codes is the limit (e.g. 200 codes = the first 200 verified sign-ups). One per phone. The spare codes cannot be typed in by customers.', 'أنشئ الأكواد من «الأكواد و QR»: عدد الأكواد هو الحد (مثلًا 200 كود = أول 200 تسجيل تم التحقق منه). واحدة لكل هاتف. لا يمكن للعملاء كتابة الأكواد المتبقية.')}</p>}
-                <LabeledInput label={t('Each code is valid for N days from the day it is given (empty = until the promotion ends)', 'كل كود صالح N يومًا من يوم منحه (فارغ = حتى نهاية العرض)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
+                <label className="flex items-center gap-2 text-sm font-medium"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Welcome voucher: give one code automatically to each new customer when our team verifies the sign-up', 'قسيمة ترحيب: يُمنح كود تلقائيًا لكل عميل جديد بعد أن يتحقق فريقنا من تسجيله')}</label>
+                {form.autoIssue && <p className="text-xs text-blue-800">{t('Generate the codes with "Codes & QR": the number of codes is the limit (e.g. 200 codes = the first 200 verified sign-ups). One per phone. The spare codes cannot be typed in by customers.', 'أنشئ الأكواد من «الأكواد و QR»: عدد الأكواد هو الحد (مثلًا 200 كود = أول 200 تسجيل تم التحقق منه). كود واحد لكل هاتف. الأكواد التي لم تُمنح لا يمكن للعملاء إدخالها يدويًا.')}</p>}
+                <LabeledInput label={t('Days each code stays valid after it is given (empty = until the promotion ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية العرض)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
               </div>
             )}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} />{t('New customers only (first order)', 'للعملاء الجدد فقط (أول طلب)')}</label>

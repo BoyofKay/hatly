@@ -21,7 +21,7 @@ export class PromotionsSafety1700011200000 implements MigrationInterface {
     await q.query(`
       UPDATE "users" u SET "promo_verified_at" = now(), "promo_verification_method" = 'HISTORY'
        WHERE u."role" = 'CUSTOMER' AND u."deleted_at" IS NULL
-         AND (u."is_phone_verified" OR EXISTS (SELECT 1 FROM "orders" o WHERE o."customer_id" = u."id" AND o."status"::text = 'DELIVERED'))`);
+         AND (u."is_phone_verified" OR EXISTS (SELECT 1 FROM "orders" o WHERE o."customer_id" = u."id" AND o."status"::text IN ('DELIVERED', 'COLLECTED')))`);
     await q.query(`
       CREATE TABLE "customer_devices" (
         "user_id" uuid NOT NULL REFERENCES "users"("id") ON DELETE CASCADE,

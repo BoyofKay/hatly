@@ -9,13 +9,18 @@ import { PromotionAlertsService } from './promotion-alerts.service';
 
 /** Wrong codes allowed per customer per hour before code entry is paused (guessing protection). */
 export const PROMO_FAILED_ATTEMPTS_PER_HOUR = 10;
-export const PROMO_FAILED_ATTEMPTS_PER_HOUR_PER_IP = 30;
+/**
+ * Per network address: generous, because many phones share one address on mobile networks (carrier NAT). It stops scripted guessing
+ * from one place without locking out a whole network over a few typos. Needs TRUST_PROXY behind the reverse proxy (else every client
+ * shares the proxy's address).
+ */
+export const PROMO_FAILED_ATTEMPTS_PER_HOUR_PER_IP = 100;
 /** Owner decision 2026-12-04: public codes have at least 6 characters (unique codes at least 10). Existing shorter codes keep working. */
-export /** Fraud alert thresholds (owner decision 2026-12-04). */
+export const MIN_PUBLIC_CODE_LENGTH = 6;
+/** Fraud alert thresholds (owner decision 2026-12-04). */
 const SHARED_DEVICE_ALERT = 3;
 const USE_THEN_CANCEL_ALERT = 3;
 const BURN_ALERT_SHARE = 0.8;
-const MIN_PUBLIC_CODE_LENGTH = 6;
 
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 const rows = <T>(r: unknown): T[] => (Array.isArray(r) && Array.isArray(r[0]) ? (r[0] as T[]) : (r as T[]));
@@ -159,7 +164,9 @@ export class PromotionsService {
         [entered],
       );
       if (v) {
-        if (v.code_disabled_at || v.batch_disabled_at) voucherReject = 'PROMO_NOT_ACTIVE';
+        // A spare welcome code is given by the system only; typed in by anyone it is simply not a valid code.
+        if (!v.assigned_customer_id && v.auto_issue) voucherReject = 'PROMO_NOT_FOUND';
+        else if (v.code_disabled_at || v.batch_disabled_at) voucherReject = 'PROMO_NOT_ACTIVE';
         else if (v.redeemed_order_id) voucherReject = 'PROMO_CODE_USED';
         else if (v.assigned_customer_id && v.assigned_customer_id !== params.customerId) voucherReject = 'PROMO_CODE_NOT_YOURS';
         else {
@@ -189,8 +196,11 @@ export class PromotionsService {
          FROM users u WHERE u.id = $1`,
       [params.customerId],
     );
-    const uses: Array<{ promotion_id: string; n: number }> = await manager.query(
-      `SELECT promotion_id, count(*)::int AS n FROM promotion_redemptions WHERE customer_id = $1 AND reversed_at IS NULL AND promotion_id = ANY($2) GROUP BY promotion_id`,
+    const uses: Array<{ promotion_id: string; n: number; open: number }> = await manager.query(
+      `SELECT r.promotion_id, count(*)::int AS n,
+              count(*) FILTER (WHERE o.status::text NOT IN ('DELIVERED', 'COLLECTED', 'CANCELLED'))::int AS open
+         FROM promotion_redemptions r JOIN orders o ON o.id = r.order_id
+        WHERE r.customer_id = $1 AND r.reversed_at IS NULL AND r.promotion_id = ANY($2) GROUP BY r.promotion_id`,
       [params.customerId, [...list, ...mine].map((r) => r.id)],
     );
     const gated = [...rules, ...mine.map(toRule)].filter(isNewAccountDeal).map((r) => r.id);
@@ -209,6 +219,7 @@ export class PromotionsService {
         isNewCustomer: Number(c?.live_orders ?? 0) === 0,
         customerUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.n)])),
         deliveredOrders: Number(c?.delivered ?? 0),
+        openUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.open)])),
         promoVerified: !!c && (c.is_phone_verified === true || c.promo_verified_at != null),
         hasDevice: !!deviceHash,
         deviceCheckWaived: c?.promo_device_check_waived === true,
@@ -237,7 +248,13 @@ export class PromotionsService {
       const key = `${r.id}:${r.code ?? ''}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      const st = statuses.get(r.id)!;
+      let st = statuses.get(r.id)!;
+      // A voucher is "available" only if using it would really apply (one deal of each kind, the best wins, non-stackable deals not
+      // with store offers) — never a "Use" button that ends in "cannot be combined".
+      if (isVoucher && st.status === 'AVAILABLE' && decision.code?.code?.toUpperCase() !== r.code?.toUpperCase()) {
+        const trial = decide([...rules.filter((x) => x.kind === 'AUTOMATIC'), r], ctx, r.code);
+        if (trial.code?.status !== 'APPLIED') st = { status: 'LOCKED', reason: 'PROMO_NOT_COMBINABLE' };
+      }
       if (st.status === 'LOCKED' && !isVoucher && !actionable.includes(st.reason)) continue;
       // a voucher deal is "applied" only through its own code
       const appliedHere = st.status === 'APPLIED' && (!isVoucher || decision.code?.code?.toUpperCase() === r.code?.toUpperCase());
@@ -399,13 +416,20 @@ export class PromotionsService {
     const devices: string[] = (
       await manager.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1 ORDER BY last_seen_at DESC`, [customerId])
     ).map((d: any) => d.device_hash);
+    // Two accounts of one phone verified at the same moment: one at a time (same per-phone keys as placing an order; sorted, no deadlock).
+    for (const d of [...devices].sort()) await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
     const given: string[] = [];
     for (const p of promos) {
       const [has] = await manager.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 LIMIT 1`, [p.id, customerId]);
       if (has) continue;
       if (!u.promo_device_check_waived && devices.length > 0) {
+        // Another account already holds one and shares a phone with this customer (the phone it was given on, or any phone it used).
         const [other] = await manager.query(
-          `SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND issued_device_hash = ANY($2) AND assigned_customer_id <> $3 LIMIT 1`,
+          `SELECT 1 FROM promotion_codes pc
+            WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
+              AND (pc.issued_device_hash = ANY($2)
+                   OR EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = pc.assigned_customer_id AND d.device_hash = ANY($2)))
+            LIMIT 1`,
           [p.id, devices, customerId],
         );
         if (other) continue;

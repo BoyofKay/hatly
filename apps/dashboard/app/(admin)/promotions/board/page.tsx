@@ -36,7 +36,7 @@ export default function CampaignBoardPage() {
     <div className="max-w-6xl space-y-4" data-testid="campaign-board">
       <PageHeader
         title={t('Campaign board', 'لوحة الحملات')}
-        subtitle={t('What each promotion cost and what it brought. Figures count orders that were not cancelled; cancelled orders give their discount back.', 'تكلفة كل عرض وما حققه. الأرقام تحسب الطلبات غير الملغاة؛ الطلبات الملغاة تُرجع خصمها.')}
+        subtitle={t('What each promotion cost and what it brought. Figures count orders that were not cancelled; cancelled orders give their discount back.', 'تكلفة كل عرض وما حققه. الأرقام تحسب الطلبات غير الملغاة؛ خصم الطلبات الملغاة لا يُحسب.')}
         actions={<Link href="/promotions" className="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50">{t('Promotions', 'العروض الترويجية')}</Link>}
       />
       {board.error && <ErrorState message={board.error} status={board.status} onRetry={board.reload} />}
@@ -66,11 +66,11 @@ export default function CampaignBoardPage() {
                 <dd className="font-semibold">{r.customers}</dd>
               </div>
               <div>
-                <dt className="text-xs text-gray-500">{t('Orders kept / delivered', 'طلبات قائمة / مُسلَّمة')}</dt>
+                <dt className="text-xs text-gray-500">{t('Orders not cancelled / delivered', 'طلبات غير ملغاة / مُسلَّمة')}</dt>
                 <dd className="font-semibold">{r.ordersKept} / {r.ordersDelivered}</dd>
               </div>
               <div>
-                <dt className="text-xs text-gray-500">{t('Cancelled after using it', 'أُلغيت بعد استخدامه')}</dt>
+                <dt className="text-xs text-gray-500">{t('Orders cancelled after using it', 'طلبات أُلغيت بعد استخدامه')}</dt>
                 <dd className={`font-semibold ${r.ordersCancelled > 0 && r.ordersCancelled >= r.ordersKept ? 'text-red-600' : ''}`}>{r.ordersCancelled}</dd>
               </div>
               <div>

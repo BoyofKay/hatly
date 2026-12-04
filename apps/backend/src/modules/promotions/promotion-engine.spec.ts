@@ -102,6 +102,9 @@ describe('owner decisions 2026-12-04 — safety and one deal of each kind', () =
     const p = fee('first5', 50, { maxDeliveredOrders: 5 });
     expect(evaluate(p, ctx({ ...ok, deliveredOrders: 4 }))).toEqual({ discountMinor: 750 });
     expect(evaluate(p, ctx({ ...ok, deliveredOrders: 5 }))).toEqual({ reason: 'PROMO_ORDER_LIMIT_REACHED' });
+    // orders on their way that used it count too: 3 delivered + 2 open = 5
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 3, openUses: { first5: 2 } }))).toEqual({ reason: 'PROMO_ORDER_LIMIT_REACHED' });
+    expect(evaluate(p, ctx({ ...ok, deliveredOrders: 3, openUses: { first5: 1 } }))).toEqual({ discountMinor: 750 });
   });
 
   it('a new-account deal needs a verified customer and a phone that has not taken it under another account', () => {

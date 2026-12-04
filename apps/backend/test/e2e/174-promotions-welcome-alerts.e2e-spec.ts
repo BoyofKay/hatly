@@ -83,6 +83,18 @@ describe('E2E — welcome vouchers, promo alerts and the campaign board', () => 
     expect(q.promotions.find((p: any) => p.name === 'Welcome 100')?.discountMinor).toBe(6000);
     expectData(await order(a, 'phone-welcome-a', va.welcomeVouchers[0]), 201);
 
+    // a spare welcome code typed at checkout is not a valid code
+    const left = spare.map((c) => c.code).find((c) => c !== va.welcomeVouchers[0])!;
+    const typer = await s.customer('Typer');
+    await s.addToCart(typer, product.id, 1);
+    expect((await quote(typer, 'phone-typer', left)).coupon.status).toBe('REJECTED');
+
+    // A also uses a second phone; a new account on that second phone gets none (the spare code stays for the next real newcomer)
+    await seenOn(a, 'phone-welcome-a-second');
+    const d = await unverified('Welcome D on A second phone');
+    await seenOn(d, 'phone-welcome-a-second');
+    expect(expectData<any>(await verify(d), 201).welcomeVouchers).toHaveLength(0);
+
     // B takes the last code; C (verified after the quota ran out) gets none
     const b = await unverified('Welcome B');
     await seenOn(b, 'phone-welcome-b');

@@ -4787,7 +4787,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkoutPromoNewCustomersOnly.
   ///
   /// In ar, this message translates to:
-  /// **'هذا الكود للعملاء الجدد فقط.'**
+  /// **'هذا العرض للعملاء الجدد فقط.'**
   String get checkoutPromoNewCustomersOnly;
 
   /// No description provided for @checkoutPromoTooManyAttempts.
@@ -5423,7 +5423,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkoutPromoJustRanOut.
   ///
   /// In ar, this message translates to:
-  /// **'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.'**
+  /// **'نفدت الكمية المتاحة لأحد العروض في طلبك. راجع طلبك وحاول مرة أخرى.'**
   String get checkoutPromoJustRanOut;
 
   /// No description provided for @dealsTitle.
@@ -5441,32 +5441,32 @@ abstract class AppLocalizations {
   /// No description provided for @dealUse.
   ///
   /// In ar, this message translates to:
-  /// **'استخدم'**
+  /// **'استخدام'**
   String get dealUse;
 
   /// No description provided for @dealAddMore.
   ///
   /// In ar, this message translates to:
-  /// **'أضف {amount} لتحصل عليه'**
+  /// **'أضف منتجات بقيمة {amount} لتحصل عليه'**
   String dealAddMore(String amount);
 
   /// No description provided for @dealMinSpend.
   ///
   /// In ar, this message translates to:
-  /// **'حد أدنى {amount}'**
+  /// **'حد أدنى للطلب {amount}'**
   String dealMinSpend(String amount);
 
   /// No description provided for @dealUntil.
   ///
   /// In ar, this message translates to:
-  /// **'حتى {date}'**
+  /// **'ساري حتى {date}'**
   String dealUntil(String date);
 
   /// No description provided for @dealFirstOrders.
   ///
   /// In ar, this message translates to:
-  /// **'أول {count} طلبات'**
-  String dealFirstOrders(String count);
+  /// **'{count, plural, =1{أول طلب فقط} =2{أول طلبين} few{أول {count} طلبات} many{أول {count} طلبًا} other{أول {count} طلب}}'**
+  String dealFirstOrders(int count);
 
   /// No description provided for @dealNewCustomers.
   ///
@@ -5519,7 +5519,7 @@ abstract class AppLocalizations {
   /// No description provided for @dealUpTo.
   ///
   /// In ar, this message translates to:
-  /// **'حتى {amount}'**
+  /// **'بحد أقصى {amount}'**
   String dealUpTo(String amount);
 
   /// No description provided for @dealsYouSaved.
@@ -5531,7 +5531,7 @@ abstract class AppLocalizations {
   /// No description provided for @cartDealNudge.
   ///
   /// In ar, this message translates to:
-  /// **'أضف {amount} لتحصل على: {deal}'**
+  /// **'أضف منتجات بقيمة {amount} لتحصل على: {deal}'**
   String cartDealNudge(String amount, String deal);
 
   /// No description provided for @vouchersTitle.
@@ -5543,7 +5543,7 @@ abstract class AppLocalizations {
   /// No description provided for @vouchersEmpty.
   ///
   /// In ar, this message translates to:
-  /// **'لا توجد قسائم بعد. اكتب كود قسيمة أو امسح QR لإضافتها.'**
+  /// **'لا توجد قسائم بعد. اكتب كود القسيمة أو امسح رمز QR الخاص بها لإضافتها.'**
   String get vouchersEmpty;
 
   /// No description provided for @vouchersCodeHint.
@@ -5567,13 +5567,13 @@ abstract class AppLocalizations {
   /// No description provided for @vouchersUseAtCheckout.
   ///
   /// In ar, this message translates to:
-  /// **'تظهر عند الدفع — اضغط «استخدم».'**
+  /// **'تظهر عند إتمام الطلب — اضغط «استخدام».'**
   String get vouchersUseAtCheckout;
 
   /// No description provided for @vouchersAdding.
   ///
   /// In ar, this message translates to:
-  /// **'جارٍ إضافة القسيمة…'**
+  /// **'جارٍ الإضافة…'**
   String get vouchersAdding;
 
   /// No description provided for @promoCodeNotYours.

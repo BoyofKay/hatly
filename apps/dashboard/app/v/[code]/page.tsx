@@ -17,8 +17,8 @@ export default async function VoucherLanding({ params }: { params: Promise<{ cod
       <p dir="ltr" className="rounded-xl border-2 border-dashed border-hatly-orange bg-white px-5 py-3 font-mono text-2xl font-bold tracking-wider">{code}</p>
       <ol dir="rtl" className="list-decimal space-y-1 ps-5 text-start text-sm text-gray-700">
         <li>نزّل تطبيق هاتلي وسجّل حسابك.</li>
-        <li>افتح «قسائمي» من صفحة حسابي واكتب الكود أعلاه — أو امسح الكود مرة أخرى بعد التسجيل.</li>
-        <li>تظهر القسيمة عند الدفع.</li>
+        <li>افتح «قسائمي» من صفحة حسابي واكتب الكود أعلاه — أو امسح رمز QR مرة أخرى بعد التسجيل.</li>
+        <li>تظهر القسيمة عند إتمام الطلب.</li>
       </ol>
       <ol className="list-decimal space-y-1 ps-5 text-start text-sm text-gray-700">
         <li>Install the Hatly app and sign up.</li>

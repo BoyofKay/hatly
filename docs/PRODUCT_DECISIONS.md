@@ -695,6 +695,21 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
 - **Subcategories**: created, edited, switched on/off and deleted on the Sections page; a store's subcategories are ticked on its page.
 - Not changed by design: money records (settlements, wallet adjustments, loans, transfers) are corrected through their approval flows; customer reviews are hidden, not rewritten.
 
+### PD-020 — Owner decisions of 2026-12-04: promotions, promo codes and vouchers hardened against abuse (APPROVED; `iteration/2026-12-04-promotions-hardening`)
+- **Verification (no SMS yet):** Operations verify each new sign-up (call / met in person) on Admin › Customers › Verify sign-ups. Only verified customers get "new account" deals (new customers only, first N orders, welcome vouchers). Backfill: customers with a verified phone or a DELIVERED/COLLECTED order count as verified.
+- **One per phone (promos only):** the Android app sends a per-app device id; the server keeps only a hash. A new-account deal is used once per phone; Ops can "allow this phone" when it changed hands. Old app versions do not get these deals ("update the app"). The id is sent by the app, so a tampered app can fake it: Ops verification remains the real gate.
+- **Guessing limits:** wrong codes per hour — 10 per customer, 10 per phone, 100 per network address (many phones share one address on mobile networks; needs `TRUST_PROXY` set behind the proxy). New public codes ≥ 6 characters; existing shorter codes keep working.
+- **Concurrency:** a customer's (and a phone's) orders are placed one at a time; campaign counters only count while room is left — a deal that ran out between quote and order refuses the order (`PROMO_JUST_RAN_OUT`), never overspends.
+- **Combining:** at most one delivery deal + one items deal (+ wallet). A non-stackable deal applies alone. (Open: whether a store's own offer/coupon counts as "the items deal" — today a combinable Hatly items deal can stack on a store offer.)
+- **First N orders:** counts DELIVERED/COLLECTED orders plus orders on their way that already used the same deal.
+- **Unique voucher codes:** a Voucher promotion has server-generated codes (`PREFIX-XXXX-XXXX`) in batches, with a printable QR sheet for street marketing; a code becomes the customer's when claimed (QR / typed) or given by staff, is used once, and returns to its owner if the order is cancelled.
+- **Welcome voucher (first N verified new users):** a Voucher promotion marked "give automatically"; the number of generated codes is the quota. Given when Ops verify a new customer (no delivered order yet), one per phone, valid N days from the day given, minimum order and a maximum share of the order. It is a promotion discount paid as set on the promotion — **not wallet cash** (cannot be withdrawn, refunded as cash or kept past expiry).
+- **Who pays:** defined on each promotion (existing settings).
+- **Checkout:** "Deals for you" (applied ✓, own vouchers with "Use", "add X more" with progress, fixable reasons), "You saved X", and a basket nudge for the closest deal.
+- **Fraud alerts** (Admin › Promotions › Promo alerts; they block nobody): one phone with 3+ accounts, wrong-code limit reached, a campaign at 80% of its budget or uses, 3+ orders with a deal cancelled in 30 days (check who cancelled). **Campaign board** with cost and results per promotion.
+- **Rollback note:** migrations 1700011200000–1700011400000 are additive; once Voucher promotions exist, rolling back 1700011300000 fails by design — roll back by restoring the backup.
+- **Privacy:** the device id is declared in the privacy policy and the Play Data safety form (Device or other IDs → fraud prevention) from customer app 1.4.0.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

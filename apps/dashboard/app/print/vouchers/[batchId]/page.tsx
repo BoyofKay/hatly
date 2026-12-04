@@ -35,7 +35,7 @@ export default function PrintVoucherSheet() {
   return (
     <div className="bg-white p-6 text-gray-900 print:p-0">
       <div className="mb-4 flex items-center justify-between print:hidden">
-        <p className="text-sm text-gray-600">{cards.length} unused codes · {cards.length} كود غير مستخدم</p>
+        <p className="text-sm text-gray-600">Unused codes: {cards.length} · <span dir="rtl">أكواد غير مستخدمة: {cards.length}</span></p>
         <button onClick={() => window.print()} className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white">Print / طباعة</button>
       </div>
       <div className="grid grid-cols-3 gap-3 print:gap-2" style={{ breakInside: 'avoid' }}>
@@ -45,8 +45,8 @@ export default function PrintVoucherSheet() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={c.qr} alt={c.code} className="my-2 h-36 w-36" />
             <p dir="ltr" className="font-mono text-base font-bold tracking-wider">{c.code}</p>
-            <p className="mt-1 text-[10px] leading-tight text-gray-600" dir="rtl">امسح الكود بعد التسجيل في تطبيق هاتلي — القسيمة تصبح لك</p>
-            <p className="text-[10px] leading-tight text-gray-600">Scan after signing up in the Hatly app — the voucher becomes yours</p>
+            <p className="mt-1 text-[10px] leading-tight text-gray-600" dir="rtl">سجّل في تطبيق هاتلي ثم امسح رمز QR لتُضاف القسيمة إلى حسابك</p>
+            <p className="text-[10px] leading-tight text-gray-600">Sign up in the Hatly app, then scan the QR to add the voucher to your account</p>
           </div>
         ))}
       </div>

@@ -2697,7 +2697,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutPromoNewCustomersOnly =>
-      'This code is for new customers only.';
+      'This deal is for new customers only.';
 
   @override
   String get checkoutPromoTooManyAttempts =>
@@ -3067,7 +3067,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutPromoJustRanOut =>
-      'An offer on your order just ran out. Review your order and try again.';
+      'A deal on your order just ran out. Review your order and try again.';
 
   @override
   String get dealsTitle => 'Deals for you';
@@ -3090,12 +3090,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String dealUntil(String date) {
-    return 'Until $date';
+    return 'Valid until $date';
   }
 
   @override
-  String dealFirstOrders(String count) {
-    return 'Your first $count orders';
+  String dealFirstOrders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Your first $count orders',
+      one: 'Your first order',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -3169,7 +3175,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get vouchersUseAtCheckout => 'Shows at checkout — tap “Use”.';
 
   @override
-  String get vouchersAdding => 'Adding the voucher…';
+  String get vouchersAdding => 'Adding…';
 
   @override
   String get promoCodeNotYours => 'This voucher belongs to another customer.';

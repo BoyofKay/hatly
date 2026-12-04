@@ -29,18 +29,19 @@ export default function PromoAlertsPage() {
     const d = a.details ?? {};
     switch (a.kind) {
       case 'SHARED_DEVICE':
-        return ['One phone, several accounts', 'هاتف واحد بعدة حسابات', `${d.accountsOnThisPhone ?? '3+'} accounts have used the same phone. Check them before verifying (new-customer deals go to one account per phone).`, `${d.accountsOnThisPhone ?? '3+'} حسابات استخدمت نفس الهاتف. راجعها قبل التحقق (عروض العملاء الجدد لحساب واحد لكل هاتف).`];
+        return ['One phone, several accounts', 'هاتف واحد بعدة حسابات', `Accounts on the same phone: ${d.accountsOnThisPhone ?? '3 or more'}. Check them before verifying (new-customer deals go to one account per phone).`, `عدد الحسابات على نفس الهاتف: ${d.accountsOnThisPhone ?? '3 أو أكثر'}. راجعها قبل التحقق (عروض العملاء الجدد لحساب واحد لكل هاتف).`];
       case 'CODE_GUESSING':
-        return ['Many wrong codes', 'أكواد خاطئة كثيرة', `${d.wrongCodesInHour ?? 10} wrong codes in one hour from the same ${d.by === 'NETWORK' ? 'network' : d.by === 'PHONE' ? 'phone' : 'customer'}. Codes are blocked for an hour automatically.`, `${d.wrongCodesInHour ?? 10} أكواد خاطئة خلال ساعة من ${d.by === 'NETWORK' ? 'نفس الشبكة' : d.by === 'PHONE' ? 'نفس الهاتف' : 'نفس العميل'}. يتم إيقاف الأكواد لمدة ساعة تلقائيًا.`];
+        return ['Many wrong codes', 'أكواد خاطئة كثيرة', `Wrong codes in one hour: ${d.wrongCodesInHour ?? 10}, from the same ${d.by === 'NETWORK' ? 'network' : d.by === 'PHONE' ? 'phone' : 'customer'}. Code entry is blocked for an hour automatically.`, `أكواد خاطئة خلال ساعة: ${d.wrongCodesInHour ?? 10} من ${d.by === 'NETWORK' ? 'نفس الشبكة' : d.by === 'PHONE' ? 'نفس الهاتف' : 'نفس العميل'}. يُمنع إدخال الأكواد من هذا المصدر لمدة ساعة تلقائيًا.`];
       case 'BUDGET_BURN':
-        return ['Campaign at 80%', 'الحملة وصلت 80%', `Discount given ${money(d.discountGivenMinor)}${d.budgetCapMinor != null ? ` of ${money(d.budgetCapMinor)}` : ''}; uses ${d.usesCount}${d.totalUsesLimit != null ? ` of ${d.totalUsesLimit}` : ''}. Extend it or let it end.`, `الخصم المُقدَّم ${money(d.discountGivenMinor)}${d.budgetCapMinor != null ? ` من ${money(d.budgetCapMinor)}` : ''}؛ الاستخدامات ${d.usesCount}${d.totalUsesLimit != null ? ` من ${d.totalUsesLimit}` : ''}. مدّها أو اتركها تنتهي.`];
+        return ['Campaign at 80% of its limit', 'الحملة وصلت إلى 80% من حدها', `Discount given ${money(d.discountGivenMinor)}${d.budgetCapMinor != null ? ` of ${money(d.budgetCapMinor)}` : ''}; uses ${d.usesCount}${d.totalUsesLimit != null ? ` of ${d.totalUsesLimit}` : ''}. Raise the limit or let it end.`, `الخصم المُقدَّم ${money(d.discountGivenMinor)}${d.budgetCapMinor != null ? ` من ${money(d.budgetCapMinor)}` : ''}؛ الاستخدامات ${d.usesCount}${d.totalUsesLimit != null ? ` من ${d.totalUsesLimit}` : ''}. ارفع الحد أو اتركها تنتهي.`];
       case 'USE_THEN_CANCEL':
-        return ['Deals used, orders cancelled', 'عروض مستخدمة وطلبات ملغاة', `${d.cancelledWithDealIn30Days ?? 3} orders with a deal were cancelled in 30 days.`, `${d.cancelledWithDealIn30Days ?? 3} طلبات بعروض أُلغيت خلال 30 يومًا.`];
+        return ['Deals used, orders cancelled', 'عروض مستخدمة وطلبات ملغاة', `Orders that used a deal and were then cancelled in the last 30 days: ${d.cancelledWithDealIn30Days ?? 3}. Check who cancelled them — a store rejection or our team's cancellation is not the customer's fault.`, `طلبات استُخدم فيها عرض ثم أُلغيت خلال آخر 30 يومًا: ${d.cancelledWithDealIn30Days ?? 3}. راجع من ألغاها — رفض المتجر أو إلغاء فريقنا ليس خطأ العميل.`];
     }
   };
 
   const resolve = async (a: Alert, to: 'DISMISSED' | 'ACTIONED') => {
-    const note = window.prompt(t('Note (what you checked or did):', 'ملاحظة (ما الذي راجعته أو فعلته):')) ?? undefined;
+    const note = window.prompt(t('Note (what you checked or did):', 'ملاحظة (ما الذي راجعته أو فعلته):'));
+    if (note === null) return; // cancelled: the alert stays open
     setBusy(a.id);
     try { await send('post', `/admin/promotions/alerts/${a.id}/resolve`, { status: to, note }); toast.push('success', t('Alert closed.', 'تم إغلاق التنبيه.')); list.reload(); }
     catch (e) { toast.push('error', apiErrorMessage(e, t('Could not close the alert.', 'تعذّر إغلاق التنبيه.'))); }
@@ -70,7 +71,7 @@ export default function PromoAlertsPage() {
             <li key={a.id} data-testid={`alert-${a.id}`} className="rounded-xl border border-gray-200 bg-white p-3">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Badge tone={a.kind === 'BUDGET_BURN' ? 'orange' : 'red'}>{t(en, ar)}</Badge>
-                {a.occurrences > 1 && <span className="text-xs text-gray-500">{t(`seen ${a.occurrences} times`, `تكرر ${a.occurrences} مرات`)}</span>}
+                {a.occurrences > 1 && <span className="text-xs text-gray-500">{t(`times seen: ${a.occurrences}`, `عدد مرات التكرار: ${a.occurrences}`)}</span>}
                 <span className="text-xs text-gray-500">{dateTime(a.lastSeenAt)}</span>
                 {a.customerId && <Link href={`/customers/${a.customerId}`} className="text-sm font-medium text-hatly-orangeDark hover:underline"><bdi>{a.customerName ?? t('Customer', 'العميل')}</bdi></Link>}
                 {a.promotionId && <Link href="/promotions" className="text-sm font-medium text-hatly-orangeDark hover:underline"><bdi>{a.promotionName}</bdi></Link>}
