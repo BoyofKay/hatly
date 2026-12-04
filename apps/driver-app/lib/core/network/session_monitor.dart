@@ -54,7 +54,8 @@ class _SessionMonitorState extends State<SessionMonitor>
     if (!widget.authenticated || !_foreground) return;
     // Defer until after the current build. Check immediately on sign-in/resume.
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _check());
+    // Once a minute is enough: the server also refuses a blocked account on its very next request (owner pays for every call).
+    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _check());
   }
 
   Future<void> _check() async {
