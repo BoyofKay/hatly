@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CustomerExtras } from '../../../../components/customers/CustomerExtras';
 import { ResetPasswordButton } from '../../../../components/admin/ResetPasswordButton';
 import { SimpleEditModal } from '../../../../components/admin/SimpleEditModal';
+import { GiveVoucher } from '../../../../components/customers/GiveVoucher';
 import { Button } from '../../../../components/ui';
 import { getMyAdminPermissions } from '../../../../lib/api/admin-me';
 import { AdminCustomerDetail, getAdminCustomerDetail } from '../../../../lib/api/admin-customers';
@@ -61,6 +62,7 @@ export default function CustomerDetailPage() {
           <span className="ms-auto flex gap-2">
             {/* Owner decision 2026-12-02: a customer's details are editable by staff who manage customers. */}
             <Button size="sm" data-testid="customer-edit" onClick={() => setEditing(true)}>{t('Edit details', 'تعديل البيانات')}</Button>
+            <GiveVoucher customerId={detail.id} customerName={detail.fullName} />
             <ResetPasswordButton path={`/admin/customers/${detail.id}/reset-password`} name={detail.fullName} />
           </span>
         )}

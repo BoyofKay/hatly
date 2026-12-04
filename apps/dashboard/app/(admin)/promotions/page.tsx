@@ -6,9 +6,10 @@ import { send, useApi } from '../../../lib/ui/api';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { parseEgpToMinor } from '../../../lib/money';
+import { VoucherCodes } from '../../../components/marketing/VoucherCodes';
 
 type Promo = {
-  id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
+  id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC' | 'VOUCHER'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
   discountType: 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE'; discountValue: number; maxDiscountMinor: number | null; minSubtotalMinor: number | null;
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
@@ -40,6 +41,7 @@ export default function PromotionsPage() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [usesOf, setUsesOf] = useState<Promo | null>(null);
+  const [codesOf, setCodesOf] = useState<Promo | null>(null);
   const uses = useApi<any[]>(usesOf ? `/admin/promotions/${usesOf.id}/redemptions` : null);
   const set = (k: string, v: unknown) => setForm((f) => (f ? { ...f, [k]: v } : f));
 
@@ -97,11 +99,12 @@ export default function PromotionsPage() {
             <li key={p.id} className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm" data-testid={`promo-${p.id}`}>
               <div className="flex flex-wrap items-center gap-2">
                 <bdi className="font-semibold">{p.name}</bdi>
-                {p.code ? <span dir="ltr" className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs">{p.code}</span> : <Badge tone="orange">{t('Automatic', 'تلقائي')}</Badge>}
+                {p.code ? <span dir="ltr" className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs">{p.code}</span> : p.kind === 'VOUCHER' ? <Badge tone="blue">{t('Unique vouchers', 'قسائم فريدة')}</Badge> : <Badge tone="orange">{t('Automatic', 'تلقائي')}</Badge>}
                 <Badge tone={tone}>{t(en, ar)}</Badge>
                 <span className="text-sm text-gray-700">{value(p)} {p.target === 'ITEMS' ? t('off items', 'على المنتجات') : t('off delivery', 'على التوصيل')}</span>
                 {p.target === 'DELIVERY_FEE' && <span className="text-xs text-gray-500">{p.feeBearer === 'HATLY' ? t('Hatly pays', 'هتلي تتحمل') : t('driver bears', 'المندوب يتحمل')}</span>}
                 <span className="ms-auto flex gap-2">
+                  {p.kind === 'VOUCHER' && <Button size="sm" data-testid={`promo-codes-${p.id}`} onClick={() => setCodesOf(p)}>{t('Codes & QR', 'الأكواد و QR')}</Button>}
                   <Button size="sm" onClick={() => setUsesOf(p)}>{t('Uses', 'الاستخدامات')}</Button>
                   <Button size="sm" onClick={() => open(p)}>{t('Edit', 'تعديل')}</Button>
                   <Button size="sm" onClick={() => void toggle(p)}>{p.isActive ? t('Pause', 'إيقاف') : t('Resume', 'تشغيل')}</Button>
@@ -133,6 +136,7 @@ export default function PromotionsPage() {
             <LabeledSelect label={t('Type', 'النوع')} value={form.kind} onChange={(e) => set('kind', e.target.value)} disabled={Boolean(editing && editing.usesCount > 0)}>
               <option value="CODE">{t('Promo code (customer enters it)', 'كود خصم (يكتبه العميل)')}</option>
               <option value="AUTOMATIC">{t('Automatic campaign (no code)', 'حملة تلقائية (بدون كود)')}</option>
+              <option value="VOUCHER">{t('Unique voucher codes (one per customer, QR)', 'قسائم بأكواد فريدة (لكل عميل، QR)')}</option>
             </LabeledSelect>
             {form.kind === 'CODE' ? <LabeledInput label={t('Code', 'الكود')} dir="ltr" value={form.code} onChange={(e) => set('code', e.target.value.toUpperCase())} placeholder="WELCOME50" disabled={Boolean(editing && editing.usesCount > 0)} /> : <span />}
             <LabeledSelect label={t('Discount on', 'الخصم على')} value={form.target} onChange={(e) => { set('target', e.target.value); if (e.target.value === 'ITEMS' && form.discountType === 'FIXED_FEE') set('discountType', 'PERCENTAGE'); }} disabled={Boolean(editing && editing.usesCount > 0)}>
@@ -185,6 +189,7 @@ export default function PromotionsPage() {
         )}
       </Modal>
 
+      {codesOf && <VoucherCodes promotion={codesOf} onClose={() => setCodesOf(null)} />}
       <Modal open={Boolean(usesOf)} wide title={usesOf ? t(`Uses — ${usesOf.name}`, `الاستخدامات — ${usesOf.name}`) : ''} onClose={() => setUsesOf(null)}>
         {uses.error && <ErrorState message={uses.error} onRetry={uses.reload} />}
         <ul className="divide-y divide-gray-100 text-sm">
