@@ -9,6 +9,7 @@ import { OtpService } from './otp.service';
 import { RefreshTokenStore } from './refresh-token.store';
 import { User } from '../users/entities/user.entity';
 import { Role } from '../../common/enums/role.enum';
+import { accountKindOf } from '../../common/enums/account-kind';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { LoginAttemptLimiter } from './login-attempt-limiter';
 import { MFA_ROLES, StaffMfaService } from './mfa/staff-mfa.service';
@@ -154,7 +155,8 @@ export class AuthService {
     // Per-account failed-attempt brake: refused BEFORE any password hashing, whatever IP the guesses come from.
     await this.loginAttemptLimiter.assertAllowed(phone);
 
-    const user = await this.usersService.findByPhoneWithPasswordHash(phone);
+    // A phone may hold one account per type (customer, driver, dashboard): look only at the type this sign-in is for.
+    const user = await this.usersService.findByPhoneWithPasswordHash(phone, accountKindOf(allowedRoles[0]));
     if (!user || !allowedRoles.includes(user.role) || !user.isActive || !user.passwordHash) {
       await this.loginAttemptLimiter.recordFailure(phone); // unknown phones count too: the 429 must not reveal account existence
       throw new UnauthorizedException('Invalid credentials.');
@@ -223,7 +225,7 @@ export class AuthService {
    */
   async requestRegistrationCode(phone: string): Promise<void> {
     await this.assertOtpEnabled('Phone verification is currently unavailable. You can register with your phone number and a password.');
-    if (await this.usersService.findByPhone(phone)) return;
+    if (await this.usersService.findByPhone(phone, 'CUSTOMER')) return;
     try {
       await this.otpService.sendOtp(phone);
     } catch (error) {
@@ -274,7 +276,8 @@ export class AuthService {
       phoneVerified = true;
     }
 
-    const existing = await this.usersService.findByPhoneWithPasswordHash(phone);
+    // Only another CUSTOMER account blocks this: the same phone may already be a driver or staff account (owner decision 2026-12-04).
+    const existing = await this.usersService.findByPhoneWithPasswordHash(phone, 'CUSTOMER');
     if (existing) {
       throw new UnauthorizedException('Unable to complete registration.');
     }
@@ -329,7 +332,7 @@ export class AuthService {
    * request per account. The caller is told the same thing whatever the phone is, so the endpoint never reveals which numbers exist.
    */
   async requestDriverPasswordReset(phone: string): Promise<void> {
-    const user = await this.usersService.findByPhoneWithPasswordHash(phone);
+    const user = await this.usersService.findByPhoneWithPasswordHash(phone, 'DRIVER');
     if (!user || !user.isActive) return; // 2026-11-23: every user type may ask (request-based reset)
     await this.usersService.recordPasswordResetRequest(user.id);
   }

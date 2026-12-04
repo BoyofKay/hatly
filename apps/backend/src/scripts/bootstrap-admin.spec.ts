@@ -7,13 +7,12 @@ function buildRepository(seed: { users?: any[] } = {}) {
 
   const repository = {
     findOne: jest.fn(async (opts: any) => {
-      if (opts.where.role) {
-        return [...users.values()].find((u) => u.role === opts.where.role) ?? null;
-      }
-      if (opts.where.phone) {
-        return [...users.values()].find((u) => u.phone === opts.where.phone) ?? null;
-      }
-      return null;
+      const role = opts.where.role;
+      // `In([...])` arrives as a FindOperator with the roles in `.value`
+      const roles: string[] | null = role == null ? null : Array.isArray(role?.value) ? role.value : [role];
+      return (
+        [...users.values()].find((u) => (opts.where.phone == null || u.phone === opts.where.phone) && (roles == null || roles.includes(u.role))) ?? null
+      );
     }),
     create: (data: any) => ({ ...data }),
     save: jest.fn(async (entity: any) => {
@@ -73,9 +72,9 @@ describe('runBootstrap', () => {
     expect(repository.save).not.toHaveBeenCalled();
   });
 
-  it('rejects a duplicate phone even when no SUPER_ADMIN exists yet', async () => {
-    const existingCustomer = { id: 'cust-1', role: Role.CUSTOMER, phone: '+201000000004', fullName: 'A Customer' };
-    const { repository, users } = buildRepository({ users: [existingCustomer] });
+  it('rejects a phone that already has a dashboard account, even when no SUPER_ADMIN exists yet', async () => {
+    const existingStaff = { id: 'staff-1', role: Role.VENDOR, phone: '+201000000004', fullName: 'Store staff' };
+    const { repository, users } = buildRepository({ users: [existingStaff] });
 
     const result = await runBootstrap(repository as any, {
       phone: '+201000000004',
@@ -86,6 +85,16 @@ describe('runBootstrap', () => {
     expect(result.created).toBe(false);
     expect(users.size).toBe(1);
     expect(repository.save).not.toHaveBeenCalled();
+  });
+
+  it('a customer with the same phone does not block it (one account per type, owner decision 2026-12-04)', async () => {
+    const existingCustomer = { id: 'cust-1', role: Role.CUSTOMER, phone: '+201000000006', fullName: 'A Customer' };
+    const { repository, users } = buildRepository({ users: [existingCustomer] });
+
+    const result = await runBootstrap(repository as any, { phone: '+201000000006', fullName: 'New Admin', password: 'another-password' });
+
+    expect(result.created).toBe(true);
+    expect(users.size).toBe(2);
   });
 
   it('running twice in sequence is safe — the second call is a clean no-op', async () => {

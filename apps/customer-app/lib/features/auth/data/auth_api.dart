@@ -108,7 +108,8 @@ class AuthApi {
   /// phone (never reveals accounts).
   Future<void> requestPasswordReset({required String phone}) {
     return _client.request(
-      (dio) => dio.post('/auth/password-reset/request', data: {'phone': phone}),
+      (dio) => dio.post('/auth/password-reset/request',
+          data: {'phone': phone, 'accountType': 'CUSTOMER'}),
       (_) {},
     );
   }
@@ -124,6 +125,7 @@ class AuthApi {
         'phone': phone,
         'tempPassword': tempPassword,
         'newPassword': newPassword,
+        'accountType': 'CUSTOMER',
       }),
       (_) {},
     );

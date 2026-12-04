@@ -148,7 +148,10 @@ export class StaffAccountsService {
     if (Object.keys(patch).length > 0) await this.users.update({ id }, patch);
     // Moved below ADMIN: admin-only permissions go with the old level.
     if (input.level !== undefined && input.level !== 'ADMIN') {
-      for (const p of ADMIN_LEVEL_ONLY_PERMISSIONS) await this.permissions.revoke(id, p as Permission);
+      // Only the ones they hold: revoke() refuses a permission that isn't granted, which used to break every demotion of an admin
+      // who didn't hold all of them.
+      const held = new Set(await this.permissions.listPermissions(id));
+      for (const p of ADMIN_LEVEL_ONLY_PERMISSIONS) if (held.has(p as Permission)) await this.permissions.revoke(id, p as Permission);
     }
     // A phone change is a sign-in identity change: end the current session so the account signs in again with the new number.
     if (patch.phone) await this.sessions.revoke(id);
@@ -276,8 +279,9 @@ export class StaffAccountsService {
   }
 
   private async assertPhoneFree(phone: string): Promise<void> {
-    const [row] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 LIMIT 1`, [phone]);
-    if (row) throw new ConflictException({ message: 'An account with this phone number already exists.', details: { code: 'PHONE_IN_USE' } });
+    // One dashboard account per phone (Hatly staff or store staff); the same number may also be a customer or a driver (2026-12-04).
+    const [row] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND account_kind = 'DASHBOARD' LIMIT 1`, [phone]);
+    if (row) throw new ConflictException({ message: 'This phone number already has a dashboard account (Hatly staff or store staff).', details: { code: 'PHONE_IN_USE' } });
   }
 
   private async view(u: User, manageable: boolean): Promise<StaffAccountView> {

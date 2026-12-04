@@ -1,7 +1,8 @@
-import { DataSource, EntityManager } from 'typeorm';
+import { DataSource, EntityManager, In } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { User } from '../modules/users/entities/user.entity';
 import { Role } from '../common/enums/role.enum';
+import { accountKindOf, rolesOfKind } from '../common/enums/account-kind';
 import { Address } from '../modules/addresses/entities/address.entity';
 import { ServiceArea } from '../modules/service-areas/entities/service-area.entity';
 import { MarketplaceSector } from '../modules/sectors/entities/marketplace-sector.entity';
@@ -1433,7 +1434,7 @@ async function seedTesterAccounts(manager: EntityManager): Promise<void> {
   const passwordHash = await bcrypt.hash(password, 10);
 
   const ensureUser = async (a: { phone: string; fullName: string; role: Role }): Promise<User> => {
-    const existing = await manager.findOne(User, { where: { phone: a.phone } });
+    const existing = await manager.findOne(User, { where: { phone: a.phone, role: In(rolesOfKind(accountKindOf(a.role))) } });
     if (existing && existing.role !== a.role) {
       throw new Error(`Tester phone ${a.phone} already belongs to a ${existing.role} account — refusing to change its role.`);
     }
