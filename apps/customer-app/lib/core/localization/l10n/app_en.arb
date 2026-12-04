@@ -1307,7 +1307,7 @@
   "searchFilterVendors": "Stores only",
   "searchFilterProducts": "Products only",
   "vendorCustomBubbleLabel": "Hatly Service",
-  "sectorHatlyExistingWasaly": "You already have a Wasaly (Deliver to a place) request in your cart. This sector offers Hatly (Buy from a place) only. Review your cart first; your existing request will not be changed.",
+  "sectorHatlyExistingWasaly": "You already have a Wasaly (Deliver to a place) request in your cart. This page offers Hatly (Buy from a place) only. Review your cart first; your existing request will not be changed.",
   "checkoutPromoNewCustomersOnly": "This deal is for new customers only.",
   "checkoutPromoTooManyAttempts": "Too many wrong codes. Try again in an hour.",
   "checkoutDeliveryFeeDiscounted": "Delivery fee (was {original})",
@@ -1500,5 +1500,11 @@
   "promoCodeNotYours": "This voucher belongs to another customer.",
   "promoAlreadyHave": "You already have a voucher from this deal. Find it in My vouchers.",
   "promoQrExpired": "This QR code has expired. Ask for a new one.",
-  "promoCodeUsed": "This voucher has already been used."
+  "promoCodeUsed": "This voucher has already been used.",
+  "storeHatlyFromLabel": "From",
+  "storeHatlyToLabel": "To",
+  "storeHatlyToDeliveryAddress": "Your delivery address",
+  "storeHatlyChangeAtCheckout": "You can change the delivery address at checkout.",
+  "storeHatlyExistingRequest": "You already have a Hatly Service request in your cart. Complete or remove it first, then order from this store.",
+  "sortStoreMenu": "Store's menu"
 }

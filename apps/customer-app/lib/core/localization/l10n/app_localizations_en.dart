@@ -2693,7 +2693,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sectorHatlyExistingWasaly =>
-      'You already have a Wasaly (Deliver to a place) request in your cart. This sector offers Hatly (Buy from a place) only. Review your cart first; your existing request will not be changed.';
+      'You already have a Wasaly (Deliver to a place) request in your cart. This page offers Hatly (Buy from a place) only. Review your cart first; your existing request will not be changed.';
 
   @override
   String get checkoutPromoNewCustomersOnly =>
@@ -3211,4 +3211,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get promoCodeUsed => 'This voucher has already been used.';
+
+  @override
+  String get storeHatlyFromLabel => 'From';
+
+  @override
+  String get storeHatlyToLabel => 'To';
+
+  @override
+  String get storeHatlyToDeliveryAddress => 'Your delivery address';
+
+  @override
+  String get storeHatlyChangeAtCheckout =>
+      'You can change the delivery address at checkout.';
+
+  @override
+  String get storeHatlyExistingRequest =>
+      'You already have a Hatly Service request in your cart. Complete or remove it first, then order from this store.';
+
+  @override
+  String get sortStoreMenu => 'Store\'s menu';
 }

@@ -3176,4 +3176,24 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get promoCodeUsed => 'تم استخدام هذه القسيمة بالفعل.';
+
+  @override
+  String get storeHatlyFromLabel => 'من';
+
+  @override
+  String get storeHatlyToLabel => 'إلى';
+
+  @override
+  String get storeHatlyToDeliveryAddress => 'عنوان التوصيل الخاص بك';
+
+  @override
+  String get storeHatlyChangeAtCheckout =>
+      'يمكنك تغيير عنوان التوصيل في صفحة إتمام الطلب.';
+
+  @override
+  String get storeHatlyExistingRequest =>
+      'لديك طلب خدمة هاتلي موجود بالفعل في السلة. أكمله أو احذفه أولاً، ثم اطلب من هذا المتجر.';
+
+  @override
+  String get sortStoreMenu => 'ترتيب المتجر';
 }

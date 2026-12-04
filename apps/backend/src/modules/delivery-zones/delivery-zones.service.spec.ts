@@ -14,6 +14,7 @@ function harness(seed: { zones?: any[]; areas?: any[]; uniqueViolation?: boolean
   const areas = new Map((seed.areas ?? [{ id: 'area-1', isActive: true }]).map((a) => [a.id, a]));
   const zonesRepo = {
     create: (d: any) => ({ ...d }),
+    query: async () => [{ next: 0 }], // next village position in its zone
     save: jest.fn(async (z: any) => {
       if (seed.uniqueViolation) throw Object.assign(new QueryFailedError('INSERT', [], new Error('dup')), { code: '23505' });
       const row = { id: z.id ?? randomUUID(), ...z };

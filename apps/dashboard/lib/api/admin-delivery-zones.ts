@@ -17,6 +17,8 @@ export interface DeliveryZone {
   nameAr: string;
   deliveryFeeMinor: number;
   displayOrder: number;
+  /** Order inside its delivery zone (admin-arranged). */
+  areaOrder?: number;
   isActive: boolean;
   parentIsActive: boolean;
   isSelectable: boolean;

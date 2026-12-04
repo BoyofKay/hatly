@@ -8,6 +8,7 @@ import { Repository, EntityManager } from 'typeorm';
 import { sectorAllowsCustomRequests } from '../sectors/entities/marketplace-sector.entity';
 import { ProductCategory } from './entities/product-category.entity';
 import { Product } from './entities/product.entity';
+import { OPTION_GROUP_ORDER } from './entities/product-option.entity';
 import { VendorBranch } from '../vendors/entities/vendor-branch.entity';
 import { PricingUnit } from './pricing-unit.enum';
 import { InventoryMode } from './inventory-mode.enum';
@@ -133,7 +134,8 @@ export class ProductsService {
   getCategories(vendorBranchId: string): Promise<ProductCategory[]> {
     return this.categoriesRepository.find({
       where: { vendorBranchId, isActive: true },
-      order: { sortOrder: 'ASC' },
+      // Same order as the admin menu screen and the store's "All" list.
+      order: { sortOrder: 'ASC', createdAt: 'DESC' },
     });
   }
 
@@ -269,9 +271,22 @@ export class ProductsService {
           .addOrderBy('product.created_at', 'DESC')
           .addOrderBy('product.id', 'ASC');
         break;
+      case 'newest':
+        // Owner 2026-12-05: "Newest" is a real choice now (it used to fall back to the menu order).
+        qb = qb.orderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
+        break;
       default:
         // The store's own menu order (admin drag to sort, 2026-12-01); untouched menus (all 0) stay newest first.
-        qb = qb.orderBy('product.sort_order', 'ASC').addOrderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
+        // Owner 2026-12-05: the "All" list follows the admin's menu exactly — category by category (in the categories' order), then
+        // the items inside each category — instead of mixing the first item of every category, then the second… Items with no
+        // category come last.
+        qb = qb
+          .orderBy(PRODUCT_CATEGORY_ORDER_SQL, 'ASC', 'NULLS LAST')
+          .addOrderBy(PRODUCT_CATEGORY_CREATED_SQL, 'DESC', 'NULLS LAST')
+          .addOrderBy('product.category_id', 'ASC', 'NULLS LAST')
+          .addOrderBy('product.sort_order', 'ASC')
+          .addOrderBy('product.created_at', 'DESC')
+          .addOrderBy('product.id', 'ASC');
     }
 
     const [data, total] = await qb
@@ -348,6 +363,8 @@ export class ProductsService {
     const product = await this.productsRepository.findOne({
       where: { id: productId },
       relations: { options: { values: true } },
+      // Owner 2026-12-05: option groups in the order arranged in the admin panel.
+      order: { options: OPTION_GROUP_ORDER },
     });
     if (!product || product.approvalStatus !== 'APPROVED') {
       // R7: an unapproved vendor product does not exist for customers.
@@ -737,6 +754,10 @@ export function hasActiveOfferForProductSql(): string {
 }
 
 /** A reorder must name exactly the current items, each once — otherwise the menu changed meanwhile: refuse, the screen reloads. */
+/** The product's menu category position, as the admin arranged the categories (sort order, then newest category first). */
+export const PRODUCT_CATEGORY_ORDER_SQL = '(SELECT c.sort_order FROM product_categories c WHERE c.id = product.category_id)';
+export const PRODUCT_CATEGORY_CREATED_SQL = '(SELECT c.created_at FROM product_categories c WHERE c.id = product.category_id)';
+
 export function assertSameSet(current: string[], requested: string[], what: string): void {
   const a = new Set(current);
   const b = new Set(requested);

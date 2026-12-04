@@ -21,13 +21,13 @@ export class DeliveryZonesService {
     const zones = await this.zonesRepository.find({
       where: { isActive: true, isSelectable: true, parentIsActive: true },
       relations: { serviceArea: true },
-      order: { governorateAr: 'ASC', cityAr: 'ASC', displayOrder: 'ASC', nameAr: 'ASC' },
+      order: { governorateAr: 'ASC', cityAr: 'ASC', displayOrder: 'ASC', zoneNameAr: 'ASC', areaOrder: 'ASC', nameAr: 'ASC' },
     });
     return zones.filter((z) => z.serviceArea?.isActive);
   }
 
   async listAll(): Promise<DeliveryZone[]> {
-    return this.zonesRepository.find({ order: { cityAr: 'ASC', displayOrder: 'ASC', nameAr: 'ASC' } });
+    return this.zonesRepository.find({ order: { cityAr: 'ASC', displayOrder: 'ASC', zoneNameAr: 'ASC', areaOrder: 'ASC', nameAr: 'ASC' } });
   }
 
   async getOne(id: string): Promise<DeliveryZone> {
@@ -39,6 +39,11 @@ export class DeliveryZonesService {
   async create(dto: CreateDeliveryZoneDto): Promise<DeliveryZone> {
     await this.assertServiceArea(dto.serviceAreaId);
     const point = this.point(dto.representativeLatitude, dto.representativeLongitude);
+    // A village added on its own goes last in its zone, after the ones the admin already arranged.
+    const [{ next }] = await this.zonesRepository.query(
+      `SELECT COALESCE(MAX(area_order) + 1, 0)::int AS next FROM delivery_zones WHERE service_area_id = $1 AND zone_name = $2 AND zone_name_ar = $3`,
+      [dto.serviceAreaId, dto.zoneName.trim(), dto.zoneNameAr.trim()],
+    );
     return this.save(
       this.zonesRepository.create({
         serviceAreaId: dto.serviceAreaId,
@@ -52,6 +57,7 @@ export class DeliveryZonesService {
         zoneNameAr: dto.zoneNameAr.trim(),
         deliveryFeeMinor: dto.deliveryFeeMinor,
         displayOrder: dto.displayOrder ?? 0,
+        areaOrder: next,
         isActive: true,
         representativeLatitude: point.latitude,
         representativeLongitude: point.longitude,
@@ -139,7 +145,7 @@ export class DeliveryZonesService {
           throw new BadRequestException('Neighborhood record does not belong to this Delivery Zone.');
         }
         const results: DeliveryZone[] = [];
-        for (const entry of dto.neighborhoods) {
+        for (const [index, entry] of dto.neighborhoods.entries()) {
           let zone = entry.id ? originals.find(z=>z.id===entry.id)! : zones.create({
             serviceAreaId:dto.serviceAreaId, governorate:exemplar.governorate,
             governorateAr:exemplar.governorateAr,city:exemplar.city,cityAr:exemplar.cityAr,
@@ -152,6 +158,8 @@ export class DeliveryZonesService {
           zone.name = entry.name.trim(); zone.nameAr = entry.nameAr.trim();
           zone.deliveryFeeMinor = entry.deliveryFeeMinor;
           zone.displayOrder = dto.displayOrder;
+          // The admin's order of the villages in this zone is the order they were sent in.
+          zone.areaOrder = index;
           zone.isActive = entry.isActive;
           zone.parentIsActive = dto.isActive;
           zone.isSelectable = true;

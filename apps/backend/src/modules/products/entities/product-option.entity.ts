@@ -1,4 +1,4 @@
-import { Column, Entity, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, FindOptionsOrder, Index, JoinColumn, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity } from '../../../database/base.entity';
 import { Product } from './product.entity';
 import { ProductOptionValue } from './product-option-value.entity';
@@ -43,6 +43,16 @@ export class ProductOption extends BaseEntity {
   @Column({ name: 'max_selections', type: 'int', nullable: true })
   maxSelections: number | null;
 
+  /** Order customers see this group in on the item (admin-arranged; 0 = first). New groups go last. */
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
+
   @OneToMany(() => ProductOptionValue, (value) => value.option)
   values: ProductOptionValue[];
 }
+
+/**
+ * The order of an item's option groups wherever they are listed (item page, admin editor): the admin's
+ * arrangement, then the order they were added; values in the order they were added.
+ */
+export const OPTION_GROUP_ORDER: FindOptionsOrder<ProductOption> = { sortOrder: 'ASC', createdAt: 'ASC', id: 'ASC', values: { createdAt: 'ASC', id: 'ASC' } };
