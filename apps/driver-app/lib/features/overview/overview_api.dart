@@ -304,7 +304,8 @@ class OverviewApi {
   /// "Forgot password?" — asks Hatly operations for a temporary password. The server answers the same for any phone.
   Future<void> requestPasswordReset(String phone) async {
     await _client.dio
-        .post('/auth/password-reset/request', data: {'phone': phone});
+        .post('/auth/password-reset/request',
+            data: {'phone': phone, 'accountType': 'DRIVER'});
   }
 
   /// Completes it (owner decision 2026-11-23): the temporary password Operations gave + a new password, on the same screen.
@@ -315,7 +316,8 @@ class OverviewApi {
     await _client.dio.post('/auth/password-reset/complete', data: {
       'phone': phone,
       'tempPassword': tempPassword,
-      'newPassword': newPassword
+      'newPassword': newPassword,
+      'accountType': 'DRIVER',
     });
   }
 }

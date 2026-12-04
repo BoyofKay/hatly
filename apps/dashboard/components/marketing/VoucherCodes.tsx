@@ -1,86 +1,158 @@
 'use client';
 
-import { useState } from 'react';
-import { Badge, Button, LabeledInput, Modal, useToast } from '../ui';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
+import { Badge, Button, Modal, useToast } from '../ui';
 import { send, useApi } from '../../lib/ui/api';
 import { apiClient } from '../../lib/api/client';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 
-interface Batch { id: string; label: string; prefix: string; quantity: number; total: number; claimed: number; redeemed: number; disabled: number; disabledAt: string | null; createdAt: string }
+interface Shown { id: string; code: string; made: number; maxCodes: number | null }
+interface Status { id: string; code: string; claimed: boolean; customerName: string | null; claimedAt: string | null; withdrawn: boolean; timedOut?: boolean }
+interface CodeRow { id: string; code: string; customerName: string | null; claimedAt: string | null; usedAt: string | null; expiresAt: string | null; shownAt: string | null; shownBy: string | null; status: 'USED' | 'CLAIMED' | 'WITHDRAWN' | 'SHOWN' | 'NOT_GIVEN' }
 
 /**
- * Owner decisions 2026-12-04 (PD-020): a Voucher deal is used through unique codes generated here — for flyers and street events (the
- * sales team prints the QR sheet; a walk-in customer scans it after signing up and the code becomes theirs), influencers, or apologies.
- * Each code works once, for the one customer who claimed it.
+ * Vouchers shown on screen (owner decision 2026-12-04, round 2 — printed QR sheets are not practical). The marketer presses "Show next
+ * QR": one new code appears as a QR on this screen; the customer scans it with the Hatly app and it is added to their account. The screen
+ * checks every few seconds and shows "Added to <name>'s account", then offers the next one. A QR nobody scanned is switched off when the
+ * screen moves on or closes, so a photo of it can't be used later. A welcome voucher has no QR: this window only lists who got one.
  */
-export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; name: string; nameAr: string | null }; onClose: () => void }) {
+export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; name: string; nameAr: string | null; autoIssue?: string | null; maxCodes?: number | null }; onClose: () => void }) {
   const { t, dateTime, num } = useLang();
   const toast = useToast();
-  const batches = useApi<Batch[]>(`/admin/promotions/${promotion.id}/batches`);
-  const [label, setLabel] = useState('');
-  const [quantity, setQuantity] = useState('100');
-  const [prefix, setPrefix] = useState('HTL');
+  const codes = useApi<CodeRow[]>(`/admin/promotions/${promotion.id}/codes`);
+  const [shown, setShown] = useState<Shown | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const live = useRef<Shown | null>(null);
+  const reloadCodes = useRef(codes.reload);
+  reloadCodes.current = codes.reload;
+  const claimed = Boolean(status?.claimed && status.id === shown?.id);
+  // Switched off elsewhere, or not scanned within the time a shown QR works: stop checking and offer the next one.
+  const dead = Boolean(status?.withdrawn && status.id === shown?.id);
+  const welcome = Boolean(promotion.autoIssue);
 
-  const create = async () => {
+  const next = async () => {
     setBusy(true); setError(null);
     try {
-      await send('post', `/admin/promotions/${promotion.id}/batches`, { label: label.trim() || undefined, quantity: Number(quantity), prefix });
-      toast.push('success', t('Codes generated.', 'تم إنشاء الأكواد.'));
-      setLabel(''); batches.reload();
-    } catch (e) { setError(apiErrorMessage(e, t('Could not generate the codes.', 'تعذّر إنشاء الأكواد.'))); }
+      const skip = live.current && !claimed && !dead ? live.current.id : null;
+      const res = await send<Shown>('post', `/admin/promotions/${promotion.id}/next-qr`, { skipCodeId: skip });
+      if (!res) return;
+      live.current = res; setShown(res); setStatus(null);
+      setQr(await QRCode.toDataURL(`${window.location.origin}/v/${res.code}`, { margin: 1, width: 560, errorCorrectionLevel: 'M' }));
+      codes.reload();
+    } catch (e) { setError(apiErrorMessage(e, t('Could not show a new QR.', 'تعذّر عرض رمز جديد.'))); }
     finally { setBusy(false); }
   };
 
-  const downloadCsv = async (b: Batch) => {
-    try {
-      const res = await apiClient.get(`/admin/promotions/batches/${b.id}/codes`);
-      const rows = (res.data.data as Array<{ code: string; customerName: string | null; claimedAt: string | null; redeemedAt: string | null; disabledAt: string | null }>);
-      const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-      const link = (code: string) => `${window.location.origin}/v/${code}`;
-      const csv = ['code,link,claimed_by,claimed_at,used_at,disabled_at', ...rows.map((r) => [r.code, link(r.code), r.customerName, r.claimedAt, r.redeemedAt, r.disabledAt].map(esc).join(','))].join('\n');
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-      a.download = `vouchers-${b.prefix}-${b.label.replace(/[^A-Za-z0-9]+/g, '-')}.csv`;
-      a.click();
-      URL.revokeObjectURL(a.href);
-    } catch (e) { toast.push('error', apiErrorMessage(e, t('Could not download.', 'تعذّر التنزيل.'))); }
+  // While a QR is on screen and not scanned yet, check every 3 seconds.
+  useEffect(() => {
+    if (!shown || claimed || dead) return;
+    const id = shown.id;
+    const timer = setInterval(async () => {
+      try {
+        const res = await apiClient.get(`/admin/promotions/codes/${id}`);
+        const s = res.data.data as Status;
+        if (s.claimed || s.withdrawn) { setStatus(s); reloadCodes.current(); }
+      } catch { /* a missed check is retried in 3 s */ }
+    }, 3000);
+    return () => clearInterval(timer);
+  }, [shown, claimed, dead]);
+
+  // Closing the window (or leaving the page) with an unscanned QR on it switches that code off.
+  const withdrawLive = useCallback(() => {
+    const cur = live.current;
+    live.current = null;
+    if (cur) void send('post', `/admin/promotions/${promotion.id}/codes/${cur.id}/withdraw`, {}).catch(() => undefined);
+  }, [promotion.id]);
+  useEffect(() => {
+    if (claimed || dead) live.current = null;
+  }, [claimed, dead]);
+  useEffect(() => () => withdrawLive(), [withdrawLive]);
+
+  const close = () => { withdrawLive(); onClose(); };
+
+  const downloadCsv = () => {
+    const rows = codes.data ?? [];
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csv = ['code,status,customer,claimed_at,used_at,expires_at,shown_at,shown_by', ...rows.map((r) => [r.code, r.status, r.customerName, r.claimedAt, r.usedAt, r.expiresAt, r.shownAt, r.shownBy].map(esc).join(','))].join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `vouchers-${promotion.name.replace(/[^A-Za-z0-9]+/g, '-')}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
-  const toggle = async (b: Batch) => {
-    try { await send('post', `/admin/promotions/batches/${b.id}/disable`, { disabled: !b.disabledAt }); batches.reload(); }
-    catch (e) { toast.push('error', apiErrorMessage(e, t('The change was refused.', 'لم يتم قبول التغيير.'))); }
+  const label: Record<CodeRow['status'], [string, string, 'green' | 'blue' | 'gray' | 'orange']> = {
+    USED: ['Used', 'استُخدمت', 'green'],
+    CLAIMED: ['In the customer\'s account', 'في حساب العميل', 'blue'],
+    SHOWN: ['On screen, not scanned yet', 'معروض ولم يُمسح بعد', 'orange'],
+    WITHDRAWN: ['Not scanned (switched off)', 'لم يُمسح (أُوقف)', 'gray'],
+    NOT_GIVEN: ['Not given yet', 'لم يُمنح بعد', 'gray'],
   };
+  const given = (codes.data ?? []).filter((c) => c.status === 'CLAIMED' || c.status === 'USED').length;
+  const limit = shown?.maxCodes ?? promotion.maxCodes ?? null;
 
   return (
-    <Modal open wide title={t(`Codes & QR — ${promotion.name}`, `الأكواد ورموز QR — ${promotion.nameAr || promotion.name}`)} onClose={onClose}>
+    <Modal open wide title={welcome ? t(`Vouchers given — ${promotion.name}`, `القسائم الممنوحة — ${promotion.nameAr || promotion.name}`) : t(`Show QR — ${promotion.name}`, `عرض QR — ${promotion.nameAr || promotion.name}`)} onClose={close}>
       <div className="space-y-4">
-        <p className="text-xs text-gray-500">{t('Each code works once, for the one customer who scans or types it first (it then shows in their "My vouchers"). Print the QR sheet for street events; download the list for influencers or messages.',
-          'كل كود يعمل مرة واحدة، للعميل الذي يمسحه أو يكتبه أولًا (ويظهر في «قسائمي»). اطبع ورقة QR للفعاليات الميدانية؛ ونزّل القائمة للمؤثرين أو الرسائل.')}</p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4 sm:items-end">
-          <LabeledInput label={t('Batch name (e.g. Street event Belbeis)', 'اسم الدفعة (مثال: فعالية بلبيس)')} value={label} onChange={(e) => setLabel(e.target.value)} />
-          <LabeledInput label={t('How many codes (1 to 5000)', 'عدد الأكواد (من 1 إلى 5000)')} inputMode="numeric" dir="ltr" value={quantity} onChange={(e) => setQuantity(e.target.value.replace(/\D/g, ''))} />
-          <LabeledInput label={t('Prefix (2 to 4 English letters)', 'البادئة (من 2 إلى 4 أحرف إنجليزية)')} dir="ltr" value={prefix} onChange={(e) => setPrefix(e.target.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4))} />
-          <Button variant="primary" loading={busy} onClick={() => void create()} data-testid="voucher-generate">{t('Generate codes', 'إنشاء الأكواد')}</Button>
-        </div>
+        <p className="text-sm text-gray-700" data-testid="voucher-given-count">
+          {limit != null
+            ? t(`Given to customers: ${num(given)} of ${num(limit)}`, `مُنحت لعملاء: ${num(given)} من ${num(limit)}`)
+            : t(`Given to customers: ${num(given)} (no limit)`, `مُنحت لعملاء: ${num(given)} (بلا حد)`)}
+        </p>
+
+        {!welcome && (
+          <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-center">
+            {!shown && (
+              <p className="max-w-md text-sm text-gray-600">{t('Ask the customer to install the Hatly app and sign up. Then press "Show next QR" and let them scan it with their phone camera: the Hatly app opens and the voucher is added to their account (My vouchers).', 'اطلب من العميل تثبيت تطبيق هاتلي والتسجيل. ثم اضغط «عرض QR التالي» ودعه يمسحه بكاميرا موبايله: يفتح تطبيق هاتلي وتُضاف القسيمة إلى حسابه («قسائمي»).')}</p>
+            )}
+            {shown && qr && (
+              <>
+                <div className={`relative rounded-xl p-2 ${claimed ? 'bg-green-50' : 'bg-white'}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={qr} alt={shown.code} className={`h-64 w-64 sm:h-80 sm:w-80 ${claimed || dead ? 'opacity-20' : ''}`} data-testid="voucher-qr" />
+                  {claimed && <span className="absolute inset-0 flex items-center justify-center text-6xl text-green-600" aria-hidden>✓</span>}
+                </div>
+                <p dir="ltr" className="font-mono text-xl font-bold tracking-wider">{shown.code}</p>
+                {dead && !claimed
+                  ? <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800" data-testid="voucher-dead">
+                      {status?.timedOut
+                        ? t('This QR was not scanned in time and no longer works. Show the next one.', 'لم يُمسح هذا الرمز في الوقت المحدد ولم يعد يعمل. اعرض التالي.')
+                        : t('This QR was switched off. Show the next one.', 'تم إيقاف هذا الرمز. اعرض التالي.')}
+                    </p>
+                  : claimed
+                  ? <p role="status" className="rounded-lg bg-green-50 px-3 py-2 text-sm font-medium text-green-800" data-testid="voucher-claimed">{t(`Added to ${status?.customerName ?? 'the customer'}'s account.`, `تمت إضافتها إلى حساب ${status?.customerName ?? 'العميل'}.`)}</p>
+                  : <p role="status" className="text-sm text-gray-600">{t('Waiting for the customer to scan it with the phone camera…', 'بانتظار أن يمسحه العميل بكاميرا الموبايل…')}</p>}
+              </>
+            )}
+            <Button variant="primary" loading={busy} onClick={() => void next()} data-testid="voucher-next-qr">
+              {!shown ? t('Show next QR', 'عرض QR التالي') : claimed || dead ? t('Next QR', 'QR التالي') : t('Skip — show another QR', 'تخطٍّ — عرض QR آخر')}
+            </Button>
+          </div>
+        )}
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <ul className="divide-y rounded-lg border border-gray-200">
-          {(batches.data ?? []).length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-500">{t('No codes yet.', 'لا توجد أكواد بعد.')}</li>}
-          {(batches.data ?? []).map((b) => (
-            <li key={b.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm" data-testid={`batch-${b.id}`}>
-              <span className="font-medium">{b.label}</span>
-              <span className="text-xs text-gray-500">{dateTime(b.createdAt)}</span>
-              <span className="text-xs text-gray-600">{t(`Codes: ${num(b.total)} · given: ${num(b.claimed)} · used: ${num(b.redeemed)}`, `الأكواد: ${num(b.total)} · مُنحت لعملاء: ${num(b.claimed)} · استُخدمت: ${num(b.redeemed)}`)}</span>
-              {b.disabledAt && <Badge tone="gray">{t('Disabled', 'موقوفة')}</Badge>}
-              <span className="ms-auto flex flex-wrap gap-2">
-                <a className="rounded-lg border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-medium text-gray-800 hover:bg-gray-50" href={`/print/vouchers/${b.id}?name=${encodeURIComponent(promotion.nameAr || promotion.name)}`} target="_blank" rel="noreferrer">{t('Print QR sheet', 'طباعة ورقة QR')}</a>
-                <Button size="sm" onClick={() => void downloadCsv(b)}>{t('Download list', 'تنزيل القائمة')}</Button>
-                <Button size="sm" onClick={() => void toggle(b)}>{b.disabledAt ? t('Enable', 'تفعيل') : t('Disable all', 'إيقاف الكل')}</Button>
-              </span>
-            </li>
-          ))}
+
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-gray-800">{t('Codes', 'الأكواد')}</h3>
+          <Button size="sm" onClick={downloadCsv} disabled={(codes.data ?? []).length === 0}>{t('Download list', 'تنزيل القائمة')}</Button>
+        </div>
+        <ul className="max-h-72 divide-y overflow-y-auto rounded-lg border border-gray-200">
+          {(codes.data ?? []).length === 0 && <li className="px-3 py-4 text-center text-sm text-gray-500">{t('No vouchers given yet.', 'لم تُمنح قسائم بعد.')}</li>}
+          {(codes.data ?? []).map((c) => {
+            const [en, ar, tone] = label[c.status];
+            return (
+              <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+                <span dir="ltr" className="font-mono">{c.code}</span>
+                <Badge tone={tone}>{t(en, ar)}</Badge>
+                {c.customerName && <span className="text-gray-700">{c.customerName}</span>}
+                <span className="ms-auto text-xs text-gray-500">{dateTime(c.claimedAt ?? c.shownAt ?? '')}</span>
+              </li>
+            );
+          })}
         </ul>
       </div>
     </Modal>

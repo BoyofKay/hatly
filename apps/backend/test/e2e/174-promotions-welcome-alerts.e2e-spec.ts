@@ -47,7 +47,7 @@ describe('E2E — welcome vouchers, promo alerts and the campaign board', () => 
     const promo = expectData<any>(await world.api('post', '/admin/promotions', {
       token: ops.accessToken,
       body: { name: 'Welcome 100', nameAr: 'هدية الترحيب 100', kind: 'VOUCHER', target: 'ITEMS', discountType: 'FIXED', discountValue: 10000, minSubtotalMinor: 15000,
-        scopeType: 'ALL', stackable: true, autoIssue: 'ON_VERIFICATION', voucherValidDays: 14, maxOrderSharePercent: 30,
+        scopeType: 'ALL', stackable: true, autoIssue: 'ON_VERIFICATION', voucherValidDays: 14, maxOrderSharePercent: 30, maxCodes: 2,
         startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 60 * day).toISOString() },
     }), 201);
     expect(promo).toMatchObject({ autoIssue: 'ON_VERIFICATION', maxOrderSharePercent: 30 });

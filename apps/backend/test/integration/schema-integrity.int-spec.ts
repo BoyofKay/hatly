@@ -219,7 +219,9 @@ describe('Real PostgreSQL schema integrity', () => {
     expect(has('ON public.failed_delivery_resolutions USING btree (order_id)')).toBe(true);
     expect(has('ON public.favorites USING btree (customer_id, vendor_id)')).toBe(true);
     expect(has('ON public.deliveries USING btree (order_id)')).toBe(true);
-    expect(has('ON public.users USING btree (phone)')).toBe(true);
+    // PD-021 B: a phone is unique per account type (customer / driver / dashboard), no longer across all users.
+    expect(has('ON public.users USING btree (phone, account_kind)')).toBe(true);
+    expect(has('ON public.users USING btree (phone)')).toBe(false);
     expect(has("ON public.carts USING btree (customer_id) WHERE (status = 'ACTIVE'::carts_status_enum)")).toBe(true);
     expect(has('ON public.offer_consumptions USING btree (order_item_id) WHERE (order_item_id IS NOT NULL)')).toBe(true);
     expect(has('ON public.offer_consumptions USING btree (order_vendor_segment_id) WHERE (order_vendor_segment_id IS NOT NULL)')).toBe(true);

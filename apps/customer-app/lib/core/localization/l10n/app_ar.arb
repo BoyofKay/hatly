@@ -1506,5 +1506,7 @@
   "vouchersUseAtCheckout": "تظهر عند إتمام الطلب — اضغط «استخدام».",
   "vouchersAdding": "جارٍ الإضافة…",
   "promoCodeNotYours": "هذه القسيمة تخص عميلًا آخر.",
+  "promoAlreadyHave": "لديك قسيمة من هذا العرض بالفعل. تجدها في «قسائمي».",
+  "promoQrExpired": "انتهت صلاحية رمز QR هذا. اطلب رمزًا جديدًا.",
   "promoCodeUsed": "تم استخدام هذه القسيمة بالفعل."
 }

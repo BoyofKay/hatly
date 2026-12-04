@@ -3181,5 +3181,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get promoCodeNotYours => 'This voucher belongs to another customer.';
 
   @override
+  String get promoAlreadyHave =>
+      'You already have a voucher from this deal. Find it in My vouchers.';
+
+  @override
+  String get promoQrExpired => 'This QR code has expired. Ask for a new one.';
+
+  @override
   String get promoCodeUsed => 'This voucher has already been used.';
 }

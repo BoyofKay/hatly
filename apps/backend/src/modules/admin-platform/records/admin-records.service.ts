@@ -302,8 +302,8 @@ export class AdminRecordsService {
     if (!u) throw new NotFoundException('Customer not found.');
     // check the phone before anything is saved, so a refused edit changes nothing
     if (input.phone) {
-      const [takenPhone] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 LIMIT 1`, [input.phone, id]);
-      if (takenPhone) blocked('An account with this phone number already exists.', 'PHONE_IN_USE');
+      const [takenPhone] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 AND account_kind = (SELECT account_kind FROM users WHERE id = $2) LIMIT 1`, [input.phone, id]);
+      if (takenPhone) blocked('Another account of this type already uses this phone number.', 'PHONE_IN_USE');
     }
     if (input.email !== undefined) {
       const email = input.email ? input.email.trim().toLowerCase() : null;
@@ -331,8 +331,8 @@ export class AdminRecordsService {
 
   private async editPerson(userId: string, input: { fullName?: string; phone?: string }, viewId: string) {
     if (input.phone) {
-      const [taken] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 LIMIT 1`, [input.phone, userId]);
-      if (taken) blocked('An account with this phone number already exists.', 'PHONE_IN_USE');
+      const [taken] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 AND account_kind = (SELECT account_kind FROM users WHERE id = $2) LIMIT 1`, [input.phone, userId]);
+      if (taken) blocked('Another account of this type already uses this phone number.', 'PHONE_IN_USE');
     }
     const [user] = returned(
       await this.ds.query(

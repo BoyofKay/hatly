@@ -89,6 +89,32 @@ export class AdminPromotionsController {
     return { data: await this.promotions.setBatchDisabled(batchId, body?.disabled !== false) };
   }
 
+  /** "Show next QR" (owner decision 2026-12-04, round 2): one new code shown on this screen; the unscanned one before it is switched off. */
+  @Post(':id/next-qr')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async nextQr(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: { skipCodeId?: string | null }) {
+    return { data: await this.promotions.nextOnScreenCode(id, user.id, body?.skipCodeId && /^[0-9a-f-]{36}$/i.test(body.skipCodeId) ? body.skipCodeId : null) };
+  }
+
+  /** The screen was closed or moved on while its QR was not scanned. */
+  @Post(':id/codes/:codeId/withdraw')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async withdraw(@Param('id', ParseUUIDPipe) id: string, @Param('codeId', ParseUUIDPipe) codeId: string) {
+    return { data: await this.promotions.withdrawShownCode(null, id, codeId) };
+  }
+
+  @Get(':id/codes')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async codes(@Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.promotions.promotionCodes(id) };
+  }
+
+  @Get('codes/:codeId')
+  @RequiresPermission(Permission.MANAGE_OFFERS)
+  async codeStatus(@Param('codeId', ParseUUIDPipe) codeId: string) {
+    return { data: await this.promotions.codeStatus(codeId) };
+  }
+
   @Post('codes/:codeId/disable')
   @RequiresPermission(Permission.MANAGE_OFFERS)
   async disableCode(@Param('codeId', ParseUUIDPipe) codeId: string, @Body() body: { disabled?: boolean }) {

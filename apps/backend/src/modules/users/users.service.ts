@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 import { User } from './entities/user.entity';
 import { Role } from '../../common/enums/role.enum';
+import { AccountKind, rolesOfKind } from '../../common/enums/account-kind';
 
 @Injectable()
 export class UsersService {
@@ -11,8 +12,9 @@ export class UsersService {
     private readonly usersRepository: Repository<User>,
   ) {}
 
-  findByPhone(phone: string): Promise<User | null> {
-    return this.usersRepository.findOne({ where: { phone } });
+  /** The account of this type that uses this phone (a phone is unique per account type, not system-wide). */
+  findByPhone(phone: string, kind: AccountKind): Promise<User | null> {
+    return this.usersRepository.findOne({ where: { phone, role: In(rolesOfKind(kind)) } });
   }
 
   /**
@@ -27,9 +29,9 @@ export class UsersService {
    * (AuthService) to read a Customer's current password/verification
    * state in one query rather than two.
    */
-  findByPhoneWithPasswordHash(phone: string): Promise<User | null> {
+  findByPhoneWithPasswordHash(phone: string, kind: AccountKind): Promise<User | null> {
     return this.usersRepository.findOne({
-      where: { phone },
+      where: { phone, role: In(rolesOfKind(kind)) },
       select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword', 'sessionVersion'],
     });
   }

@@ -1,10 +1,11 @@
 import { ACTIVE_DRIVER_ORDER_STATUSES, recomputeDriverAvailability } from './driver-capacity';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, In, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { Driver } from './entities/driver.entity';
+import { rolesOfKind } from '../../common/enums/account-kind';
 import { Role } from '../../common/enums/role.enum';
 import { VehicleTypesService } from '../business-config/vehicle-types.service';
 
@@ -68,10 +69,11 @@ export class DriversService {
     const passwordHash = await bcrypt.hash(params.password, 10);
 
     return this.dataSource.transaction(async (manager) => {
-      const existingUser = await manager.findOne(User, { where: { phone: params.phone } });
+      // One account per type per phone (owner decision 2026-12-04): the same number may also be a customer.
+      const existingUser = await manager.findOne(User, { where: { phone: params.phone, role: In(rolesOfKind('DRIVER')) } });
       if (existingUser) {
         throw new ConflictException({
-          message: 'An account with this phone number already exists.',
+          message: 'This phone number already has an account of this type.',
           details: { code: 'PHONE_ALREADY_REGISTERED' },
         });
       }

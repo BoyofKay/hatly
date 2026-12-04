@@ -3146,5 +3146,12 @@ class AppLocalizationsAr extends AppLocalizations {
   String get promoCodeNotYours => 'هذه القسيمة تخص عميلًا آخر.';
 
   @override
+  String get promoAlreadyHave =>
+      'لديك قسيمة من هذا العرض بالفعل. تجدها في «قسائمي».';
+
+  @override
+  String get promoQrExpired => 'انتهت صلاحية رمز QR هذا. اطلب رمزًا جديدًا.';
+
+  @override
   String get promoCodeUsed => 'تم استخدام هذه القسيمة بالفعل.';
 }

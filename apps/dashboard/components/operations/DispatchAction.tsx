@@ -5,6 +5,7 @@ import { assignDriver, reassignDriver } from '../../lib/api/admin-dispatch';
 import { DispatchDriver } from '../../lib/api/admin-control-tower';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useI18n } from '../../lib/i18n/i18n';
+import { usePermissions } from '../../lib/ui/permissions';
 
 /**
  * Assign (order READY_FOR_PICKUP) or reassign (order ASSIGNED_TO_DRIVER) a named driver — the only two manual dispatch
@@ -33,6 +34,7 @@ export function DispatchAction({
   onChanged: (outcome: { ok: boolean; message: string }) => void;
 }) {
   const { t } = useI18n();
+  const { can } = usePermissions();
   const [driverId, setDriverId] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -58,10 +60,10 @@ export function DispatchAction({
     setError(null);
     try {
       if (isReassign) {
-        await reassignDriver(orderId, chosen.id, currentDriver?.id);
+        await reassignDriver(orderId, chosen.id, currentDriver?.id, { confirmOverrides: true, canOverrideCapacity: can('OVERRIDE_DISPATCH') });
         onChanged({ ok: true, message: t('dxReassigned', { order: orderNumber, driver: chosen.fullName }) });
       } else {
-        await assignDriver(orderId, chosen.id);
+        await assignDriver(orderId, chosen.id, { confirmOverrides: true, canOverrideCapacity: can('OVERRIDE_DISPATCH') });
         onChanged({ ok: true, message: t('dxAssigned', { order: orderNumber, driver: chosen.fullName }) });
       }
       setDriverId('');
@@ -79,6 +81,8 @@ export function DispatchAction({
   // R18: a driver may carry several orders up to their configured capacity — show the load, and "full" at the limit (the backend refuses).
   const loadText = (d: DispatchDriver) => {
     if (d.capacity == null || d.activeCount == null) return d.activeDelivery ? t('dxOptionBusy', { order: d.activeDelivery.orderNumber }) : t('dxOptionFree');
+    // PD-021 D: Operations may go past capacity — shown as 6/5.
+    if (d.activeCount > d.capacity) return t('dxOptionOver', { active: d.activeCount, capacity: d.capacity });
     if (d.activeCount >= d.capacity) return t('dxOptionFull', { active: d.activeCount, capacity: d.capacity });
     return t('dxOptionLoad', { active: d.activeCount, capacity: d.capacity });
   };

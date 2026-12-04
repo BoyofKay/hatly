@@ -25,8 +25,8 @@ import '../domain/product_configuration.dart';
 import 'widgets/product_option_group.dart';
 
 /// Product Details for ONE vendor listing (`GET /products/:id`) — image first, then name, price, the selling
-/// store, description, the real option groups, quantity, total and a full-width "أضف للسلة" in the content
-/// (not sticky). The id is the LISTING id: it is exactly what goes to `POST /cart/items`.
+/// store, description and the real option groups; quantity, total and a full-width "أضف للسلة" are pinned to the
+/// bottom (owner decision 2026-12-04). The id is the LISTING id: it is exactly what goes to `POST /cart/items`.
 ///
 /// When the listing belongs to a marketplace (catalog) product, "تغيير المتجر" goes back to the store
 /// selector; [fromCatalog] says the selector is already right below us on the stack, so it simply pops.
@@ -177,7 +177,7 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
             ]),
             Padding(
               padding: const EdgeInsets.fromLTRB(HatlySpacing.screenPadding,
-                  HatlySpacing.lg, HatlySpacing.screenPadding, 0),
+                  HatlySpacing.xs, HatlySpacing.screenPadding, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -250,34 +250,13 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                       const SizedBox(height: HatlySpacing.md),
                     ],
                   ],
-                  if (product.isAvailable) ...[
+                  // Weighed items keep their one-tap amounts and typed weight in the content; the stepper itself is pinned below.
+                  if (product.isAvailable && product.isWeighted) ...[
                     const SizedBox(height: HatlySpacing.md),
-                    _QuantityRow(
+                    _WeightHelpers(
                         product: product,
                         config: config,
                         onChanged: (c) => setState(() => _config = c)),
-                    const SizedBox(height: HatlySpacing.lg),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(l10n.productTotalLabel,
-                              style: context.type.body
-                                  .copyWith(color: p.textMuted)),
-                        ),
-                        LtrText(formatMinorUnits(total, context),
-                            style: context.type.h2.copyWith(
-                                color: p.textPrimary,
-                                fontWeight: FontWeight.w800)),
-                      ],
-                    ),
-                    const SizedBox(height: HatlySpacing.md),
-                    HatlyCtaButton(
-                      label: l10n.productAddToCart,
-                      isLoading: _isAdding,
-                      onPressed: product.vendor?.isOpen == false
-                          ? null
-                          : () => _addToCart(product),
-                    ),
                   ],
                 ],
               ),
@@ -285,6 +264,20 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
           ],
         ),
       ),
+      // Owner decision 2026-12-04: quantity, total and "Add to basket" are pinned to the bottom of the item screen, so the
+      // customer never scrolls past options or a long description to order.
+      bottomNavigationBar: product.isAvailable
+          ? _PinnedOrderBar(
+              product: product,
+              config: config,
+              totalMinor: total,
+              isAdding: _isAdding,
+              onChanged: (c) => setState(() => _config = c),
+              onAdd: product.vendor?.isOpen == false
+                  ? null
+                  : () => _addToCart(product),
+            )
+          : null,
     );
   }
 
@@ -424,8 +417,134 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
   }
 }
 
-class _QuantityRow extends StatelessWidget {
-  const _QuantityRow(
+/// The pinned bottom bar: the quantity (or weight) stepper and the total on one line, "Add to basket" under them.
+class _PinnedOrderBar extends StatelessWidget {
+  const _PinnedOrderBar({
+    required this.product,
+    required this.config,
+    required this.totalMinor,
+    required this.isAdding,
+    required this.onChanged,
+    required this.onAdd,
+  });
+
+  final Product product;
+  final ProductConfiguration config;
+  final int totalMinor;
+  final bool isAdding;
+  final ValueChanged<ProductConfiguration> onChanged;
+  final VoidCallback? onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    return Material(
+      key: const Key('product-pinned-bar'),
+      color: p.surface,
+      elevation: 8,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(HatlySpacing.screenPadding,
+              HatlySpacing.ms, HatlySpacing.screenPadding, HatlySpacing.ms),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  _QuantityControl(
+                      product: product, config: config, onChanged: onChanged),
+                  const SizedBox(width: HatlySpacing.sm),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(l10n.productTotalLabel,
+                              style: context.type.small
+                                  .copyWith(color: p.textMuted)),
+                          LtrText(formatMinorUnits(totalMinor, context),
+                              key: const Key('product-total'),
+                              style: context.type.h2.copyWith(
+                                  color: p.textPrimary,
+                                  fontWeight: FontWeight.w800)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: HatlySpacing.ms),
+              HatlyCtaButton(
+                label: l10n.productAddToCart,
+                isLoading: isAdding,
+                onPressed: onAdd,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The quantity stepper, or for weighed items the 100 g weight stepper (tap the value to type it).
+class _QuantityControl extends StatelessWidget {
+  const _QuantityControl(
+      {required this.product, required this.config, required this.onChanged});
+
+  final Product product;
+  final ProductConfiguration config;
+  final ValueChanged<ProductConfiguration> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (product.isWeighted) {
+      // Weighted: 100g steps, the same floor and (tracked) stock guard as the cart's weight editor.
+      return HatlyQuantityControl(
+        valueLabel: weightShortLabel(config.requestedWeightGrams, l10n),
+        decreaseTooltip: l10n.quantityDecrease,
+        increaseTooltip: l10n.quantityIncrease,
+        valueTapTooltip: l10n.weightEntryTooltip,
+        onValueTap: () async {
+          final grams = await showWeightEntryDialog(context,
+              initialGrams: config.requestedWeightGrams,
+              maxGrams: config.maxWeightFor(product));
+          if (grams != null) onChanged(config.withWeight(product, grams));
+        },
+        onDecrease: config.canDecreaseWeight
+            ? () => onChanged(config.withWeight(
+                product, weightStepDown(config.requestedWeightGrams)))
+            : null,
+        onIncrease: config.canIncreaseWeight(product)
+            ? () => onChanged(config.withWeight(
+                product, weightStepUp(config.requestedWeightGrams)))
+            : null,
+      );
+    }
+    return HatlyQuantityControl(
+      valueLabel: '${config.quantity}',
+      decreaseTooltip: l10n.quantityDecrease,
+      increaseTooltip: l10n.quantityIncrease,
+      onDecrease: config.canDecreaseQuantity
+          ? () => onChanged(config.copyWith(quantity: config.quantity - 1))
+          : null,
+      onIncrease: config.canIncreaseQuantity(product)
+          ? () => onChanged(config.copyWith(quantity: config.quantity + 1))
+          : null,
+    );
+  }
+}
+
+/// Weighed products: the stepper moves in 100 g, so common amounts get one-tap presets (and the value can be typed).
+class _WeightHelpers extends StatelessWidget {
+  const _WeightHelpers(
       {required this.product, required this.config, required this.onChanged});
 
   final Product product;
@@ -436,61 +555,12 @@ class _QuantityRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
-
-    final row = Row(
-      children: [
-        Expanded(
-          child: Text(
-              product.isWeighted
-                  ? l10n.orderRequestedWeightLabel
-                  : l10n.quantityLabel,
-              style: context.type.title
-                  .copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
-        ),
-        if (product.isWeighted)
-          // Weighted: 100g steps, the same floor and (tracked) stock guard as the cart's weight editor.
-          HatlyQuantityControl(
-            valueLabel: weightShortLabel(config.requestedWeightGrams, l10n),
-            decreaseTooltip: l10n.quantityDecrease,
-            increaseTooltip: l10n.quantityIncrease,
-            valueTapTooltip: l10n.weightEntryTooltip,
-            onValueTap: () async {
-              final grams = await showWeightEntryDialog(context,
-                  initialGrams: config.requestedWeightGrams,
-                  maxGrams: config.maxWeightFor(product));
-              if (grams != null) onChanged(config.withWeight(product, grams));
-            },
-            onDecrease: config.canDecreaseWeight
-                ? () => onChanged(config.withWeight(
-                    product, weightStepDown(config.requestedWeightGrams)))
-                : null,
-            onIncrease: config.canIncreaseWeight(product)
-                ? () => onChanged(config.withWeight(
-                    product, weightStepUp(config.requestedWeightGrams)))
-                : null,
-          )
-        else
-          HatlyQuantityControl(
-            valueLabel: '${config.quantity}',
-            decreaseTooltip: l10n.quantityDecrease,
-            increaseTooltip: l10n.quantityIncrease,
-            onDecrease: config.canDecreaseQuantity
-                ? () =>
-                    onChanged(config.copyWith(quantity: config.quantity - 1))
-                : null,
-            onIncrease: config.canIncreaseQuantity(product)
-                ? () =>
-                    onChanged(config.copyWith(quantity: config.quantity + 1))
-                : null,
-          ),
-      ],
-    );
-    if (!product.isWeighted) return row;
-    // Weighed products: the stepper moves in 100 g, so common amounts get one-tap presets (and the value can be typed).
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        row,
+        Text(l10n.orderRequestedWeightLabel,
+            style: context.type.title
+                .copyWith(color: p.textPrimary, fontWeight: FontWeight.w700)),
         const SizedBox(height: HatlySpacing.sm),
         WeightPresetChips(
           selectedGrams: config.requestedWeightGrams,
