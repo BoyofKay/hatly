@@ -46,6 +46,15 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
         return l10n.checkoutPromoNewCustomersOnly;
       case 'PROMO_TOO_MANY_ATTEMPTS':
         return l10n.checkoutPromoTooManyAttempts;
+      // Owner decisions 2026-12-04: first orders, verification and the one-deal-per-phone check.
+      case 'PROMO_ORDER_LIMIT_REACHED':
+        return l10n.checkoutPromoOrderLimitReached;
+      case 'PROMO_VERIFICATION_REQUIRED':
+        return l10n.checkoutPromoVerificationRequired;
+      case 'PROMO_APP_UPDATE_REQUIRED':
+        return l10n.checkoutPromoAppUpdateRequired;
+      case 'PROMO_DEVICE_ALREADY_USED':
+        return l10n.checkoutPromoDeviceAlreadyUsed;
       case 'PROMO_NOT_FOUND':
       case 'PROMO_NOT_ACTIVE':
         return l10n.checkoutCouponNotFound;

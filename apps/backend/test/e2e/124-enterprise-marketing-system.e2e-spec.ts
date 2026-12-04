@@ -162,7 +162,7 @@ describe('E2E — Marketing, system, configuration, directory', () => {
     it('offer edit rules: free fields change, rules are locked (clone instead), limits can only rise after use; clone resets counters; performance equals consumption rows', async () => {
       const { v, product } = await vendorWithProduct(20000);
       const admin = await s.admin([Permission.MANAGE_OFFERS, Permission.MARKETING_VIEW]);
-      const offer = expectData<any>(await post(admin, '/admin/offers', offerBody(v.branchId, { couponCode: 'MKA1', totalAllocationLimit: 10 })), 201);
+      const offer = expectData<any>(await post(admin, '/admin/offers', offerBody(v.branchId, { couponCode: 'MKAX01', totalAllocationLimit: 10 })), 201);
       const patch = (id: string, body: unknown) => world.api('patch', `/admin/offers/${id}`, { token: admin.accessToken, body });
       expect((await patch(offer.id, { name: 'Renamed offer' })).status).toBe(200);
       expect((await patch(offer.id, { discountValue: 2000 })).status).toBe(400); // rules change via clone
@@ -170,7 +170,7 @@ describe('E2E — Marketing, system, configuration, directory', () => {
 
       const c = await s.customer();
       await s.addToCart(c, product.id, 1);
-      const order = expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body: await (await import('./support/actors')).withQuoteToken(world, c.accessToken, { deliveryAddress: { line1: 'Mk', latitude: home.lat, longitude: home.lng }, paymentMethod: 'COD', couponCode: 'MKA1' }) }), 201);
+      const order = expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body: await (await import('./support/actors')).withQuoteToken(world, c.accessToken, { deliveryAddress: { line1: 'Mk', latitude: home.lat, longitude: home.lng }, paymentMethod: 'COD', couponCode: 'MKAX01' }) }), 201);
       const perf = expectData<any>(await get(admin, `/admin/offers/${offer.id}/performance`));
       expect(perf.consumptions).toBe(1);
       expect(perf.netDiscountMinor).toBe(2000);
@@ -180,10 +180,10 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expect((await patch(offer.id, { totalAllocationLimit: 5 })).status).toBe(400); // limits only rise
       expect((await patch(offer.id, { totalAllocationLimit: 50 })).status).toBe(200);
 
-      const cl = expectData<any>(await post(admin, `/admin/offers/${offer.id}/clone`, { couponCode: 'MKA2' }), 201);
+      const cl = expectData<any>(await post(admin, `/admin/offers/${offer.id}/clone`, { couponCode: 'MKAX02' }), 201);
       const [cloned] = await world.ds.query(`SELECT is_active, consumed_units_count, coupon_code, discount_value FROM offers WHERE id = $1`, [cl.id]);
-      expect([cloned.is_active, Number(cloned.consumed_units_count), cloned.coupon_code, Number(cloned.discount_value)]).toEqual([false, 0, 'MKA2', 1000]);
-      expect((await post(admin, `/admin/offers/${offer.id}/clone`, { couponCode: 'MKA2' })).status).toBe(409); // duplicate code
+      expect([cloned.is_active, Number(cloned.consumed_units_count), cloned.coupon_code, Number(cloned.discount_value)]).toEqual([false, 0, 'MKAX02', 1000]);
+      expect((await post(admin, `/admin/offers/${offer.id}/clone`, { couponCode: 'MKAX02' })).status).toBe(409); // duplicate code
       const list = (await get(admin, `/admin/offers/${offer.id}/consumptions`)).body.data as any[];
       expect(list).toHaveLength(1);
       expect(order.id).toBeDefined();

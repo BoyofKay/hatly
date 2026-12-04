@@ -5395,6 +5395,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'عنوان التوصيل'**
   String get routeDeliveryAddressSheetTitle;
+
+  /// No description provided for @checkoutPromoOrderLimitReached.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العرض لأول طلباتك فقط.'**
+  String get checkoutPromoOrderLimitReached;
+
+  /// No description provided for @checkoutPromoVerificationRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العرض للعملاء الجدد بعد التحقق. سيتصل بك فريقنا للتحقق من رقمك.'**
+  String get checkoutPromoVerificationRequired;
+
+  /// No description provided for @checkoutPromoAppUpdateRequired.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدّث تطبيق هاتلي لاستخدام هذا العرض.'**
+  String get checkoutPromoAppUpdateRequired;
+
+  /// No description provided for @checkoutPromoDeviceAlreadyUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم استخدام هذا العرض على هذا الهاتف بحساب آخر.'**
+  String get checkoutPromoDeviceAlreadyUsed;
+
+  /// No description provided for @checkoutPromoJustRanOut.
+  ///
+  /// In ar, this message translates to:
+  /// **'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.'**
+  String get checkoutPromoJustRanOut;
 }
 
 class _AppLocalizationsDelegate

@@ -1447,5 +1447,10 @@
   "addressPinOptionalRemove": "Remove the pin",
   "addressPinOptionalButton": "Select a location on the map (optional)",
   "addressPinSelected": "Location on the map selected",
-  "routeDeliveryAddressSheetTitle": "Delivery address"
+  "routeDeliveryAddressSheetTitle": "Delivery address",
+  "checkoutPromoOrderLimitReached": "This deal is only for your first orders.",
+  "checkoutPromoVerificationRequired": "This deal is for verified new customers. Our team will call you to verify your number.",
+  "checkoutPromoAppUpdateRequired": "Update the Hatly app to use this deal.",
+  "checkoutPromoDeviceAlreadyUsed": "This deal was already used on this phone with another account.",
+  "checkoutPromoJustRanOut": "An offer on your order just ran out. Review your order and try again."
 }

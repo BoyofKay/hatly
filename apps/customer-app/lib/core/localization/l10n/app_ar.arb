@@ -1461,5 +1461,10 @@
   "addressPinOptionalRemove": "إزالة الدبوس",
   "addressPinOptionalButton": "حدد موقعًا على الخريطة (اختياري)",
   "addressPinSelected": "تم تحديد الموقع على الخريطة",
-  "routeDeliveryAddressSheetTitle": "عنوان التوصيل"
+  "routeDeliveryAddressSheetTitle": "عنوان التوصيل",
+  "checkoutPromoOrderLimitReached": "هذا العرض لأول طلباتك فقط.",
+  "checkoutPromoVerificationRequired": "هذا العرض للعملاء الجدد بعد التحقق. سيتصل بك فريقنا للتحقق من رقمك.",
+  "checkoutPromoAppUpdateRequired": "حدّث تطبيق هاتلي لاستخدام هذا العرض.",
+  "checkoutPromoDeviceAlreadyUsed": "تم استخدام هذا العرض على هذا الهاتف بحساب آخر.",
+  "checkoutPromoJustRanOut": "نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى."
 }

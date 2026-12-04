@@ -2,6 +2,7 @@ package com.hatly.customer
 
 import android.content.Intent
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,6 +13,12 @@ class MainActivity : FlutterActivity() {
         // Owner UAT 2026-11-28 (MT-04): open an installed transfer app itself (its launcher screen). Returns false when it is not
         // installed (or not visible: the packages are listed under <queries> in the manifest), so the app shows its store page instead.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hatly/apps").setMethodCallHandler { call, result ->
+            // Promotions anti-abuse (2026-12-04): Android's per-app device id (survives reinstalling; changes on a factory reset).
+            // The server keeps only a hash of it, to give one "new customer" deal per phone.
+            if (call.method == "deviceId") {
+                result.success(Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID))
+                return@setMethodCallHandler
+            }
             if (call.method != "launchApp") {
                 result.notImplemented()
                 return@setMethodCallHandler

@@ -110,6 +110,6 @@ export class CreateOfferDto {
    */
   @IsOptional()
   @IsString()
-  @Matches(/^[A-Za-z0-9_-]{3,50}$/, { message: 'couponCode must be 3-50 letters, digits, "-" or "_".' })
+  @Matches(/^[A-Za-z0-9_-]{6,50}$/, { message: 'couponCode must be 6-50 letters, digits, "-" or "_".' })
   couponCode?: string;
 }

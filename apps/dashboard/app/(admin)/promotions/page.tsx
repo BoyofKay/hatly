@@ -11,7 +11,7 @@ type Promo = {
   id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
   discountType: 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE'; discountValue: number; maxDiscountMinor: number | null; minSubtotalMinor: number | null;
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
-  totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER';
+  totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -20,7 +20,7 @@ const egp = (minor: number | null | undefined) => (minor == null ? '' : (minor /
 const blank = () => ({
   name: '', nameAr: '', kind: 'CODE', code: '', target: 'ITEMS', discountType: 'PERCENTAGE', discountValue: '10', maxDiscount: '', minSubtotal: '',
   scopeType: 'ALL', scopeIds: [] as string[], startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
-  perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY',
+  perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
 });
 
 /**
@@ -50,7 +50,7 @@ export default function PromotionsPage() {
       name: p.name, nameAr: p.nameAr ?? '', kind: p.kind, code: p.code ?? '', target: p.target, discountType: p.discountType,
       discountValue: p.discountType === 'PERCENTAGE' ? String(p.discountValue) : egp(p.discountValue), maxDiscount: egp(p.maxDiscountMinor), minSubtotal: egp(p.minSubtotalMinor),
       scopeType: p.scopeType, scopeIds: p.scopeIds, startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
-      totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer,
+      totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
     } : blank());
   };
 
@@ -65,7 +65,7 @@ export default function PromotionsPage() {
         maxDiscountMinor: minor(form.maxDiscount), minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
-        budgetCapMinor: minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: form.stackable, feeBearer: form.feeBearer,
+        budgetCapMinor: minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
       };
       if (editing) await send('put', `/admin/promotions/${editing.id}`, body); else await send('post', '/admin/promotions', body);
       toast.push('success', t('Promotion saved.', 'تم حفظ العرض الترويجي.'));
@@ -114,6 +114,7 @@ export default function PromotionsPage() {
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
                 {p.perCustomerLimit != null && <> · {t(`${p.perCustomerLimit} per customer`, `${p.perCustomerLimit} لكل عميل`)}</>}
                 {p.newCustomersOnly && <> · {t('new customers', 'عملاء جدد')}</>}
+                {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `أول ${p.maxDeliveredOrders} طلبات مُسلَّمة`)}</>}
                 {' · '}{p.stackable ? t('combines with others', 'يجتمع مع غيره') : t('not combinable', 'لا يجتمع مع غيره')}
                 {p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
               </p>
@@ -155,6 +156,7 @@ export default function PromotionsPage() {
             <LabeledInput label={t('Starts', 'يبدأ')} type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             <LabeledInput label={t('Ends', 'ينتهي')} type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
             <LabeledInput label={t('Uses per customer (empty = no limit)', 'مرات الاستخدام لكل عميل (فارغ = بلا حد)')} inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value)} />
+            <LabeledInput label={t("Only the customer's first N delivered orders (empty = any order)", 'لأول N طلبات مُسلَّمة للعميل فقط (فارغ = أي طلب)')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
             <LabeledInput label={t('Total uses (empty = no limit)', 'إجمالي الاستخدامات (فارغ = بلا حد)')} inputMode="numeric" value={form.totalUsesLimit} onChange={(e) => set('totalUsesLimit', e.target.value)} />
             <LabeledInput label={t('Budget (EGP, empty = no limit)', 'الميزانية (ج.م، فارغ = بلا حد)')} inputMode="decimal" value={form.budgetCap} onChange={(e) => set('budgetCap', e.target.value)} />
             <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); }}>
@@ -176,6 +178,7 @@ export default function PromotionsPage() {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} />{t('New customers only (first order)', 'للعملاء الجدد فقط (أول طلب)')}</label>
+            {(form.newCustomersOnly || form.maxDeliveredOrders) && <p className="text-xs text-amber-700">{t('Deals for new accounts apply only to customers verified by our team, and once per phone.', 'عروض الحسابات الجديدة تُطبَّق فقط على العملاء الذين تحقق منهم فريقنا، ومرة واحدة لكل هاتف.')}</p>}
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.stackable} onChange={(e) => set('stackable', e.target.checked)} />{t('Can combine with other promotions, store offers and coupons', 'يمكن جمعه مع عروض وكوبونات أخرى')}</label>
             {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{err}</p>}
           </div>

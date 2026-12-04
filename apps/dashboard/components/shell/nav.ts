@@ -77,6 +77,7 @@ export const NAV: NavGroup[] = [
     id: 'customers', en: 'Customers', ar: 'العملاء', icon: 'users',
     items: [
       { href: '/customers', en: 'Customers', ar: 'العملاء', perms: ['VIEW_CUSTOMERS'] },
+      { href: '/customers/verify', en: 'Verify sign-ups', ar: 'التحقق من التسجيلات', perms: ['MANAGE_CUSTOMERS'] },
       { href: '/reviews', en: 'Reviews', ar: 'التقييمات', perms: ['MODERATE_REVIEWS'] },
       { href: '/wallet-adjustments', en: 'Wallet adjustments', ar: 'تعديلات المحفظة', perms: P.fin },
       { href: '/account-deletion-requests', en: 'Deletion requests', ar: 'طلبات الحذف', perms: [] },

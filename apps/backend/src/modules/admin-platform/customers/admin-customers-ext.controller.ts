@@ -99,6 +99,27 @@ export class AdminCustomersExtController {
     return { data };
   }
 
+  /** New sign-ups to verify by phone (SMS is off) before they can get deals meant for new accounts. */
+  @Get('customers/promo-verification')
+  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
+  async promoVerificationQueue(@Query() q: Record<string, string>) {
+    const r = await this.ext.promoVerificationQueue(q);
+    return { data: r.items, meta: { page: r.page, limit: r.limit, total: r.total } };
+  }
+
+  @Post(`customers/:id(${UUID})/promo-verification`)
+  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
+  async setPromoVerified(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { verified?: boolean; method?: string }) {
+    return { data: await this.ext.setPromoVerified(id, body?.verified !== false, body?.method, actor.id) };
+  }
+
+  /** Clears a false device match (e.g. a phone that changed hands) so this customer can get new-account deals on it. */
+  @Post(`customers/:id(${UUID})/promo-device-waiver`)
+  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
+  async setDeviceWaiver(@Param('id') id: string, @Body() body: { waived?: boolean }) {
+    return { data: await this.ext.setDeviceCheckWaived(id, body?.waived !== false) };
+  }
+
   @Post(`customers/:id(${UUID})/unblock`)
   @RequiresPermission(Permission.MANAGE_CUSTOMERS)
   @ExplicitlyAudited()

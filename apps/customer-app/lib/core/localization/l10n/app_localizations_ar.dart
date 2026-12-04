@@ -3011,4 +3011,23 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeDeliveryAddressSheetTitle => 'عنوان التوصيل';
+
+  @override
+  String get checkoutPromoOrderLimitReached => 'هذا العرض لأول طلباتك فقط.';
+
+  @override
+  String get checkoutPromoVerificationRequired =>
+      'هذا العرض للعملاء الجدد بعد التحقق. سيتصل بك فريقنا للتحقق من رقمك.';
+
+  @override
+  String get checkoutPromoAppUpdateRequired =>
+      'حدّث تطبيق هاتلي لاستخدام هذا العرض.';
+
+  @override
+  String get checkoutPromoDeviceAlreadyUsed =>
+      'تم استخدام هذا العرض على هذا الهاتف بحساب آخر.';
+
+  @override
+  String get checkoutPromoJustRanOut =>
+      'نفد أحد العروض على طلبك للتو. راجع طلبك وحاول مرة أخرى.';
 }

@@ -17,6 +17,10 @@ const PROMO_MESSAGES: Record<string, string> = {
   PROMO_NOTHING_TO_DISCOUNT: 'There is nothing in this order this code can discount.',
   PROMO_NOT_COMBINABLE: 'This code cannot be combined with the offers already on your order.',
   PROMO_PRICE_PENDING: 'This code can be used once the order is priced.',
+  PROMO_ORDER_LIMIT_REACHED: 'This deal is only for your first orders.',
+  PROMO_VERIFICATION_REQUIRED: 'This deal is for verified new customers. Our team will call you to verify your number.',
+  PROMO_APP_UPDATE_REQUIRED: 'Update the Hatly app to use this deal.',
+  PROMO_DEVICE_ALREADY_USED: 'This deal was already used on this phone with another account.',
 };
 import { branchIdsUnderClosure, isWithinOpeningHours } from '../../../common/branch-availability';
 import { AddressMode } from '../../addresses/address-mode';

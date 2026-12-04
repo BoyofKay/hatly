@@ -1,4 +1,6 @@
 import 'package:dio/dio.dart';
+
+import 'device_id.dart';
 import 'api_exception.dart';
 import '../storage/token_storage.dart';
 
@@ -43,6 +45,8 @@ class ApiClient {
           if (token != null) {
             options.headers['Authorization'] = 'Bearer $token';
           }
+          final device = await DeviceId.value();
+          if (device != null) options.headers['x-hatly-device'] = device;
           handler.next(options);
         },
         onError: (error, handler) async {

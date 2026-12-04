@@ -3048,4 +3048,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeDeliveryAddressSheetTitle => 'Delivery address';
+
+  @override
+  String get checkoutPromoOrderLimitReached =>
+      'This deal is only for your first orders.';
+
+  @override
+  String get checkoutPromoVerificationRequired =>
+      'This deal is for verified new customers. Our team will call you to verify your number.';
+
+  @override
+  String get checkoutPromoAppUpdateRequired =>
+      'Update the Hatly app to use this deal.';
+
+  @override
+  String get checkoutPromoDeviceAlreadyUsed =>
+      'This deal was already used on this phone with another account.';
+
+  @override
+  String get checkoutPromoJustRanOut =>
+      'An offer on your order just ran out. Review your order and try again.';
 }

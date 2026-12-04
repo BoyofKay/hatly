@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { Injectable, NestMiddleware } from '@nestjs/common';
 import { NextFunction, Request, Response } from 'express';
 import { normalizeCorrelationId } from './correlation-id';
@@ -27,8 +28,22 @@ export class RequestContextMiddleware implements NestMiddleware {
       correlationId,
       method: req.method,
       path: req.originalUrl ?? req.url,
+      deviceHash: deviceHashOf(req.headers['x-hatly-device']),
+      clientIp: req.ip ?? null,
     };
 
     this.requestContextService.run(context, () => next());
   }
+}
+
+/**
+ * The device id the Hatly apps send (Android's per-app device id; an install id elsewhere). Only a hash is kept: it is used to stop
+ * one phone collecting "new customer" deals with several accounts, never to identify a person.
+ */
+export function deviceHashOf(raw: unknown): string | null {
+  const v = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof v !== 'string') return null;
+  const id = v.trim();
+  if (id.length < 8 || id.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(id)) return null;
+  return createHash('sha256').update(`hatly-device:${id}`).digest('hex');
 }

@@ -11,6 +11,12 @@
  *  - stackable: whether it may combine with other promotions / store offers / codes. A non-stackable promotion applies only alone; when
  *    several options exist the customer gets the one with the biggest saving (an entered code that loses is reported, not silently lost).
  *  - feeBearer (DELIVERY_FEE only): HATLY (driver earns on the full fee) or DRIVER (driver earns on the reduced fee).
+ *
+ * Owner decisions 2026-12-04 (PD-020):
+ *  - at most ONE delivery-fee deal and ONE items deal per order (one of each kind), the best ones; wallet credit comes on top;
+ *  - maxDeliveredOrders: "the customer's first N orders" counts DELIVERED orders;
+ *  - deals for new accounts (newCustomersOnly or maxDeliveredOrders) need a verified customer (operations call / SMS) and a phone that has
+ *    not already taken this deal under another account (unless operations waived the device check for this customer).
  */
 export type PromotionKind = 'CODE' | 'AUTOMATIC';
 export type PromotionTarget = 'ITEMS' | 'DELIVERY_FEE';
@@ -40,6 +46,8 @@ export interface PromotionRule {
   newCustomersOnly: boolean;
   stackable: boolean;
   feeBearer: FeeBearer;
+  /** Applies only while the customer has fewer than this many DELIVERED orders (null = no such rule). */
+  maxDeliveredOrders: number | null;
   usesCount: number;
   discountGivenMinor: number;
 }
@@ -62,6 +70,16 @@ export interface PromotionContext {
   isNewCustomer: boolean;
   /** Non-reversed uses of each promotion by this customer. */
   customerUses: Record<string, number>;
+  /** The customer's delivered orders so far. */
+  deliveredOrders?: number;
+  /** Verified for promotions (operations call, SMS code, field sales, or order history). */
+  promoVerified?: boolean;
+  /** The app sent its device id (old app versions do not). */
+  hasDevice?: boolean;
+  /** Operations cleared this customer's device check (e.g. a phone that changed hands). */
+  deviceCheckWaived?: boolean;
+  /** Promotions this phone already took under ANOTHER account. */
+  deviceUsedElsewhere?: Record<string, boolean>;
 }
 
 export interface AppliedPromotion {
@@ -88,7 +106,14 @@ export type PromotionRejection =
   | 'PROMO_NEW_CUSTOMERS_ONLY'
   | 'PROMO_NOTHING_TO_DISCOUNT'
   | 'PROMO_NOT_COMBINABLE'
-  | 'PROMO_PRICE_PENDING';
+  | 'PROMO_PRICE_PENDING'
+  | 'PROMO_ORDER_LIMIT_REACHED'
+  | 'PROMO_VERIFICATION_REQUIRED'
+  | 'PROMO_APP_UPDATE_REQUIRED'
+  | 'PROMO_DEVICE_ALREADY_USED';
+
+/** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
+export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders'>) => p.newCustomersOnly || p.maxDeliveredOrders != null;
 
 export interface PromotionDecision {
   applied: AppliedPromotion[];
@@ -115,6 +140,14 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   if (budgetLeft <= 0) return { reason: 'PROMO_BUDGET_EXHAUSTED' };
   if (p.perCustomerLimit != null && (ctx.customerUses[p.id] ?? 0) >= p.perCustomerLimit) return { reason: 'PROMO_CUSTOMER_LIMIT' };
   if (p.newCustomersOnly && !ctx.isNewCustomer) return { reason: 'PROMO_NEW_CUSTOMERS_ONLY' };
+  if (p.maxDeliveredOrders != null && (ctx.deliveredOrders ?? 0) >= p.maxDeliveredOrders) return { reason: 'PROMO_ORDER_LIMIT_REACHED' };
+  if (isNewAccountDeal(p)) {
+    if (!ctx.promoVerified) return { reason: 'PROMO_VERIFICATION_REQUIRED' };
+    if (!ctx.deviceCheckWaived) {
+      if (!ctx.hasDevice) return { reason: 'PROMO_APP_UPDATE_REQUIRED' };
+      if (ctx.deviceUsedElsewhere?.[p.id]) return { reason: 'PROMO_DEVICE_ALREADY_USED' };
+    }
+  }
   const groups = ctx.groups.filter((g) => inScope(p, g));
   if (groups.length === 0) return { reason: 'PROMO_NOT_IN_SCOPE' };
   if (groups.some((g) => g.subtotalMinor == null) && (p.target === 'ITEMS' || p.minSubtotalMinor != null)) return { reason: 'PROMO_PRICE_PENDING' };
@@ -176,8 +209,9 @@ export function decide(candidates: PromotionRule[], ctx: PromotionContext, enter
     return { applied, items, feeDisc };
   };
 
-  const stackable = eligible.filter((e) => e.p.stackable);
-  const options = [build(stackable)];
+  // One of each kind (owner 2026-12-04): the best stackable items deal + the best stackable delivery deal; or a non-stackable deal alone.
+  const bestOf = (target: PromotionTarget) => eligible.filter((e) => e.p.stackable && e.p.target === target).sort((a, b) => b.d - a.d || a.p.id.localeCompare(b.p.id))[0];
+  const options = [build([bestOf('ITEMS'), bestOf('DELIVERY_FEE')].filter((x): x is { p: PromotionRule; d: number } => !!x))];
   if (ctx.existingStoreDiscountMinor === 0) for (const e of eligible.filter((x) => !x.p.stackable)) options.push(build([e]));
   const best = options.reduce((a, b) => (b.items + b.feeDisc > a.items + a.feeDisc ? b : a));
 

@@ -75,9 +75,9 @@ describe('E2E — Hatly-funded discount compensation (PD-015)', () => {
   it('a rejected coupon part appends ONE compensating event: positive amount, linked to the original and to the segment, original untouched', async () => {
     const a = await newVendor();
     const b = await newVendor();
-    await createOffer({ vendorBranchId: b.v.branchId, name: 'Cpn', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 1000, couponCode: 'PD15A' });
+    await createOffer({ vendorBranchId: b.v.branchId, name: 'Cpn', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 1000, couponCode: 'PD15AX' });
     const c = await cartFor([a.product, b.product]);
-    const order = await place(c, { paymentMethod: 'COD', couponCode: 'PD15A' });
+    const order = await place(c, { paymentMethod: 'COD', couponCode: 'PD15AX' });
     const [original] = await events(order.id);
     expect(original).toMatchObject({ type: ORIGINAL, direction: 'INFORMATIONAL' });
     expect(num(original.amount_minor)).toBe(2000);
