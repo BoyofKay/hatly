@@ -1,3 +1,3 @@
 ACTION=qa-refresh
 ARG=
-# 2026-12-04: refresh QA from main d0525ba8e62a4cf7e18c2cb54fd17e5cfb511f03 — promotions hardened (PD-020), migrations 1700011100000-1700011400000. Re-copies Production data into QA.
+# 2026-12-04: refresh QA from main c95c6ebdd3cf3622972f657ce21cac94511da95a — round 2 (PD-021), migrations 1700011500000-1700011600000. Re-copies Production data into QA.
