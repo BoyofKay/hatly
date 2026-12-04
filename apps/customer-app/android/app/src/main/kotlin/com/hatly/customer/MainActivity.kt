@@ -1,6 +1,7 @@
 package com.hatly.customer
 
 import android.content.Intent
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -16,18 +17,35 @@ class MainActivity : FlutterActivity() {
                 return@setMethodCallHandler
             }
             val pkg = call.argument<String>("package")
-            val intent = pkg?.let { packageManager.getLaunchIntentForPackage(it) }
-            if (intent == null) {
+            if (pkg.isNullOrBlank()) {
                 result.success(false)
-            } else {
-                try {
+                return@setMethodCallHandler
+            }
+            // The standard launcher intent is shared by QA and production.
+            // Android 13+ also offers a package-visibility-independent sender
+            // if a release build cannot resolve that intent.
+            try {
+                val intent = packageManager.getLaunchIntentForPackage(pkg)
+                if (intent != null) {
                     intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     startActivity(intent)
                     result.success(true)
-                } catch (e: Exception) {
-                    result.success(false)
+                    return@setMethodCallHandler
+                }
+            } catch (_: Exception) {
+                // Try the platform sender before sending the user to the store.
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                try {
+                    packageManager.getLaunchIntentSenderForPackage(pkg)
+                        .sendIntent(this, 0, null, null, null)
+                    result.success(true)
+                    return@setMethodCallHandler
+                } catch (_: Exception) {
+                    // Not installed or Android refused to launch it.
                 }
             }
+            result.success(false)
         }
     }
 }

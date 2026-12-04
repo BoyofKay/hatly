@@ -8,6 +8,8 @@ import 'core/error/error_reporting.dart';
 import 'core/localization/bilingual.dart';
 import 'core/localization/l10n/app_localizations.dart';
 import 'core/network/providers.dart';
+import 'core/network/session_monitor.dart';
+import 'features/auth/presentation/auth_state_provider.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/hatly_theme.dart';
 import 'shared_widgets/driver_global_header.dart';
@@ -57,33 +59,39 @@ class HatlyDriverApp extends ConsumerWidget {
       }
     };
 
-    return MaterialApp.router(
-      title: 'Hatly Driver',
-      debugShowCheckedModeBanner: false,
-      theme: HatlyTheme.light(),
-      routerConfig: router,
-      builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value:
-              SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.white),
-          child: Column(children: [
-            const ColoredBox(
-                color: Colors.white,
-                child: SafeArea(bottom: false, child: DriverGlobalHeader())),
-            Expanded(
-                child: MediaQuery.removePadding(
-              context: context,
-              removeTop: true,
-              child: child ?? const SizedBox.shrink(),
-            )),
-          ])),
-      locale: ref.watch(localeProvider),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        AppLocalizations.delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
+    return SessionMonitor(
+      authenticated: ref.watch(authStateProvider).isAuthenticated,
+      check: () async {
+        await ref.read(apiClientProvider).dio.get('/auth/session');
+      },
+      child: MaterialApp.router(
+        title: 'Hatly Driver',
+        debugShowCheckedModeBanner: false,
+        theme: HatlyTheme.light(),
+        routerConfig: router,
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value:
+                SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.white),
+            child: Column(children: [
+              const ColoredBox(
+                  color: Colors.white,
+                  child: SafeArea(bottom: false, child: DriverGlobalHeader())),
+              Expanded(
+                  child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: child ?? const SizedBox.shrink(),
+              )),
+            ])),
+        locale: ref.watch(localeProvider),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+      ),
     );
   }
 }

@@ -284,7 +284,18 @@ describe('CheckoutPlannerService — wallet', () => {
     expect(h.wallet.lockCustomerWallet).not.toHaveBeenCalled();
   });
 
-  it('no wallet requested → the wallet is never touched', async () => {
+  it('initial quote exposes available credit before wallet selection without applying or locking it', async () => {
+    const h = harness({ branches: [branch('b1')], balance: 5000 });
+    const quote = await h.plan(oneVendor(), { mode: 'QUOTE', useWallet: false });
+    expect(quote.payment).toMatchObject({ walletBalanceMinor: 5000, walletAppliedMinor: 0, amountDueMinor: 12000 });
+    expect(h.wallet.lockCustomerWallet).not.toHaveBeenCalled();
+    const selected = await h.plan(oneVendor(), { mode: 'QUOTE', useWallet: true });
+    expect(selected.payment).toMatchObject({ walletBalanceMinor: 5000, walletAppliedMinor: 5000, amountDueMinor: 7000 });
+    const deselected = await h.plan(oneVendor(), { mode: 'QUOTE', useWallet: false });
+    expect(deselected.payment).toMatchObject({ walletBalanceMinor: 5000, walletAppliedMinor: 0, amountDueMinor: 12000 });
+  });
+
+  it('no wallet requested in ORDER mode → the wallet is never touched', async () => {
     const h = harness({ branches: [branch('b1')], balance: 5000 });
     await h.plan(oneVendor());
     expect(h.wallet.getBalance).not.toHaveBeenCalled();
