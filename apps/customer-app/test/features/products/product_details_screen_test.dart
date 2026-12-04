@@ -10,6 +10,7 @@ import 'package:hatly_customer/features/products/domain/product.dart';
 import 'package:hatly_customer/features/products/domain/product_option.dart';
 import 'package:hatly_customer/features/products/presentation/product_details_screen.dart';
 import 'package:hatly_customer/shared_widgets/hatly_cta_button.dart';
+import 'package:hatly_customer/shared_widgets/hatly_quantity_control.dart';
 
 import '../../support/router_test_app.dart';
 
@@ -255,7 +256,7 @@ void main() {
 
   group('Product Details — content', () {
     testWidgets(
-        'shows the linked store logo, not the old store summary; CTA remains in scrolling content',
+        'shows the linked store logo, not the old store summary; quantity, total and CTA are pinned to the bottom',
         (tester) async {
       _phone(tester);
       await _open(tester, _app(_product(), cartApi: _FakeCartApi()));
@@ -270,8 +271,29 @@ void main() {
           isNotNull);
       expect(find.text('أضف للسلة'), findsOneWidget);
       final scaffold = tester.widget<Scaffold>(find.byType(Scaffold).first);
-      expect(scaffold.bottomNavigationBar, isNull,
-          reason: 'the CTA lives in the scrolling content, not a sticky bar');
+      expect(scaffold.bottomNavigationBar, isNotNull,
+          reason: 'owner decision 2026-12-04: the order bar is pinned');
+      final bar = find.byKey(const Key('product-pinned-bar'));
+      expect(find.descendant(of: bar, matching: find.byType(HatlyCtaButton)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: bar, matching: find.byKey(const Key('product-total'))),
+          findsOneWidget);
+      expect(
+          find.descendant(of: bar, matching: find.byType(HatlyQuantityControl)),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'on a short phone the add button is on screen without scrolling',
+        (tester) async {
+      _phone(tester, height: 640);
+      await _open(tester, _app(_product(), cartApi: _FakeCartApi()));
+      final cta = tester.getRect(find.byType(HatlyCtaButton));
+      expect(cta.bottom, lessThanOrEqualTo(640));
+      expect(cta.top, greaterThan(640 - 200));
       expect(tester.takeException(), isNull);
     });
 
