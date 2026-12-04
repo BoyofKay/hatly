@@ -69,8 +69,8 @@ export async function createDriver(input: CreateDriverInput): Promise<AdminDrive
  * driver explicitly, since that's the actual dispatch decision an
  * Admin is making here, but the API itself supports both.
  */
-export async function assignDriver(orderId: string, driverId: string, opts: { confirmOverrides?: boolean } = {}): Promise<void> {
-  await withOverrides(opts.confirmOverrides, (o) => apiClient.post(`/admin/orders/${orderId}/assign-driver`, { driverId, ...o }));
+export async function assignDriver(orderId: string, driverId: string, opts: { confirmOverrides?: boolean; canOverrideCapacity?: boolean } = {}): Promise<void> {
+  await withOverrides(opts, (o) => apiClient.post(`/admin/orders/${orderId}/assign-driver`, { driverId, ...o }));
 }
 
 /** PD-021 D: the operator's confirmations after the backend's warning (another delivery zone / over capacity). */
@@ -83,9 +83,10 @@ export interface DispatchOverrides {
  * PD-021 D (owner decisions 2026-12-04): Operations may assign a driver who carries orders in another delivery zone, or who is at their
  * capacity (shown as 6/5). The backend refuses first (ZONE_MIX / AT_CAPACITY, with the numbers); with `confirm` on, the operator is asked
  * and the same request is sent again with the matching override. Declining leaves the refusal as it was. Going past capacity needs the
- * OVERRIDE_DISPATCH permission; without it the backend says so.
+ * OVERRIDE_DISPATCH permission, so the question is only asked when the caller says the user holds it (`canOverrideCapacity`).
  */
-async function withOverrides(confirm: boolean | undefined, send: (o: DispatchOverrides) => Promise<unknown>): Promise<void> {
+async function withOverrides(opts: { confirmOverrides?: boolean; canOverrideCapacity?: boolean }, send: (o: DispatchOverrides) => Promise<unknown>): Promise<void> {
+  const confirm = opts.confirmOverrides;
   const o: DispatchOverrides = {};
   for (;;) {
     try {
@@ -97,7 +98,7 @@ async function withOverrides(confirm: boolean | undefined, send: (o: DispatchOve
         o.overrideZoneRule = true;
         continue;
       }
-      if (confirm && d?.reason === 'AT_CAPACITY' && !o.overrideCapacity && typeof window !== 'undefined' && window.confirm(capacityQuestion(d))) {
+      if (confirm && opts.canOverrideCapacity && d?.reason === 'AT_CAPACITY' && !o.overrideCapacity && typeof window !== 'undefined' && window.confirm(capacityQuestion(d))) {
         o.overrideCapacity = true;
         continue;
       }
@@ -126,8 +127,8 @@ function capacityQuestion(d: { active?: number; capacity?: number }): string {
  * `expectedCurrentDriverId` = the driver the admin saw on the order: if the assignment changed since (another admin, the
  * timeout sweep, the driver's own release) the backend refuses with `ASSIGNMENT_CHANGED` instead of overriding it blindly.
  */
-export async function reassignDriver(orderId: string, driverId: string, expectedCurrentDriverId?: string, opts: { confirmOverrides?: boolean } = {}): Promise<void> {
-  await withOverrides(opts.confirmOverrides, (o) =>
+export async function reassignDriver(orderId: string, driverId: string, expectedCurrentDriverId?: string, opts: { confirmOverrides?: boolean; canOverrideCapacity?: boolean } = {}): Promise<void> {
+  await withOverrides(opts, (o) =>
     apiClient.post(`/admin/orders/${orderId}/reassign-driver`, { driverId, ...(expectedCurrentDriverId ? { expectedCurrentDriverId } : {}), ...o }),
   );
 }

@@ -62,7 +62,10 @@ const ROUTE_JOINS = `
            ELSE b.longitude::float8 END AS lng
       FROM order_vendor_segments s
       LEFT JOIN vendor_branches b
-        ON b.id = COALESCE(NULLIF(o.delivery_fee_breakdown_snapshot->'vendorSequence'->0->>'vendorBranchId', '')::uuid, s.vendor_branch_id)
+        ON b.id = COALESCE(
+             CASE WHEN o.delivery_fee_breakdown_snapshot->'vendorSequence'->0->>'vendorBranchId' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                  THEN (o.delivery_fee_breakdown_snapshot->'vendorSequence'->0->>'vendorBranchId')::uuid END,
+             s.vendor_branch_id)
      WHERE s.order_id = o.id
      ORDER BY s.created_at, s.id
      LIMIT 1

@@ -62,6 +62,9 @@ describe('E2E — dispatch: one delivery zone per driver (PD-021 D)', () => {
     await world.ds.query('UPDATE drivers SET is_online = false, is_available = false');
   });
   afterAll(async () => {
+    // The e2e database is shared by every suite: leave the dispatch settings as the other suites expect them.
+    await s.setConfig('DISPATCH_ONE_ZONE_PER_DRIVER', false);
+    await s.setConfig('AUTOMATIC_DISPATCH_ENABLED', false);
     try {
       expect(world.unhandledServerErrors()).toEqual([]);
     } finally {

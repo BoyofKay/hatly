@@ -160,7 +160,7 @@ function Board() {
       for (let k = 0; k < orders.length; k++) {
         const o = orders[k];
         try {
-          await assignDriver(o.id, driver.id, { confirmOverrides: true });
+          await assignDriver(o.id, driver.id, { confirmOverrides: true, canOverrideCapacity: can('OVERRIDE_DISPATCH') });
           done.push(o.orderNumber);
         } catch (e) {
           const reason = (e as any)?.response?.data?.error?.details?.reason;
@@ -318,7 +318,7 @@ function Board() {
                     <div className="flex flex-wrap items-center gap-2">
                       {suggested ? (
                         <button type="button" disabled={busy !== null} data-testid="board-assign-suggested"
-                          onClick={() => act(`as-${o.id}`, () => assignDriver(o.id, suggested.id, { confirmOverrides: true }), t(`${o.orderNumber} assigned to ${suggested.name}.`, `أُسند ${o.orderNumber} إلى ${suggested.name}.`))}
+                          onClick={() => act(`as-${o.id}`, () => assignDriver(o.id, suggested.id, { confirmOverrides: true, canOverrideCapacity: can('OVERRIDE_DISPATCH') }), t(`${o.orderNumber} assigned to ${suggested.name}.`, `أُسند ${o.orderNumber} إلى ${suggested.name}.`))}
                           className="min-h-[40px] flex-1 rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark disabled:opacity-50">
                           {busy === `as-${o.id}` ? '…' : <>{t('Assign to', 'إسناد إلى')} <bdi>{suggested.name}</bdi> <span className="font-normal opacity-90">({suggested.active}/{suggested.capacity})</span></>}
                         </button>
@@ -330,7 +330,7 @@ function Board() {
                   )}
                   {o.reason === 'NEEDS_DRIVER' && other === o.id && canAssign && (
                     <DriverPicker orderId={o.id} count={1} drivers={drivers.data ?? []} busy={busy !== null} onClose={() => setOther(null)}
-                      onPick={(d) => act(`as-${o.id}`, async () => { await assignDriver(o.id, d.id, { confirmOverrides: true }); setOther(null); }, t(`${o.orderNumber} assigned to ${d.name}.`, `أُسند ${o.orderNumber} إلى ${d.name}.`))} />
+                      onPick={(d) => act(`as-${o.id}`, async () => { await assignDriver(o.id, d.id, { confirmOverrides: true, canOverrideCapacity: can('OVERRIDE_DISPATCH') }); setOther(null); }, t(`${o.orderNumber} assigned to ${d.name}.`, `أُسند ${o.orderNumber} إلى ${d.name}.`))} />
                   )}
                   {(o.reason === 'DRIVER_OFFLINE' || o.reason === 'DRIVER_NOT_ACKNOWLEDGED') && o.status === 'ASSIGNED_TO_DRIVER' && canAssign && (
                     <DispatchAction orderId={o.id} orderNumber={o.orderNumber} status={o.status} currentDriver={o.driver ? { id: o.driver.id, fullName: o.driver.name } : null}
