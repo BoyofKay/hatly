@@ -154,9 +154,10 @@ class HatlyCustomerApp extends ConsumerWidget {
                 ),
             ]);
             return AnnotatedRegion<SystemUiOverlayStyle>(
-              value:
-                  (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
-                      .copyWith(statusBarColor: surface),
+              value: (dark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark)
+                  .copyWith(statusBarColor: surface),
               child: Column(children: [
                 ColoredBox(
                     color: surface,

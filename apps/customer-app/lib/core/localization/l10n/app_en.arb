@@ -1492,5 +1492,7 @@
   "vouchersUseAtCheckout": "Shows at checkout — tap “Use”.",
   "vouchersAdding": "Adding…",
   "promoCodeNotYours": "This voucher belongs to another customer.",
+  "promoAlreadyHave": "You already have a voucher from this deal. Find it in My vouchers.",
+  "promoQrExpired": "This QR code has expired. Ask for a new one.",
   "promoCodeUsed": "This voucher has already been used."
 }

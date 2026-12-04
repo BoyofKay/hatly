@@ -28,7 +28,7 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
     if (!egyptPhoneForAuth(phone)) { setError(t('Enter your phone number.', 'أدخل رقم هاتفك.')); return; }
     setBusy(true); setError(null);
     try {
-      await apiClient.post('/auth/password-reset/request', { phone: egyptPhoneForAuth(phone) ?? phone.trim() });
+      await apiClient.post('/auth/password-reset/request', { phone: egyptPhoneForAuth(phone) ?? phone.trim(), accountType: 'DASHBOARD' });
       setInfo(t('Request sent. Your manager will call you with a temporary password (valid 60 minutes).', 'تم إرسال الطلب. سيتصل بك مديرك ويعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).'));
       setStep('enter');
     } catch (e) {
@@ -40,7 +40,7 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
     if (next !== confirm) { setError(t('The two new passwords do not match.', 'كلمتا المرور الجديدتان غير متطابقتين.')); return; }
     setBusy(true); setError(null);
     try {
-      await apiClient.post('/auth/password-reset/complete', { phone: egyptPhoneForAuth(phone) ?? phone.trim(), tempPassword: temp.trim(), newPassword: next });
+      await apiClient.post('/auth/password-reset/complete', { phone: egyptPhoneForAuth(phone) ?? phone.trim(), tempPassword: temp.trim(), newPassword: next, accountType: 'DASHBOARD' });
       setStep('done');
     } catch (e: any) {
       const code = apiErrorCode(e);

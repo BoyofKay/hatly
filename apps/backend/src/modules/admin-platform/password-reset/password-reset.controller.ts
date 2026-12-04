@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Public } from '../../../common/decorators/public.decorator';
 import { CsrfMode } from '../../../common/decorators/csrf-mfa.decorators';
 import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
@@ -9,13 +9,17 @@ import { RequiresAnyPermission } from '../../permissions/decorators/requires-per
 import { Permission } from '../../permissions/permission.enum';
 import { PasswordResetService } from './password-reset.service';
 
+/** Which account of this phone (a phone may hold one customer, one driver and one dashboard account). Older apps leave it out. */
+const KINDS = ['CUSTOMER', 'DRIVER', 'DASHBOARD'] as const;
 class ResetRequestDto {
   @IsString() @MinLength(6) @MaxLength(20) phone: string;
+  @IsOptional() @IsIn(KINDS) accountType?: (typeof KINDS)[number];
 }
 class ResetCompleteDto {
   @IsString() @MinLength(6) @MaxLength(20) phone: string;
   @IsString() @MinLength(1) @MaxLength(64) tempPassword: string;
   @IsString() @MinLength(1) @MaxLength(128) newPassword: string;
+  @IsOptional() @IsIn(KINDS) accountType?: (typeof KINDS)[number];
 }
 
 const ANSWER = 'If this number has a Hatly account, your request reached Hatly operations. They will give you a temporary password.';
@@ -32,7 +36,7 @@ export class PasswordResetPublicController {
   @Post('request')
   @HttpCode(HttpStatus.ACCEPTED)
   async request(@Body() dto: ResetRequestDto) {
-    await this.resets.request(dto.phone);
+    await this.resets.request(dto.phone, dto.accountType ?? null);
     return { message: ANSWER };
   }
 
@@ -42,7 +46,7 @@ export class PasswordResetPublicController {
   @Post('complete')
   @HttpCode(HttpStatus.OK)
   async complete(@Body() dto: ResetCompleteDto) {
-    await this.resets.complete(dto.phone, dto.tempPassword, dto.newPassword);
+    await this.resets.complete(dto.phone, dto.tempPassword, dto.newPassword, dto.accountType ?? null);
     return { message: 'Your password was changed. Sign in with it now.' };
   }
 }

@@ -1,5 +1,5 @@
 import { ACTIVE_DRIVER_ORDER_STATUSES } from './driver-capacity';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Order } from '../orders/entities/order.entity';
@@ -52,6 +52,12 @@ export interface AdminDispatchOrderView {
  * checks inside the unmodified assignDriver() itself are never
  * bypassed by anything, regardless of this permission.
  */
+/** PD-021 D: the operator's confirmations after a warning. */
+export interface DispatchOverrides {
+  overrideZoneRule?: boolean;
+  overrideCapacity?: boolean;
+}
+
 @Injectable()
 export class AdminDispatchService {
   constructor(
@@ -71,13 +77,15 @@ export class AdminDispatchService {
    * manual "attempt dispatch now" action (override is irrelevant here
    * — there's no named driver to bypass filters for).
    */
-  async assign(orderId: string, driverId?: string, hasOverridePermission = false): Promise<Delivery> {
+  async assign(orderId: string, driverId?: string, hasOverridePermission = false, overrides: DispatchOverrides = {}): Promise<Delivery> {
     // A clear refusal up front (the authoritative status check is repeated under lock inside assignDriver()).
     await this.requireStatus(orderId, OrderStatus.READY_FOR_PICKUP);
+    const allowOverCapacity = this.allowOverCapacity(driverId, hasOverridePermission, overrides);
     const candidateDriverIds = driverId
-      ? await this.resolveNamedDriverCandidate(orderId, driverId, hasOverridePermission)
+      ? await this.resolveNamedDriverCandidate(orderId, driverId, hasOverridePermission, allowOverCapacity)
       : await this.rankForOrder(orderId);
-    const delivery = await this.deliveryAssignmentService.assignDriver({ orderId, candidateDriverIds });
+    if (driverId) await this.checkZoneRule(orderId, driverId, overrides, 'NO_AVAILABLE_DRIVER');
+    const delivery = await this.deliveryAssignmentService.assignDriver({ orderId, candidateDriverIds, allowOverCapacity });
     // A person took over: the unanswered-offer streak starts over (the assignment itself resolved every open alert of the order).
     await this.deliveriesRepository.update({ orderId }, { consecutiveUnanswered: 0 });
     return delivery;
@@ -91,10 +99,12 @@ export class AdminDispatchService {
    * driver) silently left the order unassigned, and a reassignment attempted on a PICKED_UP order marked the carrying
    * driver available before failing.
    */
-  async reassign(orderId: string, newDriverId: string, hasOverridePermission = false, expectedCurrentDriverId?: string): Promise<Delivery> {
+  async reassign(orderId: string, newDriverId: string, hasOverridePermission = false, expectedCurrentDriverId?: string, overrides: DispatchOverrides = {}): Promise<Delivery> {
     await this.requireStatus(orderId, OrderStatus.ASSIGNED_TO_DRIVER);
-    await this.resolveNamedDriverCandidate(orderId, newDriverId, hasOverridePermission);
-    const delivery = await this.deliveryAssignmentService.reassignDriver({ orderId, newDriverId, expectedCurrentDriverId });
+    const allowOverCapacity = this.allowOverCapacity(newDriverId, hasOverridePermission, overrides);
+    await this.resolveNamedDriverCandidate(orderId, newDriverId, hasOverridePermission, allowOverCapacity);
+    await this.checkZoneRule(orderId, newDriverId, overrides, 'DRIVER_UNAVAILABLE');
+    const delivery = await this.deliveryAssignmentService.reassignDriver({ orderId, newDriverId, expectedCurrentDriverId, allowOverCapacity });
     await this.deliveriesRepository.update({ orderId }, { consecutiveUnanswered: 0 });
     return delivery;
   }
@@ -118,12 +128,41 @@ export class AdminDispatchService {
     }
   }
 
+  /**
+   * PD-021 D (owner decision 2026-12-04): Operations may give a named driver more orders than their capacity (shown as 6/5). It is an
+   * override, so it needs OVERRIDE_DISPATCH, like bypassing the other ranking filters.
+   */
+  private allowOverCapacity(driverId: string | undefined, hasOverridePermission: boolean, overrides: DispatchOverrides): boolean {
+    if (!overrides.overrideCapacity) return false;
+    if (!driverId) throw new BadRequestException({ message: 'Choose the driver to assign over their capacity.', details: { code: 'DRIVER_REQUIRED' } });
+    if (!hasOverridePermission) {
+      throw new ForbiddenException({ message: 'Assigning a driver over their capacity needs the OVERRIDE_DISPATCH permission.', details: { code: 'OVERRIDE_DISPATCH_REQUIRED' } });
+    }
+    return true;
+  }
+
+  /**
+   * PD-021 D: with "one delivery zone per driver" on, a named driver carrying orders in another zone (and not on the way) is refused with
+   * `reason: ZONE_MIX` and the orders concerned, so the screen can warn and let the operator confirm (`overrideZoneRule`). Owner decision:
+   * Operations may override the rule.
+   */
+  private async checkZoneRule(orderId: string, driverId: string, overrides: DispatchOverrides, code: 'NO_AVAILABLE_DRIVER' | 'DRIVER_UNAVAILABLE'): Promise<void> {
+    if (overrides.overrideZoneRule) return;
+    const conflicts = (await this.driverRankingService.zoneRuleConflicts(orderId, [driverId])).get(driverId) ?? [];
+    if (conflicts.length === 0) return;
+    throw new ConflictException({
+      message: `This driver is carrying order(s) for another delivery zone (${conflicts.map((c) => c.orderNumber).join(', ')}) and this drop-off is not on their way. Confirm to assign anyway.`,
+      details: { code, reason: 'ZONE_MIX', conflicts },
+    });
+  }
+
   private async resolveNamedDriverCandidate(
     orderId: string,
     driverId: string,
     hasOverridePermission: boolean,
+    allowOverCapacity = false,
   ): Promise<string[]> {
-    if (hasOverridePermission) {
+    if (hasOverridePermission || allowOverCapacity) {
       return [driverId];
     }
     const order = await this.getOrderWithSegments(orderId);

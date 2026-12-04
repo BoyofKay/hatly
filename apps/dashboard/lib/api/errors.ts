@@ -52,12 +52,14 @@ type Entry = string | ((d: D) => string);
 function driverRefusal(d: D): string {
   if (d.reason === 'AT_CAPACITY') return `هذا المندوب لديه ${d.active ?? ''} طلبات نشطة — الحد الأقصى ${d.capacity ?? ''}. اختر مندوبًا آخر، أو غيّر سعته أولًا.`;
   if (d.reason === 'OFFLINE') return 'هذا المندوب غير متصل. اطلب منه الاتصال، أو اختر مندوبًا آخر.';
+  if (d.reason === 'ZONE_MIX') return `هذا المندوب يحمل طلبات لمنطقة توصيل أخرى (${(d.conflicts ?? []).map((c: D) => c.orderNumber).join('، ')}) وهذا العنوان ليس في طريقه. أكّد الإسناد على أي حال، أو اختر مندوبًا آخر.`;
   return 'المندوب غير متاح الآن. حاول مرة أخرى أو اختر مندوبًا آخر.';
 }
 
 const egp = (minor: unknown) => (typeof minor === 'number' ? `${(minor / 100).toFixed(2)} ج.م` : '');
 
 export const AR_ERRORS: Record<string, Entry> = {
+  OVERRIDE_DISPATCH_REQUIRED: 'الإسناد فوق سعة المندوب يحتاج صلاحية تجاوز التوزيع (OVERRIDE_DISPATCH).',
   // ---- the rest of the backend's business codes (owner UAT 2026-11-29: every admin message in the screen's language)
   ADDRESS_NOT_FOUND: 'العنوان غير موجود.',
   ADDRESS_NOT_SERVICEABLE: 'لا يتوفر توصيل لهذا العنوان.',

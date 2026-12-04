@@ -59,6 +59,7 @@ export function DriverPicker({ orderId, count, drivers, busy, onPick, onClose }:
         {rows.map((d) => {
           const room = Math.max(0, d.capacity - d.active);
           const full = room === 0;
+          const over = d.active > d.capacity; // PD-021 D: Operations went past capacity (6/5)
           const partial = !full && count > room;
           return (
             <li key={d.id}>
@@ -72,7 +73,7 @@ export function DriverPicker({ orderId, count, drivers, busy, onPick, onClose }:
                     {d.rank != null && d.rank > 0 && <span className="rounded-full bg-orange-100 px-2 text-xs text-orange-800">{ar ? `اقتراح ${d.rank + 1}` : `Option ${d.rank + 1}`}</span>}
                   </span>
                   <span className="block text-xs text-gray-500">
-                    {!d.online ? <span className="text-red-700">{t('Offline', 'غير متصل')}</span> : full ? <span className="text-red-700">{t('Full', 'ممتلئ')}</span> : t(`${room} free`, `${room} متاح`)}
+                    {!d.online ? <span className="text-red-700">{t('Offline', 'غير متصل')}</span> : over ? <span className="font-semibold text-red-700" data-testid="driver-over">{t(`Over capacity by ${d.active - d.capacity}`, `فوق السعة بـ ${d.active - d.capacity}`)}</span> : full ? <span className="text-red-700">{t('Full', 'ممتلئ')}</span> : t(`${room} free`, `${room} متاح`)}
                     {d.vehicle ? <> · <bdi>{d.vehicle}</bdi></> : null}
                     {d.phone ? <> · <bdi dir="ltr">{d.phone}</bdi></> : null}
                   </span>

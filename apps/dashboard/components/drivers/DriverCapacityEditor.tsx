@@ -49,6 +49,11 @@ export function DriverCapacityEditor({ driverId, reloadKey = 0 }: { driverId: st
       <p className="text-xs font-medium text-gray-700">{t('Orders at once', 'الطلبات في وقت واحد')}</p>
       <p className="text-sm" data-testid="driver-capacity-value">
         {t(`${data.active} active of ${data.capacity}`, `${data.active} نشطة من ${data.capacity}`)}
+        {data.active > data.capacity && (
+          <span className="ms-1 rounded-full bg-red-50 px-2 text-xs font-semibold text-red-700" data-testid="driver-capacity-over">
+            {t(`${data.active}/${data.capacity} — over capacity (Operations)`, `${data.active}/${data.capacity} — فوق السعة (العمليات)`)}
+          </span>
+        )}
         <span className="ms-1 text-xs text-gray-500">
           {data.override !== null ? t('(override for this driver)', '(استثناء لهذا السائق)') : data.vehicleCapacity !== null ? t('(vehicle type)', '(نوع المركبة)') : t('(no vehicle type: 1)', '(بلا نوع مركبة: 1)')}
         </span>

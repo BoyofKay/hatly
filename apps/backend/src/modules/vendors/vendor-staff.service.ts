@@ -1,9 +1,10 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { User } from '../users/entities/user.entity';
 import { VendorBranch } from './entities/vendor-branch.entity';
 import { VendorStaff } from './entities/vendor-staff.entity';
+import { rolesOfKind } from '../../common/enums/account-kind';
 import { Role } from '../../common/enums/role.enum';
 
 /**
@@ -57,10 +58,11 @@ export class VendorStaffService {
         throw new NotFoundException('Vendor branch not found.');
       }
 
-      const existingUser = await manager.findOne(User, { where: { phone: params.phone } });
+      // One account per type per phone (owner decision 2026-12-04): the same number may also be a customer.
+      const existingUser = await manager.findOne(User, { where: { phone: params.phone, role: In(rolesOfKind('DASHBOARD')) } });
       if (existingUser) {
         throw new ConflictException({
-          message: 'An account with this phone number already exists.',
+          message: 'This phone number already has an account of this type.',
           details: { code: 'PHONE_ALREADY_REGISTERED' },
         });
       }

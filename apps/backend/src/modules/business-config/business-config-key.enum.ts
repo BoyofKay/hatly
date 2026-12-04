@@ -134,6 +134,14 @@ export enum BusinessConfigKey {
    * drivers run driver app 1.0.2+ (older apps do not show an order before it is ready, so they could not acknowledge it in time).
    */
   EARLY_DISPATCH_ENABLED = 'EARLY_DISPATCH_ENABLED',
+  /**
+   * PD-021 D (owner decision 2026-12-04): a driver carrying orders is only given another order for the SAME delivery zone, unless the new
+   * drop-off is on the way of one they carry (see DISPATCH_ON_THE_WAY_METERS). Operations may override it when assigning by hand.
+   * Unset = off.
+   */
+  DISPATCH_ONE_ZONE_PER_DRIVER = 'DISPATCH_ONE_ZONE_PER_DRIVER',
+  /** PD-021 D: the extra straight-line distance a new drop-off may add to a carried order's route and still count as "on the way". Unset = 1500 m. */
+  DISPATCH_ON_THE_WAY_METERS = 'DISPATCH_ON_THE_WAY_METERS',
 
   /**
    * Manual Transfer payment addition. Deliberately NOT seeded with any

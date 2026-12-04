@@ -155,6 +155,10 @@ String promoReasonMessage(AppLocalizations l10n, String? reasonCode) {
       return l10n.checkoutPromoDeviceAlreadyUsed;
     case 'PROMO_CODE_NOT_YOURS':
       return l10n.promoCodeNotYours;
+    case 'PROMO_ALREADY_HAVE':
+      return l10n.promoAlreadyHave;
+    case 'PROMO_QR_EXPIRED':
+      return l10n.promoQrExpired;
     case 'PROMO_CODE_USED':
       return l10n.promoCodeUsed;
     case 'PROMO_NOT_FOUND':

@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { AdminDispatchService } from './admin-dispatch.service';
 import { OrderNotAssignableException } from './delivery-assignment.service';
 
@@ -7,6 +7,7 @@ function buildHarness(opts: {
   fulfillmentType?: string;
   rankedCandidateIds?: string[];
   eligibleDriverIds?: string[];
+  zoneConflicts?: Record<string, any[]>;
 }) {
   const ordersRepository = {
     findOne: jest.fn(async () => ({ id: 'order-1', status: opts.status ?? 'READY_FOR_PICKUP', fulfillmentType: opts.fulfillmentType ?? 'DELIVERY', segments: [] })),
@@ -16,6 +17,9 @@ function buildHarness(opts: {
     rankCandidates: jest.fn(async () => opts.rankedCandidateIds ?? []),
     isDriverEligibleForOrder: jest.fn(async (_order: any, driverId: string) =>
       (opts.eligibleDriverIds ?? []).includes(driverId),
+    ),
+    zoneRuleConflicts: jest.fn(async (_orderId: string, ids: string[]) =>
+      new Map(ids.filter((id) => opts.zoneConflicts?.[id]).map((id) => [id, opts.zoneConflicts![id]])),
     ),
   };
   const deliveryAssignmentService = {
@@ -41,6 +45,7 @@ describe('AdminDispatchService', () => {
     expect(deliveryAssignmentService.assignDriver).toHaveBeenCalledWith({
       orderId: 'order-1',
       candidateDriverIds: ['driver-1', 'driver-2'],
+      allowOverCapacity: false,
     });
   });
 
@@ -55,6 +60,7 @@ describe('AdminDispatchService', () => {
     expect(deliveryAssignmentService.assignDriver).toHaveBeenCalledWith({
       orderId: 'order-1',
       candidateDriverIds: ['driver-eligible'],
+      allowOverCapacity: false,
     });
   });
 
@@ -74,6 +80,46 @@ describe('AdminDispatchService', () => {
     expect(deliveryAssignmentService.assignDriver).toHaveBeenCalledWith({
       orderId: 'order-1',
       candidateDriverIds: ['driver-not-eligible'],
+      allowOverCapacity: false,
+    });
+  });
+
+  describe('PD-021 D (owner decisions 2026-12-04): one delivery zone per driver, Operations may override; capacity may be exceeded', () => {
+    const conflict = [{ orderId: 'o-9', orderNumber: 'HT-9', zoneName: 'Belbeis', zoneNameAr: 'بلبيس' }];
+
+    it('a named driver carrying another zone is refused with ZONE_MIX and the orders concerned, nothing assigned', async () => {
+      const { service, deliveryAssignmentService } = buildHarness({ eligibleDriverIds: ['d1'], zoneConflicts: { d1: conflict } });
+      const error = await service.assign('order-1', 'd1', true).catch((e) => e);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error.getResponse().details).toMatchObject({ code: 'NO_AVAILABLE_DRIVER', reason: 'ZONE_MIX', conflicts: conflict });
+      expect(deliveryAssignmentService.assignDriver).not.toHaveBeenCalled();
+    });
+
+    it('the operator confirms (overrideZoneRule) and the assignment goes through', async () => {
+      const { service, deliveryAssignmentService } = buildHarness({ eligibleDriverIds: ['d1'], zoneConflicts: { d1: conflict } });
+      await service.assign('order-1', 'd1', false, { overrideZoneRule: true });
+      expect(deliveryAssignmentService.assignDriver).toHaveBeenCalledWith({ orderId: 'order-1', candidateDriverIds: ['d1'], allowOverCapacity: false });
+    });
+
+    it('reassign: same warning (DRIVER_UNAVAILABLE / ZONE_MIX), then override', async () => {
+      const { service, deliveryAssignmentService } = buildHarness({ status: 'ASSIGNED_TO_DRIVER', eligibleDriverIds: ['d1'], zoneConflicts: { d1: conflict } });
+      const error = await service.reassign('order-1', 'd1', false).catch((e) => e);
+      expect(error.getResponse().details).toMatchObject({ code: 'DRIVER_UNAVAILABLE', reason: 'ZONE_MIX' });
+      await service.reassign('order-1', 'd1', false, undefined, { overrideZoneRule: true });
+      expect(deliveryAssignmentService.reassignDriver).toHaveBeenCalledTimes(1);
+    });
+
+    it('over capacity: allowed with OVERRIDE_DISPATCH and passed down to the assignment', async () => {
+      const { service, deliveryAssignmentService } = buildHarness({});
+      await service.assign('order-1', 'd1', true, { overrideCapacity: true });
+      expect(deliveryAssignmentService.assignDriver).toHaveBeenCalledWith({ orderId: 'order-1', candidateDriverIds: ['d1'], allowOverCapacity: true });
+    });
+
+    it('over capacity: refused without OVERRIDE_DISPATCH, and without a named driver', async () => {
+      const { service, deliveryAssignmentService } = buildHarness({ eligibleDriverIds: ['d1'] });
+      await expect(service.assign('order-1', 'd1', false, { overrideCapacity: true })).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.assign('order-1', undefined, true, { overrideCapacity: true })).rejects.toBeInstanceOf(BadRequestException);
+      expect(deliveryAssignmentService.assignDriver).not.toHaveBeenCalled();
     });
   });
 
@@ -82,7 +128,7 @@ describe('AdminDispatchService', () => {
 
     await service.reassign('order-1', 'new-driver', false, 'old-driver');
 
-    expect(deliveryAssignmentService.reassignDriver).toHaveBeenCalledWith({ orderId: 'order-1', newDriverId: 'new-driver', expectedCurrentDriverId: 'old-driver' });
+    expect(deliveryAssignmentService.reassignDriver).toHaveBeenCalledWith({ orderId: 'order-1', newDriverId: 'new-driver', expectedCurrentDriverId: 'old-driver', allowOverCapacity: false });
     expect(deliveryAssignmentService.assignDriver).not.toHaveBeenCalled();
     // nothing is mutated here any more (the old non-atomic free → bump → release sequence is gone)
     expect(deliveriesRepository.save).not.toHaveBeenCalled();

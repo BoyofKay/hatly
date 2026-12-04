@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-04 — vouchers on screen, phone per account type, dispatch zone rule (PD-021): QA candidate, by Claude
+- Owner request (2026-12-04, round 2) + answers the same day. Branch `iteration/2026-12-04-vouchers-accounts-dispatch`. Decisions recorded in PD-021 A–F.
+- Changes: voucher QR shown on screen (one scan, 15-minute timeout, one voucher per customer/phone per deal; print sheet removed); a phone is unique per account type (customer / driver / dashboard); item screen bottom bar; stores with no items and empty sectors invite to Hatly Service (bubble hidden on empty stores); dispatch "one delivery zone per driver" + 1.5 km "on the way" (both settings, OFF by default), Operations "assign anyway" and over-capacity (6/5).
+- Migrations (additive, QA first): `1700011500000-VoucherOnScreenQr`, `1700011600000-PhoneUniquePerAccountKind`. The dispatch settings need no migration (unset = off / 1500 m).
+- Apps: customer 1.4.1+33, driver 1.2.7+31 (forgot password names the account type; older driver apps still work: an unnamed request covers customer and driver accounts only).
+- Analysis for the owner (not built): one job per marketing screen, six decisions — https://claude.ai/artifact/6Gd9vNAqsWtBcjCGrcVEcZ.
+- Verified locally: backend 2,543 unit tests; e2e 172–177 and dispatch 140/141/151/152; customer app tests; dashboard typecheck. PR, CI, QA refresh and QA APK results are added when they exist.
+
 ### 2026-12-04 — promotions hardened (PD-020), phases 1–3: QA candidate, by Claude
 - Owner request: phase 1 (safety), phase 2 (unique codes, QR vouchers, deals at checkout), phase 3 (welcome vouchers, fraud alerts, campaign board), then QA. Branch `iteration/2026-12-04-promotions-hardening` (includes PR #21 CRUD fixes and PR #22 cleanup).
 - Migrations (additive, QA first): `1700011100000`, `1700011200000-PromotionsSafety`, `1700011300000`, `1700011400000-PromotionsWelcomeAndAlerts`. Once Voucher promotions exist, rolling back `1700011300000` fails by design — roll back by restoring the backup.

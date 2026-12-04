@@ -5582,6 +5582,18 @@ abstract class AppLocalizations {
   /// **'هذه القسيمة تخص عميلًا آخر.'**
   String get promoCodeNotYours;
 
+  /// No description provided for @promoAlreadyHave.
+  ///
+  /// In ar, this message translates to:
+  /// **'لديك قسيمة من هذا العرض بالفعل. تجدها في «قسائمي».'**
+  String get promoAlreadyHave;
+
+  /// No description provided for @promoQrExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت صلاحية رمز QR هذا. اطلب رمزًا جديدًا.'**
+  String get promoQrExpired;
+
   /// No description provided for @promoCodeUsed.
   ///
   /// In ar, this message translates to:

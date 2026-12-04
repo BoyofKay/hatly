@@ -7,6 +7,7 @@ import '../../../shared_widgets/filter_action_button.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/hatly_text_field.dart';
 import '../../../shared_widgets/hatly_soft_image.dart';
+import '../../../shared_widgets/hatly_service_invite.dart';
 import '../../sectors/data/sectors_providers.dart';
 import '../../../shared_widgets/sort_menu_button.dart';
 import '../data/vendor_providers.dart';
@@ -57,6 +58,13 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
     final sectorId = widget.category;
     final sectors = ref.watch(sectorsProvider).valueOrNull ?? const [];
     final match = sectors.where((s) => s.id == sectorId);
+    // The empty-sector card names the sector in the screen's language (owner decision 2026-12-04).
+    final arabicUi = Localizations.localeOf(context).languageCode == 'ar';
+    final sectorName = match.isEmpty
+        ? widget.categoryName
+        : (arabicUi && (match.first.nameAr ?? '').trim().isNotEmpty
+            ? match.first.nameAr!
+            : match.first.name);
     final bannerUrl = match.isEmpty
         ? null
         : match.first.localizedBanner(
@@ -245,6 +253,7 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
                 data: (vendors) {
                   if (vendors.isEmpty) {
                     return _SectorEmptyState(
+                        sectorName: sectorName,
                         hasFilters: _searchQuery.trim().isNotEmpty ||
                             _selectedSubcategoryId != null ||
                             _filters.activeCount > 0);
@@ -290,75 +299,61 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
 }
 
 /// An empty sector still offers the fixed Hatly Service card below.
-/// Distinguishes no merchants in the sector from a zero-result filter.
+/// Distinguishes no merchants in the sector from a zero-result filter, and names the sector (owner decision 2026-12-04).
 class _SectorEmptyState extends StatelessWidget {
-  const _SectorEmptyState({required this.hasFilters});
+  const _SectorEmptyState({required this.hasFilters, this.sectorName});
   final bool hasFilters;
+  final String? sectorName;
 
   @override
   Widget build(BuildContext context) {
     final ar = Localizations.localeOf(context).languageCode == 'ar';
-    final p = context.palette;
-    final title = hasFilters
-        ? (ar ? 'مفيش متاجر مطابقة لبحثك' : 'No matching stores')
-        : (ar
-            ? 'ملقتش المحل اللي بتدور عليه؟'
-            : "Can't find the store you're looking for?");
-    final description = hasFilters
-        ? (ar
-            ? 'جرّب تغيير البحث أو الفلاتر، أو اطلب احتياجاتك بخدمة هاتلي.'
-            : 'Try adjusting your search or filters, or request what you need with Hatly Service.')
-        : (ar
-            ? 'ولا يهمك! مع خدمة هاتلي، اطلب اللي محتاجه من أي مكان، وإحنا نجيبهولك.'
-            : "No worries! With Hatly Service, you can request what you need from another place, and we'll get it for you.");
+    final copy = sectorEmptyCopy(
+        arabic: ar, hasFilters: hasFilters, sectorName: sectorName);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(
             horizontal: HatlySpacing.md, vertical: HatlySpacing.lg),
-        child: Container(
+        child: HatlyServiceInvite(
           key: const Key('sector-hatly-empty-state'),
-          width: double.infinity,
-          padding: const EdgeInsets.all(HatlySpacing.lg),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [p.accentSoft, p.surface],
-              begin: AlignmentDirectional.topStart,
-              end: AlignmentDirectional.bottomEnd,
-            ),
-            borderRadius: BorderRadius.circular(HatlyRadius.card),
-            border: Border.all(color: p.border),
-            boxShadow: HatlyShadows.soft(p),
-          ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration:
-                  BoxDecoration(color: p.surface, shape: BoxShape.circle),
-              child: Icon(Icons.storefront_outlined, size: 40, color: p.accent),
-            ),
-            const SizedBox(height: HatlySpacing.md),
-            Text(title,
-                textAlign: TextAlign.center,
-                style:
-                    context.type.title.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: HatlySpacing.sm),
-            Text(description,
-                textAlign: TextAlign.center,
-                style: context.type.body.copyWith(color: p.textMuted)),
-            const SizedBox(height: HatlySpacing.md),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                  color: p.accent, borderRadius: BorderRadius.circular(24)),
-              child: Text(ar ? 'خدمة هاتلي ↓' : 'Hatly Service ↓',
-                  style: context.type.small.copyWith(
-                      color: p.accentOn, fontWeight: FontWeight.w800)),
-            ),
-          ]),
+          title: copy.title,
+          description: copy.description,
+          action:
+              HatlyServicePill(label: ar ? 'خدمة هاتلي ↓' : 'Hatly Service ↓'),
         ),
       ),
     );
   }
+}
+
+/// The empty-sector wording, with the sector's name when we have it.
+@visibleForTesting
+({String title, String description}) sectorEmptyCopy(
+    {required bool arabic, required bool hasFilters, String? sectorName}) {
+  final name = sectorName?.trim();
+  final named = name != null && name.isNotEmpty;
+  if (hasFilters) {
+    return (
+      title: arabic
+          ? (named ? 'مفيش نتايج في $name لبحثك' : 'مفيش متاجر مطابقة لبحثك')
+          : (named ? 'No matches in $name' : 'No matching stores'),
+      description: arabic
+          ? 'جرّب تغيير البحث أو الفلاتر، أو اطلب احتياجاتك بخدمة هاتلي.'
+          : 'Try adjusting your search or filters, or request what you need with Hatly Service.',
+    );
+  }
+  return (
+    title: arabic
+        ? (named
+            ? 'قول لهاتلي محتاج إيه من $name وإحنا نجيبهولك.'
+            : 'قول لهاتلي محتاج إيه وإحنا نجيبهولك.')
+        : (named
+            ? "Tell Hatly what you need from $name and we'll bring it to you."
+            : "Tell Hatly what you need and we'll bring it to you."),
+    description: arabic
+        ? 'خدمة هاتلي بتشتريهولك من أي مكان وتوصّلهولك لحد باب البيت.'
+        : 'Hatly Service buys it for you from any place and delivers it to your door.',
+  );
 }
 
 /// The original, pre-Discovery unfiltered vendor list — unchanged

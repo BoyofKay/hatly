@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hatly_customer/features/products/data/product_providers.dart';
+import 'package:hatly_customer/features/products/domain/product.dart';
 import 'package:hatly_customer/features/vendors/data/vendor_providers.dart';
 import 'package:hatly_customer/features/vendors/domain/vendor_branch_summary.dart';
 import 'package:hatly_customer/features/vendors/domain/vendor_details.dart';
@@ -40,7 +41,16 @@ Future<void> _pump(WidgetTester tester, {required bool allows}) async {
       vendorDetailsProvider('b1')
           .overrideWith((ref) async => _details(allows: allows)),
       productCategoriesProvider('b1').overrideWith((ref) async => []),
-      productListProvider.overrideWith((ref, params) async => []),
+      // a store with items (a store with none shows the Hatly Service card instead of the bubble)
+      productListProvider.overrideWith((ref, params) async => const [
+            Product(
+                id: 'p1',
+                vendorBranchId: 'b1',
+                categoryId: 'c1',
+                name: 'Panadol',
+                priceMinor: 500,
+                isAvailable: true),
+          ]),
     ],
   ));
   await tester.pumpAndSettle();

@@ -95,7 +95,7 @@ describe('E2E — request-based password reset (all user types)', () => {
     const supervisor2 = await s.admin(presets.find((p) => p.key === 'OPS_SUPERVISOR')!.permissions, 'Other Supervisor');
     await world.ds.query(`UPDATE users SET staff_level = 'OPS_SUPERVISOR' WHERE id = $1`, [supervisor2.id]);
 
-    await call('post', undefined, '/auth/password-reset/request', { phone: supervisor.phone });
+    await call('post', undefined, '/auth/password-reset/request', { phone: supervisor.phone, accountType: 'DASHBOARD' });
     const req = await requestFor(sa.accessToken, supervisor.id);
     expect(req.kind).toBe('HATLY_STAFF');
     // same level: invisible and refused
@@ -103,18 +103,18 @@ describe('E2E — request-based password reset (all user types)', () => {
     expect(code(await call('post', supervisor2.accessToken, `/admin/password-reset-requests/${req.id}/issue`))).toBe('RESET_NOT_ALLOWED');
     // a higher level: allowed; the staff password rule applies to the new password
     const issued = expectData<any>(await call('post', admin.accessToken, `/admin/password-reset-requests/${req.id}/issue`), 201);
-    expect(code(await call('post', undefined, '/auth/password-reset/complete', { phone: supervisor.phone, tempPassword: issued.tempPassword, newPassword: 'onlyletters' }))).toBe('WEAK_PASSWORD');
-    expect((await call('post', undefined, '/auth/password-reset/complete', { phone: supervisor.phone, tempPassword: issued.tempPassword, newPassword: 'Supervisor-New-22' })).status).toBe(200);
+    expect(code(await call('post', undefined, '/auth/password-reset/complete', { phone: supervisor.phone, tempPassword: issued.tempPassword, newPassword: 'onlyletters', accountType: 'DASHBOARD' }))).toBe('WEAK_PASSWORD');
+    expect((await call('post', undefined, '/auth/password-reset/complete', { phone: supervisor.phone, tempPassword: issued.tempPassword, newPassword: 'Supervisor-New-22', accountType: 'DASHBOARD' })).status).toBe(200);
 
     // the admin's own request: the supervisor (below) cannot; the super admin can
-    await call('post', undefined, '/auth/password-reset/request', { phone: admin.phone });
+    await call('post', undefined, '/auth/password-reset/request', { phone: admin.phone, accountType: 'DASHBOARD' });
     const adminReq = await requestFor(sa.accessToken, admin.id);
     expect(code(await call('post', supervisor2.accessToken, `/admin/password-reset-requests/${adminReq.id}/issue`))).toBe('RESET_NOT_ALLOWED');
     expect((await call('post', sa.accessToken, `/admin/password-reset-requests/${adminReq.id}/dismiss`)).status).toBe(204);
 
     // the super admin: nobody above
     const [{ phone: saPhone }] = await world.ds.query(`SELECT phone FROM users WHERE id = $1`, [sa.id]);
-    await call('post', undefined, '/auth/password-reset/request', { phone: saPhone });
+    await call('post', undefined, '/auth/password-reset/request', { phone: saPhone, accountType: 'DASHBOARD' });
     const [saReq] = await world.ds.query(`SELECT id FROM password_reset_requests WHERE user_id = $1 AND resolved_at IS NULL`, [sa.id]);
     expect(code(await call('post', sa.accessToken, `/admin/password-reset-requests/${saReq.id}/issue`))).toBe('RESET_NOT_ALLOWED');
   });

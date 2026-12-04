@@ -1,5 +1,5 @@
 import * as bcrypt from 'bcrypt';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { AppDataSource } from '../database/data-source';
 import { User } from '../modules/users/entities/user.entity';
 import { Role } from '../common/enums/role.enum';
@@ -68,10 +68,8 @@ export async function runBootstrap(
     };
   }
 
-  // Relies on the existing unique index on `phone` — a second,
-  // different bootstrap attempt for the same phone number is
-  // rejected by the database itself, not by application logic.
-  const existingPhone = await usersRepository.findOne({ where: { phone: params.phone } });
+  // One dashboard account per phone (unique index on phone + account type); the same number may also be a customer or driver.
+  const existingPhone = await usersRepository.findOne({ where: { phone: params.phone, role: In([Role.VENDOR, Role.VENDOR_MANAGER, Role.ADMIN, Role.SUPER_ADMIN]) } });
   if (existingPhone) {
     return { created: false, message: `Bootstrap failed: an account with phone ${params.phone} already exists.` };
   }

@@ -45,7 +45,7 @@ export class AdminDispatchController {
     @Body() dto: AssignDriverDto,
   ) {
     const hasOverride = await this.permissionsService.actorHolds(user, Permission.OVERRIDE_DISPATCH);
-    const delivery = await this.adminDispatchService.assign(orderId, dto.driverId, hasOverride);
+    const delivery = await this.adminDispatchService.assign(orderId, dto.driverId, hasOverride, { overrideZoneRule: dto.overrideZoneRule, overrideCapacity: dto.overrideCapacity });
     return { data: delivery };
   }
 
@@ -57,7 +57,7 @@ export class AdminDispatchController {
     @Body() dto: ReassignDriverDto,
   ) {
     const hasOverride = await this.permissionsService.actorHolds(user, Permission.OVERRIDE_DISPATCH);
-    const delivery = await this.adminDispatchService.reassign(orderId, dto.driverId, hasOverride, dto.expectedCurrentDriverId);
+    const delivery = await this.adminDispatchService.reassign(orderId, dto.driverId, hasOverride, dto.expectedCurrentDriverId, { overrideZoneRule: dto.overrideZoneRule, overrideCapacity: dto.overrideCapacity });
     return { data: delivery };
   }
 }
