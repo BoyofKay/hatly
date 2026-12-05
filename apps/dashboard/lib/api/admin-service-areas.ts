@@ -8,6 +8,11 @@ export interface ServiceArea {
   centerLongitude: number;
   radiusMeters: number;
   isActive: boolean;
+  /** PD-024 hub: where drivers work from; a store farther than the free radius adds the surcharge per km. */
+  hubLatitude?: number | null;
+  hubLongitude?: number | null;
+  hubFreeRadiusMeters?: number | null;
+  farStoreSurchargePerKmMinor?: number | null;
 }
 
 export interface CreateServiceAreaInput {
@@ -16,6 +21,10 @@ export interface CreateServiceAreaInput {
   centerLatitude: number;
   centerLongitude: number;
   radiusMeters: number;
+  hubLatitude?: number | null;
+  hubLongitude?: number | null;
+  hubFreeRadiusMeters?: number | null;
+  farStoreSurchargePerKmMinor?: number | null;
 }
 
 export async function listServiceAreas(): Promise<ServiceArea[]> {

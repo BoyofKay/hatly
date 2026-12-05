@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ServiceArea, activateServiceArea, createServiceArea, deactivateServiceArea, listServiceAreas, updateServiceArea } from '../../../lib/api/admin-service-areas';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
+import { minorToEgpInput, parseEgpToMinorAllowZero } from '../../../lib/money';
 import { Badge, Button, Card, Column, ConfirmDialog, DataTable, LabeledInput, Modal, PageHeader, useToast } from '../../../components/ui';
 
 /**
@@ -32,6 +33,11 @@ export default function ServiceAreasPage() {
   const [editLat, setEditLat] = useState('');
   const [editLng, setEditLng] = useState('');
   const [editRadius, setEditRadius] = useState('');
+  // PD-024 hub (owner 2026-12-05): point, free radius (km) and far-store surcharge per km (EGP).
+  const [hubLat, setHubLat] = useState('');
+  const [hubLng, setHubLng] = useState('');
+  const [hubFreeKm, setHubFreeKm] = useState('');
+  const [hubPerKm, setHubPerKm] = useState('');
   const [nameAr, setNameAr] = useState('');
   const [deactivate, setDeactivate] = useState<ServiceArea | null>(null);
   const [busy, setBusy] = useState(false);
@@ -77,6 +83,27 @@ export default function ServiceAreasPage() {
     }
   }
 
+  /** Why the hub fields cannot be saved (null = fine). Both coordinates or neither. */
+  function hubProblem(): string | null {
+    const hasLat = hubLat.trim() !== '';
+    const hasLng = hubLng.trim() !== '';
+    if (hasLat !== hasLng) return t('Enter both the hub latitude and longitude, or neither.', 'أدخل خط عرض وخط طول المقر معًا، أو اتركهما فارغين.');
+    if ((hasLat && Number.isNaN(Number(hubLat))) || (hasLng && Number.isNaN(Number(hubLng)))) return t('The hub point must be numbers.', 'نقطة المقر يجب أن تكون أرقامًا.');
+    if (hubFreeKm.trim() !== '' && !(Number(hubFreeKm) >= 0)) return t('The free radius must be 0 or more.', 'النطاق المجاني يجب أن يكون 0 أو أكثر.');
+    if (hubPerKm.trim() !== '' && !parseEgpToMinorAllowZero(hubPerKm).ok) return t('Enter the surcharge in EGP (e.g. 3 or 2.5).', 'أدخل الرسوم بالجنيه (مثل 3 أو 2.5).');
+    return null;
+  }
+
+  function hubInput() {
+    const has = hubLat.trim() !== '' && hubLng.trim() !== '';
+    return {
+      hubLatitude: has ? Number(hubLat) : null,
+      hubLongitude: has ? Number(hubLng) : null,
+      hubFreeRadiusMeters: hubFreeKm.trim() === '' ? null : Math.round(Number(hubFreeKm) * 1000),
+      farStoreSurchargePerKmMinor: (() => { const p = parseEgpToMinorAllowZero(hubPerKm); return hubPerKm.trim() !== '' && p.ok ? p.minor : null; })(),
+    };
+  }
+
   async function run(fn: () => Promise<unknown>, ok: string, fail: string, done: () => void) {
     if (busy) return;
     setBusy(true);
@@ -97,12 +124,13 @@ export default function ServiceAreasPage() {
     { key: 'name', header: t('Name', 'الاسم'), cell: (a) => <span className="font-medium text-gray-900">{a.name}</span> },
     { key: 'center', header: t('Centre', 'المركز'), cell: (a) => <span dir="ltr" className="text-xs text-gray-600">{a.centerLatitude}, {a.centerLongitude}</span> },
     { key: 'radius', header: t('Radius', 'نصف القطر'), align: 'end', cell: (a) => `${num(Number((a.radiusMeters / 1000).toFixed(1)))} ${t('km', 'كم')}` },
+    { key: 'hub', header: t('Far-store surcharge', 'رسوم المتجر البعيد'), cell: (a) => (a.hubLatitude != null && (a.farStoreSurchargePerKmMinor ?? 0) > 0 ? `${minorToEgpInput(a.farStoreSurchargePerKmMinor)} ${t('EGP/km after', 'جنيه/كم بعد')} ${num(Number(((a.hubFreeRadiusMeters ?? 0) / 1000).toFixed(1)))} ${t('km', 'كم')}` : t('None', 'لا يوجد')) },
     { key: 'status', header: t('Status', 'الحالة'), cell: (a) => <Badge tone={a.isActive ? 'green' : 'gray'}>{a.isActive ? t('Active', 'نشط') : t('Inactive', 'غير نشط')}</Badge> },
     {
       key: 'actions', header: '', align: 'end',
       cell: (a) => (
         <span className="inline-flex gap-2">
-          <Button size="sm" className="min-h-[36px]" onClick={() => { setActionError(null); setNewName(a.name); setNewNameAr(a.nameAr ?? ''); setEditLat(String(a.centerLatitude)); setEditLng(String(a.centerLongitude)); setEditRadius(String(Number((a.radiusMeters / 1000).toFixed(3)))); setRenaming(a); }}>{t('Edit', 'تعديل')}</Button>
+          <Button size="sm" className="min-h-[36px]" onClick={() => { setActionError(null); setNewName(a.name); setNewNameAr(a.nameAr ?? ''); setEditLat(String(a.centerLatitude)); setEditLng(String(a.centerLongitude)); setEditRadius(String(Number((a.radiusMeters / 1000).toFixed(3)))); setHubLat(a.hubLatitude == null ? '' : String(a.hubLatitude)); setHubLng(a.hubLongitude == null ? '' : String(a.hubLongitude)); setHubFreeKm(a.hubFreeRadiusMeters == null ? '' : String(Number((a.hubFreeRadiusMeters / 1000).toFixed(3)))); setHubPerKm(a.farStoreSurchargePerKmMinor == null ? '' : minorToEgpInput(a.farStoreSurchargePerKmMinor)); setRenaming(a); }}>{t('Edit', 'تعديل')}</Button>
           {a.isActive
             ? <Button size="sm" className="min-h-[36px]" onClick={() => { setActionError(null); setDeactivate(a); }}>{t('Deactivate', 'إيقاف')}</Button>
             : <Button size="sm" variant="primary" className="min-h-[36px]" loading={busy} onClick={() => void run(() => activateServiceArea(a.id), t('Service area activated.', 'تم تفعيل منطقة الخدمة.'), t('Failed to update service area.', 'تعذّر تحديث منطقة الخدمة.'), () => undefined)}>{t('Activate', 'تفعيل')}</Button>}
@@ -144,9 +172,9 @@ export default function ServiceAreasPage() {
         open={!!renaming}
         title={t('Edit service area', 'تعديل منطقة الخدمة')}
         onClose={() => !busy && setRenaming(null)}
-        footer={<><Button onClick={() => setRenaming(null)} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" type="submit" form="sa-rename" loading={busy} disabled={!newName.trim() || !newNameAr.trim() || !(Number(editRadius) > 0) || Number.isNaN(Number(editLat)) || Number.isNaN(Number(editLng))}>{t('Save', 'حفظ')}</Button></>}
+        footer={<><Button onClick={() => setRenaming(null)} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" type="submit" form="sa-rename" loading={busy} disabled={!newName.trim() || !newNameAr.trim() || !(Number(editRadius) > 0) || Number.isNaN(Number(editLat)) || Number.isNaN(Number(editLng)) || hubProblem() !== null}>{t('Save', 'حفظ')}</Button></>}
       >
-        <form id="sa-rename" onSubmit={(e) => { e.preventDefault(); if (renaming) void run(() => updateServiceArea(renaming.id, { name: newName.trim(), nameAr: newNameAr.trim(), centerLatitude: Number(editLat), centerLongitude: Number(editLng), radiusMeters: Math.round(Number(editRadius) * 1000) }), t('Service area saved.', 'تم حفظ منطقة الخدمة.'), t('Failed to save the service area.', 'تعذّر حفظ منطقة الخدمة.'), () => setRenaming(null)); }} className="space-y-3">
+        <form id="sa-rename" onSubmit={(e) => { e.preventDefault(); if (renaming) void run(() => updateServiceArea(renaming.id, { name: newName.trim(), nameAr: newNameAr.trim(), centerLatitude: Number(editLat), centerLongitude: Number(editLng), radiusMeters: Math.round(Number(editRadius) * 1000), ...hubInput() }), t('Service area saved.', 'تم حفظ منطقة الخدمة.'), t('Failed to save the service area.', 'تعذّر حفظ منطقة الخدمة.'), () => setRenaming(null)); }} className="space-y-3">
           <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} required value={newName} onChange={(e) => setNewName(e.target.value)} />
           <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} required dir="rtl" value={newNameAr} onChange={(e) => setNewNameAr(e.target.value)} />
           <LabeledInput label={t('Move the centre: paste a Google Maps link or "lat, lng"', 'تحريك المركز: الصق رابط خرائط جوجل أو "خط العرض، خط الطول"')} dir="ltr" placeholder="30.4170, 31.5620" onChange={(e) => { const p = parseLatLng(e.target.value); if (p) { setEditLat(String(p.lat)); setEditLng(String(p.lng)); } }} />
@@ -156,6 +184,18 @@ export default function ServiceAreasPage() {
             <LabeledInput label={t('Radius (km)', 'نصف القطر (كم)')} dir="ltr" inputMode="decimal" value={editRadius} onChange={(e) => setEditRadius(e.target.value)} hint={t('Increase to expand the area.', 'زِد الرقم لتوسيع المنطقة.')} />
           </div>
           <p className="text-xs text-gray-500">{t('Stores and customers outside the new circle stop being served from this area; their delivery zones stay as they are.', 'المتاجر والعملاء خارج الدائرة الجديدة لن تُخدم من هذه المنطقة؛ مناطق التوصيل تبقى كما هي.')}</p>
+          <fieldset className="space-y-3 rounded-lg border border-gray-200 p-3">
+            <legend className="px-1 text-sm font-semibold text-gray-800">{t('Hub and far-store surcharge', 'المقر ورسوم المتجر البعيد')}</legend>
+            <p className="text-xs text-gray-500">{t('Where drivers work from. A store (or a Hatly / Wasally "From" point) farther than the free radius adds the surcharge for each km beyond it. Leave the surcharge empty or 0 for none.', 'مكان تواجد السائقين. المتجر (أو نقطة "من" في هاتلي / وصّلي) الأبعد من النطاق المجاني يضيف الرسوم عن كل كم بعده. اترك الرسوم فارغة أو 0 لعدم احتسابها.')}</p>
+            <LabeledInput label={t('Hub: paste a Google Maps link or "lat, lng"', 'المقر: الصق رابط خرائط جوجل أو "خط العرض، خط الطول"')} dir="ltr" placeholder="30.4170, 31.5620" onChange={(e) => { const p = parseLatLng(e.target.value); if (p) { setHubLat(String(p.lat)); setHubLng(String(p.lng)); } }} />
+            <div className="grid gap-3 sm:grid-cols-2">
+              <LabeledInput label={t('Hub latitude', 'خط عرض المقر')} dir="ltr" inputMode="decimal" value={hubLat} onChange={(e) => setHubLat(e.target.value)} />
+              <LabeledInput label={t('Hub longitude', 'خط طول المقر')} dir="ltr" inputMode="decimal" value={hubLng} onChange={(e) => setHubLng(e.target.value)} />
+              <LabeledInput label={t('Free radius (km)', 'النطاق المجاني (كم)')} dir="ltr" inputMode="decimal" value={hubFreeKm} onChange={(e) => setHubFreeKm(e.target.value)} />
+              <LabeledInput label={t('Surcharge per km beyond it (EGP)', 'الرسوم لكل كم بعده (جنيه)')} dir="ltr" inputMode="decimal" value={hubPerKm} onChange={(e) => setHubPerKm(e.target.value)} />
+            </div>
+            {hubProblem() && <p className="text-xs text-red-700">{hubProblem()}</p>}
+          </fieldset>
           {actionError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{actionError}</p>}
         </form>
       </Modal>
