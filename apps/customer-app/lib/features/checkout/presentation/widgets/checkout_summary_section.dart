@@ -174,6 +174,16 @@ class CheckoutTotals extends StatelessWidget {
                     valueKey: const Key('checkout-summary-delivery-fee'))
                 : row(l10n.deliveryFee, l10n.checkoutDeliveryFeePending,
                     ltr: false),
+          if (!isPickup && (quote.delivery?.farStoreSurchargeMinor ?? 0) > 0)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                l10n.checkoutFarStoreSurcharge(formatMinorUnits(
+                    quote.delivery!.farStoreSurchargeMinor, context)),
+                key: const Key('checkout-far-store-surcharge'),
+                style: context.type.caption,
+              ),
+            ),
           for (final promo in quote.promotions)
             Padding(
               key: Key('checkout-promo-${promo.code ?? promo.name}'),
@@ -183,6 +193,11 @@ class CheckoutTotals extends StatelessWidget {
                 style: TextStyle(color: p.success, fontSize: 12),
               ),
             ),
+          if (summary.creditAppliedMinor > 0)
+            row(l10n.checkoutCreditApplied,
+                '-${formatMinorUnits(summary.creditAppliedMinor, context)}',
+                color: p.success,
+                valueKey: const Key('checkout-credit-applied')),
           if (summary.walletAppliedMinor > 0)
             row(l10n.checkoutWalletApplied,
                 '-${formatMinorUnits(summary.walletAppliedMinor, context)}',
@@ -197,7 +212,9 @@ class CheckoutTotals extends StatelessWidget {
                   : formatMinorUnits(summary.totalMinor!, context),
               bold: true,
               ltr: summary.totalMinor != null),
-          if (summary.walletAppliedMinor > 0 && summary.amountDueMinor != null)
+          if ((summary.walletAppliedMinor > 0 ||
+                  summary.creditAppliedMinor > 0) &&
+              summary.amountDueMinor != null)
             row(l10n.checkoutAmountDue,
                 formatMinorUnits(summary.amountDueMinor!, context)),
           // 2026-12-04: one clear "You saved X on this order" line (items + delivery discounts).

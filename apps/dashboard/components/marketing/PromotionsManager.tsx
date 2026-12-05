@@ -7,6 +7,7 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { parseEgpToMinor } from '../../lib/money';
 import { VoucherCodes } from '../../components/marketing/VoucherCodes';
+import { ZoneRef, ZoneScopePicker } from '../../components/marketing/ZoneScopePicker';
 
 type Promo = {
   id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC' | 'VOUCHER'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
@@ -14,6 +15,7 @@ type Promo = {
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
+  benefit?: 'DISCOUNT' | 'CREDIT'; zoneIds?: string[]; zones?: ZoneRef[];
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -24,6 +26,7 @@ const blank = () => ({
   scopeType: 'ALL', scopeIds: [] as string[], startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
   perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
   autoIssue: false, voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
+  benefit: 'DISCOUNT', zoneIds: [] as string[], zones: [] as ZoneRef[],
 });
 
 export type PromotionsMode = 'deals' | 'vouchers';
@@ -69,6 +72,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
       scopeType: p.scopeType, scopeIds: p.scopeIds, startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
       totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
       autoIssue: p.autoIssue === 'ON_VERIFICATION', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
+      benefit: p.benefit ?? 'DISCOUNT', zoneIds: p.zoneIds ?? [], zones: p.zones ?? [],
     } : { ...blank(), kind: kind ?? (vouchers ? 'VOUCHER' : 'CODE') });
   };
 
@@ -79,7 +83,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
     try {
       const body = {
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
-        discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' ? Number(form.discountValue) : minor(form.discountValue) ?? 0,
+        discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : minor(form.discountValue) ?? 0,
         maxDiscountMinor: minor(form.maxDiscount), minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
@@ -88,6 +92,10 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         voucherValidDays: form.voucherValidDays ? Number(form.voucherValidDays) : null,
         maxOrderSharePercent: form.maxOrderSharePercent ? Number(form.maxOrderSharePercent) : null,
         maxCodes: form.kind === 'VOUCHER' && form.maxCodes ? Number(form.maxCodes) : null,
+        // PD-024: a Hatly credit voucher is an amount (FIXED) the customer spends over several orders.
+        benefit: form.kind === 'VOUCHER' ? form.benefit : 'DISCOUNT',
+        ...(form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? { target: 'ITEMS', discountType: 'FIXED' } : {}),
+        zoneIds: form.zoneIds, zones: form.zones,
       };
       if (editing) await send('put', `/admin/promotions/${editing.id}`, body); else await send('post', '/admin/promotions', body);
       toast.push('success', vouchers ? t('Voucher saved.', 'تم حفظ القسيمة.') : t('Saved.', 'تم الحفظ.'));
@@ -103,7 +111,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
   const stateLabel: Record<Promo['state'], [string, string, 'green' | 'gray' | 'orange' | 'red']> = {
     RUNNING: ['Running', 'سارٍ', 'green'], SCHEDULED: ['Scheduled', 'مجدول', 'orange'], ENDED: ['Ended', 'انتهى', 'gray'], PAUSED: ['Paused', 'موقوف', 'red'],
   };
-  const value = (p: Promo) => p.discountType === 'PERCENTAGE' ? `${p.discountValue}%` : p.discountType === 'FIXED' ? money(p.discountValue) : t(`fee = ${money(p.discountValue)}`, `الرسوم = ${money(p.discountValue)}`);
+  const value = (p: Promo) => p.benefit === 'CREDIT' ? t(`${money(p.discountValue)} credit`, `رصيد ${money(p.discountValue)}`) : p.discountType === 'PERCENTAGE' ? `${p.discountValue}%` : p.discountType === 'FIXED' ? money(p.discountValue) : t(`fee = ${money(p.discountValue)}`, `الرسوم = ${money(p.discountValue)}`);
   const kindLabel = (k: string) => (k === 'CODE' ? t('Promo code', 'كود خصم') : k === 'AUTOMATIC' ? t('Automatic deal', 'خصم تلقائي') : t('Voucher', 'قسيمة'));
   const scopeOptions = useMemo(() => (form?.scopeType === 'SECTORS' ? (sectors.data ?? []).map((s: any) => ({ id: s.id, label: s.nameAr ? `${s.name} / ${s.nameAr}` : s.name })) : (branches.data ?? []).map((b: any) => ({ id: b.id, label: `${b.vendorName} — ${b.name}` }))), [form?.scopeType, sectors.data, branches.data]);
 
@@ -148,6 +156,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 {p.maxOrderSharePercent != null && <> · {t(`max ${p.maxOrderSharePercent}% of the order`, `بحد أقصى ${p.maxOrderSharePercent}% من الطلب`)}</>}
                 {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `لأول طلبات مُسلَّمة: ${p.maxDeliveredOrders}`)}</>}
                 {' · '}{p.stackable ? t('combines with others', 'يجتمع مع غيره') : t('not combinable', 'لا يجتمع مع غيره')}
+                {((p.zoneIds?.length ?? 0) + (p.zones?.length ?? 0)) > 0 && <> · {t(`${(p.zones?.length ?? 0)} zone(s), ${(p.zoneIds?.length ?? 0)} village(s)`, `${(p.zones?.length ?? 0)} منطقة، ${(p.zoneIds?.length ?? 0)} قرية`)}</>}
                 {p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
               </p>
             </li>
@@ -182,6 +191,18 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             <LabeledInput label={t('Name (EN)', 'الاسم (EN)')} value={form.name} onChange={(e) => set('name', e.target.value)} />
             <LabeledInput label={t('Name (AR)', 'الاسم (AR)')} dir="rtl" value={form.nameAr} onChange={(e) => set('nameAr', e.target.value)} />
             {form.kind === 'CODE' ? <LabeledInput label={t('Code', 'الكود')} dir="ltr" value={form.code} onChange={(e) => set('code', e.target.value.toUpperCase())} placeholder="WELCOME50" disabled={Boolean(editing && editing.usesCount > 0)} /> : null}
+            {form.kind === 'VOUCHER' && (
+              <LabeledSelect label={t('Voucher type', 'نوع القسيمة')} value={form.benefit} onChange={(e) => { set('benefit', e.target.value); if (e.target.value === 'CREDIT') { set('target', 'ITEMS'); set('discountType', 'FIXED'); } }} disabled={Boolean(editing && editing.usesCount > 0)} data-testid="promo-benefit">
+                <option value="DISCOUNT">{t('Discount on one order', 'خصم على طلب واحد')}</option>
+                <option value="CREDIT">{t('Hatly credit (used over several orders)', 'رصيد هاتلي (يُستخدم على عدة طلبات)')}</option>
+              </LabeledSelect>
+            )}
+            {form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? (
+              <>
+                <LabeledInput label={t('Credit amount (EGP)', 'قيمة الرصيد (ج.م)')} inputMode="decimal" value={form.discountValue} onChange={(e) => set('discountValue', e.target.value)} data-testid="promo-credit-amount" />
+                <p className="text-xs text-gray-600 sm:col-span-2">{t('Hatly credit pays the order total, delivery fee included, until it runs out or expires. It is not wallet money: it cannot be withdrawn, and a cancelled order returns it to the credit. Not for Hatly / Wasally requests or pickup.', 'رصيد هاتلي يدفع إجمالي الطلب شاملًا رسوم التوصيل حتى ينفد أو تنتهي صلاحيته. ليس رصيد محفظة: لا يمكن سحبه، والطلب الملغي يعيده إلى الرصيد. لا ينطبق على طلبات هاتلي / وصّلي أو الاستلام.')}</p>
+              </>
+            ) : (<>
             <LabeledSelect label={t('Discount on', 'الخصم على')} value={form.target} onChange={(e) => { set('target', e.target.value); if (e.target.value === 'ITEMS' && form.discountType === 'FIXED_FEE') set('discountType', 'PERCENTAGE'); }} disabled={Boolean(editing && editing.usesCount > 0)}>
               <option value="ITEMS">{t('The order items', 'منتجات الطلب')}</option>
               <option value="DELIVERY_FEE">{t('The delivery fee', 'رسوم التوصيل')}</option>
@@ -192,6 +213,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
               {form.target === 'DELIVERY_FEE' && <option value="FIXED_FEE">{t('Set the delivery fee to (EGP)', 'اجعل رسوم التوصيل (ج.م)')}</option>}
             </LabeledSelect>
             <LabeledInput label={form.discountType === 'PERCENTAGE' ? t('Percent (1–100)', 'النسبة (1–100)') : t('Amount (EGP)', 'المبلغ (ج.م)')} inputMode="decimal" value={form.discountValue} onChange={(e) => set('discountValue', e.target.value)} />
+            </>)}
             {form.target === 'DELIVERY_FEE' && (
               <LabeledSelect label={t('Who pays the fee discount', 'من يتحمل خصم التوصيل')} value={form.feeBearer} onChange={(e) => set('feeBearer', e.target.value)}>
                 <option value="HATLY">{t('Hatly — driver still earns on the full fee', 'هتلي — المندوب يحتسب على الرسوم كاملة')}</option>
@@ -218,10 +240,11 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 </div>
               </div>
             )}
+            <ZoneScopePicker zones={form.zones} zoneIds={form.zoneIds} onChange={(zones, zoneIds) => { set('zones', zones); set('zoneIds', zoneIds); }} />
             {form.kind === 'VOUCHER' && (
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
                 <LabeledInput label={t('How many vouchers in the pool', 'عدد القسائم في المجموعة')} inputMode="numeric" value={form.maxCodes} onChange={(e) => set('maxCodes', e.target.value.replace(/\D/g, ''))} data-testid="promo-max-codes" />
-                <LabeledInput label={t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
+                <LabeledInput label={form.benefit === 'CREDIT' ? t('Days the credit stays valid after it is given (required)', 'مدة صلاحية الرصيد بالأيام من يوم منحه (مطلوب)') : t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
                 <p className="text-sm font-medium">{t('How customers get them', 'كيف يحصل عليها العملاء')}</p>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
                 <p className="text-xs text-blue-800">{t('Always: "Show next code" on this page shows one code at a time on your screen; the customer scans it in the app (My vouchers → Scan) or types it. Both ways take from the same pool, one per customer and per phone.', 'دائمًا: «عرض الكود التالي» في هذه الصفحة يعرض كودًا واحدًا في كل مرة على شاشتك؛ يمسحه العميل من التطبيق («قسائمي» ← «مسح») أو يكتبه. الطريقتان من نفس المجموعة، واحدة لكل عميل ولكل هاتف.')}</p>

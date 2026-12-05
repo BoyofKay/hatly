@@ -111,6 +111,12 @@ class _Content extends StatelessWidget {
                   label: l10n.orderPaymentTitle,
                   value: paymentSummaryLabel(context, order.paymentMethod,
                       electronicMethod: order.electronicPaymentMethod)),
+              if (order.creditAmountMinor > 0)
+                OrderInfoRow(
+                    key: const Key('order-success-credit'),
+                    label: l10n.checkoutCreditApplied,
+                    value: formatMinorUnits(order.creditAmountMinor, context),
+                    ltrValue: true),
               if (order.walletAmountMinor > 0)
                 OrderInfoRow(
                     label: l10n.checkoutWalletApplied,
@@ -122,7 +128,9 @@ class _Content extends StatelessWidget {
                     value: formatMinorUnits(order.totalMinor!, context),
                     ltrValue: true,
                     bold: true),
-              if (order.walletAmountMinor > 0 && order.amountDueMinor != null)
+              if ((order.walletAmountMinor > 0 ||
+                      order.creditAmountMinor > 0) &&
+                  order.amountDueMinor != null)
                 OrderInfoRow(
                     label: l10n.checkoutAmountDue,
                     value: formatMinorUnits(order.amountDueMinor!, context),

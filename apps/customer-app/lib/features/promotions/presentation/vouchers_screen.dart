@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/hatly_theme.dart';
+import '../../../core/utils/money_formatter.dart';
 import '../../../shared_widgets/hatly_surface.dart';
 import '../../../shared_widgets/ltr_text.dart';
 import '../../checkout/presentation/widgets/checkout_coupon_section.dart';
@@ -50,7 +51,8 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
   Future<void> _scan() async {
     if (_busy) return;
     final open = widget.scan ??
-        (BuildContext c) => Navigator.of(c).push<String>(MaterialPageRoute(builder: (_) => const VoucherScannerScreen()));
+        (BuildContext c) => Navigator.of(c).push<String>(
+            MaterialPageRoute(builder: (_) => const VoucherScannerScreen()));
     final code = await open(context);
     if (!mounted || code == null || code.isEmpty) return;
     _code.text = code;
@@ -126,7 +128,8 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
                   const SizedBox(height: HatlySpacing.sm),
                   OutlinedButton.icon(
                     key: const Key('vouchers-scan'),
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48)),
                     onPressed: _busy ? null : _scan,
                     icon: const Icon(Icons.qr_code_scanner),
                     label: Text(l10n.vouchersScan),
@@ -178,10 +181,24 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
                                   Text(v.deal.displayName(arabic),
                                       style: context.type.body.copyWith(
                                           fontWeight: FontWeight.w700)),
-                                  Text(dealValueText(context, l10n, v.deal),
+                                  Text(
+                                      v.deal.isCredit
+                                          ? l10n.voucherCreditLeft(
+                                              formatMinorUnits(
+                                                  v.deal.creditLeftMinor ??
+                                                      v.deal.discountValue,
+                                                  context))
+                                          : dealValueText(
+                                              context, l10n, v.deal),
+                                      key: v.deal.isCredit
+                                          ? Key('voucher-credit-${v.code}')
+                                          : null,
                                       style: context.type.small.copyWith(
                                           color: p.accent,
                                           fontWeight: FontWeight.w600)),
+                                  if (v.deal.zoneLimited)
+                                    Text(l10n.voucherZoneLimited,
+                                        style: context.type.caption),
                                   if (dealConditionsText(context, l10n, v.deal)
                                       .isNotEmpty)
                                     Text(
@@ -191,7 +208,10 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
                                   LtrText(v.code,
                                       style: context.type.caption.copyWith(
                                           fontWeight: FontWeight.w700)),
-                                  Text(l10n.vouchersUseAtCheckout,
+                                  Text(
+                                      v.deal.isCredit
+                                          ? l10n.voucherCreditHint
+                                          : l10n.vouchersUseAtCheckout,
                                       style: context.type.caption),
                                 ],
                               ),

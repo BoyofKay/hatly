@@ -225,8 +225,12 @@ class QuoteSummary {
     required this.deliveryFeeMinor,
     required this.totalMinor,
     required this.walletAppliedMinor,
+    this.creditAppliedMinor = 0,
     required this.amountDueMinor,
   });
+
+  /// PD-024: paid from the customer's Hatly credit (a separate balance from the wallet).
+  final int creditAppliedMinor;
 
   final int subtotalMinor;
   final int discountMinor;
@@ -243,6 +247,7 @@ class QuoteSummary {
         deliveryFeeMinor: (json['deliveryFeeMinor'] as num?)?.toInt(),
         totalMinor: (json['totalMinor'] as num?)?.toInt(),
         walletAppliedMinor: (json['walletAppliedMinor'] as num?)?.toInt() ?? 0,
+        creditAppliedMinor: (json['creditAppliedMinor'] as num?)?.toInt() ?? 0,
         amountDueMinor: (json['amountDueMinor'] as num?)?.toInt(),
       );
 }
@@ -318,7 +323,11 @@ class QuoteDelivery {
     this.hatlyService,
     this.route,
     this.service,
+    this.farStoreSurchargeMinor = 0,
   });
+
+  /// PD-024: the part of the fee for a store far from the area's hub (already inside [feeMinor]).
+  final int farStoreSurchargeMinor;
 
   /// `DISTANCE` · `DELIVERY_ZONE` · null (not priced yet).
   final String? pricingSource;
@@ -377,6 +386,8 @@ class QuoteDelivery {
             : null,
         route: ResolvedRoute.tryParse(json['route']),
         service: json['service'] as String?,
+        farStoreSurchargeMinor:
+            (json['farStoreSurchargeMinor'] as num?)?.toInt() ?? 0,
       );
 }
 

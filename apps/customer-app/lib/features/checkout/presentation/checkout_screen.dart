@@ -335,8 +335,9 @@ class _StickyBar extends ConsumerWidget {
     final summary = quote.summary;
     final total = summary?.totalMinor;
     final due = summary?.amountDueMinor;
-    final showDue =
-        summary != null && summary.walletAppliedMinor > 0 && due != null;
+    final showDue = summary != null &&
+        (summary.walletAppliedMinor > 0 || summary.creditAppliedMinor > 0) &&
+        due != null;
 
     String? hint;
     if (!checkout.canSubmit && !checkout.isQuoting) {

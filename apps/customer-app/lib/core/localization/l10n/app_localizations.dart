@@ -5671,6 +5671,48 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'ترتيب المتجر'**
   String get sortStoreMenu;
+
+  /// No description provided for @checkoutCreditApplied.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد هاتلي'**
+  String get checkoutCreditApplied;
+
+  /// No description provided for @checkoutFarStoreSurcharge.
+  ///
+  /// In ar, this message translates to:
+  /// **'يشمل رسوم بُعد المتجر {amount}'**
+  String checkoutFarStoreSurcharge(String amount);
+
+  /// No description provided for @voucherCreditLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد هاتلي: متبقي {amount}'**
+  String voucherCreditLeft(String amount);
+
+  /// No description provided for @voucherCreditHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'يُخصم تلقائيًا من طلباتك (ما عدا هاتلي من مكان ووصّلي لمكان) حتى ينفد أو تنتهي صلاحيته.'**
+  String get voucherCreditHint;
+
+  /// No description provided for @voucherZoneLimited.
+  ///
+  /// In ar, this message translates to:
+  /// **'لمناطق توصيل محددة'**
+  String get voucherZoneLimited;
+
+  /// No description provided for @checkoutCouponNotInZone.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العرض غير متاح لعنوان التوصيل ده'**
+  String get checkoutCouponNotInZone;
+
+  /// No description provided for @checkoutCreditUseMyVouchers.
+  ///
+  /// In ar, this message translates to:
+  /// **'ده كود رصيد هاتلي — أضِفه من «قسائمي»'**
+  String get checkoutCreditUseMyVouchers;
 }
 
 class _AppLocalizationsDelegate

@@ -82,6 +82,8 @@ export interface CustomerOrderPaymentView {
   amountMinor: number | null;
   electronicMethod: string | null;
   walletAmountMinor: number;
+  /** PD-024: paid with Hatly credit. */
+  creditAmountMinor: number;
   amountDueMinor: number | null;
   awaitingApproval: boolean;
 }
@@ -188,6 +190,8 @@ export interface CustomerOrderDetailsView {
   paymentMethod: string;
   electronicPaymentMethod: string | null;
   walletAmountMinor: number;
+  /** PD-024: paid with Hatly credit. */
+  creditAmountMinor: number;
   amountDueMinor: number | null;
   coupon: { code: string; offerName: string; discountMinor: number; vendorBranchId: string; orderVendorSegmentId: string | null } | null;
   deliveryBreakdown: OrderDeliveryBreakdownView | null;
@@ -371,6 +375,7 @@ export class CustomerOrdersService {
       paymentMethod: order.paymentMethod,
       electronicPaymentMethod: order.electronicPaymentMethod ?? null,
       walletAmountMinor: Number(order.walletAmountMinor ?? 0),
+      creditAmountMinor: Number(order.creditAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       coupon: order.couponSnapshot ?? null,
       deliveryBreakdown: this.publicBreakdown(order.deliveryFeeBreakdownSnapshot),
@@ -529,6 +534,7 @@ export class CustomerOrdersService {
       amountMinor: payment?.amountMinor ?? null,
       electronicMethod: order.electronicPaymentMethod ?? null,
       walletAmountMinor: Number(order.walletAmountMinor ?? 0),
+      creditAmountMinor: Number(order.creditAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       awaitingApproval: this.awaitingApproval(order, payment),
     };

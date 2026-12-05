@@ -169,7 +169,13 @@ export class AddressValidationService {
       if (!row || !isZoneServiceable(row)) {
         return blocked('DELIVERY_ZONE_UNAVAILABLE', 'Hatly does not deliver to the selected area right now. Please choose another area.');
       }
-      zone = { ...toDeliveryZoneSummary(row), deliveryFeeMinor: row.deliveryFeeMinor };
+      zone = {
+        ...toDeliveryZoneSummary(row),
+        deliveryFeeMinor: row.deliveryFeeMinor,
+        ...(row.representativeLatitude != null && row.representativeLongitude != null
+          ? { centerLatitude: Number(row.representativeLatitude), centerLongitude: Number(row.representativeLongitude) }
+          : {}),
+      };
       zoneServiceAreaId = row.serviceAreaId;
     }
 

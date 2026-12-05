@@ -759,6 +759,26 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **D — the list of stores is unchanged.** A sector's stores show newest store first by default, with "Highest rated", "Newest" and "Offers" choices. There is no admin order for stores yet. *Option for the owner: an admin-arranged store order per sector as the default.*
 - **E — Hatly Service from a store with no items.** The "Order with Hatly Service" button on a store with no items now works like that store's own Hatly Service bubble: the customer is not asked where from or where to. **From** is the store's own location (its name is the request's place). **To** is the customer's delivery address, which they can change at checkout. They only say what they need (text, photos or a voice note). It is still a Hatly Service request, priced by Operations: a store with no items listed may have nobody to price a store request. If the cart already holds a Hatly Service request, the customer is asked to complete or remove it first; it is never merged (merging would silently drop the store as From). "Like the bubble" means the route only: the store's bubble is a store custom request (the store prices it, store pickup and fees apply), while this stays a Hatly Service request (Hatly Service fee, no pickup, no wallet; the store never sees it). This amends PD-021 D. To check in UAT: a customer within 50 m of the store is refused ("same place") and can only change the address; a store outside an active service area is refused when the request is added.
 
+### PD-024 — Owner decisions of 2026-12-05 (round 3): one distance fee with a hub, Hatly credit vouchers, zone-limited deals, one village list (APPROVED; `iteration/2026-12-05-distance-fees-credit-vouchers`)
+
+- **A — one delivery-fee formula, with a hub per service area.** Every service area may have a **hub** (a point), a **free radius** and a **far-store surcharge per km** (admin: Service areas → Edit). Every order, store or Hatly / Wasally, is priced the same way:
+  `fee = max(minimum fee, store → customer distance × rate) + far-store surcharge + extra-store fee for each additional store`.
+  - Distance is the road distance when a routing service is connected, otherwise the straight line × 1.3 (unchanged, 2026-11-29).
+  - The customer's point is the address's map pin (GPS or a saved pin; a hand-typed MANUAL pin is never priced). Without a pin, the **village / neighborhood centre point** is used. Only when the village has no centre point does the zone's fixed fee apply (fallback).
+  - Far-store surcharge = (hub → store distance − free radius, never below 0) × surcharge per km, measured to the first store of the route (Hatly / Wasally: to "From"). It is part of the base fee, so a partial cancellation keeps it (PD-003).
+  - Hatly / Wasally: (distance fee + far-store surcharge) × the multiplier (PD-012 route kept).
+  - A service area with no hub, or a surcharge of 0, has no surcharge.
+- **B — a second voucher type: "Hatly credit" (رصيد هاتلي).** The existing voucher stays a discount.
+  - A credit voucher is a **separate balance**, not wallet money: it cannot be withdrawn, it **expires** N days after the customer gets it (N set when the voucher is created), and it is used across several orders until it runs out.
+  - It pays the order total **including delivery**, after discounts and **before the wallet**; it is applied automatically from "My vouchers" (a typed credit code at checkout is refused with a message to add it from My vouchers).
+  - All voucher rules apply: one per customer / phone, verified customers only, minimum order, maximum share of the order, sectors / stores, zones.
+  - **Not for** Hatly / Wasally requests, pickup orders or orders whose price is still pending.
+  - Refunds (cancellation, removed items, weight decrease) return money in this order: external payment first, wallet second, **credit last**; credit returned to a voucher keeps that voucher's expiry.
+  - The store's and the driver's amounts do not change; only what the customer still pays changes.
+- **C — deals for specific delivery zones.** A Hatly discount, campaign or voucher may be limited to whole delivery zones and/or single villages. A whole zone includes all its villages. An order whose address is outside them gets "This offer isn't available for your delivery address".
+- **D — customer address screen.** Governorate / city / zone are no longer chosen. The customer picks from **one searchable list of every village / neighborhood**, with its zone name in small grey text (and the city when there are several). Search ignores Arabic letter forms (أ/إ/آ/ا, ة/ه, ى/ي). A single offered village is still selected automatically.
+- **Known limits (to decide later):** a GPS-only address with no village never matches a zone-limited deal; a failed-delivery refund does not return Hatly credit automatically (Operations handles it); zone limits apply to Hatly deals, not to stores' own offers.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

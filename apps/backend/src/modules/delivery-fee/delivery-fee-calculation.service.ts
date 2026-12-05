@@ -14,6 +14,49 @@ export interface RouteBaseFee {
   baseFeeMinor: number;
 }
 
+/**
+ * PD-024 (owner decision 2026-12-05): a service area's hub — where drivers work from. Beyond `freeRadiusMeters` from it, the start of
+ * the route (the farthest store, or a Hatly / Wasally "From") adds `perKmMinor` per km: the driver's ride to get there.
+ */
+export interface ServiceAreaHub {
+  serviceAreaId: string;
+  latitude: number;
+  longitude: number;
+  freeRadiusMeters: number;
+  perKmMinor: number;
+}
+
+/** The far-store surcharge as it was frozen (every input kept, so a later hub change never changes a historical order). */
+export interface FarStoreSurcharge {
+  serviceAreaId: string;
+  hubDistanceMeters: number;
+  freeRadiusMetersUsed: number;
+  /** Metres beyond the free radius, rounded like every pricing distance (to 100 m). */
+  chargedMeters: number;
+  perKmMinorUsed: number;
+  surchargeMinor: number;
+}
+
+/** A service area row (or any object with its hub columns) → its hub, or null when it has none / charges nothing. */
+export function hubOf(area: {
+  id: string;
+  hubLatitude?: number | null;
+  hubLongitude?: number | null;
+  hubFreeRadiusMeters?: number | null;
+  farStoreSurchargePerKmMinor?: number | null;
+} | null | undefined): ServiceAreaHub | null {
+  if (!area || area.hubLatitude == null || area.hubLongitude == null) return null;
+  const perKmMinor = Number(area.farStoreSurchargePerKmMinor ?? 0);
+  if (!(perKmMinor > 0)) return null;
+  return {
+    serviceAreaId: area.id,
+    latitude: Number(area.hubLatitude),
+    longitude: Number(area.hubLongitude),
+    freeRadiusMeters: Math.max(0, Number(area.hubFreeRadiusMeters ?? 0)),
+    perKmMinor,
+  };
+}
+
 export interface PricingRouteStop {
   vendorBranchId: string;
   /** Null for a DELIVERY_ZONE breakdown — no distance was measured (the address has no map pin). */
@@ -52,6 +95,15 @@ export interface DeliveryFeeBreakdown {
    */
   legEtaSeconds?: number[];
   totalEtaSeconds?: number;
+  /** PD-024: ROAD (routing service) or STRAIGHT_LINE (× roadFactorUsed). Absent on earlier breakdowns (all ROAD). */
+  distanceMethod?: 'ROAD' | 'STRAIGHT_LINE';
+  roadFactorUsed?: number;
+  /** PD-024: the base fee by distance alone = max(minimum, distance × rate), before the far-store surcharge. */
+  distanceFeeMinor?: number;
+  /** PD-024: the far-store surcharge (null / absent: none). Part of the base fee, so a vendor cancellation never removes it (PD-003). */
+  farStoreSurcharge?: FarStoreSurcharge | null;
+  /** PD-024: the customer point was the address's pin (PIN) or its neighborhood's centre point (ZONE_CENTER). */
+  customerPointSource?: 'PIN' | 'ZONE_CENTER';
 }
 
 /**
@@ -91,8 +143,8 @@ export class DeliveryFeeCalculationService {
   ) {}
 
   /**
-   * PD-009 G: `false` when Maps are deliberately disabled (`MAPS_PROVIDER=none`). Callers then price every delivery by its active
-   * Delivery Zone (`calculateForZone`) — `calculate()` would only fail closed, it never invents a distance.
+   * PD-009 G: `false` when Maps are deliberately disabled (`MAPS_PROVIDER=none`). PD-024: distances are then the straight line × 1.3
+   * (owner decision 2026-11-29 / 2026-12-05) — `calculate()` still never calls the routing service in that case.
    */
   get roadDistancePricingAvailable(): boolean {
     return !isMapsDisabled(this.mapProvider);
@@ -113,6 +165,7 @@ export class DeliveryFeeCalculationService {
   async calculate(
     vendorBranches: Array<{ id: string; latitude: number; longitude: number }>,
     customerLocation: GeoPoint,
+    options: { hub?: ServiceAreaHub | null; customerPointSource?: 'PIN' | 'ZONE_CENTER' } = {},
   ): Promise<DeliveryFeeBreakdown> {
     if (vendorBranches.length === 0) {
       throw new BadRequestException({
@@ -121,16 +174,13 @@ export class DeliveryFeeCalculationService {
       });
     }
 
-    const distancesToCustomer = await this.wrapMapProviderErrors(() =>
-      Promise.all(
-        vendorBranches.map(async (branch) => {
-          const leg = await this.mapProvider.distanceAndEta(
-            { latitude: branch.latitude, longitude: branch.longitude },
-            customerLocation,
-          );
-          return { branch, distanceToCustomerMeters: leg.distanceMeters, etaToCustomerSeconds: leg.etaSeconds };
-        }),
-      ),
+    // PD-024: the real road distance when a routing service is connected, otherwise the straight line × 1.3 (no travel time then).
+    const road = this.roadDistancePricingAvailable;
+    const distancesToCustomer = await Promise.all(
+      vendorBranches.map(async (branch) => {
+        const leg = await this.measure({ latitude: branch.latitude, longitude: branch.longitude }, customerLocation);
+        return { branch, distanceToCustomerMeters: leg.distanceMeters, etaToCustomerSeconds: leg.etaSeconds };
+      }),
     );
 
     // Farthest-from-customer first; ties broken by vendorBranchId
@@ -151,11 +201,9 @@ export class DeliveryFeeCalculationService {
     const legDistancesMeters: number[] = [];
     const legEtaSeconds: number[] = [];
     for (let i = 0; i < sorted.length - 1; i++) {
-      const leg = await this.wrapMapProviderErrors(() =>
-        this.mapProvider.distanceAndEta(
-          { latitude: sorted[i].branch.latitude, longitude: sorted[i].branch.longitude },
-          { latitude: sorted[i + 1].branch.latitude, longitude: sorted[i + 1].branch.longitude },
-        ),
+      const leg = await this.measure(
+        { latitude: sorted[i].branch.latitude, longitude: sorted[i].branch.longitude },
+        { latitude: sorted[i + 1].branch.latitude, longitude: sorted[i + 1].branch.longitude },
       );
       legDistancesMeters.push(leg.distanceMeters);
       legEtaSeconds.push(leg.etaSeconds);
@@ -164,23 +212,30 @@ export class DeliveryFeeCalculationService {
     legDistancesMeters.push(sorted[sorted.length - 1].distanceToCustomerMeters);
     legEtaSeconds.push(sorted[sorted.length - 1].etaToCustomerSeconds);
     // Only a real, positive provider estimate counts — a missing/zero ETA is "unknown", never "0 minutes".
-    const etaKnown = legEtaSeconds.every((e) => Number.isFinite(e) && e > 0);
+    const etaKnown = road && legEtaSeconds.every((e) => Number.isFinite(e) && e > 0);
 
     const rawTotalDistanceMeters = legDistancesMeters.reduce((sum, d) => sum + d, 0);
     const roundedTotalDistanceMeters = roundPricingDistanceMeters(rawTotalDistanceMeters);
 
-    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor } = await this.distanceBaseFee(roundedTotalDistanceMeters);
+    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor: distanceFeeMinor } = await this.distanceBaseFee(roundedTotalDistanceMeters);
+    // PD-024: the driver's ride from the hub to the start of the route (the farthest store) beyond the free radius.
+    const farStoreSurcharge = await this.farStoreSurcharge(options.hub ?? null, { latitude: sorted[0].branch.latitude, longitude: sorted[0].branch.longitude });
     const additionalVendorFeeMinor = await this.businessConfigService.getRequired<number>(
       BusinessConfigKey.REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR,
     );
     const { additionalVendorChargeMinor, deliveryFeeMinor } = composeDeliveryFee({
-      baseFeeMinor,
+      baseFeeMinor: distanceFeeMinor + (farStoreSurcharge?.surchargeMinor ?? 0),
       additionalVendorFeeMinor,
       vendorCount: vendorBranches.length,
     });
 
     return {
       pricingSource: 'DISTANCE',
+      distanceMethod: road ? 'ROAD' : 'STRAIGHT_LINE',
+      ...(road ? {} : { roadFactorUsed: STRAIGHT_LINE_ROAD_FACTOR }),
+      distanceFeeMinor,
+      farStoreSurcharge,
+      ...(options.customerPointSource ? { customerPointSource: options.customerPointSource } : {}),
       vendorSequence,
       legDistancesMeters,
       rawTotalDistanceMeters,
@@ -285,6 +340,39 @@ export class DeliveryFeeCalculationService {
       baseFeeMinor,
       distanceMethod: 'STRAIGHT_LINE',
       roadFactorUsed: STRAIGHT_LINE_ROAD_FACTOR,
+    };
+  }
+
+  /**
+   * PD-024 far-store surcharge: `max(0, distance(hub → start) − free radius)`, rounded like every pricing distance, × the rate per km.
+   * Null when the area has no hub (or a 0 rate) or the start is inside the free radius — never an invented charge.
+   */
+  async farStoreSurcharge(hub: ServiceAreaHub | null, start: GeoPoint): Promise<FarStoreSurcharge | null> {
+    if (!hub || !(hub.perKmMinor > 0)) return null;
+    const { distanceMeters } = await this.measure({ latitude: hub.latitude, longitude: hub.longitude }, start);
+    const beyond = Math.max(0, distanceMeters - hub.freeRadiusMeters);
+    const chargedMeters = beyond > 0 ? roundPricingDistanceMeters(beyond) : 0;
+    // chargedMeters is a multiple of 100, so this is (chargedMeters / 100) × perKm / 10: rounded half up to a whole piastre.
+    const surchargeMinor = Math.round((chargedMeters * hub.perKmMinor) / 1000);
+    if (surchargeMinor <= 0) return null;
+    return {
+      serviceAreaId: hub.serviceAreaId,
+      hubDistanceMeters: distanceMeters,
+      freeRadiusMetersUsed: hub.freeRadiusMeters,
+      chargedMeters,
+      perKmMinorUsed: hub.perKmMinor,
+      surchargeMinor,
+    };
+  }
+
+  /** One leg: the routing service when connected (fails closed if it errors), else the straight line × 1.3 with no travel time. */
+  private async measure(from: GeoPoint, to: GeoPoint): Promise<{ distanceMeters: number; etaSeconds: number }> {
+    if (this.roadDistancePricingAvailable) {
+      return this.wrapMapProviderErrors(() => this.mapProvider.distanceAndEta(from, to));
+    }
+    return {
+      distanceMeters: Math.round(haversineDistanceMeters(from.latitude, from.longitude, to.latitude, to.longitude) * STRAIGHT_LINE_ROAD_FACTOR),
+      etaSeconds: 0,
     };
   }
 

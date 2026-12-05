@@ -87,6 +87,8 @@ export interface AdminOrderDetail {
   discountMinor: number;
   totalMinor: number | null;
   walletAmountMinor?: number;
+  /** PD-024: paid with Hatly credit. */
+  creditAmountMinor?: number;
   amountDueMinor?: number | null;
   hasPendingAdHocPricing: boolean;
   /** VN-09: the transfer app the customer chose, when any. */

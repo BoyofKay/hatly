@@ -53,6 +53,14 @@ export interface PromotionRule {
   maxOrderSharePercent?: number | null;
   /** Given automatically to new customers when Operations verify them (a welcome voucher). */
   autoIssue?: 'ON_VERIFICATION' | null;
+  /** PD-024: DISCOUNT (every promotion so far) or CREDIT (a "Hatly credit" voucher: spent over several orders, never decided here). */
+  benefit?: 'DISCOUNT' | 'CREDIT';
+  /**
+   * PD-024 delivery zones (owner 2026-12-05): only for addresses in these neighborhoods / villages (`zoneIds`) or anywhere in these whole
+   * zones (`zoneKeys`, "<service area id>|<zone Arabic name>"). Both empty = every zone. Combined with the store / sector scope.
+   */
+  zoneIds?: string[];
+  zoneKeys?: string[];
   usesCount: number;
   discountGivenMinor: number;
 }
@@ -87,6 +95,8 @@ export interface PromotionContext {
   deviceCheckWaived?: boolean;
   /** Promotions this phone already took under ANOTHER account. */
   deviceUsedElsewhere?: Record<string, boolean>;
+  /** PD-024: the delivery address's neighborhood and its zone key (null: pickup, or an address with no neighborhood). */
+  deliveryZone?: { id: string; key: string | null } | null;
 }
 
 export interface AppliedPromotion {
@@ -120,7 +130,9 @@ export type PromotionRejection =
   | 'PROMO_DEVICE_ALREADY_USED'
   | 'PROMO_CODE_USED'
   | 'PROMO_CODE_NOT_YOURS'
-  | 'PROMO_ALREADY_HAVE';
+  | 'PROMO_ALREADY_HAVE'
+  | 'PROMO_NOT_IN_ZONE'
+  | 'PROMO_CREDIT_USE_MY_VOUCHERS';
 
 /** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
 export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders' | 'autoIssue'>) =>
@@ -169,6 +181,15 @@ const inScope = (p: PromotionRule, g: OrderContextGroup) =>
   (p.scopeType === 'BRANCHES' && !!g.vendorBranchId && p.scopeIds.includes(g.vendorBranchId)) ||
   (p.scopeType === 'SECTORS' && !!g.sectorId && p.scopeIds.includes(g.sectorId));
 
+/** PD-024: is the delivery address inside the promotion's zones (always, when it has none)? */
+export function inZone(p: Pick<PromotionRule, 'zoneIds' | 'zoneKeys'>, zone: PromotionContext['deliveryZone']): boolean {
+  const ids = p.zoneIds ?? [];
+  const keys = p.zoneKeys ?? [];
+  if (ids.length === 0 && keys.length === 0) return true;
+  if (!zone) return false;
+  return ids.includes(zone.id) || (zone.key != null && keys.includes(zone.key));
+}
+
 /** Why this promotion cannot apply to this order (null = it can), and the discount it gives. */
 export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: PromotionRejection; shortByMinor?: number } | { discountMinor: number } {
   if (!p.isActive) return { reason: 'PROMO_NOT_ACTIVE' };
@@ -188,6 +209,7 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
       if (ctx.deviceUsedElsewhere?.[p.id]) return { reason: 'PROMO_DEVICE_ALREADY_USED' };
     }
   }
+  if (!inZone(p, ctx.deliveryZone)) return { reason: 'PROMO_NOT_IN_ZONE' };
   const groups = ctx.groups.filter((g) => inScope(p, g));
   if (groups.length === 0) return { reason: 'PROMO_NOT_IN_SCOPE' };
   if (groups.some((g) => g.subtotalMinor == null) && (p.target === 'ITEMS' || p.minSubtotalMinor != null)) return { reason: 'PROMO_PRICE_PENDING' };

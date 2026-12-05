@@ -1,3 +1,4 @@
+import { CreditPlan } from '../../promotions/hatly-credit.service';
 import { Cart } from '../../cart/entities/cart.entity';
 import { CartVendorGroup } from '../../cart/entities/cart-vendor-group.entity';
 import { CartView, CartGroupView } from '../../cart/cart-view.interface';
@@ -45,6 +46,12 @@ export type DeliveryPricingSource = 'DISTANCE' | 'DELIVERY_ZONE';
 /** The zone as resolved server-side: names for the customer/snapshot, plus its current base fee for pricing. */
 export interface ResolvedDeliveryZone extends DeliveryZoneSnapshot {
   deliveryFeeMinor: number;
+  /** The parent zone's title (present when the neighborhood is classified). */
+  zoneName?: string | null;
+  zoneNameAr?: string | null;
+  /** PD-024: the neighborhood's centre point (priced when the address has no pin); absent when not set yet. Never frozen on the address. */
+  centerLatitude?: number;
+  centerLongitude?: number;
 }
 
 export interface AddressEligibility {
@@ -128,11 +135,16 @@ export interface CheckoutPlan {
   discountMinor: number;
   deliveryFeeMinor: number | null;
   totalMinor: number | null;
+  /** PD-024: the Hatly credit vouchers that pay this order (spent when the order is placed), and why others pay nothing. */
+  credit: CreditPlan | null;
   payment: {
     method: OrderPaymentMethod | null;
     electronicMethod: ElectronicPaymentMethod | null;
     walletBalanceMinor: number;
     walletAppliedMinor: number;
+    /** PD-024: Hatly credit (vouchers) — what the customer holds, and what pays this order (before the wallet). */
+    creditBalanceMinor: number;
+    creditAppliedMinor: number;
     amountDueMinor: number | null;
     /** MANUAL_TRANSFER: fulfilment stays blocked until an admin approves the payment. */
     awaitsPaymentApproval: boolean;

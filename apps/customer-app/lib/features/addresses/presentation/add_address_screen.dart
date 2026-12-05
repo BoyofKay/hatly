@@ -49,9 +49,7 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
   /// The chosen method; null until the customer chooses (the first screen).
   AddressMode? _mode;
 
-  String? _governorate;
   String? _city;
-  String? _parentZoneAr;
   String? _zoneId;
   bool _zoneInitialized = false;
 
@@ -142,44 +140,43 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
       _applySingleChoices(zones, includeZone: false);
       return;
     }
-    _governorate = current.governorateAr;
     _city = current.cityAr;
     // A legacy combined parent can be hidden after safe migration while
     // existing addresses still refer to its original ID. Never put a missing
     // dropdown value into Flutter (which would assert and crash the editor).
     final currentIsSelectable = zones.any((z) => z.id == current.id);
-    _parentZoneAr = currentIsSelectable ? current.parentZoneKey : null;
     if (currentIsSelectable) _zoneId = current.id;
   }
 
-  /// Data-driven, never hardcoded: when the backend offers exactly ONE governorate / city / active zone for the current
-  /// selection, it is selected for the customer (shown as selected, still changeable). With several, the customer chooses.
+  /// Data-driven, never hardcoded: when the backend offers exactly ONE active neighborhood / village, it is selected for the
+  /// customer (shown as selected, still changeable). With several, the customer chooses from the one searchable list.
   void _applySingleChoices(List<DeliveryZone> zones,
       {bool includeZone = true}) {
-    final governorates = zones.map((z) => z.governorateAr).toSet();
-    if (_governorate == null && governorates.length == 1) {
-      _governorate = governorates.first;
-    }
-    final cities = zones
-        .where((z) => z.governorateAr == _governorate)
-        .map((z) => z.cityAr)
-        .toSet();
-    if (_city == null && cities.length == 1) _city = cities.first;
-    if (_city == null) return;
-    final cityZones = zones
-        .where((z) => z.governorateAr == _governorate && z.cityAr == _city)
-        .toList();
-    final parents = cityZones.map((z) => z.parentZoneKey).toSet();
-    if (_parentZoneAr == null && parents.length == 1) {
-      _parentZoneAr = parents.first;
-    }
-    if (!includeZone || _zoneId != null || _parentZoneAr == null) return;
-    final children =
-        cityZones.where((z) => z.parentZoneKey == _parentZoneAr).toList();
-    if (children.length == 1) {
-      _zoneId = children.single.id;
-      _zoneAutoSelected = true;
-    }
+    if (!includeZone || _zoneId != null || zones.length != 1) return;
+    _pick(zones.single);
+    _zoneAutoSelected = true;
+  }
+
+  /// One village chosen: its place (governorate / city / zone) follows it.
+  void _pick(DeliveryZone z) {
+    _zoneId = z.id;
+    _city = z.cityAr;
+  }
+
+  /// Owner 2026-12-05 (PD-024): one searchable list of every neighborhood / village, its zone in small grey text.
+  Future<void> _openVillagePicker(List<DeliveryZone> zones, bool arabic) async {
+    final chosen = await showModalBottomSheet<DeliveryZone>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => _VillagePickerSheet(
+          zones: zones, arabic: arabic, selectedId: _zoneId),
+    );
+    if (chosen == null || !mounted) return;
+    setState(() {
+      _pick(chosen);
+      _zoneAutoSelected = false;
+    });
   }
 
   /// The GPS method got a point: the coordinates are the whole address. Nothing else is asked.
@@ -246,9 +243,7 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
         _resolvedAddress = null;
         _resolveSeq++;
       } else {
-        _governorate = null;
         _city = null;
-        _parentZoneAr = null;
         _zoneId = null;
         _zoneAutoSelected = false;
         _zoneInitialized = false;
@@ -363,25 +358,6 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
     );
   }
 
-  Widget _dropdown<T>({
-    required Key key,
-    required String label,
-    required T? value,
-    required List<DropdownMenuItem<T>> items,
-    required ValueChanged<T?> onChanged,
-    String? errorText,
-  }) {
-    return DropdownButtonFormField<T>(
-      key: key,
-      // Reset the field's internal state whenever the available choices change (e.g. another city was picked).
-      initialValue: items.any((i) => i.value == value) ? value : null,
-      isExpanded: true,
-      items: items,
-      onChanged: onChanged,
-      decoration: InputDecoration(labelText: label, errorText: errorText),
-    );
-  }
-
   String _unavailableZoneMessage(String? reason, bool arabic, String fallback) {
     switch (reason) {
       case 'SERVICE_AREA_INACTIVE':
@@ -444,27 +420,12 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
                 key: const Key('address-zones-empty'),
                 style: context.type.small);
           }
-          // One option per governorate / city (by their Arabic name, the canonical key), labelled in the app's language.
-          final governorates = <String, DeliveryZone>{
-            for (final z in zones) z.governorateAr: z
-          };
-          final cities = <String, DeliveryZone>{
-            for (final z in zones.where((z) => z.governorateAr == _governorate))
-              z.cityAr: z,
-          };
-          final cityZones = zones
-              .where(
-                  (z) => z.governorateAr == _governorate && z.cityAr == _city)
-              .toList();
-          final parents = <String, DeliveryZone>{
-            for (final z in cityZones) z.parentZoneKey: z,
-          };
-          final areaZones =
-              cityZones.where((z) => z.parentZoneKey == _parentZoneAr).toList();
           DeliveryZone? selected;
-          for (final z in areaZones) {
+          for (final z in zones) {
             if (z.id == _zoneId) selected = z;
           }
+          final cityHasNoZones =
+              _city != null && !zones.any((z) => z.cityAr == _city);
           final zoneMissing = _showErrors && _zoneId == null;
 
           return Column(
@@ -500,80 +461,33 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
                   key: const Key('address-zone-help'),
                   style: context.type.small.copyWith(color: p.textMuted)),
               const SizedBox(height: HatlySpacing.ms),
-              _dropdown<String>(
-                key: const Key('address-governorate'),
-                label: l10n.addressGovernorateLabel,
-                value: _governorate,
-                items: [
-                  for (final e in governorates.entries)
-                    DropdownMenuItem(
-                        value: e.key,
-                        child: Text(e.value.displayGovernorate(arabic))),
-                ],
-                onChanged: (v) => setState(() {
-                  _governorate = v;
-                  _city = null;
-                  _parentZoneAr = null;
-                  _zoneId = null;
-                  _zoneAutoSelected = false;
-                  _applySingleChoices(zones);
-                }),
+              InkWell(
+                key: const Key('address-zone-field'),
+                onTap: () => _openVillagePicker(zones, arabic),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText:
+                        arabic ? 'الحي / القرية' : 'Neighborhood / Village',
+                    errorText: zoneMissing ? l10n.addressZoneRequired : null,
+                    suffixIcon: const Icon(Icons.search),
+                  ),
+                  isEmpty: selected == null,
+                  child: selected == null
+                      ? null
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(selected.displayName(arabic),
+                                key: const Key('address-zone-selected')),
+                            Text(selected.displayZone(arabic),
+                                style: context.type.small
+                                    .copyWith(color: p.textMuted)),
+                          ],
+                        ),
+                ),
               ),
-              const SizedBox(height: HatlySpacing.ms),
-              _dropdown<String>(
-                key: ValueKey('address-city-$_governorate'),
-                label: l10n.addressCityLabel,
-                value: _city,
-                items: [
-                  for (final e in cities.entries)
-                    DropdownMenuItem(
-                        value: e.key, child: Text(e.value.displayCity(arabic))),
-                ],
-                onChanged: (v) => setState(() {
-                  _city = v;
-                  _parentZoneAr = null;
-                  _zoneId = null;
-                  _zoneAutoSelected = false;
-                  _applySingleChoices(zones);
-                }),
-              ),
-              const SizedBox(height: HatlySpacing.ms),
-              _dropdown<String>(
-                key: ValueKey('address-parent-zone-$_governorate-$_city'),
-                label: l10n.addressZoneLabel,
-                value: _parentZoneAr,
-                items: [
-                  for (final e in parents.entries)
-                    DropdownMenuItem(
-                        value: e.key, child: Text(e.value.displayZone(arabic))),
-                ],
-                onChanged: (v) => setState(() {
-                  _parentZoneAr = v;
-                  _zoneId = null;
-                  _zoneAutoSelected = false;
-                  _applySingleChoices(zones);
-                }),
-              ),
-              const SizedBox(height: HatlySpacing.ms),
-              _dropdown<String>(
-                key: ValueKey(
-                    'address-zone-$_governorate-$_city-$_parentZoneAr'),
-                label: arabic ? 'الحي / القرية' : 'Neighborhood / Village',
-                value: _zoneId,
-                errorText: zoneMissing ? l10n.addressZoneRequired : null,
-                items: [
-                  for (final z in areaZones)
-                    DropdownMenuItem(
-                        value: z.id,
-                        key: Key('address-zone-option-${z.id}'),
-                        child: Text(z.displayName(arabic))),
-                ],
-                onChanged: (v) => setState(() {
-                  _zoneId = v;
-                  _zoneAutoSelected = false;
-                }),
-              ),
-              if (_city != null && cityZones.isEmpty) ...[
+              if (cityHasNoZones) ...[
                 const SizedBox(height: HatlySpacing.sm),
                 Text(l10n.addressCityNoZones,
                     key: const Key('address-city-no-zones'),
@@ -1010,6 +924,102 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
             : mode == AddressMode.gps
                 ? _gpsJourney(l10n)
                 : _manualJourney(l10n, pinAllowed: !legacyBackend),
+      ),
+    );
+  }
+}
+
+/// The searchable list of every neighborhood / village (owner 2026-12-05): the village name, its zone in small grey text. Zones are
+/// not a separate step; typing a village's or a zone's name narrows the list (Arabic letter forms are matched loosely).
+class _VillagePickerSheet extends StatefulWidget {
+  const _VillagePickerSheet(
+      {required this.zones, required this.arabic, this.selectedId});
+
+  final List<DeliveryZone> zones;
+  final bool arabic;
+  final String? selectedId;
+
+  @override
+  State<_VillagePickerSheet> createState() => _VillagePickerSheetState();
+}
+
+String normalizeVillageSearch(String s) => s
+    .toLowerCase()
+    .replaceAll(RegExp('[أإآٱ]'), 'ا')
+    .replaceAll('ة', 'ه')
+    .replaceAll('ى', 'ي')
+    .replaceAll(RegExp('[\u064B-\u0652\u0640]'), '')
+    .trim();
+
+class _VillagePickerSheetState extends State<_VillagePickerSheet> {
+  String _q = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final q = normalizeVillageSearch(_q);
+    final severalCities = widget.zones.map((z) => z.cityAr).toSet().length > 1;
+    final shown = q.isEmpty
+        ? widget.zones
+        : widget.zones
+            .where((z) => [
+                  z.nameAr,
+                  z.name,
+                  z.zoneNameAr ?? '',
+                  z.zoneName ?? '',
+                  z.cityAr,
+                  z.city
+                ].any((t) => normalizeVillageSearch(t).contains(q)))
+            .toList();
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.8,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(HatlySpacing.md),
+              child: TextField(
+                key: const Key('address-zone-search'),
+                onChanged: (v) => setState(() => _q = v),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  hintText: widget.arabic
+                      ? 'ابحث عن الحي أو القرية'
+                      : 'Search for your neighborhood or village',
+                ),
+              ),
+            ),
+            Expanded(
+              child: shown.isEmpty
+                  ? Center(
+                      child: Text(
+                          widget.arabic ? 'لا توجد نتائج' : 'No results',
+                          key: const Key('address-zone-no-results'),
+                          style: context.type.small))
+                  : ListView.builder(
+                      itemCount: shown.length,
+                      itemBuilder: (_, i) {
+                        final z = shown[i];
+                        final sub = severalCities
+                            ? '${z.displayZone(widget.arabic)} · ${z.displayCity(widget.arabic)}'
+                            : z.displayZone(widget.arabic);
+                        return ListTile(
+                          key: Key('address-zone-option-${z.id}'),
+                          title: Text(z.displayName(widget.arabic)),
+                          subtitle: Text(sub,
+                              style: context.type.small
+                                  .copyWith(color: p.textMuted)),
+                          trailing: z.id == widget.selectedId
+                              ? Icon(Icons.check, color: p.link)
+                              : null,
+                          onTap: () => Navigator.of(context).pop(z),
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

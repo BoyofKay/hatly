@@ -44,4 +44,21 @@ export class ServiceArea extends BaseEntity {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
+
+  /**
+   * PD-024 hub (owner decision 2026-12-05): where drivers work from. A store farther than `hubFreeRadiusMeters` from it adds a
+   * far-store surcharge of `farStoreSurchargePerKmMinor` per km beyond the radius (the driver's ride to the store). No hub, or a
+   * 0 / empty rate, means no surcharge.
+   */
+  @Column({ name: 'hub_latitude', type: 'double precision', nullable: true })
+  hubLatitude?: number | null;
+
+  @Column({ name: 'hub_longitude', type: 'double precision', nullable: true })
+  hubLongitude?: number | null;
+
+  @Column({ name: 'hub_free_radius_meters', type: 'int', nullable: true })
+  hubFreeRadiusMeters?: number | null;
+
+  @Column({ name: 'far_store_surcharge_per_km_minor', type: 'bigint', nullable: true, transformer: { to: (v: number | null) => v, from: (v: string | null) => (v == null ? null : Number(v)) } })
+  farStoreSurchargePerKmMinor?: number | null;
 }

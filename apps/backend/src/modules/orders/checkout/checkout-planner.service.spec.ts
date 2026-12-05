@@ -605,12 +605,39 @@ describe('CheckoutPlannerService — Maps disabled (PD-009 G: the active zone pr
     return h;
   };
 
-  it('a PINNED address is priced by its zone — never by distance — and the pin stays on the order for the driver', async () => {
+  it('PD-024: a PINNED address is priced by distance from the pin (straight line with Maps off), the zone still bounds it, the pin stays', async () => {
     const h = disabled({ branches: [branch('b1')], zones: [zoneRow()] });
     const p = await h.plan(oneVendor(), { address: pinnedZoneAddr });
-    expect(h.deliveryFee.calculate).not.toHaveBeenCalled();
-    expect(p).toMatchObject({ deliveryFeeMinor: 1800, eligibility: { serviceable: true, pricingSource: 'DELIVERY_ZONE' } });
+    expect(h.deliveryFee.calculate).toHaveBeenCalledWith(expect.any(Array), { latitude: addr.latitude, longitude: addr.longitude }, expect.objectContaining({ customerPointSource: 'PIN' }));
+    expect(h.deliveryFee.calculateForZone).not.toHaveBeenCalled();
+    expect(p).toMatchObject({ deliveryFeeMinor: 2000, eligibility: { serviceable: true } });
     expect(p.address).toMatchObject({ latitude: addr.latitude, longitude: addr.longitude, deliveryZoneId: 'zone-1' });
+  });
+
+  it('PD-024: a manual address (no pin) is priced from its neighborhood centre point; with no centre point yet, by the zone fee', async () => {
+    const manual = { line1: 'Street 1', mode: 'MANUAL', deliveryZoneId: 'zone-1' } as any;
+    const withCenter = disabled({ branches: [branch('b1')], zones: [zoneRow({ representativeLatitude: 30.41, representativeLongitude: 31.55 })] });
+    const a = await withCenter.plan(oneVendor(), { address: manual });
+    expect(withCenter.deliveryFee.calculate).toHaveBeenCalledWith(expect.any(Array), { latitude: 30.41, longitude: 31.55 }, expect.objectContaining({ customerPointSource: 'ZONE_CENTER' }));
+    expect(a.deliveryFeeMinor).toBe(2000);
+    // the centre point is never frozen on the customer's address
+    expect((a.address as any).deliveryZone).not.toHaveProperty('centerLatitude');
+    const noCenter = disabled({ branches: [branch('b1')], zones: [zoneRow()] });
+    const b = await noCenter.plan(oneVendor(), { address: manual });
+    expect(noCenter.deliveryFee.calculate).not.toHaveBeenCalled();
+    expect(b.deliveryFeeMinor).toBe(1800);
+  });
+
+  it('PD-024: a manual address pin (kept for the driver) is never priced — its neighborhood centre is', async () => {
+    const h = disabled({ branches: [branch('b1')], zones: [zoneRow({ representativeLatitude: 30.41, representativeLongitude: 31.55 })] });
+    await h.plan(oneVendor(), { address: { ...pinnedZoneAddr, mode: 'MANUAL' } as any });
+    expect(h.deliveryFee.calculate).toHaveBeenCalledWith(expect.any(Array), { latitude: 30.41, longitude: 31.55 }, expect.anything());
+  });
+
+  it('PD-024: the service area hub is passed to the fee (far-store surcharge); no hub row → null', async () => {
+    const h = disabled({ branches: [branch('b1')], zones: [zoneRow()] });
+    await h.plan(oneVendor(), { address: pinnedZoneAddr });
+    expect(h.deliveryFee.calculate).toHaveBeenCalledWith(expect.any(Array), expect.anything(), expect.objectContaining({ hub: null }));
   });
 
   it('the zone is the boundary: a pin outside every service-area radius changes nothing (no radius lookup is used)', async () => {
@@ -621,8 +648,9 @@ describe('CheckoutPlannerService — Maps disabled (PD-009 G: the active zone pr
 
   it('quote and order give the same fee for the same inputs (one planner, one formula)', async () => {
     const h = disabled({ branches: [branch('b1'), branch('b2')], zones: [zoneRow()] });
-    const quote = await h.plan(twoVendors(), { address: pinnedZoneAddr, mode: 'QUOTE' } as any);
-    const order = await h.plan(twoVendors(), { address: pinnedZoneAddr });
+    const manual = { line1: 'Street 1', mode: 'MANUAL', deliveryZoneId: 'zone-1' } as any;
+    const quote = await h.plan(twoVendors(), { address: manual, mode: 'QUOTE' } as any);
+    const order = await h.plan(twoVendors(), { address: manual });
     expect(quote.deliveryFeeMinor).toBe(1800 + 500);
     expect(order.deliveryFeeMinor).toBe(quote.deliveryFeeMinor);
     expect(order.delivery.breakdown).toMatchObject({ pricingSource: 'DELIVERY_ZONE', additionalVendorChargeMinor: 500 });

@@ -218,10 +218,7 @@ Future<void> _enter(WidgetTester tester, String key, String text) async {
   await tester.enterText(find.byKey(Key(key)), text);
 }
 
-Finder get _zoneDropdown => find.byWidgetPredicate((w) =>
-    w is DropdownButtonFormField<String> &&
-    w.key is ValueKey<String> &&
-    (w.key as ValueKey<String>).value.startsWith('address-zone-'));
+Finder get _zoneDropdown => find.byKey(const Key('address-zone-field'));
 
 Future<void> _chooseZone(WidgetTester tester, String nameAr) async {
   await tester.ensureVisible(_zoneDropdown);

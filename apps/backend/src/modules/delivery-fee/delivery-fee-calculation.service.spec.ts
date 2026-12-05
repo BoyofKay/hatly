@@ -1,7 +1,7 @@
 import { UnavailableMapProvider } from '../location/providers/unavailable-map.provider';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConflictException } from '@nestjs/common';
-import { composeDeliveryFee, DeliveryFeeCalculationService } from './delivery-fee-calculation.service';
+import { composeDeliveryFee, DeliveryFeeCalculationService, hubOf } from './delivery-fee-calculation.service';
 
 /**
  * Keys by the actual latitude/longitude values, not by object
@@ -313,11 +313,14 @@ describe('DeliveryFeeCalculationService — Maps disabled (PD-009 G)', () => {
     expect(new DeliveryFeeCalculationService({ distanceAndEta: jest.fn() } as any, config as any).roadDistancePricingAvailable).toBe(true);
   });
 
-  it('distance pricing fails closed (DELIVERY_FEE_UNAVAILABLE) — never a fabricated fee', async () => {
+  it('PD-024: distance pricing uses the straight line × 1.3 (no map call, no travel time)', async () => {
     const service = new DeliveryFeeCalculationService(new UnavailableMapProvider(), config as any);
-    await expect(service.calculate([{ id: 'b1', latitude: 30.4, longitude: 31.5 }], { latitude: 30.41, longitude: 31.51 })).rejects.toMatchObject({
-      response: { details: { code: 'DELIVERY_FEE_UNAVAILABLE' } },
-    });
+    const b = await service.calculate([{ id: 'b1', latitude: 30.4, longitude: 31.5 }], { latitude: 30.41, longitude: 31.51 });
+    expect(b).toMatchObject({ pricingSource: 'DISTANCE', distanceMethod: 'STRAIGHT_LINE', roadFactorUsed: 1.3, farStoreSurcharge: null });
+    // ~1,450 m straight × 1.3 ≈ 1,887 m → 1,900 m; 19 × 500 = 9,500 (above the 500 minimum)
+    expect(b.roundedTotalDistanceMeters).toBe(1900);
+    expect(b.deliveryFeeMinor).toBe(9500);
+    expect(b.totalEtaSeconds).toBeUndefined();
   });
 
   it('zone pricing needs no map: zone fee + additional-vendor fee, no distance, no ETA', async () => {
@@ -333,5 +336,36 @@ describe('DeliveryFeeCalculationService — Maps disabled (PD-009 G)', () => {
       legDistancesMeters: [],
     });
     expect(b.totalEtaSeconds).toBeUndefined();
+  });
+});
+
+describe('DeliveryFeeCalculationService — PD-024 far-store surcharge (hub)', () => {
+  // rate 100 / 100 m, minimum 1,000, extra store 500
+  const config = { getRequired: jest.fn(async (k: string) => (k.includes('PRICE_PER_100M') ? 100 : k.includes('MINIMUM') ? 1000 : 500)) };
+  const map = (meters: Record<string, number>) => ({
+    distanceAndEta: jest.fn(async (a: any, b: any) => ({ distanceMeters: meters[`${a.latitude}>${b.latitude}`] ?? 0, etaSeconds: 60 })),
+  });
+  const hub = { serviceAreaId: 'area-1', latitude: 1, longitude: 0, freeRadiusMeters: 3000, perKmMinor: 500 };
+
+  it('fee = max(min, route × rate) + (hub → farthest store − free radius) × per km + extra stores; the surcharge is part of the base', async () => {
+    // stores at lat 2 (far) and 3 (near the customer at 9); hub at 1
+    const svc = new DeliveryFeeCalculationService(map({ '2>9': 4000, '3>9': 1000, '2>3': 3000, '1>2': 7240 }) as any, config as any);
+    const b = await svc.calculate([{ id: 's3', latitude: 3, longitude: 0 }, { id: 's2', latitude: 2, longitude: 0 }], { latitude: 9, longitude: 0 }, { hub });
+    expect(b.vendorSequence[0].vendorBranchId).toBe('s2');
+    expect(b.distanceFeeMinor).toBe(4000); // 3,000 + 1,000 m = 40 × 100
+    // 7,240 − 3,000 = 4,240 → 4,300 m charged × 500/km = 2,150
+    expect(b.farStoreSurcharge).toMatchObject({ hubDistanceMeters: 7240, chargedMeters: 4300, perKmMinorUsed: 500, surchargeMinor: 2150 });
+    expect(b.deliveryFeeMinor).toBe(4000 + 2150 + 500);
+    // PD-003: cancelling a store keeps the base (distance + surcharge) and drops only the extra-store fee
+    expect(svc.recalculateForRemainingVendors(b, 1)).toBe(4000 + 2150);
+  });
+
+  it('no surcharge inside the free radius, without a hub, or with a 0 rate', async () => {
+    const svc = new DeliveryFeeCalculationService(map({ '2>9': 4000, '1>2': 2900 }) as any, config as any);
+    expect((await svc.calculate([{ id: 's2', latitude: 2, longitude: 0 }], { latitude: 9, longitude: 0 }, { hub })).farStoreSurcharge).toBeNull();
+    expect((await svc.calculate([{ id: 's2', latitude: 2, longitude: 0 }], { latitude: 9, longitude: 0 })).farStoreSurcharge).toBeNull();
+    expect(hubOf({ id: 'a', hubLatitude: 1, hubLongitude: 0, hubFreeRadiusMeters: 0, farStoreSurchargePerKmMinor: 0 })).toBeNull();
+    expect(hubOf({ id: 'a', hubLatitude: null, hubLongitude: null, farStoreSurchargePerKmMinor: 500 })).toBeNull();
+    expect(hubOf({ id: 'a', hubLatitude: 1, hubLongitude: 0, hubFreeRadiusMeters: null, farStoreSurchargePerKmMinor: 500 })).toMatchObject({ freeRadiusMeters: 0, perKmMinor: 500 });
   });
 });

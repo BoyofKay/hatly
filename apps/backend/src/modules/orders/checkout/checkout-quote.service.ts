@@ -145,7 +145,8 @@ export class CheckoutQuoteService {
     const breakdown = plan.delivery.breakdown as (Partial<DeliveryFeeBreakdown> & { chargeMinor?: number }) | null;
     const isRegistered = breakdown != null && Array.isArray(breakdown.vendorSequence);
     const hatlyCharge = !isRegistered && breakdown != null ? (breakdown as unknown as Partial<HatlyServiceCharge>) : null;
-    const pricedByZone = plan.eligibility?.pricingSource === 'DELIVERY_ZONE';
+    // PD-024: how the fee was actually found (an address without a pin is now priced from its neighborhood's centre point).
+    const pricedByZone = isRegistered ? breakdown.pricingSource === 'DELIVERY_ZONE' : plan.eligibility?.pricingSource === 'DELIVERY_ZONE';
     const amounts: QuotedAmounts = {
       subtotalMinor: plan.subtotalMinor,
       discountMinor: plan.discountMinor,
@@ -210,7 +211,16 @@ export class CheckoutQuoteService {
         },
         address: { addressId: meta.addressId, source: meta.addressSource, snapshot: plan.address },
         eligibility: plan.eligibility,
-        summary: amounts,
+        // PD-024: Hatly credit is shown as its own line (it pays before the wallet; amountDue already excludes it).
+        summary: { ...amounts, creditAppliedMinor: plan.payment.creditAppliedMinor },
+        credit: plan.credit
+          ? {
+              balanceMinor: plan.credit.balanceMinor,
+              appliedMinor: plan.credit.appliedMinor,
+              uses: plan.credit.uses.map((u) => ({ code: u.code, name: u.name, nameAr: u.nameAr, amountMinor: u.amountMinor })),
+              blocked: plan.credit.blocked,
+            }
+          : null,
         delivery: {
           applicable: plan.delivery.applicable,
           source: plan.delivery.source,
@@ -220,7 +230,13 @@ export class CheckoutQuoteService {
           additionalVendorChargeMinor: isRegistered ? Number(breakdown.additionalVendorChargeMinor) : null,
           vendorCount: plan.segments.length,
           // PD-009: DISTANCE (map pin) or DELIVERY_ZONE (no pin — the selected zone's fee is the base fee). Null until priced.
-          pricingSource: plan.eligibility?.serviceable ? plan.eligibility.pricingSource ?? null : null,
+          pricingSource: !plan.eligibility?.serviceable ? null : isRegistered ? (pricedByZone ? 'DELIVERY_ZONE' : 'DISTANCE') : plan.eligibility.pricingSource ?? null,
+          // PD-024: the far-store surcharge inside the fee (0 when none), for stores and Hatly / Wasally alike.
+          // Hatly / Wasally: the surcharge is multiplied with the rest of the base fee, so the part of the fee it makes is × the multiplier.
+          farStoreSurchargeMinor: isRegistered
+            ? Number(breakdown.farStoreSurcharge?.surchargeMinor ?? 0)
+            : Math.round(Number(hatlyCharge?.farStoreSurcharge?.surchargeMinor ?? 0) * Number(hatlyCharge?.multiplierUsed ?? 1)),
+          customerPointSource: isRegistered ? breakdown.customerPointSource ?? null : null,
           deliveryZone: plan.address?.deliveryZone ?? null,
           distanceMeters: isRegistered && !pricedByZone && breakdown.roundedTotalDistanceMeters != null ? Number(breakdown.roundedTotalDistanceMeters) : null,
           // Hatly Service: fee = the delivery zone's fee × multiplier — both parts shown, never a hidden formula.
