@@ -59,6 +59,6 @@ export class ServiceArea extends BaseEntity {
   @Column({ name: 'hub_free_radius_meters', type: 'int', nullable: true })
   hubFreeRadiusMeters?: number | null;
 
-  @Column({ name: 'far_store_surcharge_per_km_minor', type: 'int', nullable: true })
+  @Column({ name: 'far_store_surcharge_per_km_minor', type: 'bigint', nullable: true, transformer: { to: (v: number | null) => v, from: (v: string | null) => (v == null ? null : Number(v)) } })
   farStoreSurchargePerKmMinor?: number | null;
 }

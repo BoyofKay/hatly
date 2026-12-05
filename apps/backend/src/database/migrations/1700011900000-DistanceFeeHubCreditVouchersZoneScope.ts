@@ -24,7 +24,7 @@ export class DistanceFeeHubCreditVouchersZoneScope1700011900000 implements Migra
         ADD COLUMN IF NOT EXISTS "hub_latitude" double precision,
         ADD COLUMN IF NOT EXISTS "hub_longitude" double precision,
         ADD COLUMN IF NOT EXISTS "hub_free_radius_meters" int,
-        ADD COLUMN IF NOT EXISTS "far_store_surcharge_per_km_minor" int`);
+        ADD COLUMN IF NOT EXISTS "far_store_surcharge_per_km_minor" bigint`);
     await q.query(`ALTER TABLE "service_areas" DROP CONSTRAINT IF EXISTS "chk_service_areas_hub"`);
     await q.query(`
       ALTER TABLE "service_areas" ADD CONSTRAINT "chk_service_areas_hub" CHECK (
