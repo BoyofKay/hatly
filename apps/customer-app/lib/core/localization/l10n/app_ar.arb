@@ -1537,5 +1537,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "welcomeCardTitle": "أهلاً بيك في هاتلي!",
+  "welcomeCardSubtitle": "هدية ترحيب بانضمامك لينا:",
+  "welcomeCardUseCode": "استخدم الكود ده عند الدفع:",
+  "welcomeCardAutomatic": "يتطبق تلقائيًا عند الدفع",
+  "welcomeCardInVouchers": "موجودة في «قسائمي»",
+  "welcomeCardStart": "ابدأ التسوق",
+  "welcomeCardCredit": "رصيد هاتلي {amount}",
+  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}}
 }

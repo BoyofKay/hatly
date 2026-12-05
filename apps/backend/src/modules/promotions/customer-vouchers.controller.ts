@@ -30,6 +30,12 @@ export class CustomerVouchersController {
     return { data: await this.promotions.customerVouchers(user.id) };
   }
 
+  /** The festive welcome card (owner 2026-12-05): deals for newly joined customers and their welcome vouchers. */
+  @Get('welcome-offers')
+  async welcomeOffers(@CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.promotions.welcomeOffers(user.id) };
+  }
+
   @Post('vouchers/claim')
   @Throttled(RateLimitPolicies.checkoutQuote)
   async claim(@CurrentUser() user: AuthenticatedUser, @Body() body: { code?: string }) {

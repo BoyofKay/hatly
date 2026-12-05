@@ -79,8 +79,8 @@ export interface PromotionContext {
   deliveryFeeMinor: number | null;
   /** Discounts already on the order from store offers / store coupons. */
   existingStoreDiscountMinor: number;
-  /** The customer has no earlier order that was not cancelled. */
-  isNewCustomer: boolean;
+  /** When the customer's account was created (owner 2026-12-05: "new customers only" = joined on or after the deal's start). */
+  joinedAt: Date | null;
   /** Non-reversed uses of each promotion by this customer. */
   customerUses: Record<string, number>;
   /** The customer's delivered orders so far. */
@@ -190,6 +190,9 @@ export function inZone(p: Pick<PromotionRule, 'zoneIds' | 'zoneKeys'>, zone: Pro
   return ids.includes(zone.id) || (zone.key != null && keys.includes(zone.key));
 }
 
+/** Owner 2026-12-05: a "new customers only" deal is for accounts created on or after the deal's start (a welcome on board). */
+export const joinedSince = (joinedAt: Date | null | undefined, startsAt: Date) => !!joinedAt && joinedAt.getTime() >= startsAt.getTime();
+
 /** Why this promotion cannot apply to this order (null = it can), and the discount it gives. */
 export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: PromotionRejection; shortByMinor?: number } | { discountMinor: number } {
   if (!p.isActive) return { reason: 'PROMO_NOT_ACTIVE' };
@@ -199,7 +202,7 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   const budgetLeft = p.budgetCapMinor == null ? Number.POSITIVE_INFINITY : p.budgetCapMinor - p.discountGivenMinor;
   if (budgetLeft <= 0) return { reason: 'PROMO_BUDGET_EXHAUSTED' };
   if (p.perCustomerLimit != null && (ctx.customerUses[p.id] ?? 0) >= p.perCustomerLimit) return { reason: 'PROMO_CUSTOMER_LIMIT' };
-  if (p.newCustomersOnly && !ctx.isNewCustomer) return { reason: 'PROMO_NEW_CUSTOMERS_ONLY' };
+  if (p.newCustomersOnly && !joinedSince(ctx.joinedAt, p.startsAt)) return { reason: 'PROMO_NEW_CUSTOMERS_ONLY' };
   // "First N orders": delivered orders, plus orders on their way that already used this deal (no N orders placed at once before one arrives).
   if (p.maxDeliveredOrders != null && (ctx.deliveredOrders ?? 0) + (ctx.openUses?.[p.id] ?? 0) >= p.maxDeliveredOrders) return { reason: 'PROMO_ORDER_LIMIT_REACHED' };
   if (isNewAccountDeal(p)) {

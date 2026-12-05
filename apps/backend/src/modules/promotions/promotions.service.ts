@@ -226,8 +226,7 @@ export class PromotionsService {
     if (voucherReject) enteredForEngine = null;
     const rules = list.map(toRule);
     const [c] = await manager.query(
-      `SELECT u.is_phone_verified, u.promo_verified_at, u.promo_device_check_waived,
-              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text <> 'CANCELLED' AND o.deleted_at IS NULL)::int AS live_orders,
+      `SELECT u.is_phone_verified, u.promo_verified_at, u.promo_device_check_waived, u.created_at,
               (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered
          FROM users u WHERE u.id = $1`,
       [params.customerId],
@@ -252,7 +251,7 @@ export class PromotionsService {
         groups: params.groups,
         deliveryFeeMinor: params.deliveryFeeMinor,
         existingStoreDiscountMinor: params.existingStoreDiscountMinor,
-        isNewCustomer: Number(c?.live_orders ?? 0) === 0,
+        joinedAt: c?.created_at ? new Date(c.created_at) : null,
         customerUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.n)])),
         deliveredOrders: Number(c?.delivered ?? 0),
         openUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.open)])),
@@ -439,7 +438,11 @@ export class PromotionsService {
    */
   async issueWelcomeVouchers(manager: EntityManager, customerId: string): Promise<string[]> {
     const promos: Array<{ id: string; voucher_valid_days: number | null; max_codes: number | null }> = await manager.query(
-      `SELECT id, voucher_valid_days, max_codes FROM promotions WHERE auto_issue = 'ON_VERIFICATION' AND is_active AND starts_at <= now() AND ends_at > now() ORDER BY created_at`,
+      `SELECT p.id, p.voucher_valid_days, p.max_codes FROM promotions p
+        WHERE p.auto_issue = 'ON_VERIFICATION' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+          AND (NOT p.new_customers_only OR (SELECT u.created_at FROM users u WHERE u.id = $1) >= p.starts_at)
+        ORDER BY p.created_at`,
+      [customerId],
     );
     if (promos.length === 0) return [];
     await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
@@ -803,11 +806,14 @@ export class PromotionsService {
     if (mine) return 'PROMO_ALREADY_HAVE';
     const [u] = await m.query(
       `SELECT u.promo_device_check_waived,
-              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered
+              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered,
+              (SELECT p.new_customers_only AND u.created_at < p.starts_at FROM promotions p WHERE p.id = $2) AS joined_before_deal
          FROM users u WHERE u.id = $1`,
-      [customerId],
+      [customerId, promotionId],
     );
     if (welcome && Number(u?.delivered ?? 0) > 0) return 'PROMO_NEW_CUSTOMERS_ONLY';
+    // Owner 2026-12-05: a "new customers only" voucher can be taken only by an account created on or after the deal's start.
+    if (u?.joined_before_deal === true) return 'PROMO_NEW_CUSTOMERS_ONLY';
     const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
     if (!u?.promo_device_check_waived && devices.length > 0) {
       const [other] = await m.query(
@@ -821,6 +827,35 @@ export class PromotionsService {
       if (other) return 'PROMO_DEVICE_ALREADY_USED';
     }
     return null;
+  }
+
+  /**
+   * Owner decision 2026-12-05: the festive welcome card shown once after a new customer signs in. The running "new customers only"
+   * deals this account qualifies for (joined on or after the deal's start — codes and automatic deals) and the welcome / new-customer
+   * vouchers it already holds. Empty for anyone else, so the app shows nothing.
+   */
+  async welcomeOffers(customerId: string) {
+    const r = await this.ds.query(
+      `SELECT p.id, p.name, p.name_ar, p.kind, CASE WHEN p.kind = 'CODE' THEN p.code END AS code, p.target, p.discount_type, p.discount_value,
+              p.max_discount_minor, p.min_subtotal_minor, p.ends_at, p.benefit, NULL::text AS voucher_code
+         FROM promotions p, users u
+        WHERE u.id = $1 AND p.new_customers_only AND p.kind IN ('CODE', 'AUTOMATIC') AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+          AND u.created_at >= p.starts_at
+       UNION ALL
+       SELECT p.id, p.name, p.name_ar, p.kind, NULL, p.target, p.discount_type, p.discount_value, p.max_discount_minor, p.min_subtotal_minor,
+              CASE WHEN p.benefit = 'CREDIT' THEN c.expires_at ELSE least(p.ends_at, coalesce(c.expires_at, p.ends_at)) END, p.benefit, c.code
+         FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
+        WHERE c.assigned_customer_id = $1 AND (p.auto_issue IS NOT NULL OR p.new_customers_only) AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL
+          AND p.is_active AND (c.expires_at IS NULL OR c.expires_at > now()) AND (p.benefit = 'CREDIT' OR p.ends_at > now())
+        ORDER BY 11 NULLS LAST`,
+      [customerId],
+    );
+    return r.map((x: any) => ({
+      promotionId: x.id, name: x.name, nameAr: x.name_ar, kind: x.voucher_code ? 'VOUCHER' : x.kind, code: x.voucher_code ?? x.code, target: x.target,
+      discountType: x.benefit === 'CREDIT' ? 'FIXED' : x.discount_type, discountValue: num(x.discount_value),
+      maxDiscountMinor: x.max_discount_minor == null ? null : num(x.max_discount_minor), minSubtotalMinor: x.min_subtotal_minor == null ? null : num(x.min_subtotal_minor),
+      endsAt: x.ends_at, benefit: x.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT', newCustomersOnly: true, status: 'AVAILABLE',
+    }));
   }
 
   /** A customer scans a voucher QR or types its code: it becomes theirs (nobody else can use it). Wrong codes count as guesses. */

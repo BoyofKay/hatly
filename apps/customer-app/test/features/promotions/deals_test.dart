@@ -61,6 +61,9 @@ class _FakePromotionsApi implements PromotionsApi {
 
   @override
   Future<List<Deal>> cartDeals() async => const [];
+
+  @override
+  Future<List<Deal>> welcomeOffers() async => const [];
 }
 
 void main() {
