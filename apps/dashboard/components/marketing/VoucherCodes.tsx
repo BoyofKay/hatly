@@ -10,7 +10,7 @@ import { useLang } from '../../lib/ui/lang';
 
 interface Shown { id: string; code: string; made: number; maxCodes: number | null }
 interface Status { id: string; code: string; claimed: boolean; customerName: string | null; claimedAt: string | null; withdrawn: boolean; timedOut?: boolean }
-interface CodeRow { id: string; code: string; customerName: string | null; claimedAt: string | null; usedAt: string | null; expiresAt: string | null; shownAt: string | null; shownBy: string | null; status: 'USED' | 'CLAIMED' | 'WITHDRAWN' | 'SHOWN' | 'NOT_GIVEN' }
+interface CodeRow { id: string; code: string; customerName: string | null; claimedAt: string | null; usedAt: string | null; expiresAt: string | null; shownAt: string | null; shownBy: string | null; creditSpentMinor?: number | null; creditLeftMinor?: number | null; status: 'USED' | 'CLAIMED' | 'WITHDRAWN' | 'SHOWN' | 'NOT_GIVEN' }
 
 /**
  * Vouchers shown on screen (owner decision 2026-12-04, round 2 — printed QR sheets are not practical). The marketer presses "Show next
@@ -20,7 +20,7 @@ interface CodeRow { id: string; code: string; customerName: string | null; claim
  * code comes from the same pool, and the QR holds the plain code, scanned inside the app.
  */
 export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; name: string; nameAr: string | null; autoIssue?: string | null; maxCodes?: number | null }; onClose: () => void }) {
-  const { t, dateTime, num } = useLang();
+  const { t, dateTime, num, money } = useLang();
   const toast = useToast();
   const codes = useApi<CodeRow[]>(`/admin/promotions/${promotion.id}/codes`);
   const [shown, setShown] = useState<Shown | null>(null);
@@ -80,7 +80,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
   const downloadCsv = () => {
     const rows = codes.data ?? [];
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = ['code,status,customer,claimed_at,used_at,expires_at,shown_at,shown_by', ...rows.map((r) => [r.code, r.status, r.customerName, r.claimedAt, r.usedAt, r.expiresAt, r.shownAt, r.shownBy].map(esc).join(','))].join('\n');
+    const csv = ['code,status,customer,claimed_at,used_at,expires_at,shown_at,shown_by,credit_spent_egp,credit_left_egp', ...rows.map((r) => [r.code, r.status, r.customerName, r.claimedAt, r.usedAt, r.expiresAt, r.shownAt, r.shownBy, r.creditSpentMinor == null ? '' : String(r.creditSpentMinor / 100), r.creditLeftMinor == null ? '' : String(r.creditLeftMinor / 100)].map(esc).join(','))].join('\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `vouchers-${promotion.name.replace(/[^A-Za-z0-9]+/g, '-')}.csv`;
@@ -150,8 +150,13 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
                 <span dir="ltr" className="font-mono">{c.code}</span>
-                <Badge tone={tone}>{t(en, ar)}</Badge>
+                <Badge tone={tone}>{c.status === 'USED' && c.creditLeftMinor === 0 ? t('Used up', 'استُخدم بالكامل') : t(en, ar)}</Badge>
                 {c.customerName && <span className="text-gray-700">{c.customerName}</span>}
+                {c.creditSpentMinor != null && c.creditSpentMinor > 0 && (
+                  <span className="text-xs text-gray-600" data-testid={`voucher-credit-${c.id}`}>
+                    {t(`Spent ${money(c.creditSpentMinor)} · ${money(c.creditLeftMinor ?? 0)} left`, `صُرف ${money(c.creditSpentMinor)} · متبقٍ ${money(c.creditLeftMinor ?? 0)}`)}
+                  </span>
+                )}
                 <span className="ms-auto text-xs text-gray-500">{dateTime(c.claimedAt ?? c.shownAt ?? '')}</span>
               </li>
             );

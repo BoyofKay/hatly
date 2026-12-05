@@ -1529,5 +1529,13 @@
   "voucherCreditHint": "يُخصم تلقائيًا من طلباتك (ما عدا هاتلي من مكان ووصّلي لمكان) حتى ينفد أو تنتهي صلاحيته.",
   "voucherZoneLimited": "لمناطق توصيل محددة",
   "checkoutCouponNotInZone": "هذا العرض غير متاح لعنوان التوصيل ده",
-  "checkoutCreditUseMyVouchers": "ده كود رصيد هاتلي — أضِفه من «قسائمي»"
+  "checkoutCreditUseMyVouchers": "ده كود رصيد هاتلي — أضِفه من «قسائمي»",
+  "checkoutDiscountIncluded": "شامل خصم {amount}",
+  "@checkoutDiscountIncluded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

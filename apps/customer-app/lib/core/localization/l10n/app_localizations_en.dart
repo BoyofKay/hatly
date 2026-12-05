@@ -3259,4 +3259,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get checkoutCreditUseMyVouchers =>
       'This is a Hatly credit code — add it from My vouchers';
+
+  @override
+  String checkoutDiscountIncluded(String amount) {
+    return 'Includes $amount discount';
+  }
 }

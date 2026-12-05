@@ -594,6 +594,28 @@ void main() {
     });
   });
 
+  group('crossed-out amounts', () {
+    testWidgets(
+        'a discounted delivery fee shows the old fee crossed out next to the new one',
+        (tester) async {
+      final h = _Harness();
+      h.checkout.respond = (r) =>
+          quoteJson(fee: 0, overrides: {'deliveryFeeDiscountMinor': 1500});
+      await _pump(tester, harness: h);
+      final was = find.descendant(
+          of: find.byKey(const Key('checkout-delivery-fee-was')),
+          matching: find.byType(Text));
+      expect(tester.widget<Text>(was).data, '15 ج.م');
+      expect(tester.widget<Text>(was).style?.decoration,
+          TextDecoration.lineThrough);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('checkout-summary-delivery-fee')),
+              matching: find.text('0 ج.م')),
+          findsOneWidget);
+    });
+  });
+
   group('coupon', () {
     testWidgets(
         'an applied coupon shows its saving and vendor; removing it re-quotes',
@@ -619,8 +641,22 @@ void main() {
       expect(find.byKey(const Key('checkout-coupon-applied')), findsOneWidget);
       expect(find.text('SAVE10'), findsOneWidget);
       expect(find.textContaining('وفّرت 10 ج.م'), findsOneWidget);
+      // the subtotal reads old-crossed-out → new, and says how much discount it includes
       expect(
-          find.text('-10 ج.م'), findsOneWidget); // discount row of the totals
+          tester
+              .widget<Text>(find.descendant(
+                  of: find.byKey(const Key('checkout-subtotal-was')),
+                  matching: find.byType(Text)))
+              .style
+              ?.decoration,
+          TextDecoration.lineThrough);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('checkout-subtotal-now')),
+              matching: find.text('90 ج.م')),
+          findsOneWidget);
+      expect(
+          find.byKey(const Key('checkout-discount-included')), findsOneWidget);
 
       await tester.tap(find.text('إزالة'));
       await tester.pumpAndSettle();
