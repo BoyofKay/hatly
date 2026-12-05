@@ -774,7 +774,7 @@ export class PromotionsService {
           WHERE c.assigned_customer_id = $1 AND c.disabled_at IS NULL AND b.disabled_at IS NULL
             AND (
               (p.benefit = 'DISCOUNT' AND c.redeemed_order_id IS NULL AND p.is_active AND p.ends_at > now() AND (c.expires_at IS NULL OR c.expires_at > now()))
-              OR (p.benefit = 'CREDIT' AND c.expires_at > now())
+              OR (p.benefit = 'CREDIT' AND p.is_active AND c.expires_at > now()) -- a paused credit deal is frozen (2026-12-05)
             )
        ) v
        WHERE v.credit_left IS NULL OR v.credit_left > 0
@@ -891,7 +891,12 @@ export class PromotionsService {
   // ---- admin ---------------------------------------------------------------------------------------------------------------------
 
   async list(): Promise<any[]> {
-    const r = await this.ds.query(`SELECT * FROM promotions ORDER BY created_at DESC LIMIT 500`);
+    // A credit deal's "given" is the credit spent (its ledger), which also counts against its budget (2026-12-05).
+    const r = await this.ds.query(
+      `SELECT p.*, CASE WHEN p.benefit = 'CREDIT' THEN coalesce((SELECT -sum(e.amount_delta_minor) FROM hatly_credit_entries e
+                       JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id), 0) END AS credit_spent_minor
+         FROM promotions p ORDER BY p.created_at DESC LIMIT 500`,
+    );
     const now = Date.now();
     return r.map((x: any) => ({
       ...this.view(x),
@@ -919,7 +924,7 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     );
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   /** Editing keeps the uses so far; the code cannot change once used (customers may have it), nor can the kind. */
@@ -951,13 +956,13 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     ));
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   async setActive(id: string, active: boolean): Promise<any> {
     const [r] = rows<any>(await this.ds.query(`UPDATE promotions SET is_active = $2, updated_at = now() WHERE id = $1 RETURNING *`, [id, active]));
     if (!r) throw new NotFoundException('Promotion not found.');
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   private async validate(i: PromotionInput, selfId?: string) {
@@ -1043,13 +1048,23 @@ export class PromotionsService {
     };
   }
 
+  /** A credit deal's spent credit (its ledger) for the single-promotion responses; the list computes it in its own query. */
+  private async withCreditSpent(r: any) {
+    if (!r || r.benefit !== 'CREDIT' || r.credit_spent_minor != null) return r;
+    const [x] = await this.ds.query(
+      `SELECT coalesce(-sum(e.amount_delta_minor), 0) AS n FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = $1`,
+      [r.id],
+    );
+    return { ...r, credit_spent_minor: x?.n ?? 0 };
+  }
+
   private view(r: any) {
     const rule = toRule(r);
     return {
       ...rule,
       // whole zones back in the shape the form sends them
       zones: (rule.zoneKeys ?? []).map((k) => ({ serviceAreaId: k.slice(0, k.indexOf('|')), zoneNameAr: k.slice(k.indexOf('|') + 1) })),
-      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - rule.discountGivenMinor), createdAt: r.created_at, updatedAt: r.updated_at };
+      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), creditSpentMinor: r.credit_spent_minor == null ? null : num(r.credit_spent_minor), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - (r.credit_spent_minor != null ? num(r.credit_spent_minor) : rule.discountGivenMinor)), createdAt: r.created_at, updatedAt: r.updated_at };
   }
 }
 

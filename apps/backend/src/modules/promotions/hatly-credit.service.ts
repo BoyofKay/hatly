@@ -13,7 +13,10 @@ import { inZone, OrderContextGroup, PromotionContext, PromotionRejection } from 
  *    amounts do not change (Hatly funds it, like a Hatly-borne discount, and the amount still to collect shrinks);
  *  - every voucher rule applies: minimum order (on the stores in scope), at most N % of the order, at most an amount per order, chosen
  *    sectors and delivery zones, a verified customer; one per customer and phone is enforced when it is taken (claim);
- *  - not for Hatly / Wasally requests, pickup orders, or an order whose total is not known yet.
+ *  - not for Hatly / Wasally requests, pickup orders, or an order whose total is not known yet;
+ *  - owner decisions 2026-12-05: a PAUSED credit deal freezes the credit customers hold (it neither pays nor shows in My vouchers until
+ *    the deal runs again; the voucher's own expiry keeps running); credit spent counts against the deal's budget (`budget_cap_minor`),
+ *    so a voucher pays at most what is left of the budget; credit of an order whose delivery FAILED is not given back automatically.
  */
 export interface CreditVoucher {
   codeId: string;
@@ -30,6 +33,8 @@ export interface CreditVoucher {
   scopeIds: string[];
   zoneIds: string[];
   zoneKeys: string[];
+  /** What is left of the deal's budget (budget − credit spent by every customer); null = no budget. */
+  budgetLeftMinor?: number | null;
 }
 
 export interface CreditUse {
@@ -61,6 +66,7 @@ export function planCredit(
 ): CreditPlan {
   const plan: CreditPlan = { balanceMinor: vouchers.reduce((s, v) => s + Math.max(0, v.balanceMinor), 0), appliedMinor: 0, uses: [], blocked: [] };
   let left = Math.max(0, payableMinor);
+  const budgetLeft = new Map<string, number>(); // per deal, shrinking as this order's vouchers of the same deal take from it
   for (const v of [...vouchers].sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime() || a.codeId.localeCompare(b.codeId))) {
     if (v.balanceMinor <= 0) continue;
     if (!ctx.promoVerified) {
@@ -91,6 +97,15 @@ export function planCredit(
     let take = Math.min(v.balanceMinor, base);
     if (v.maxOrderSharePercent != null) take = Math.min(take, Math.floor((payableMinor * v.maxOrderSharePercent) / 100));
     if (v.maxDiscountMinor != null) take = Math.min(take, v.maxDiscountMinor);
+    if (v.budgetLeftMinor != null) {
+      const room = budgetLeft.get(v.promotionId) ?? Math.max(0, v.budgetLeftMinor);
+      if (room <= 0) {
+        plan.blocked.push({ code: v.code, reason: 'PROMO_BUDGET_EXHAUSTED' });
+        continue;
+      }
+      take = Math.min(take, room);
+      budgetLeft.set(v.promotionId, room - Math.max(0, take));
+    }
     if (take <= 0) {
       if (left > 0) plan.blocked.push({ code: v.code, reason: 'PROMO_NOTHING_TO_DISCOUNT' });
       continue;
@@ -122,6 +137,9 @@ export class HatlyCreditService {
     const r: any[] = await db.query(
       `SELECT c.id AS code_id, c.code, c.expires_at, p.id AS promotion_id, p.name, p.name_ar, p.min_subtotal_minor, p.max_order_share_percent,
               p.max_discount_minor, p.scope_type, p.scope_ids, p.zone_ids, p.zone_keys,
+              CASE WHEN p.budget_cap_minor IS NULL THEN NULL
+                   ELSE p.budget_cap_minor + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e
+                                                         JOIN promotion_codes pc ON pc.id = e.promotion_code_id WHERE pc.promotion_id = p.id), 0) END AS budget_left,
               p.discount_value + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) AS balance
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
         WHERE c.assigned_customer_id = $1 AND p.benefit = 'CREDIT' AND p.is_active AND c.disabled_at IS NULL AND b.disabled_at IS NULL
@@ -145,6 +163,7 @@ export class HatlyCreditService {
         scopeIds: v.scope_ids ?? [],
         zoneIds: v.zone_ids ?? [],
         zoneKeys: v.zone_keys ?? [],
+        budgetLeftMinor: v.budget_left == null ? null : num(v.budget_left),
       }))
       .filter((v) => v.balanceMinor > 0);
   }
@@ -163,6 +182,21 @@ export class HatlyCreditService {
 
   /** Records what the order spends (inside the order's transaction; the vouchers were locked by `vouchers(…, lock)`). */
   async spend(m: EntityManager, orderId: string, customerId: string, uses: CreditUse[]): Promise<void> {
+    // The deal's budget is shared by every customer: lock each deal (in a fixed order) and re-check it before spending.
+    const byDeal = new Map<string, number>();
+    for (const u of uses) byDeal.set(u.promotionId, (byDeal.get(u.promotionId) ?? 0) + u.amountMinor);
+    for (const promotionId of [...byDeal.keys()].sort()) {
+      const [d] = await m.query(
+        `SELECT p.is_active, p.budget_cap_minor,
+                coalesce((SELECT -sum(e.amount_delta_minor) FROM hatly_credit_entries e JOIN promotion_codes pc ON pc.id = e.promotion_code_id
+                           WHERE pc.promotion_id = p.id), 0) AS spent
+           FROM promotions p WHERE p.id = $1 FOR UPDATE OF p`,
+        [promotionId],
+      );
+      if (!d || !d.is_active || (d.budget_cap_minor != null && num(d.spent) + byDeal.get(promotionId)! > num(d.budget_cap_minor))) {
+        throw new ConflictException({ message: 'Your Hatly credit just changed. Review your order and try again.', details: { code: 'CREDIT_CHANGED' } });
+      }
+    }
     for (const u of uses) {
       const [b] = await m.query(
         `SELECT p.discount_value + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) AS balance
