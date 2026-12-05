@@ -1,0 +1,96 @@
+action=qa-refresh arg= commit=8f6fbffddf718a78e5139bb4500140b5f64d1820 run=47558438735 started=2026-12-05T19:14:42Z
+uploaded QA source 20261205T191441Z-6cada64733dd
+
+==== 0. guards (nothing changes yet)  (19:14:54 UTC)
+QA settings carry no SMS / phone-push / browser-push keys
+QA database target: the private QA postgres service; NODE_ENV=development
+
+==== 1. snapshot the current Sales data (kept in /opt/hatly-staging/backups)  (19:14:54 UTC)
+2464417 /opt/hatly-staging/backups/sales-20261205T191454Z.dump
+30483289 /opt/hatly-staging/backups/sales-uploads-20261205T191454Z.tar.gz
+
+==== 2. QA source 20261205T191441Z-6cada64733dd (verify + extract)  (19:14:56 UTC)
+incoming/20261205T191441Z-6cada64733dd.tar.gz: OK
+
+==== 3. build the QA images  (19:14:56 UTC)
+#39 [dashboard] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-staging-backend:local Built 
+ Image hatly-staging-dashboard:local Built 
+
+==== 4. stop the QA apps (the database and Redis stay up)  (19:16:26 UTC)
+ Container hatly-staging-dashboard-1 Stopping 
+ Container hatly-staging-dashboard-1 Stopped 
+ Container hatly-staging-backend-1 Stopping 
+ Container hatly-staging-backend-1 Stopped 
+
+==== 5. fresh verified Production backup (Production is only read) restored into QA  (19:16:28 UTC)
+backup OK: hatly-prod-20261205T191628Z.dump 2440726 bytes, 113 table-data sections, sha256 933ccc69a8a3…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261205T191629Z.tar.gz 30483289 bytes, 618 files, sha256 fff427876054…, off-site: NOT CONFIGURED
+source: hatly-prod-20261205T191628Z.dump
+
+==== 6. isolate QA (mask real people, remove every way to reach them)  (19:16:34 UTC)
+== QA isolation: before ==
+              what              | count 
+--------------------------------+-------
+ device tokens                  |     0
+ browser push subscriptions     |     6
+ pending outgoing messages      |    18
+ store / staff accounts to mask |     0
+(4 rows)
+
+== QA isolation: after ==
+                  what                  | count 
+----------------------------------------+-------
+ device tokens                          |     0
+ browser push subscriptions             |     0
+ pending outgoing messages              |     0
+ real-looking store / staff phones left |     0
+(4 rows)
+
+
+==== 7. pictures: copy the Production uploads into QA  (19:16:34 UTC)
+files in QA uploads: 618
+
+==== 8. fresh QA queues and sessions  (19:16:34 UTC)
+OK
+
+==== 9. migrations (guarded to the QA database) and start  (19:16:34 UTC)
+ Container hatly-staging-backend-run-4dd8c771468c Creating 
+ Container hatly-staging-backend-run-4dd8c771468c Created 
+ Container hatly-staging-backend-run-7d010051cff8 Creating 
+ Container hatly-staging-backend-run-7d010051cff8 Created 
+[ ] BranchOwnDriversAndCampaignPromotions1700011700000
+[ ] ZoneAreaOrderAndOptionGroupOrder1700011800000
+[ ] DistanceFeeHubCreditVouchersZoneScope1700011900000
+ Container hatly-staging-backend-run-2c10b170e993 Creating 
+ Container hatly-staging-backend-run-2c10b170e993 Created 
+ Container hatly-staging-backend-run-4d7e8e25b582 Creating 
+ Container hatly-staging-backend-run-4d7e8e25b582 Created 
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1700011900000,"DistanceFeeHubCreditVouchersZoneScope1700011900000"]
+Migration DistanceFeeHubCreditVouchersZoneScope1700011900000 has been executed successfully.
+query: COMMIT
+ Container hatly-staging-redis-1 Running 
+ Container hatly-staging-postgres-1 Running 
+ Container hatly-staging-backend-1 Recreate 
+ Container hatly-staging-backend-1 Recreated 
+ Container hatly-staging-dashboard-1 Recreate 
+ Container hatly-staging-dashboard-1 Recreated 
+ Container hatly-staging-redis-1 Waiting 
+ Container hatly-staging-postgres-1 Waiting 
+ Container hatly-staging-redis-1 Healthy 
+ Container hatly-staging-postgres-1 Healthy 
+ Container hatly-staging-backend-1 Starting 
+ Container hatly-staging-backend-1 Started 
+ Container hatly-staging-backend-1 Waiting 
+ Container hatly-staging-backend-1 Healthy 
+ Container hatly-staging-dashboard-1 Starting 
+ Container hatly-staging-dashboard-1 Started 
+
+==== 10. verify (QA answers as QA; Production unchanged)  (19:16:45 UTC)
+QA api: {"data":{"status":"ok","release":"20261205T191441Z-6cada64733dd","environment":"qa"}}
+QA dashboard 307 · Production api 200 · Production admin 307
+PASS: QA runs 20261205T191441Z-6cada64733dd with a fresh, isolated copy of Production
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
