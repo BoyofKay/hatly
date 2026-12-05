@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { Badge, Button, ErrorState, useToast } from '../../components/ui';
+import { Badge, Button, ErrorState, FilterChips, useToast } from '../../components/ui';
 import { send, useApi } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
@@ -23,6 +23,7 @@ export function PromoAlerts() {
   const toast = useToast();
   const [status, setStatus] = useState<'OPEN' | 'DISMISSED' | 'ACTIONED'>('OPEN');
   const list = useApi<Alert[]>('/admin/promotions/alerts', { status }, { refreshInterval: 60_000 });
+  const openList = useApi<Alert[]>('/admin/promotions/alerts', { status: 'OPEN' }, { refreshInterval: 60_000 });
   const [busy, setBusy] = useState<string | null>(null);
 
   const what = (a: Alert): [string, string, string, string] => {
@@ -54,13 +55,16 @@ export function PromoAlerts() {
         <h2 className="text-lg font-semibold text-gray-900">{t('Alerts', 'التنبيهات')}</h2>
         <p className="text-sm text-gray-600">{t('Signs of promotion abuse. Alerts block nobody: look, decide, then close the alert with a note.', 'مؤشرات إساءة استخدام العروض. التنبيهات لا تمنع أحدًا: راجع وقرّر ثم أغلق التنبيه بملاحظة.')}</p>
       </div>
-      <div className="flex gap-2">
-        {(['OPEN', 'ACTIONED', 'DISMISSED'] as const).map((s) => (
-          <Button key={s} size="sm" variant={status === s ? 'primary' : 'secondary'} onClick={() => setStatus(s)}>
-            {s === 'OPEN' ? t('Open', 'مفتوحة') : s === 'ACTIONED' ? t('Acted on', 'تم التصرف') : t('Dismissed', 'تم التجاهل')}
-          </Button>
-        ))}
-      </div>
+      <FilterChips
+        testId="alert-status"
+        value={status}
+        onChange={(s) => setStatus(s as typeof status)}
+        options={[
+          { id: 'OPEN', label: t('Open', 'مفتوحة'), count: openList.data?.length ?? null },
+          { id: 'ACTIONED', label: t('Acted on', 'تم التصرف') },
+          { id: 'DISMISSED', label: t('Dismissed', 'تم التجاهل') },
+        ]}
+      />
       {list.error && <ErrorState message={list.error} status={list.status} onRetry={list.reload} />}
       {list.data && list.data.length === 0 && <p className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">{t('No alerts.', 'لا توجد تنبيهات.')}</p>}
       <ul className="space-y-2">

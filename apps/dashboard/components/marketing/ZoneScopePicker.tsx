@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useApi } from '../../lib/ui/api';
 import { useLang } from '../../lib/ui/lang';
 
@@ -26,13 +26,28 @@ export function ZoneScopePicker({ zones, zoneIds, onChange }: { zones: ZoneRef[]
   }, [list.data, lang]);
   const isWhole = (r: ZoneRef) => zones.some((z) => z.serviceAreaId === r.serviceAreaId && z.zoneNameAr === r.zoneNameAr);
   const none = zones.length === 0 && zoneIds.length === 0;
+  // Owner UAT 2026-12-05: the zone list stays hidden until "only some delivery zones" is ticked (already ticked when some are chosen).
+  const [limited, setLimited] = useState(!none);
 
   return (
     <div className="sm:col-span-2" data-testid="promo-zones">
-      <p className="mb-1 text-sm font-medium text-gray-700">{t('Delivery zones', 'مناطق التوصيل')}</p>
-      <p className="mb-1 text-xs text-gray-500">
+      <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+        <input
+          type="checkbox"
+          checked={limited}
+          data-testid="promo-zones-limit"
+          onChange={(e) => {
+            setLimited(e.target.checked);
+            if (!e.target.checked) onChange([], []); // unticked = every zone again
+          }}
+        />
+        {t('Only for some delivery zones', 'لمناطق توصيل محددة فقط')}
+      </label>
+      {!limited && <p className="ms-6 mt-0.5 text-xs text-gray-500">{t('Every delivery zone.', 'كل مناطق التوصيل.')}</p>}
+      {limited && (<>
+      <p className="mb-1 mt-1 text-xs text-gray-500">
         {none
-          ? t('All zones. Tick a whole zone or single villages to limit it to addresses there.', 'كل المناطق. اختر منطقة كاملة أو قرى بعينها لقصره على العناوين فيها.')
+          ? t('Tick a whole zone or single villages.', 'اختر منطقة كاملة أو قرى بعينها.')
           : t('Only for delivery addresses in the ticked zones / villages (not for pickup).', 'فقط لعناوين التوصيل في المناطق / القرى المختارة (لا ينطبق على الاستلام).')}
       </p>
       <div className="max-h-56 overflow-y-auto rounded-lg border border-gray-200 p-2">
@@ -72,6 +87,7 @@ export function ZoneScopePicker({ zones, zoneIds, onChange }: { zones: ZoneRef[]
           );
         })}
       </div>
+      </>)}
     </div>
   );
 }
