@@ -579,15 +579,28 @@ export class PromotionsService {
   async promotionCodes(promotionId: string) {
     const r = await this.ds.query(
       `SELECT c.id, c.code, c.assigned_at, c.redeemed_at, c.disabled_at, c.shown_at, c.expires_at, u.full_name, s.full_name AS shown_by,
-              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS timed_out
-         FROM promotion_codes c LEFT JOIN users u ON u.id = c.assigned_customer_id LEFT JOIN users s ON s.id = c.shown_by_user_id
+              (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS timed_out,
+              p.benefit = 'CREDIT' AS is_credit, p.discount_value, cs.spent_minor, cs.last_spent_at
+         FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
+         LEFT JOIN users u ON u.id = c.assigned_customer_id LEFT JOIN users s ON s.id = c.shown_by_user_id
+         LEFT JOIN LATERAL (
+           SELECT -sum(e.amount_delta_minor) AS spent_minor, max(e.created_at) FILTER (WHERE e.kind = 'SPEND') AS last_spent_at
+             FROM hatly_credit_entries e WHERE p.benefit = 'CREDIT' AND e.promotion_code_id = c.id
+         ) cs ON true
         WHERE c.promotion_id = $1 ORDER BY c.created_at DESC LIMIT 2000`,
       [promotionId, SHOWN_QR_MINUTES],
     );
-    return r.map((c: any) => ({
-      id: c.id, code: c.code, customerName: c.full_name ?? null, claimedAt: c.assigned_at, usedAt: c.redeemed_at, expiresAt: c.expires_at,
-      shownAt: c.shown_at, shownBy: c.shown_by ?? null, status: c.redeemed_at ? 'USED' : c.assigned_at ? 'CLAIMED' : c.disabled_at || c.timed_out ? 'WITHDRAWN' : c.shown_at ? 'SHOWN' : 'NOT_GIVEN',
-    }));
+    return r.map((c: any) => {
+      // PD-024: a Hatly credit code is never marked redeemed; it is "used" once part of its credit was spent (and stays spent).
+      const spent = c.is_credit ? Math.max(0, num(c.spent_minor ?? 0)) : null;
+      const creditLeftMinor = c.is_credit ? Math.max(0, num(c.discount_value) - (spent ?? 0)) : null;
+      const used = c.redeemed_at || (spent ?? 0) > 0;
+      return {
+        id: c.id, code: c.code, customerName: c.full_name ?? null, claimedAt: c.assigned_at, usedAt: c.redeemed_at ?? (used ? c.last_spent_at : null),
+        expiresAt: c.expires_at, shownAt: c.shown_at, shownBy: c.shown_by ?? null, creditSpentMinor: spent, creditLeftMinor,
+        status: used ? 'USED' : c.assigned_at ? 'CLAIMED' : c.disabled_at || c.timed_out ? 'WITHDRAWN' : c.shown_at ? 'SHOWN' : 'NOT_GIVEN',
+      };
+    });
   }
 
   // ---- campaign board -----------------------------------------------------------------------------------------------------------
@@ -596,10 +609,13 @@ export class PromotionsService {
   async board() {
     const r = await this.ds.query(
       `SELECT p.id, p.name, p.name_ar, p.kind, p.target, p.is_active, p.starts_at, p.ends_at, p.uses_count, p.total_uses_limit, p.discount_given_minor,
-              p.budget_cap_minor, p.auto_issue,
+              p.budget_cap_minor, p.auto_issue, p.benefit,
               coalesce(rd.kept, 0) AS kept, coalesce(rd.cancelled, 0) AS cancelled, coalesce(rd.customers, 0) AS customers,
               coalesce(rd.delivered, 0) AS delivered, rd.avg_order_minor, coalesce(rd.items_sales_minor, 0) AS items_sales_minor,
-              coalesce(cd.total, 0) AS codes_total, coalesce(cd.given, 0) AS codes_given, coalesce(cd.used, 0) AS codes_used
+              coalesce(cd.total, 0) AS codes_total, coalesce(cd.given, 0) AS codes_given, coalesce(cd.used, 0) AS codes_used,
+              coalesce(cr.kept, 0) AS cr_kept, coalesce(cr.cancelled, 0) AS cr_cancelled, coalesce(cr.customers, 0) AS cr_customers,
+              coalesce(cr.delivered, 0) AS cr_delivered, cr.avg_order_minor AS cr_avg_order_minor, coalesce(cr.items_sales_minor, 0) AS cr_items_sales_minor,
+              coalesce(cr.given_minor, 0) AS cr_given_minor, coalesce(cu.used, 0) AS cr_codes_used
          FROM (SELECT * FROM promotions ORDER BY created_at DESC LIMIT 200) p
          LEFT JOIN LATERAL (
            SELECT count(DISTINCT r.order_id) FILTER (WHERE r.reversed_at IS NULL)::int AS kept,
@@ -614,15 +630,42 @@ export class PromotionsService {
            SELECT count(*)::int AS total, count(c.assigned_customer_id)::int AS given, count(c.redeemed_order_id)::int AS used
              FROM promotion_codes c WHERE c.promotion_id = p.id
          ) cd ON true
+         -- PD-024: a Hatly credit voucher never writes promotion_redemptions; its use is the credit ledger. One row per order, net =
+         -- credit spent minus credit returned (an order whose credit all came back counts as cancelled).
+         LEFT JOIN LATERAL (
+           SELECT count(*) FILTER (WHERE x.net > 0)::int AS kept, count(*) FILTER (WHERE x.net <= 0)::int AS cancelled,
+                  count(DISTINCT x.customer_id) FILTER (WHERE x.net > 0)::int AS customers,
+                  count(*) FILTER (WHERE x.net > 0 AND x.status IN ('DELIVERED', 'COLLECTED'))::int AS delivered,
+                  round(avg(x.total_minor) FILTER (WHERE x.net > 0)) AS avg_order_minor,
+                  sum(x.subtotal_minor) FILTER (WHERE x.net > 0) AS items_sales_minor,
+                  sum(x.net) FILTER (WHERE x.net > 0) AS given_minor
+             FROM (SELECT e.order_id, o.customer_id, o.status::text AS status, o.total_minor, o.subtotal_minor, -sum(e.amount_delta_minor) AS net
+                     FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id JOIN orders o ON o.id = e.order_id
+                    WHERE p.benefit = 'CREDIT' AND c.promotion_id = p.id
+                    GROUP BY e.order_id, o.customer_id, o.status, o.total_minor, o.subtotal_minor) x
+         ) cr ON true
+         LEFT JOIN LATERAL (
+           SELECT count(*)::int AS used FROM (
+             SELECT 1 FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id
+              WHERE p.benefit = 'CREDIT' AND c.promotion_id = p.id GROUP BY e.promotion_code_id HAVING sum(e.amount_delta_minor) < 0
+           ) u
+         ) cu ON true
         ORDER BY p.is_active DESC, p.ends_at DESC`,
     );
-    return r.map((x: any) => ({
-      id: x.id, name: x.name, nameAr: x.name_ar, kind: x.kind, target: x.target, isActive: x.is_active, startsAt: x.starts_at, endsAt: x.ends_at,
-      autoIssue: x.auto_issue, usesCount: num(x.uses_count), totalUsesLimit: x.total_uses_limit, discountGivenMinor: num(x.discount_given_minor),
-      budgetCapMinor: x.budget_cap_minor == null ? null : num(x.budget_cap_minor), ordersKept: x.kept, ordersCancelled: x.cancelled, ordersDelivered: x.delivered,
-      customers: x.customers, avgOrderMinor: x.avg_order_minor == null ? null : num(x.avg_order_minor), itemsSalesMinor: num(x.items_sales_minor),
-      codesTotal: x.codes_total, codesGiven: x.codes_given, codesUsed: x.codes_used,
-    }));
+    return r.map((x: any) => {
+      const credit = x.benefit === 'CREDIT';
+      const avg = credit ? x.cr_avg_order_minor : x.avg_order_minor;
+      return {
+        id: x.id, name: x.name, nameAr: x.name_ar, kind: x.kind, target: x.target, isActive: x.is_active, startsAt: x.starts_at, endsAt: x.ends_at,
+        autoIssue: x.auto_issue, benefit: credit ? 'CREDIT' : 'DISCOUNT', totalUsesLimit: x.total_uses_limit,
+        usesCount: credit ? x.cr_kept : num(x.uses_count), discountGivenMinor: num(credit ? x.cr_given_minor : x.discount_given_minor),
+        budgetCapMinor: x.budget_cap_minor == null ? null : num(x.budget_cap_minor),
+        ordersKept: credit ? x.cr_kept : x.kept, ordersCancelled: credit ? x.cr_cancelled : x.cancelled, ordersDelivered: credit ? x.cr_delivered : x.delivered,
+        customers: credit ? x.cr_customers : x.customers, avgOrderMinor: avg == null ? null : num(avg),
+        itemsSalesMinor: num(credit ? x.cr_items_sales_minor : x.items_sales_minor),
+        codesTotal: x.codes_total, codesGiven: x.codes_given, codesUsed: credit ? x.cr_codes_used : x.codes_used,
+      };
+    });
   }
 
   // ---- unique voucher codes (owner decisions 2026-12-04, PD-020) ------------------------------------------------------------------

@@ -93,6 +93,24 @@ class _ItemRow extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: context.type.caption),
             )
+          else if (item.lineTotalMinor != null && item.hasOfferPreview)
+            // Same as the cart: the offer price, with the old price crossed out next to it.
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: HatlySpacing.xs,
+              children: [
+                LtrText(formatMinorUnits(item.lineTotalMinor!, context),
+                    key: Key('checkout-item-was-${item.id}'),
+                    style: context.type.caption
+                        .copyWith(decoration: TextDecoration.lineThrough)),
+                LtrText(
+                    formatMinorUnits(
+                        item.payableLineTotalMinor ?? item.lineTotalMinor!,
+                        context),
+                    style: context.type.small.copyWith(
+                        color: p.success, fontWeight: FontWeight.w700)),
+              ],
+            )
           else if (item.lineTotalMinor != null)
             LtrText(formatMinorUnits(item.lineTotalMinor!, context),
                 style: context.type.small.copyWith(color: p.textPrimary))
@@ -154,24 +172,45 @@ class CheckoutTotals extends StatelessWidget {
           else if (quote.hasPendingPricing)
             row(l10n.checkoutSubtotalLabel, l10n.hatlyServicePricePending,
                 ltr: false, valueKey: const Key('checkout-subtotal-pending'))
-          else
+          else if (summary.discountMinor > 0) ...[
+            // 2026-12-05: every reduced amount reads the same way — the old one crossed out, the new one next to it.
+            _StruckRow(
+                label: l10n.checkoutSubtotalLabel,
+                was: formatMinorUnits(summary.subtotalMinor, context),
+                now: formatMinorUnits(
+                    (summary.subtotalMinor - summary.discountMinor)
+                        .clamp(0, summary.subtotalMinor),
+                    context),
+                wasKey: const Key('checkout-subtotal-was'),
+                nowKey: const Key('checkout-subtotal-now')),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                l10n.checkoutDiscountIncluded(
+                    formatMinorUnits(summary.discountMinor, context)),
+                key: const Key('checkout-discount-included'),
+                style: context.type.caption.copyWith(color: p.success),
+              ),
+            ),
+          ] else
             row(l10n.checkoutSubtotalLabel,
                 formatMinorUnits(summary.subtotalMinor, context)),
-          if (summary.discountMinor > 0)
-            row(l10n.orderDiscountLabel,
-                '-${formatMinorUnits(summary.discountMinor, context)}',
-                color: p.success),
           if (!isPickup)
             summary.deliveryFeeMinor != null
-                ? row(
-                    quote.deliveryFeeDiscountMinor > 0
-                        ? l10n.checkoutDeliveryFeeDiscounted(formatMinorUnits(
+                ? (quote.deliveryFeeDiscountMinor > 0
+                    ? _StruckRow(
+                        label: l10n.deliveryFee,
+                        was: formatMinorUnits(
                             summary.deliveryFeeMinor! +
                                 quote.deliveryFeeDiscountMinor,
-                            context))
-                        : l10n.deliveryFee,
-                    formatMinorUnits(summary.deliveryFeeMinor!, context),
-                    valueKey: const Key('checkout-summary-delivery-fee'))
+                            context),
+                        now: formatMinorUnits(
+                            summary.deliveryFeeMinor!, context),
+                        wasKey: const Key('checkout-delivery-fee-was'),
+                        nowKey: const Key('checkout-summary-delivery-fee'))
+                    : row(l10n.deliveryFee,
+                        formatMinorUnits(summary.deliveryFeeMinor!, context),
+                        valueKey: const Key('checkout-summary-delivery-fee')))
                 : row(l10n.deliveryFee, l10n.checkoutDeliveryFeePending,
                     ltr: false),
           if (!isPickup && (quote.delivery?.farStoreSurchargeMinor ?? 0) > 0)
@@ -239,6 +278,51 @@ class CheckoutTotals extends StatelessWidget {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `label ...... ~~was~~ now`: an amount a discount lowered, shown the same way everywhere in the checkout.
+class _StruckRow extends StatelessWidget {
+  const _StruckRow(
+      {required this.label,
+      required this.was,
+      required this.now,
+      this.wasKey,
+      this.nowKey});
+
+  final String label;
+  final String was;
+  final String now;
+  final Key? wasKey;
+  final Key? nowKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(child: Text(label, style: context.type.body)),
+          const SizedBox(width: HatlySpacing.sm),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: HatlySpacing.xs,
+            children: [
+              LtrText(was,
+                  key: wasKey,
+                  style: context.type.caption
+                      .copyWith(decoration: TextDecoration.lineThrough)),
+              LtrText(now,
+                  key: nowKey,
+                  style: context.type.body
+                      .copyWith(color: p.success, fontWeight: FontWeight.w700)),
+            ],
+          ),
         ],
       ),
     );

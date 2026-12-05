@@ -1515,5 +1515,13 @@
   "voucherCreditHint": "Used automatically on your orders (except Hatly and Wasally requests) until it runs out or expires.",
   "voucherZoneLimited": "For selected delivery areas only",
   "checkoutCouponNotInZone": "This offer isn't available for your delivery address",
-  "checkoutCreditUseMyVouchers": "This is a Hatly credit code — add it from My vouchers"
+  "checkoutCreditUseMyVouchers": "This is a Hatly credit code — add it from My vouchers",
+  "checkoutDiscountIncluded": "Includes {amount} discount",
+  "@checkoutDiscountIncluded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }
