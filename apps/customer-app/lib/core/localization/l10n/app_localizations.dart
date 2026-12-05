@@ -5713,6 +5713,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'ده كود رصيد هاتلي — أضِفه من «قسائمي»'**
   String get checkoutCreditUseMyVouchers;
+
+  /// No description provided for @checkoutDiscountIncluded.
+  ///
+  /// In ar, this message translates to:
+  /// **'شامل خصم {amount}'**
+  String checkoutDiscountIncluded(String amount);
 }
 
 class _AppLocalizationsDelegate

@@ -3223,4 +3223,9 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get checkoutCreditUseMyVouchers =>
       'ده كود رصيد هاتلي — أضِفه من «قسائمي»';
+
+  @override
+  String checkoutDiscountIncluded(String amount) {
+    return 'شامل خصم $amount';
+  }
 }

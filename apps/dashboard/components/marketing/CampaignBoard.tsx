@@ -6,7 +6,7 @@ import { useLang } from '../../lib/ui/lang';
 
 interface BoardRow {
   id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC' | 'VOUCHER'; target: 'ITEMS' | 'DELIVERY_FEE'; isActive: boolean;
-  startsAt: string; endsAt: string; autoIssue: string | null; usesCount: number; totalUsesLimit: number | null; discountGivenMinor: number;
+  startsAt: string; endsAt: string; autoIssue: string | null; benefit?: 'DISCOUNT' | 'CREDIT'; usesCount: number; totalUsesLimit: number | null; discountGivenMinor: number;
   budgetCapMinor: number | null; ordersKept: number; ordersCancelled: number; ordersDelivered: number; customers: number; avgOrderMinor: number | null;
   itemsSalesMinor: number; codesTotal: number; codesGiven: number; codesUsed: number;
 }
@@ -45,12 +45,13 @@ export function CampaignBoard() {
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-semibold text-gray-900"><bdi>{locale === 'ar' && r.nameAr ? r.nameAr : r.name}</bdi></h2>
               <Badge tone={r.isActive && new Date(r.endsAt) > new Date() ? 'green' : 'gray'}>{r.isActive && new Date(r.endsAt) > new Date() ? t('Running', 'يعمل') : t('Stopped', 'متوقف')}</Badge>
+              {r.benefit === 'CREDIT' && <Badge tone="blue">{t('Hatly credit', 'رصيد هاتلي')}</Badge>}
               {r.autoIssue && <Badge tone="blue">{t('Welcome voucher', 'قسيمة ترحيب')}</Badge>}
               <span className="text-xs text-gray-500">{date(r.startsAt)} – {date(r.endsAt)}</span>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-3">
               <div>
-                <dt className="text-xs text-gray-500">{t('Discount given', 'الخصم المُقدَّم')}</dt>
+                <dt className="text-xs text-gray-500">{r.benefit === 'CREDIT' ? t('Credit spent', 'الرصيد المصروف') : t('Discount given', 'الخصم المُقدَّم')}</dt>
                 <dd className="font-semibold">{money(r.discountGivenMinor)}{r.budgetCapMinor != null && <span className="font-normal text-gray-500"> / {money(r.budgetCapMinor)}</span>}</dd>
                 <Meter value={r.discountGivenMinor} max={r.budgetCapMinor} />
               </div>

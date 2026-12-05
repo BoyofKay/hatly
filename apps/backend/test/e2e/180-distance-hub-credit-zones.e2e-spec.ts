@@ -116,6 +116,14 @@ describe('E2E — distance fee hub, Hatly credit, zone-limited deals (PD-024)', 
     await world.api('post', `/orders/${o2.id}/cancel`, { token: c.accessToken, body: {} });
     expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: c.accessToken }))[0].creditLeftMinor).toBe(left1);
 
+    // the Offers results and the code list count the credit spent (it is not a promotion_redemptions row)
+    const board = expectData<any[]>(await world.api('get', '/admin/promotions/board', { token: admin.accessToken }));
+    expect(board.find((r) => r.id === promo.id)).toMatchObject({
+      benefit: 'CREDIT', usesCount: 1, ordersKept: 1, ordersCancelled: 1, customers: 1, codesUsed: 1, discountGivenMinor: Number(r1.total_minor),
+    });
+    const codes = expectData<any[]>(await world.api('get', `/admin/promotions/${promo.id}/codes`, { token: admin.accessToken }));
+    expect(codes.find((x) => x.code === code)).toMatchObject({ status: 'USED', creditSpentMinor: Number(r1.total_minor), creditLeftMinor: left1 });
+
     // an unverified customer holds credit but it does not pay
     const u = await s.customer('Unverified credit');
     await world.ds.query(`UPDATE users SET is_phone_verified = false, promo_verified_at = NULL WHERE id = $1`, [u.id]);
