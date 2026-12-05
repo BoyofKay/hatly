@@ -479,9 +479,11 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(selected.displayName(arabic),
-                                key: const Key('address-zone-selected')),
+                                key: const Key('address-zone-selected'),
+                                style: context.type.body
+                                    .copyWith(fontWeight: FontWeight.w600)),
                             Text(selected.displayZone(arabic),
-                                style: context.type.small
+                                style: context.type.caption
                                     .copyWith(color: p.textMuted)),
                           ],
                         ),
@@ -1006,9 +1008,15 @@ class _VillagePickerSheetState extends State<_VillagePickerSheet> {
                             : z.displayZone(widget.arabic);
                         return ListTile(
                           key: Key('address-zone-option-${z.id}'),
-                          title: Text(z.displayName(widget.arabic)),
+                          // Owner UAT 2026-12-05: the village / neighborhood name is the main, larger line; its zone is a small grey
+                          // hint under it (sizes set here, never the theme's list defaults, which make the first line the smaller one).
+                          title: Text(z.displayName(widget.arabic),
+                              key: Key('address-zone-option-name-${z.id}'),
+                              style: context.type.body
+                                  .copyWith(fontWeight: FontWeight.w600)),
                           subtitle: Text(sub,
-                              style: context.type.small
+                              key: Key('address-zone-option-zone-${z.id}'),
+                              style: context.type.caption
                                   .copyWith(color: p.textMuted)),
                           trailing: z.id == widget.selectedId
                               ? Icon(Icons.check, color: p.link)

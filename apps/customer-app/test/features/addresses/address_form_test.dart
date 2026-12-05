@@ -293,6 +293,19 @@ void main() {
     });
 
     testWidgets(
+        'owner UAT: in the list the village name is the bigger line, its zone the smaller grey one',
+        (tester) async {
+      await _pump(tester);
+      await tester.tap(_zoneDropdown);
+      await tester.pumpAndSettle();
+      final name = tester.widget<Text>(
+          find.byKey(const Key('address-zone-option-name-zone-1')));
+      final zone = tester.widget<Text>(
+          find.byKey(const Key('address-zone-option-zone-zone-1')));
+      expect(name.style!.fontSize!, greaterThan(zone.style!.fontSize!));
+    });
+
+    testWidgets(
         'a city with SEVERAL zones: nothing is preselected and every active zone of that city is offered',
         (tester) async {
       await _pump(tester);
