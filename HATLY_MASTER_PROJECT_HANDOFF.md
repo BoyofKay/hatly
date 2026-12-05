@@ -52,6 +52,19 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-05 — distance fee with hub, Hatly credit vouchers, zone-limited deals, village list (PD-024): QA candidate ready, by Claude
+- Owner decisions 2026-12-05 (PD-024 A–D). PR #28 merged as `2b94e69` (CI green; one fix: the per-km surcharge column is bigint like every money column).
+- Changes:
+  - **Fee:** one formula for every order — max(minimum, distance × rate) + far-store surcharge (hub, free radius, EGP/km on the service area) + extra-store fees; Hatly/Wasally × multiplier. Customer point: pin → village centre → zone fee (fallback).
+  - **Hatly credit vouchers:** separate expiring balance (`hatly_credit_entries`), used across orders before the wallet; not for Hatly/Wasally, pickup or unpriced orders; refunds external → wallet → credit. Amount locked once given; pausing the deal stops its credit.
+  - **Zone-limited deals:** whole zones and/or villages.
+  - **Customer app 1.4.5+37:** one searchable village list; credit and far-store charge shown at checkout, My vouchers, order details and the success screen.
+- Migration (additive): `1700011900000-DistanceFeeHubCreditVouchersZoneScope` — applied on QA by `qa-refresh` run 47555454967 (ops-request `bb5a8e7`). **Pending on Production.**
+- QA app: release `customer-qa-v1.4.5-b37-run47555464225` (`hatly-customer-QA-1.4.5+37.apk`, run 47555464225).
+- Verified locally: backend unit 2,557, integration 321, e2e 180 (3/3), dashboard tsc + unit, Flutter 1,274 — all pass. Reviews: business-rules-guard + code review, fixes applied.
+- Known limits / owner questions: failed-delivery refunds do not return credit automatically; credit spend does not count toward a deal's budget; pausing freezes held credit (owner to confirm).
+- Owner to set before UAT: village centre points, hub + free radius + EGP/km per service area, check rate and minimum fee. UAT: pending.
+
 ### 2026-12-05 — HOTFIX: restaurants sector looked empty, by Claude
 - Owner report: the Restaurants sector showed the "Tell Hatly what you need…" card although it has 8 restaurants (visible in featured / new stores).
 - Cause (customer app, since PD-021): "Highest rated" lists only stores with 5+ ratings (confirmed rule) and "Offers" only stores with an active offer. No store qualifies yet, so the list was empty and the app showed the empty-sector invite. The server lists all 8 restaurants (checked on QA and Production, by location and by delivery zone). The same thing hid the items of a store sorted by "Highest rated" behind the "store has no items" card.
