@@ -1,0 +1,8 @@
+action=push-check arg= commit=bbfcb1fd657ff489126f39becef21c7aa8d969da run=47579356258 started=2026-12-05T22:53:06Z
+
+==== Firebase key preflight from the live backend container (no secret printed)  (22:53:11 UTC)
+Key: project hatly-production-5791a, key id ends in …0354
+PASS Google accepted the service-account key
+PASS dry-run send reached Firebase Cloud Messaging (nothing delivered)
+PUSH CHECK PASSED — settings unchanged (no restart)
+job status: success
