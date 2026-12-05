@@ -3309,4 +3309,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutDiscountsTotal => 'Total discounts';
+
+  @override
+  String get appUpdateTitle => 'A new version of Hatly is here';
+
+  @override
+  String get appUpdateBody =>
+      'Update now to get the latest offers, fixes and a smoother experience.';
+
+  @override
+  String get appUpdateNow => 'Update now';
+
+  @override
+  String get appUpdateLater => 'Remind me later';
 }

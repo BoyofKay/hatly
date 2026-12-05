@@ -5797,6 +5797,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'إجمالي الخصومات'**
   String get checkoutDiscountsTotal;
+
+  /// No description provided for @appUpdateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إصدار جديد من هاتلي متاح'**
+  String get appUpdateTitle;
+
+  /// No description provided for @appUpdateBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.'**
+  String get appUpdateBody;
+
+  /// No description provided for @appUpdateNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدّث الآن'**
+  String get appUpdateNow;
+
+  /// No description provided for @appUpdateLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'ذكّرني لاحقًا'**
+  String get appUpdateLater;
 }
 
 class _AppLocalizationsDelegate

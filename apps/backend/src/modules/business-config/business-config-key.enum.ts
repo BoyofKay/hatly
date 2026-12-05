@@ -196,6 +196,14 @@ export enum BusinessConfigKey {
   VOICE_NOTE_MAX_SECONDS = 'VOICE_NOTE_MAX_SECONDS',
 
   /**
+   * Owner decision 2026-12-06: the newest customer app build (the number after "+" in the version, e.g. 42 for 1.5.0+42). A customer
+   * app with an older build shows "Update now / Remind me later" on opening. Blank = no prompt. Never blocks anyone.
+   */
+  CUSTOMER_APP_LATEST_BUILD = 'CUSTOMER_APP_LATEST_BUILD',
+  /** Where "Update now" sends the customer (an https link: the Google Play page or a direct download). Blank = the Google Play page. */
+  CUSTOMER_APP_UPDATE_URL = 'CUSTOMER_APP_UPDATE_URL',
+
+  /**
    * PHASE F addition. CONFIRMED: settlement frequency (WEEKLY or
    * MONTHLY only) is configurable from the Dashboard, separately for
    * vendors and drivers. Deliberately NOT seeded with a default — no

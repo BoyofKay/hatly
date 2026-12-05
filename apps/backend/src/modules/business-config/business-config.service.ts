@@ -35,6 +35,8 @@ export function isValidServiceLocation(value: unknown): value is ServiceLocation
 }
 
 /** Settings an Admin may CLEAR (back to "not configured") — the route defaults, which must never be invented, only unset. */
+export const CUSTOMER_APP_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.hatly.customer';
+
 const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION,
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION,
@@ -42,6 +44,8 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   // Optional settings whose absence has a defined meaning: default 5 min (R16), fallback number (R17), automatic cancellation off (R21).
   BusinessConfigKey.DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES,
   BusinessConfigKey.VOICE_NOTE_MAX_SECONDS,
+  BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD, // unset = no update prompt
+  BusinessConfigKey.CUSTOMER_APP_UPDATE_URL, // unset = the Google Play page
   BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS, // unset = one number for every app
   BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES, // unset = 10 min
   BusinessConfigKey.OPERATIONS_CONTACT_PHONE,
@@ -102,6 +106,14 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 2 && v <= 120,
     message: 'The price confirmation time must be a whole number of minutes from 2 to 120.',
+  },
+  [BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD]: {
+    valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 2_100_000_000,
+    message: 'The latest app build must be a whole number (the number after "+" in the version, e.g. 42).',
+  },
+  [BusinessConfigKey.CUSTOMER_APP_UPDATE_URL]: {
+    valid: (v) => typeof v === 'string' && /^https:\/\/[^\s]{4,500}$/.test(v.trim()),
+    message: 'The update link must be an https:// link (Google Play page or a direct download).',
   },
   [BusinessConfigKey.VOICE_NOTE_MAX_SECONDS]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= VOICE_NOTE_MIN_SECONDS && v <= VOICE_NOTE_MAX_ALLOWED_SECONDS,
@@ -420,6 +432,16 @@ export class BusinessConfigService {
   async getVoiceNoteMaxSeconds(): Promise<number> {
     const row = await this.repo.findOne({ where: { key: BusinessConfigKey.VOICE_NOTE_MAX_SECONDS } });
     return resolveVoiceNoteMaxSeconds(row?.value);
+  }
+
+  /** Customer app update prompt (owner 2026-12-06). Never throws: a bad or missing value means "no prompt" / the Play page. */
+  async getCustomerAppUpdateInfo(): Promise<{ latestBuild: number | null; updateUrl: string }> {
+    const build = await this.get<unknown>(BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD, null);
+    const url = await this.get<unknown>(BusinessConfigKey.CUSTOMER_APP_UPDATE_URL, null);
+    return {
+      latestBuild: typeof build === 'number' && Number.isInteger(build) && build > 0 ? build : null,
+      updateUrl: typeof url === 'string' && /^https:\/\/\S+$/.test(url.trim()) ? url.trim() : CUSTOMER_APP_PLAY_URL,
+    };
   }
 
   async getCustomerServiceWhatsappNumber(): Promise<string> {

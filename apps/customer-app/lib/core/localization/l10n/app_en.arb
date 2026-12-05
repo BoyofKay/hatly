@@ -1539,5 +1539,9 @@
   "@checkoutDiscountFromStore": {"placeholders": {"store": {"type": "String"}}},
   "checkoutDiscountFromHatly": "Hatly deal",
   "checkoutDiscountOnDelivery": "on the delivery fee",
-  "checkoutDiscountsTotal": "Total discounts"
+  "checkoutDiscountsTotal": "Total discounts",
+  "appUpdateTitle": "A new version of Hatly is here",
+  "appUpdateBody": "Update now to get the latest offers, fixes and a smoother experience.",
+  "appUpdateNow": "Update now",
+  "appUpdateLater": "Remind me later"
 }
