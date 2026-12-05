@@ -3264,4 +3264,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String checkoutDiscountIncluded(String amount) {
     return 'Includes $amount discount';
   }
+
+  @override
+  String get welcomeCardTitle => 'Welcome to Hatly!';
+
+  @override
+  String get welcomeCardSubtitle => 'A welcome gift for joining us:';
+
+  @override
+  String get welcomeCardUseCode => 'Use this code at checkout:';
+
+  @override
+  String get welcomeCardAutomatic => 'Applied automatically at checkout';
+
+  @override
+  String get welcomeCardInVouchers => 'Already in My vouchers';
+
+  @override
+  String get welcomeCardStart => 'Start shopping';
+
+  @override
+  String welcomeCardCredit(String amount) {
+    return '$amount Hatly credit';
+  }
 }

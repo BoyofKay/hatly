@@ -5719,6 +5719,48 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'شامل خصم {amount}'**
   String checkoutDiscountIncluded(String amount);
+
+  /// No description provided for @welcomeCardTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أهلاً بيك في هاتلي!'**
+  String get welcomeCardTitle;
+
+  /// No description provided for @welcomeCardSubtitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هدية ترحيب بانضمامك لينا:'**
+  String get welcomeCardSubtitle;
+
+  /// No description provided for @welcomeCardUseCode.
+  ///
+  /// In ar, this message translates to:
+  /// **'استخدم الكود ده عند الدفع:'**
+  String get welcomeCardUseCode;
+
+  /// No description provided for @welcomeCardAutomatic.
+  ///
+  /// In ar, this message translates to:
+  /// **'يتطبق تلقائيًا عند الدفع'**
+  String get welcomeCardAutomatic;
+
+  /// No description provided for @welcomeCardInVouchers.
+  ///
+  /// In ar, this message translates to:
+  /// **'موجودة في «قسائمي»'**
+  String get welcomeCardInVouchers;
+
+  /// No description provided for @welcomeCardStart.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابدأ التسوق'**
+  String get welcomeCardStart;
+
+  /// No description provided for @welcomeCardCredit.
+  ///
+  /// In ar, this message translates to:
+  /// **'رصيد هاتلي {amount}'**
+  String welcomeCardCredit(String amount);
 }
 
 class _AppLocalizationsDelegate

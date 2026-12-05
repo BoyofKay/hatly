@@ -9,7 +9,7 @@ const rule = (over: Partial<PromotionRule> = {}): PromotionRule => ({
 });
 const ctx = (over: Partial<PromotionContext> = {}): PromotionContext => ({
   now, groups: [{ vendorBranchId: 'b1', sectorId: 's1', subtotalMinor: 20000 }], deliveryFeeMinor: 1500, existingStoreDiscountMinor: 0,
-  isNewCustomer: false, customerUses: {}, ...over,
+  joinedAt: null, customerUses: {}, ...over,
 });
 
 describe('promotion engine', () => {
@@ -29,7 +29,7 @@ describe('promotion engine', () => {
     expect(evaluate(rule({ budgetCapMinor: 10000, discountGivenMinor: 9500 }), ctx())).toEqual({ discountMinor: 500 }); // never above the budget left
     expect(evaluate(rule({ perCustomerLimit: 1 }), ctx({ customerUses: { p1: 1 } }))).toEqual({ reason: 'PROMO_CUSTOMER_LIMIT' });
     expect(evaluate(rule({ newCustomersOnly: true }), ctx())).toEqual({ reason: 'PROMO_NEW_CUSTOMERS_ONLY' });
-    expect(evaluate(rule({ newCustomersOnly: true }), ctx({ isNewCustomer: true, promoVerified: true, hasDevice: true }))).toEqual({ discountMinor: 2000 });
+    expect(evaluate(rule({ newCustomersOnly: true }), ctx({ joinedAt: new Date('2100-01-01'), promoVerified: true, hasDevice: true }))).toEqual({ discountMinor: 2000 });
   });
 
   it('scope: branches / sectors; only the in-scope part is discounted', () => {
@@ -109,11 +109,11 @@ describe('owner decisions 2026-12-04 — safety and one deal of each kind', () =
 
   it('a new-account deal needs a verified customer and a phone that has not taken it under another account', () => {
     const p = fee('welcome', 100, { newCustomersOnly: true });
-    expect(evaluate(p, ctx({ isNewCustomer: true, hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
-    expect(evaluate(p, ctx({ isNewCustomer: true, promoVerified: true }))).toEqual({ reason: 'PROMO_APP_UPDATE_REQUIRED' });
-    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
-    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok, deviceUsedElsewhere: { welcome: true }, deviceCheckWaived: true }))).toEqual({ discountMinor: 1500 });
-    expect(evaluate(p, ctx({ isNewCustomer: true, ...ok }))).toEqual({ discountMinor: 1500 });
+    expect(evaluate(p, ctx({ joinedAt: new Date('2100-01-01'), hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
+    expect(evaluate(p, ctx({ joinedAt: new Date('2100-01-01'), promoVerified: true }))).toEqual({ reason: 'PROMO_APP_UPDATE_REQUIRED' });
+    expect(evaluate(p, ctx({ joinedAt: new Date('2100-01-01'), ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
+    expect(evaluate(p, ctx({ joinedAt: new Date('2100-01-01'), ...ok, deviceUsedElsewhere: { welcome: true }, deviceCheckWaived: true }))).toEqual({ discountMinor: 1500 });
+    expect(evaluate(p, ctx({ joinedAt: new Date('2100-01-01'), ...ok }))).toEqual({ discountMinor: 1500 });
   });
 
   it('ordinary deals need neither verification nor a device', () => {

@@ -104,4 +104,32 @@ describe('E2E — promotions safety', () => {
     const q = await quote(g2, 'phone-guess-5678', 'REALCODE1');
     expect(q.coupon?.reasonCode).toBe('PROMO_TOO_MANY_ATTEMPTS');
   });
+
+  it('2026-12-05: "new customers only" = accounts created on or after the deal start; they see it on the welcome card', async () => {
+    const deal = await promo({ name: 'Joined after start', newCustomersOnly: true, perCustomerLimit: 1, startsAt: new Date(Date.now() - 3_600_000).toISOString() });
+    const fresh = await s.customer('Joined today');
+    await world.ds.query(`UPDATE users SET promo_verified_at = now() WHERE id = $1`, [fresh.id]);
+    const old = await s.customer('Joined last month');
+    await world.ds.query(`UPDATE users SET promo_verified_at = now(), created_at = now() - interval '30 days' WHERE id = $1`, [old.id]);
+    await s.addToCart(fresh, product.id, 1);
+    await s.addToCart(old, product.id, 1);
+    expect(names(await quote(fresh, 'phone-fresh-1111'))).toContain('Joined after start');
+    expect(names(await quote(old, 'phone-old-2222'))).not.toContain('Joined after start'); // never ordered, but joined before the deal
+    const card = expectData<any[]>(await world.api('get', '/customer/welcome-offers', { token: fresh.accessToken }));
+    expect(card).toEqual(expect.arrayContaining([expect.objectContaining({ promotionId: deal.id, kind: 'AUTOMATIC', status: 'AVAILABLE' })]));
+    expect(expectData<any[]>(await world.api('get', '/customer/welcome-offers', { token: old.accessToken })).some((d) => d.promotionId === deal.id)).toBe(false);
+    await world.api('patch', `/admin/promotions/${deal.id}/active`, { token: ops.accessToken, body: { active: false } });
+  });
+
+  it('2026-12-05: "only the first N orders" is shared by all customers; a cancelled order frees its place', async () => {
+    const race = await promo({ name: 'First 2 orders', totalUsesLimit: 2 });
+    const [a, b, c] = [await s.customer('Race A'), await s.customer('Race B'), await s.customer('Race C')];
+    for (const x of [a, b, c]) await s.addToCart(x, product.id, 1);
+    const oa = expectData<any>(await order(a, 'phone-race-a'), 201);
+    expectData(await order(b, 'phone-race-b'), 201);
+    expect(names(await quote(c, 'phone-race-c'))).not.toContain('First 2 orders'); // the 2 places are taken
+    expectData(await world.api('post', `/orders/${oa.id}/cancel`, { token: a.accessToken, body: {} }), 201);
+    expect(names(await quote(c, 'phone-race-c'))).toContain('First 2 orders'); // A cancelled: C gets the free place
+    await world.api('patch', `/admin/promotions/${race.id}/active`, { token: ops.accessToken, body: { active: false } });
+  });
 });

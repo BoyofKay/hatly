@@ -226,8 +226,7 @@ export class PromotionsService {
     if (voucherReject) enteredForEngine = null;
     const rules = list.map(toRule);
     const [c] = await manager.query(
-      `SELECT u.is_phone_verified, u.promo_verified_at, u.promo_device_check_waived,
-              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text <> 'CANCELLED' AND o.deleted_at IS NULL)::int AS live_orders,
+      `SELECT u.is_phone_verified, u.promo_verified_at, u.promo_device_check_waived, u.created_at,
               (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered
          FROM users u WHERE u.id = $1`,
       [params.customerId],
@@ -252,7 +251,7 @@ export class PromotionsService {
         groups: params.groups,
         deliveryFeeMinor: params.deliveryFeeMinor,
         existingStoreDiscountMinor: params.existingStoreDiscountMinor,
-        isNewCustomer: Number(c?.live_orders ?? 0) === 0,
+        joinedAt: c?.created_at ? new Date(c.created_at) : null,
         customerUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.n)])),
         deliveredOrders: Number(c?.delivered ?? 0),
         openUses: Object.fromEntries(uses.map((u) => [u.promotion_id, Number(u.open)])),
@@ -439,7 +438,11 @@ export class PromotionsService {
    */
   async issueWelcomeVouchers(manager: EntityManager, customerId: string): Promise<string[]> {
     const promos: Array<{ id: string; voucher_valid_days: number | null; max_codes: number | null }> = await manager.query(
-      `SELECT id, voucher_valid_days, max_codes FROM promotions WHERE auto_issue = 'ON_VERIFICATION' AND is_active AND starts_at <= now() AND ends_at > now() ORDER BY created_at`,
+      `SELECT p.id, p.voucher_valid_days, p.max_codes FROM promotions p
+        WHERE p.auto_issue = 'ON_VERIFICATION' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+          AND (NOT p.new_customers_only OR (SELECT u.created_at FROM users u WHERE u.id = $1) >= p.starts_at)
+        ORDER BY p.created_at`,
+      [customerId],
     );
     if (promos.length === 0) return [];
     await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
@@ -774,7 +777,7 @@ export class PromotionsService {
           WHERE c.assigned_customer_id = $1 AND c.disabled_at IS NULL AND b.disabled_at IS NULL
             AND (
               (p.benefit = 'DISCOUNT' AND c.redeemed_order_id IS NULL AND p.is_active AND p.ends_at > now() AND (c.expires_at IS NULL OR c.expires_at > now()))
-              OR (p.benefit = 'CREDIT' AND c.expires_at > now())
+              OR (p.benefit = 'CREDIT' AND p.is_active AND c.expires_at > now()) -- a paused credit deal is frozen (2026-12-05)
             )
        ) v
        WHERE v.credit_left IS NULL OR v.credit_left > 0
@@ -803,11 +806,14 @@ export class PromotionsService {
     if (mine) return 'PROMO_ALREADY_HAVE';
     const [u] = await m.query(
       `SELECT u.promo_device_check_waived,
-              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered
+              (SELECT count(*) FROM orders o WHERE o.customer_id = u.id AND o.status::text IN ('DELIVERED', 'COLLECTED') AND o.deleted_at IS NULL)::int AS delivered,
+              (SELECT p.new_customers_only AND u.created_at < p.starts_at FROM promotions p WHERE p.id = $2) AS joined_before_deal
          FROM users u WHERE u.id = $1`,
-      [customerId],
+      [customerId, promotionId],
     );
     if (welcome && Number(u?.delivered ?? 0) > 0) return 'PROMO_NEW_CUSTOMERS_ONLY';
+    // Owner 2026-12-05: a "new customers only" voucher can be taken only by an account created on or after the deal's start.
+    if (u?.joined_before_deal === true) return 'PROMO_NEW_CUSTOMERS_ONLY';
     const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
     if (!u?.promo_device_check_waived && devices.length > 0) {
       const [other] = await m.query(
@@ -821,6 +827,35 @@ export class PromotionsService {
       if (other) return 'PROMO_DEVICE_ALREADY_USED';
     }
     return null;
+  }
+
+  /**
+   * Owner decision 2026-12-05: the festive welcome card shown once after a new customer signs in. The running "new customers only"
+   * deals this account qualifies for (joined on or after the deal's start — codes and automatic deals) and the welcome / new-customer
+   * vouchers it already holds. Empty for anyone else, so the app shows nothing.
+   */
+  async welcomeOffers(customerId: string) {
+    const r = await this.ds.query(
+      `SELECT p.id, p.name, p.name_ar, p.kind, CASE WHEN p.kind = 'CODE' THEN p.code END AS code, p.target, p.discount_type, p.discount_value,
+              p.max_discount_minor, p.min_subtotal_minor, p.ends_at, p.benefit, NULL::text AS voucher_code
+         FROM promotions p, users u
+        WHERE u.id = $1 AND p.new_customers_only AND p.kind IN ('CODE', 'AUTOMATIC') AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+          AND u.created_at >= p.starts_at
+       UNION ALL
+       SELECT p.id, p.name, p.name_ar, p.kind, NULL, p.target, p.discount_type, p.discount_value, p.max_discount_minor, p.min_subtotal_minor,
+              CASE WHEN p.benefit = 'CREDIT' THEN c.expires_at ELSE least(p.ends_at, coalesce(c.expires_at, p.ends_at)) END, p.benefit, c.code
+         FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
+        WHERE c.assigned_customer_id = $1 AND (p.auto_issue IS NOT NULL OR p.new_customers_only) AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL
+          AND p.is_active AND (c.expires_at IS NULL OR c.expires_at > now()) AND (p.benefit = 'CREDIT' OR p.ends_at > now())
+        ORDER BY 11 NULLS LAST`,
+      [customerId],
+    );
+    return r.map((x: any) => ({
+      promotionId: x.id, name: x.name, nameAr: x.name_ar, kind: x.voucher_code ? 'VOUCHER' : x.kind, code: x.voucher_code ?? x.code, target: x.target,
+      discountType: x.benefit === 'CREDIT' ? 'FIXED' : x.discount_type, discountValue: num(x.discount_value),
+      maxDiscountMinor: x.max_discount_minor == null ? null : num(x.max_discount_minor), minSubtotalMinor: x.min_subtotal_minor == null ? null : num(x.min_subtotal_minor),
+      endsAt: x.ends_at, benefit: x.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT', newCustomersOnly: true, status: 'AVAILABLE',
+    }));
   }
 
   /** A customer scans a voucher QR or types its code: it becomes theirs (nobody else can use it). Wrong codes count as guesses. */
@@ -891,7 +926,12 @@ export class PromotionsService {
   // ---- admin ---------------------------------------------------------------------------------------------------------------------
 
   async list(): Promise<any[]> {
-    const r = await this.ds.query(`SELECT * FROM promotions ORDER BY created_at DESC LIMIT 500`);
+    // A credit deal's "given" is the credit spent (its ledger), which also counts against its budget (2026-12-05).
+    const r = await this.ds.query(
+      `SELECT p.*, CASE WHEN p.benefit = 'CREDIT' THEN coalesce((SELECT -sum(e.amount_delta_minor) FROM hatly_credit_entries e
+                       JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id), 0) END AS credit_spent_minor
+         FROM promotions p ORDER BY p.created_at DESC LIMIT 500`,
+    );
     const now = Date.now();
     return r.map((x: any) => ({
       ...this.view(x),
@@ -919,7 +959,7 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     );
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   /** Editing keeps the uses so far; the code cannot change once used (customers may have it), nor can the kind. */
@@ -951,13 +991,13 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     ));
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   async setActive(id: string, active: boolean): Promise<any> {
     const [r] = rows<any>(await this.ds.query(`UPDATE promotions SET is_active = $2, updated_at = now() WHERE id = $1 RETURNING *`, [id, active]));
     if (!r) throw new NotFoundException('Promotion not found.');
-    return this.view(r);
+    return this.view(await this.withCreditSpent(r));
   }
 
   private async validate(i: PromotionInput, selfId?: string) {
@@ -1043,13 +1083,23 @@ export class PromotionsService {
     };
   }
 
+  /** A credit deal's spent credit (its ledger) for the single-promotion responses; the list computes it in its own query. */
+  private async withCreditSpent(r: any) {
+    if (!r || r.benefit !== 'CREDIT' || r.credit_spent_minor != null) return r;
+    const [x] = await this.ds.query(
+      `SELECT coalesce(-sum(e.amount_delta_minor), 0) AS n FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = $1`,
+      [r.id],
+    );
+    return { ...r, credit_spent_minor: x?.n ?? 0 };
+  }
+
   private view(r: any) {
     const rule = toRule(r);
     return {
       ...rule,
       // whole zones back in the shape the form sends them
       zones: (rule.zoneKeys ?? []).map((k) => ({ serviceAreaId: k.slice(0, k.indexOf('|')), zoneNameAr: k.slice(k.indexOf('|') + 1) })),
-      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - rule.discountGivenMinor), createdAt: r.created_at, updatedAt: r.updated_at };
+      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), creditSpentMinor: r.credit_spent_minor == null ? null : num(r.credit_spent_minor), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - (r.credit_spent_minor != null ? num(r.credit_spent_minor) : rule.discountGivenMinor)), createdAt: r.created_at, updatedAt: r.updated_at };
   }
 }
 

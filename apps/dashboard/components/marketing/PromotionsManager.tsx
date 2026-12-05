@@ -15,7 +15,7 @@ type Promo = {
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
-  benefit?: 'DISCOUNT' | 'CREDIT'; zoneIds?: string[]; zones?: ZoneRef[];
+  benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -81,13 +81,20 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
     const feeMinor = (v: string) => { const r = parseEgpToMinorAllowZero(v.trim() || '0'); if (!r.ok) throw new Error(t(`"${v}" is not an amount in EGP.`, `«${v}» ليس مبلغًا بالجنيه.`)); return r.minor; };
     setBusy(true); setErr(null);
     try {
+      const isVoucher = form.kind === 'VOUCHER';
+      const isCredit = isVoucher && form.benefit === 'CREDIT';
+      const poolCaps = isVoucher && Boolean(form.maxCodes);
       const body = {
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
         discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : form.discountType === 'FIXED_FEE' ? feeMinor(form.discountValue) : minor(form.discountValue) ?? 0,
-        maxDiscountMinor: minor(form.maxDiscount), minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
+        // Owner 2026-12-05: "Maximum discount" means something only for a percentage discount (and as "max credit per order" for credit).
+        maxDiscountMinor: form.discountType === 'PERCENTAGE' || isCredit ? minor(form.maxDiscount) : null, minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
-        perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
-        budgetCapMinor: minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
+        // A voucher: one per customer, one order per code, and the pool size is its limit and its cost — no separate uses or budget.
+        // An older voucher with no pool size keeps its uses / budget limits (they are its only cap).
+        perCustomerLimit: isVoucher ? 1 : form.perCustomerLimit ? Number(form.perCustomerLimit) : null,
+        totalUsesLimit: poolCaps ? null : form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
+        budgetCapMinor: poolCaps ? null : minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: isCredit ? false : form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
         autoIssue: form.kind === 'VOUCHER' && form.autoIssue ? 'ON_VERIFICATION' : null,
         voucherValidDays: form.voucherValidDays ? Number(form.voucherValidDays) : null,
         maxOrderSharePercent: form.maxOrderSharePercent ? Number(form.maxOrderSharePercent) : null,
@@ -144,7 +151,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 </span>
               </div>
               <p className="mt-1 text-xs text-gray-600">
-                {dateTime(p.startsAt)} → {dateTime(p.endsAt)} · {t('used', 'استُخدم')} {p.usesCount}{p.totalUsesLimit ? `/${p.totalUsesLimit}` : ''} · {t('discount given', 'الخصم الممنوح')} {money(p.discountGivenMinor)}
+                {dateTime(p.startsAt)} → {dateTime(p.endsAt)} · {t('used', 'استُخدم')} {p.usesCount}{p.totalUsesLimit ? `/${p.totalUsesLimit}` : ''} · {p.benefit === 'CREDIT' ? <>{t('credit spent', 'الرصيد المصروف')} {money(p.creditSpentMinor ?? 0)}</> : <>{t('discount given', 'الخصم الممنوح')} {money(p.discountGivenMinor)}</>}
                 {p.budgetCapMinor != null && <> · {t('budget left', 'المتبقي من الميزانية')} {money(p.budgetLeftMinor)}</>}
                 {p.minSubtotalMinor != null && <> · {t('min', 'حد أدنى')} {money(p.minSubtotalMinor)}</>}
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
@@ -233,7 +240,9 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             {form.kind === 'VOUCHER' && (
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
                 <LabeledInput label={t('How many vouchers in the pool', 'عدد القسائم في المجموعة')} inputMode="numeric" value={form.maxCodes} onChange={(e) => set('maxCodes', e.target.value.replace(/\D/g, ''))} data-testid="promo-max-codes" />
+                <PoolTotalHint amount={form.discountValue} count={form.maxCodes} show={form.benefit === 'CREDIT' || form.discountType === 'FIXED'} />
                 <LabeledInput label={form.benefit === 'CREDIT' ? t('Days the credit stays valid after it is given (required)', 'مدة صلاحية الرصيد بالأيام من يوم منحه (مطلوب)') : t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
+                <p className="text-xs text-gray-600">{t('A voucher also stops on the deal\'s end date, whichever comes first.', 'تتوقف القسيمة أيضًا في تاريخ نهاية العرض، أيهما أقرب.')}</p>
                 <p className="text-sm font-medium">{t('How customers get them', 'كيف يحصل عليها العملاء')}</p>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
                 <p className="text-xs text-blue-800">{t('Always: "Show next code" on this page shows one code at a time on your screen; the customer scans it in the app (My vouchers → Scan) or types it. Both ways take from the same pool, one per customer and per phone.', 'دائمًا: «عرض الكود التالي» في هذه الصفحة يعرض كودًا واحدًا في كل مرة على شاشتك؛ يمسحه العميل من التطبيق («قسائمي» ← «مسح») أو يكتبه. الطريقتان من نفس المجموعة، واحدة لكل عميل ولكل هاتف.')}</p>
@@ -244,18 +253,28 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 {more ? t('Hide extra rules', 'إخفاء القواعد الإضافية') : t('More rules (limits, budget, minimum spend…)', 'قواعد إضافية (حدود، ميزانية، حد أدنى…)')}
               </button>
             </div>
-            {more && <>
-            <LabeledInput label={t('Maximum discount (EGP, optional)', 'أقصى خصم (ج.م، اختياري)')} inputMode="decimal" value={form.maxDiscount} onChange={(e) => set('maxDiscount', e.target.value)} />
+            {more && (() => {
+              // Owner review 2026-12-05: only the rules that mean something for this kind of deal (no repeated or contradicting fields).
+              const isVoucher = form.kind === 'VOUCHER';
+              const isCredit = isVoucher && form.benefit === 'CREDIT';
+              return <>
+            {(isCredit || form.discountType === 'PERCENTAGE') && (
+              <LabeledInput label={isCredit ? t('Max credit per order (EGP, optional)', 'أقصى رصيد لكل طلب (ج.م، اختياري)') : t('Maximum discount (EGP, optional)', 'أقصى خصم (ج.م، اختياري)')} inputMode="decimal" value={form.maxDiscount} onChange={(e) => set('maxDiscount', e.target.value)} data-testid="promo-max-discount" />
+            )}
             <LabeledInput label={t('Minimum spend on items (EGP, optional)', 'حد أدنى للمشتريات (ج.م، اختياري)')} inputMode="decimal" value={form.minSubtotal} onChange={(e) => set('minSubtotal', e.target.value)} />
-            <LabeledInput label={t('Uses per customer (empty = no limit)', 'مرات الاستخدام لكل عميل (فارغ = بلا حد)')} inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value)} />
-            <LabeledInput label={t("Number of the customer's first delivered orders it covers (empty = any order). Orders on their way that used it count too; clear 'uses per customer' or set it to the same number.", 'عدد أول الطلبات المُسلَّمة التي يشملها العرض (فارغ = أي طلب). الطلبات الجارية التي استخدمته تُحسب أيضًا؛ امسح «مرات الاستخدام لكل عميل» أو اجعلها نفس العدد.')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
-            <LabeledInput label={t('Total uses (empty = no limit)', 'إجمالي الاستخدامات (فارغ = بلا حد)')} inputMode="numeric" value={form.totalUsesLimit} onChange={(e) => set('totalUsesLimit', e.target.value)} />
-            <LabeledInput label={t('Budget (EGP, empty = no limit)', 'الميزانية (ج.م، فارغ = بلا حد)')} inputMode="decimal" value={form.budgetCap} onChange={(e) => set('budgetCap', e.target.value)} />
-            <LabeledInput label={t('Discount at most this % of the order (empty = no such cap)', 'أقصى نسبة للخصم من قيمة الطلب % (فارغ = بلا حد)')} inputMode="numeric" value={form.maxOrderSharePercent} onChange={(e) => set('maxOrderSharePercent', e.target.value.replace(/\D/g, ''))} data-testid="promo-share" />
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} />{t('New customers only (first order)', 'للعملاء الجدد فقط (أول طلب)')}</label>
-            {(form.newCustomersOnly || form.maxDeliveredOrders) && <p className="text-xs text-amber-700">{t('Deals for new accounts apply only to customers verified by our team, and once per phone.', 'عروض الحسابات الجديدة تُطبَّق فقط على العملاء الذين تحقق منهم فريقنا، ومرة واحدة لكل هاتف.')}</p>}
-            <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.stackable} onChange={(e) => set('stackable', e.target.checked)} />{t('Can combine with other promotions, store offers and coupons', 'يمكن جمعه مع عروض وكوبونات أخرى')}</label>
-            </>}
+            {!isVoucher && <LabeledInput label={t('Uses per customer (empty = no limit)', 'مرات الاستخدام لكل عميل (فارغ = بلا حد)')} inputMode="numeric" value={form.perCustomerLimit} onChange={(e) => set('perCustomerLimit', e.target.value)} data-testid="promo-per-customer" />}
+            {!isVoucher && <LabeledInput label={t('Only the first N orders — all customers together (e.g. the first 30 orders on Friday; a cancelled order frees its place; empty = no limit)', 'أول N طلب فقط — لكل العملاء معًا (مثلًا أول 30 طلب يوم الجمعة؛ الطلب الملغي يفسح مكانه؛ فارغ = بلا حد)')} inputMode="numeric" value={form.totalUsesLimit} onChange={(e) => set('totalUsesLimit', e.target.value)} data-testid="promo-first-orders" />}
+            {!isVoucher && <LabeledInput label={t('Budget (EGP, empty = no limit)', 'الميزانية (ج.م، فارغ = بلا حد)')} inputMode="decimal" value={form.budgetCap} onChange={(e) => set('budgetCap', e.target.value)} data-testid="promo-budget" />}
+            <LabeledInput label={isCredit ? t('Credit at most this % of the order (empty = no such cap)', 'أقصى نسبة يدفعها الرصيد من الطلب % (فارغ = بلا حد)') : t('Discount at most this % of the order (empty = no such cap)', 'أقصى نسبة للخصم من قيمة الطلب % (فارغ = بلا حد)')} inputMode="numeric" value={form.maxOrderSharePercent} onChange={(e) => set('maxOrderSharePercent', e.target.value.replace(/\D/g, ''))} data-testid="promo-share" />
+            {form.maxDeliveredOrders && (
+              // Older rule ("each customer's first N delivered orders"), kept visible only on deals that already use it.
+              <LabeledInput label={t("Older rule: each customer's first N delivered orders (clear it to remove)", 'قاعدة قديمة: أول N طلب مُسلَّم لكل عميل (امسحها لإزالتها)')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
+            )}
+            <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} data-testid="promo-new-customers" />{t('New customers only — accounts created on or after the start date (a welcome on board; they also see it on a welcome card in the app)', 'للعملاء الجدد فقط — الحسابات المُنشأة في تاريخ البداية أو بعده (ترحيب بالانضمام؛ ويظهر لهم في بطاقة ترحيب في التطبيق)')}</label>
+            {(form.newCustomersOnly || form.maxDeliveredOrders) && <p className="text-xs text-amber-700 sm:col-span-2">{t('Deals for new accounts apply only to customers verified by our team, and once per phone.', 'عروض الحسابات الجديدة تُطبَّق فقط على العملاء الذين تحقق منهم فريقنا، ومرة واحدة لكل هاتف.')}</p>}
+            {!isCredit && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.stackable} onChange={(e) => set('stackable', e.target.checked)} />{t('Can combine with other promotions, store offers and coupons', 'يمكن جمعه مع عروض وكوبونات أخرى')}</label>}
+              </>;
+            })()}
             {err && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:col-span-2">{err}</p>}
           </div>
         )}
@@ -278,5 +297,22 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         </ul>
       </Modal>
     </div>
+  );
+}
+
+/**
+ * Owner decisions 2026-12-05: while choosing how many vouchers to make, show what the pool costs if every voucher is fully used — the
+ * pool total is the voucher's budget (no separate budget field). Display only — the server does the money maths.
+ */
+function PoolTotalHint({ amount, count, show }: { amount: string; count: string; show: boolean }) {
+  const { t, money } = useLang();
+  const each = parseEgpToMinor(amount);
+  const n = Number(count);
+  if (!show || !each.ok || !Number.isInteger(n) || n <= 0) return null;
+  const total = each.minor * n;
+  return (
+    <p className="text-xs text-blue-800" data-testid="promo-pool-total">
+      {t(`Total if every voucher is fully used: ${money(total)} (${n} × ${money(each.minor)}). This is the most these vouchers can cost.`, `الإجمالي لو استُخدمت كل القسائم بالكامل: ${money(total)} (${n} × ${money(each.minor)}). وهذا أقصى ما يمكن أن تكلّفه هذه القسائم.`)}
+    </p>
   );
 }

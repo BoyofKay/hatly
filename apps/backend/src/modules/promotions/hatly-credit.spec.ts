@@ -38,6 +38,15 @@ describe('PD-024 Hatly credit — planCredit', () => {
     const c = ctx({ groups: [{ vendorBranchId: 'b1', sectorId: 's-food', subtotalMinor: 3000 }, { vendorBranchId: 'b2', sectorId: 's-other', subtotalMinor: 5000 }] });
     expect(planCredit([voucher({ scopeType: 'SECTORS', scopeIds: ['s-food'] })], c, 10000).appliedMinor).toBe(3000 + 2000);
   });
+
+  it('2026-12-05: credit counts against the deal budget — shared by the deal\'s vouchers on one order, blocked when spent', () => {
+    expect(planCredit([voucher({ budgetLeftMinor: 2500 })], ctx(), 8000).appliedMinor).toBe(2500);
+    const two = planCredit([voucher({ codeId: 'a', budgetLeftMinor: 3000 }), voucher({ codeId: 'b', code: 'CR-2', budgetLeftMinor: 3000 })], ctx(), 8000);
+    expect(two.appliedMinor).toBe(3000);
+    expect(two.blocked).toEqual([expect.objectContaining({ code: 'CR-2', reason: 'PROMO_BUDGET_EXHAUSTED' })]);
+    expect(planCredit([voucher({ budgetLeftMinor: 0 })], ctx(), 8000).blocked[0].reason).toBe('PROMO_BUDGET_EXHAUSTED');
+    expect(planCredit([voucher({ budgetLeftMinor: null })], ctx(), 8000).appliedMinor).toBe(8000);
+  });
 });
 
 describe('PD-024 delivery-zone scope of promotions', () => {
@@ -46,7 +55,7 @@ describe('PD-024 delivery-zone scope of promotions', () => {
     minSubtotalMinor: null, scopeType: 'ALL', scopeIds: [], startsAt: new Date('2026-01-01'), endsAt: new Date('2027-12-31'), isActive: true, perCustomerLimit: null,
     totalUsesLimit: null, budgetCapMinor: null, newCustomersOnly: false, stackable: true, feeBearer: 'HATLY', maxDeliveredOrders: null, usesCount: 0, discountGivenMinor: 0, ...over,
   });
-  const pctx = (zone: any) => ({ now: new Date('2026-12-05'), groups: [{ vendorBranchId: 'b1', sectorId: 's', subtotalMinor: 5000 }], deliveryFeeMinor: 1000, existingStoreDiscountMinor: 0, isNewCustomer: false, customerUses: {}, deliveryZone: zone });
+  const pctx = (zone: any) => ({ now: new Date('2026-12-05'), groups: [{ vendorBranchId: 'b1', sectorId: 's', subtotalMinor: 5000 }], deliveryFeeMinor: 1000, existingStoreDiscountMinor: 0, joinedAt: null, customerUses: {}, deliveryZone: zone });
 
   it('no zones = every address; a chosen village or a whole zone (any of its villages) matches; elsewhere or pickup does not', () => {
     expect(inZone({}, null)).toBe(true);

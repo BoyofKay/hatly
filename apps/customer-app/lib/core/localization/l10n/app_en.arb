@@ -1523,5 +1523,13 @@
         "type": "String"
       }
     }
-  }
+  },
+  "welcomeCardTitle": "Welcome to Hatly!",
+  "welcomeCardSubtitle": "A welcome gift for joining us:",
+  "welcomeCardUseCode": "Use this code at checkout:",
+  "welcomeCardAutomatic": "Applied automatically at checkout",
+  "welcomeCardInVouchers": "Already in My vouchers",
+  "welcomeCardStart": "Start shopping",
+  "welcomeCardCredit": "{amount} Hatly credit",
+  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}}
 }
