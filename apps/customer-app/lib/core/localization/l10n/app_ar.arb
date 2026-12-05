@@ -1520,5 +1520,14 @@
   "storeHatlyToDeliveryAddress": "عنوان التوصيل الخاص بك",
   "storeHatlyChangeAtCheckout": "يمكنك تغيير عنوان التوصيل في صفحة إتمام الطلب.",
   "storeHatlyExistingRequest": "لديك طلب خدمة هاتلي موجود بالفعل في السلة. أكمله أو احذفه أولاً، ثم اطلب من هذا المتجر.",
-  "sortStoreMenu": "ترتيب المتجر"
+  "sortStoreMenu": "ترتيب المتجر",
+  "checkoutCreditApplied": "رصيد هاتلي",
+  "checkoutFarStoreSurcharge": "يشمل رسوم بُعد المتجر {amount}",
+  "@checkoutFarStoreSurcharge": {"placeholders": {"amount": {"type": "String"}}},
+  "voucherCreditLeft": "رصيد هاتلي: متبقي {amount}",
+  "@voucherCreditLeft": {"placeholders": {"amount": {"type": "String"}}},
+  "voucherCreditHint": "يُخصم تلقائيًا من طلباتك (ما عدا هاتلي من مكان ووصّلي لمكان) حتى ينفد أو تنتهي صلاحيته.",
+  "voucherZoneLimited": "لمناطق توصيل محددة",
+  "checkoutCouponNotInZone": "هذا العرض غير متاح لعنوان التوصيل ده",
+  "checkoutCreditUseMyVouchers": "ده كود رصيد هاتلي — أضِفه من «قسائمي»"
 }

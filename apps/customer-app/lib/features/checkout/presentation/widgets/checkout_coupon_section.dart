@@ -174,6 +174,10 @@ String promoReasonMessage(AppLocalizations l10n, String? reasonCode) {
     case 'PROMO_NOTHING_TO_DISCOUNT':
     case 'PROMO_PRICE_PENDING':
       return l10n.checkoutCouponNotApplicable;
+    case 'PROMO_NOT_IN_ZONE':
+      return l10n.checkoutCouponNotInZone;
+    case 'PROMO_CREDIT_USE_MY_VOUCHERS':
+      return l10n.checkoutCreditUseMyVouchers;
     case 'PROMO_NOT_COMBINABLE':
       return l10n.checkoutCouponConflictsWithOffer;
     case 'PROMO_CUSTOMER_LIMIT':

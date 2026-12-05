@@ -91,7 +91,8 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
                   .watch(productListProvider((
                     vendorBranchId: details.branch.id,
                     categoryId: null,
-                    sort: _sortOption,
+                    // "Highest rated" lists only items with 5+ ratings; it must not make a store with items look empty.
+                    sort: _sortOption == 'highestRated' ? null : _sortOption,
                     search: null,
                     page: null,
                     limit: null,
@@ -285,9 +286,13 @@ class _VendorDetailsContent extends ConsumerWidget {
               if (products.isEmpty) {
                 // Owner decision 2026-12-04: a store may have no items listed yet. Instead of "no results", invite the
                 // customer to order from it with Hatly Service. A search or filter with no result keeps the plain message.
+                // Hotfix 2026-12-05: "Highest rated" (5+ ratings) or "Offers" can empty a store that has items — that is
+                // "no matches", not "no items listed".
                 final browsingAll = selectedCategoryId == null &&
                     searchQuery.isEmpty &&
-                    filters.activeCount == 0;
+                    filters.activeCount == 0 &&
+                    sortOption != 'highestRated' &&
+                    sortOption != 'offers';
                 if (browsingAll) {
                   return SliverToBoxAdapter(
                     child: Padding(

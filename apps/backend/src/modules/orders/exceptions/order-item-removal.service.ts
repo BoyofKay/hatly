@@ -142,7 +142,7 @@ export class OrderItemRemovalService {
         reason: 'Unavailable item removed from the order — wallet payment of the amount no longer owed returned to the wallet.',
         actorUserId: params.actorUserId,
       });
-      const walletStillPaying = await this.walletRefundService.effectiveWalletPaidMinor(manager, order);
+      const walletStillPaying = await this.walletRefundService.prepaidStillPayingMinor(manager, order);
       order.amountDueMinor = Math.max(0, order.totalMinor - walletStillPaying);
     }
     await manager.save(Order, order);

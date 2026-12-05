@@ -117,6 +117,7 @@ class OrdersApi {
           paymentMethod: order['paymentMethod'] as String,
           electronicPaymentMethod: order['electronicPaymentMethod'] as String?,
           walletAmountMinor: (order['walletAmountMinor'] as num?)?.toInt() ?? 0,
+          creditAmountMinor: (order['creditAmountMinor'] as num?)?.toInt() ?? 0,
           amountDueMinor: (order['amountDueMinor'] as num?)?.toInt(),
         );
       },
@@ -136,6 +137,7 @@ class CreatedOrderResult {
     required this.paymentMethod,
     this.electronicPaymentMethod,
     this.walletAmountMinor = 0,
+    this.creditAmountMinor = 0,
     this.amountDueMinor,
   });
 
@@ -147,5 +149,8 @@ class CreatedOrderResult {
   final String paymentMethod;
   final String? electronicPaymentMethod;
   final int walletAmountMinor;
+
+  /// PD-024: paid from the customer's Hatly credit.
+  final int creditAmountMinor;
   final int? amountDueMinor;
 }

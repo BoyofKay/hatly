@@ -1125,6 +1125,7 @@ class _PaymentCard extends StatelessWidget {
     final status = _statusText(l10n);
     final wallet = payment?.walletAmountMinor ?? order.walletAmountMinor;
     final due = payment?.amountDueMinor ?? order.amountDueMinor;
+    final credit = order.creditAmountMinor;
     return HatlySection(
       title: l10n.orderPaymentTitle,
       icon: Icons.payments_outlined,
@@ -1138,13 +1139,20 @@ class _PaymentCard extends StatelessWidget {
                     context, payment?.method ?? order.paymentMethod,
                     electronicMethod: payment?.electronicMethod ??
                         order.electronicPaymentMethod)),
+            if (credit > 0)
+              OrderInfoRow(
+                  key: const Key('order-credit-applied'),
+                  label: l10n.checkoutCreditApplied,
+                  value: formatMinorUnits(credit, context),
+                  ltrValue: true,
+                  color: p.success),
             if (wallet > 0)
               OrderInfoRow(
                   label: l10n.checkoutWalletApplied,
                   value: formatMinorUnits(wallet, context),
                   ltrValue: true,
                   color: p.success),
-            if (due != null && wallet > 0)
+            if (due != null && (wallet > 0 || credit > 0))
               OrderInfoRow(
                   label: l10n.checkoutAmountDue,
                   value: formatMinorUnits(due, context),

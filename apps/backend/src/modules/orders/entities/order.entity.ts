@@ -195,6 +195,10 @@ export class Order extends BaseEntity {
   @Column({ name: 'wallet_amount_minor', type: 'bigint', default: 0 })
   walletAmountMinor: number;
 
+  /** PD-024: the part of the bill paid with Hatly credit (Hatly-funded; the amount due is total − wallet − credit). */
+  @Column({ name: 'credit_amount_minor', type: 'bigint', default: 0 })
+  creditAmountMinor: number;
+
   /** What remains to be paid through `paymentMethod` after the wallet (total − wallet); null while the total is unknown. */
   @Column({ name: 'amount_due_minor', type: 'bigint', nullable: true })
   amountDueMinor?: number | null;

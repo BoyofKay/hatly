@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-05 — HOTFIX: restaurants sector looked empty, by Claude
+- Owner report: the Restaurants sector showed the "Tell Hatly what you need…" card although it has 8 restaurants (visible in featured / new stores).
+- Cause (customer app, since PD-021): "Highest rated" lists only stores with 5+ ratings (confirmed rule) and "Offers" only stores with an active offer. No store qualifies yet, so the list was empty and the app showed the empty-sector invite. The server lists all 8 restaurants (checked on QA and Production, by location and by delivery zone). The same thing hid the items of a store sorted by "Highest rated" behind the "store has no items" card.
+- Fix: an empty list under a narrowing sort or filter says "No matches" with a "Show all stores" button; a store with items never shows the no-items card. Customer app 1.4.4+36. Server unchanged.
+- Production customers keep the old behaviour until the new app is released (owner's go).
+
 ### 2026-12-05 — display orders and Hatly Service from a store with no items (PD-023): QA candidate in progress, by Claude
 - Owner request 2026-12-05 (PD-023 A–E). Branch `iteration/2026-12-05-sorting-and-store-hatly` from `61c4fdf`.
 - Changes:

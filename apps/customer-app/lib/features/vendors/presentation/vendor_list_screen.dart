@@ -252,11 +252,22 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
                 ),
                 data: (vendors) {
                   if (vendors.isEmpty) {
+                    // Hotfix 2026-12-05: a sort that narrows the list ("Highest rated" needs 5+ ratings, "Offers" an active
+                    // offer) is a filter too — an empty result is "no matches", never "this sector has no stores".
+                    final narrowed = _sortOption == 'highestRated' ||
+                        _sortOption == 'offers' ||
+                        _selectedSubcategoryId != null ||
+                        _filters.activeCount > 0;
                     return _SectorEmptyState(
                         sectorName: sectorName,
-                        hasFilters: _searchQuery.trim().isNotEmpty ||
-                            _selectedSubcategoryId != null ||
-                            _filters.activeCount > 0);
+                        hasFilters: narrowed || _searchQuery.trim().isNotEmpty,
+                        onShowAll: narrowed
+                            ? () => setState(() {
+                                  _sortOption = null;
+                                  _selectedSubcategoryId = null;
+                                  _filters = VendorFilters.empty;
+                                })
+                            : null);
                   }
                   return RefreshIndicator(
                     onRefresh: () => ref
@@ -301,9 +312,13 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
 /// An empty sector still offers the fixed Hatly Service card below.
 /// Distinguishes no merchants in the sector from a zero-result filter, and names the sector (owner decision 2026-12-04).
 class _SectorEmptyState extends StatelessWidget {
-  const _SectorEmptyState({required this.hasFilters, this.sectorName});
+  const _SectorEmptyState(
+      {required this.hasFilters, this.sectorName, this.onShowAll});
   final bool hasFilters;
   final String? sectorName;
+
+  /// Clears the sort, sub-category and filters that emptied the list.
+  final VoidCallback? onShowAll;
 
   @override
   Widget build(BuildContext context) {
@@ -314,13 +329,24 @@ class _SectorEmptyState extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(
             horizontal: HatlySpacing.md, vertical: HatlySpacing.lg),
-        child: HatlyServiceInvite(
-          key: const Key('sector-hatly-empty-state'),
-          title: copy.title,
-          description: copy.description,
-          action:
-              HatlyServicePill(label: ar ? 'خدمة هاتلي ↓' : 'Hatly Service ↓'),
-        ),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          HatlyServiceInvite(
+            key: const Key('sector-hatly-empty-state'),
+            title: copy.title,
+            description: copy.description,
+            action: HatlyServicePill(
+                label: ar ? 'خدمة هاتلي ↓' : 'Hatly Service ↓'),
+          ),
+          if (onShowAll != null) ...[
+            const SizedBox(height: HatlySpacing.md),
+            OutlinedButton.icon(
+              key: const Key('sector-show-all-stores'),
+              onPressed: onShowAll,
+              icon: const Icon(Icons.storefront_outlined),
+              label: Text(ar ? 'عرض كل المتاجر' : 'Show all stores'),
+            ),
+          ],
+        ]),
       ),
     );
   }

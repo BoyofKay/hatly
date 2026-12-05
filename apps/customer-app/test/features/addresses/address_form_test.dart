@@ -195,11 +195,8 @@ Future<void> _enter(WidgetTester tester, String key, String text) async {
   await tester.enterText(find.byKey(Key(key)), text);
 }
 
-/// The zone dropdown (governorate / city are preselected when the backend offers only one of each).
-Finder get _zoneDropdown => find.byWidgetPredicate((w) =>
-    w is DropdownButtonFormField<String> &&
-    w.key is ValueKey<String> &&
-    (w.key as ValueKey<String>).value.startsWith('address-zone-'));
+/// PD-024: the one village field (opens a searchable list of every village; zones are not chosen separately).
+Finder get _zoneDropdown => find.byKey(const Key('address-zone-field'));
 
 Future<void> _selectZone(WidgetTester tester,
     {String nameAr = 'أبو نصيب'}) async {
@@ -221,15 +218,14 @@ void main() {
       'Delivery Zones (PD-009): the zone locates the address, the map pin is optional',
       () {
     testWidgets(
-        'zones come from the backend: governorate and city are preselected, the area must be chosen',
+        'villages come from the backend in ONE searchable list; the village must be chosen',
         (tester) async {
       final r = await _pump(tester);
       expect(r.api.zoneCalls, 1);
-      expect(find.text('الشرقية'), findsWidgets);
-      expect(find.text('بلبيس'), findsWidgets);
       expect(find.byKey(const Key('address-zone-help')), findsOneWidget);
       await tester.tap(_zoneDropdown);
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('address-zone-search')), findsOneWidget);
       expect(find.text('أبو نصيب'), findsWidgets);
       expect(find.text('منطقة تانية'), findsWidgets);
     });
@@ -308,7 +304,7 @@ void main() {
     });
 
     testWidgets(
-        'switching city re-applies the rule: a one-zone city gets its zone, a several-zone city asks',
+        'searching narrows the list across cities (Arabic letter forms ignored), and picking a village saves it',
         (tester) async {
       const zag = DeliveryZone(
           id: 'zone-z',
@@ -322,16 +318,31 @@ void main() {
       final api = _FakeAddressesApi()
         ..zones = const [_abuNaseeb, _secondZone, zag];
       final r = await _pump(tester, api: api);
-      final city = find.byWidgetPredicate((w) =>
-          w is DropdownButtonFormField<String> &&
-          w.key is ValueKey<String> &&
-          (w.key as ValueKey<String>).value.startsWith('address-city-'));
-      await tester.tap(city);
+      expect(find.byKey(const Key('address-zone-auto-selected')), findsNothing);
+      await tester.tap(_zoneDropdown);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('الزقازيق').last);
+      await tester.enterText(
+          find.byKey(const Key('address-zone-search')), 'زقازيق');
       await tester.pumpAndSettle();
       expect(
-          find.byKey(const Key('address-zone-auto-selected')), findsOneWidget);
+          find.byKey(const Key('address-zone-option-zone-z')), findsOneWidget);
+      expect(find.byKey(const Key('address-zone-option-zone-1')), findsNothing);
+      await tester.enterText(
+          find.byKey(const Key('address-zone-search')), 'ابو نصيب');
+      await tester.pumpAndSettle();
+      expect(
+          find.byKey(const Key('address-zone-option-zone-1')), findsOneWidget,
+          reason: 'أ and ا match');
+      await tester.enterText(
+          find.byKey(const Key('address-zone-search')), 'لا يوجد');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('address-zone-no-results')), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const Key('address-zone-search')), 'الزقازيق');
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('address-zone-option-zone-z')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('address-zone-selected')), findsOneWidget);
       await _enter(tester, 'address-line1', 'شارع');
       await _save(tester);
       expect(r.api.created.single.deliveryZoneId, 'zone-z');

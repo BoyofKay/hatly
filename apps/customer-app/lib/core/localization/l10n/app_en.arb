@@ -1506,5 +1506,14 @@
   "storeHatlyToDeliveryAddress": "Your delivery address",
   "storeHatlyChangeAtCheckout": "You can change the delivery address at checkout.",
   "storeHatlyExistingRequest": "You already have a Hatly Service request in your cart. Complete or remove it first, then order from this store.",
-  "sortStoreMenu": "Store's menu"
+  "sortStoreMenu": "Store's menu",
+  "checkoutCreditApplied": "Hatly credit",
+  "checkoutFarStoreSurcharge": "Includes far-store charge {amount}",
+  "@checkoutFarStoreSurcharge": {"placeholders": {"amount": {"type": "String"}}},
+  "voucherCreditLeft": "Hatly credit: {amount} left",
+  "@voucherCreditLeft": {"placeholders": {"amount": {"type": "String"}}},
+  "voucherCreditHint": "Used automatically on your orders (except Hatly and Wasally requests) until it runs out or expires.",
+  "voucherZoneLimited": "For selected delivery areas only",
+  "checkoutCouponNotInZone": "This offer isn't available for your delivery address",
+  "checkoutCreditUseMyVouchers": "This is a Hatly credit code — add it from My vouchers"
 }

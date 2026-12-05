@@ -1,6 +1,6 @@
 import { PromotionsService } from '../promotions/promotions.service';
 import { notifyVendorsOfNewOrder } from './vendor-new-order-alerts';
-import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { OpsAlertsService } from '../notifications/ops-alerts.service';
 import { StaffAlertsService } from '../notifications/staff-alerts.service';
 import { AdHocFulfilmentService } from './ad-hoc-fulfilment.service';
@@ -27,6 +27,7 @@ import { Product } from '../products/entities/product.entity';
 import { InventoryMode } from '../products/inventory-mode.enum';
 import { OfferConsumptionService, OfferItemPlan, OfferSegmentPlan } from '../offers/offer-consumption.service';
 import { WalletService } from '../wallet/wallet.service';
+import { HatlyCreditService } from '../promotions/hatly-credit.service';
 import { WalletTransactionType } from '../wallet/wallet-transaction-type.enum';
 import { Role } from '../../common/enums/role.enum';
 import { RequestContextService } from '../../common/request-context/request-context.service';
@@ -69,6 +70,7 @@ export class OrderCreationService {
     // Operations alerts (P0 2026-11-08): Operations are told of every new order in the same transaction. Optional for hand-built unit tests.
     @Optional() private readonly opsAlerts?: OpsAlertsService,
     @Optional() private readonly promotionsService?: PromotionsService,
+    @Optional() private readonly hatlyCreditService?: HatlyCreditService,
   ) {}
 
   /**
@@ -326,6 +328,7 @@ export class OrderCreationService {
         paymentMethod: method,
         electronicPaymentMethod: payment.electronicMethod,
         walletAmountMinor: payment.walletAppliedMinor,
+        creditAmountMinor: payment.creditAppliedMinor,
         amountDueMinor: payment.amountDueMinor,
         estimatedTravelSeconds: breakdown?.totalEtaSeconds ?? null,
         // The quote the customer confirmed, frozen with the order: later BusinessConfig / map changes never alter it.
@@ -477,6 +480,11 @@ export class OrderCreationService {
 
     // Hatly promotions (2026-11-27): the uses are recorded in THIS transaction (the promotion rows were locked while planning).
     if (plan.promotions && plan.promotions.applied.length > 0) await this.promotionsService?.redeem(manager, order.id, customerId, plan.promotions);
+    // PD-024: the Hatly credit that pays this order is spent in the same transaction (the vouchers were locked while planning).
+    if (plan.credit && plan.credit.uses.length > 0) {
+      if (!this.hatlyCreditService) throw new ConflictException({ message: 'Hatly credit is not available right now.', details: { code: 'CREDIT_UNAVAILABLE' } });
+      await this.hatlyCreditService.spend(manager, order.id, customerId, plan.credit.uses);
+    }
 
     if (plan.coupon.status === 'APPLIED' && plan.coupon.vendorBranchId) {
       order.couponSnapshot = {
@@ -508,7 +516,9 @@ export class OrderCreationService {
 
     // MANUAL_TRANSFER: a Payment row awaiting the customer's transfer + admin verification. (COD / PAY_AT_DELIVERY / WALLET
     // create none — their electronic method, if any, is stored on the order itself.)
-    if (method === 'MANUAL_TRANSFER') {
+    // PD-024: an order the Hatly credit pays in full has nothing to transfer — no Payment row of 0 awaiting a transfer.
+    const creditPaysAll = payment.creditAppliedMinor > 0 && order.amountDueMinor === 0;
+    if (method === 'MANUAL_TRANSFER' && !creditPaysAll) {
       await manager.save(
         Payment,
         manager.create(Payment, {

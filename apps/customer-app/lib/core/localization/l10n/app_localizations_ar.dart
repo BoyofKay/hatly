@@ -3196,4 +3196,31 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get sortStoreMenu => 'ترتيب المتجر';
+
+  @override
+  String get checkoutCreditApplied => 'رصيد هاتلي';
+
+  @override
+  String checkoutFarStoreSurcharge(String amount) {
+    return 'يشمل رسوم بُعد المتجر $amount';
+  }
+
+  @override
+  String voucherCreditLeft(String amount) {
+    return 'رصيد هاتلي: متبقي $amount';
+  }
+
+  @override
+  String get voucherCreditHint =>
+      'يُخصم تلقائيًا من طلباتك (ما عدا هاتلي من مكان ووصّلي لمكان) حتى ينفد أو تنتهي صلاحيته.';
+
+  @override
+  String get voucherZoneLimited => 'لمناطق توصيل محددة';
+
+  @override
+  String get checkoutCouponNotInZone => 'هذا العرض غير متاح لعنوان التوصيل ده';
+
+  @override
+  String get checkoutCreditUseMyVouchers =>
+      'ده كود رصيد هاتلي — أضِفه من «قسائمي»';
 }

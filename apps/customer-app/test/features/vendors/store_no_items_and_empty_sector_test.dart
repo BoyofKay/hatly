@@ -51,7 +51,9 @@ Future<void> _pump(WidgetTester tester,
     overrides: [
       vendorDetailsProvider('b1').overrideWith((ref) async => _details()),
       productCategoriesProvider('b1').overrideWith((ref) async => []),
-      productListProvider.overrideWith((ref, params) async => products),
+      productListProvider.overrideWith((ref, params) async =>
+          // Like the server: "Highest rated" lists only items with 5+ ratings (none here).
+          params.sort == 'highestRated' ? const <Product>[] : products),
     ],
   ));
   await tester.pumpAndSettle();
@@ -120,6 +122,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Newest'), findsOneWidget);
     expect(find.text("Store's menu"), findsNWidgets(2));
+  });
+
+  testWidgets(
+      'hotfix: "Highest rated" with no result in a store WITH items is "no products", not the empty-store invite',
+      (tester) async {
+    await _pump(tester, locale: const Locale('en'), products: const [
+      Product(
+          id: 'p1',
+          vendorBranchId: 'b1',
+          categoryId: 'c1',
+          name: 'Bread',
+          priceMinor: 500,
+          isAvailable: true),
+    ]);
+    await tester.tap(find.byKey(const Key('product-sort-menu')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Highest Rated').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('store-no-items-invite')), findsNothing);
+    expect(find.byType(CustomRequestAction), findsOneWidget,
+        reason: 'the store still has items: keep its bubble');
   });
 
   group('empty sector wording', () {

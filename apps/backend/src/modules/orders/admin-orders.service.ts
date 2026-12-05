@@ -234,6 +234,8 @@ export interface AdminOrderDetailView {
   discountMinor: number;
   totalMinor: number | null;
   walletAmountMinor: number;
+  /** PD-024: paid with Hatly credit. */
+  creditAmountMinor: number;
   amountDueMinor: number | null;
   hasPendingAdHocPricing: boolean;
   /** VN-09: the customer's acceptance of the Operations price. */
@@ -385,6 +387,7 @@ export class AdminOrdersService {
       discountMinor: order.discountMinor,
       totalMinor: order.totalMinor ?? null,
       walletAmountMinor: Number(order.walletAmountMinor ?? 0),
+      creditAmountMinor: Number(order.creditAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       hasPendingAdHocPricing: order.hasPendingAdHocPricing,
       priceConfirmation: priceConfirmationView(order),

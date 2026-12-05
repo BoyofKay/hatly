@@ -3,7 +3,7 @@ import { GeoPoint } from '../location/map-provider.interface';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
 import { AddressMode } from '../addresses/address-mode';
-import { DeliveryFeeCalculationService } from '../delivery-fee/delivery-fee-calculation.service';
+import { DeliveryFeeCalculationService, FarStoreSurcharge, ServiceAreaHub } from '../delivery-fee/delivery-fee-calculation.service';
 
 function isValidPoint(p: GeoPoint | null | undefined): p is GeoPoint {
   return (
@@ -40,8 +40,12 @@ export interface RouteEndpoint {
  */
 export interface HatlyServiceCharge {
   chargeMinor: number;
-  /** The ordinary delivery base fee, BEFORE the multiplier. */
+  /** The ordinary delivery base fee, BEFORE the multiplier (PD-024: distance fee + far-store surcharge). */
   baseFeeMinor: number;
+  /** PD-024: max(minimum, distance × rate) alone, before the far-store surcharge. */
+  distanceFeeMinor?: number;
+  /** PD-024: the hub → "From" surcharge beyond the free radius (null: none). Multiplied with the rest of the base fee. */
+  farStoreSurcharge?: FarStoreSurcharge | null;
   /** HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER as it was when the charge was frozen. */
   multiplierUsed: number;
   pricingSource: 'DELIVERY_ZONE' | 'DISTANCE';
@@ -97,6 +101,8 @@ export class HatlyServicePricingService {
     deliveryZone: { id: string; deliveryFeeMinor: number } | null | undefined;
     /** How the customer's address was identified; absent for a legacy address. */
     addressMode?: AddressMode | null;
+    /** PD-024: the service area's hub (null: no far-store surcharge). */
+    hub?: ServiceAreaHub | null;
   }): Promise<HatlyServiceCharge> {
     const isBuy = params.serviceType === AdHocServiceType.BUY_FROM_PLACE;
     const { origin, destination } = params;
@@ -124,10 +130,15 @@ export class HatlyServicePricingService {
         ? await this.deliveryFeeCalculationService.calculateRouteBaseFee(origin, destination)
         : await this.deliveryFeeCalculationService.straightLineRouteBaseFee(origin, destination);
       const multiplierUsed = await this.businessConfigService.getHatlyServiceDeliveryFeeMultiplier();
+      // PD-024 (owner 2026-12-05): the same formula as a store order — the hub → "From" surcharge is added before the multiplier.
+      const farStoreSurcharge = params.hub ? await this.deliveryFeeCalculationService.farStoreSurcharge(params.hub, origin) : null;
+      const baseFeeMinor = route0.baseFeeMinor + (farStoreSurcharge?.surchargeMinor ?? 0);
       return {
         // Integer minor units: round half up to the nearest piastre (an integer times a ≤4-decimal factor).
-        chargeMinor: Math.round(route0.baseFeeMinor * multiplierUsed),
-        baseFeeMinor: route0.baseFeeMinor,
+        chargeMinor: Math.round(baseFeeMinor * multiplierUsed),
+        baseFeeMinor,
+        distanceFeeMinor: route0.baseFeeMinor,
+        farStoreSurcharge,
         multiplierUsed,
         pricingSource: 'DISTANCE',
         addressMode,

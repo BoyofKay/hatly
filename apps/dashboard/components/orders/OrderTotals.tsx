@@ -23,6 +23,7 @@ export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
 
   const sumSegments = (segments: typeof detail.segments) => segments.reduce((sum, s) => sum + (s.subtotalMinor ?? 0), 0);
   const walletMinor = detail.walletAmountMinor ?? 0;
+  const creditMinor = detail.creditAmountMinor ?? 0;
 
   const row = (label: string, value: string, testId: string, strong = false) => (
     <div className={`flex justify-between gap-4 ${strong ? 'border-t pt-1 font-semibold' : ''}`} data-testid={testId}>
@@ -47,6 +48,7 @@ export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
         {row(t('totalsDeliveryFee'), detail.deliveryFeeMinor != null ? money(detail.deliveryFeeMinor) : t('dash'), 'totals-delivery')}
         {detail.discountMinor > 0 && row(t('totalsDiscount'), `-${money(detail.discountMinor)}`, 'totals-discount')}
         {walletMinor > 0 && row(t('totalsWallet'), money(walletMinor), 'totals-wallet')}
+        {creditMinor > 0 && row(t('totalsCredit'), money(creditMinor), 'totals-credit')}
         {row(t('totalsTotal'), totalPending ? t('totalsPending') : detail.totalMinor != null ? money(detail.totalMinor) : t('dash'), 'totals-total', true)}
         {row(
           t('totalsAmountDue'),

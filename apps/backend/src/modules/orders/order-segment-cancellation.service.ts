@@ -99,7 +99,7 @@ export class OrderSegmentCancellationService {
         reason: 'Vendor segment cancelled — wallet payment of the amount no longer owed returned to the wallet.',
         actorUserId: params.actorUserId,
       });
-      const walletStillPaying = await this.orderWalletRefundService.effectiveWalletPaidMinor(manager, order);
+      const walletStillPaying = await this.orderWalletRefundService.prepaidStillPayingMinor(manager, order);
       order.amountDueMinor = Math.max(0, totalMinor - walletStillPaying);
     }
     await manager.save(Order, order);
