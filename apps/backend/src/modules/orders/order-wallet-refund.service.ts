@@ -34,7 +34,9 @@ export class OrderWalletRefundService {
     params: { order: Order; owedAfterMinor: number; idempotencyKey: string; reason: string; actorUserId?: string | null },
   ): Promise<number> {
     let creditKeeps = 0;
-    if (Number(params.order.creditAmountMinor ?? 0) > 0 && this.credit) {
+    if (Number(params.order.creditAmountMinor ?? 0) > 0) {
+      // Never refund the wallet for money the credit is still paying: without the credit service, stop rather than guess.
+      if (!this.credit) throw new Error('HatlyCreditService is required to refund an order paid with Hatly credit.');
       creditKeeps = await this.credit.returnExcess(manager, {
         orderId: params.order.id,
         customerId: params.order.customerId,
@@ -67,7 +69,8 @@ export class OrderWalletRefundService {
 
   /** PD-024: wallet + Hatly credit still paying for the order — the amount still due is the total minus this. */
   async prepaidStillPayingMinor(manager: EntityManager, order: Order): Promise<number> {
-    const credit = Number(order.creditAmountMinor ?? 0) > 0 && this.credit ? await this.credit.stillPayingMinor(manager, order.id) : 0;
+    if (Number(order.creditAmountMinor ?? 0) > 0 && !this.credit) throw new Error('HatlyCreditService is required for an order paid with Hatly credit.');
+    const credit = Number(order.creditAmountMinor ?? 0) > 0 ? await this.credit!.stillPayingMinor(manager, order.id) : 0;
     return (await this.effectiveWalletPaidMinor(manager, order)) + credit;
   }
 

@@ -516,7 +516,9 @@ export class OrderCreationService {
 
     // MANUAL_TRANSFER: a Payment row awaiting the customer's transfer + admin verification. (COD / PAY_AT_DELIVERY / WALLET
     // create none — their electronic method, if any, is stored on the order itself.)
-    if (method === 'MANUAL_TRANSFER') {
+    // PD-024: an order the Hatly credit pays in full has nothing to transfer — no Payment row of 0 awaiting a transfer.
+    const creditPaysAll = payment.creditAppliedMinor > 0 && order.amountDueMinor === 0;
+    if (method === 'MANUAL_TRANSFER' && !creditPaysAll) {
       await manager.save(
         Payment,
         manager.create(Payment, {

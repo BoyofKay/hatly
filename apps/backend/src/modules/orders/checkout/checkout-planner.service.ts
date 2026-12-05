@@ -303,7 +303,9 @@ export class CheckoutPlannerService {
     // Hatly / Wasally (PD-012): the resolved route endpoints are part of what a quote depends on, so changing an endpoint — or the
     // Admin default it fell back to — makes an earlier quote stale. Resolved here (a missing endpoint throws its own clear code).
     const adHocLocations = isAdHocCart && !isPickup ? await this.resolveAdHocLocations(cart.groups[0], manager, address ? await this.addressEnd(address, manager) : undefined) : null;
-    const inputsHash = this.fingerprint(input.customerId, cart, view, address, input.couponCode, eligibility, adHocLocations?.route ?? null);
+    // PD-024: the service area's hub prices the far-store surcharge, so it is part of what a quote depends on too.
+    const hub = !isPickup && eligibility?.serviceable ? await this.hubFor(eligibility.serviceAreaId, manager) : null;
+    const inputsHash = this.fingerprint(input.customerId, cart, view, address, input.couponCode, eligibility, adHocLocations?.route ?? null, hub);
 
     // ---- 6. delivery fee ------------------------------------------------------------------------------------------
     const delivery: CheckoutPlan['delivery'] = { applicable: !isPickup, feeMinor: null, breakdown: null, source: 'NONE', adHocLocations: null };
@@ -327,7 +329,7 @@ export class CheckoutPlannerService {
             const point = customerPricingPoint(address!, eligibility!);
             const breakdown = point
               ? await this.deliveryFeeCalculationService.calculate(catalogBranches, { latitude: point.latitude, longitude: point.longitude }, {
-                  hub: await this.hubFor(eligibility!.serviceAreaId, manager),
+                  hub,
                   customerPointSource: point.source,
                 })
               : await this.deliveryFeeCalculationService.calculateForZone(catalogBranches, eligibility!.deliveryZone!);
@@ -352,7 +354,7 @@ export class CheckoutPlannerService {
           origin: locations.route!.origin,
           destination: locations.route!.destination,
           deliveryZone: eligibility.deliveryZone,
-          hub: await this.hubFor(eligibility.serviceAreaId, manager),
+          hub,
           // Only an address with a method passes it (a legacy address calls exactly as before).
           ...(address.mode ? { addressMode: address.mode } : {}),
         });
@@ -535,12 +537,20 @@ export class CheckoutPlannerService {
     // Not for Hatly / Wasally, pickup (paid at the counter), or an order whose total is not known yet.
     let credit: CreditPlan | null = null;
     if (this.hatlyCreditService && !isAdHocCart && !isPickup && !hasUnpricedItem && totalMinor !== null && totalMinor > 0) {
+      // What each store's items still cost after its own discount and its share of the Hatly item promotion (spread by item value),
+      // so a credit limited to some stores / sectors never pays for another store's items.
+      const afterStore = segments.map((s) => (s.groupView.subtotalMinor == null ? null : Math.max(0, Number(s.groupView.subtotalMinor) - s.discountMinor)));
+      const itemsAfterStore = afterStore.reduce<number>((t, v) => t + (v ?? 0), 0);
+      const hatlyItems = promotions?.itemsDiscountMinor ?? 0;
       credit = await this.hatlyCreditService.planFor(manager, {
         customerId: input.customerId,
-        groups: segments.map((s) => ({
+        groups: segments.map((s, i) => ({
           vendorBranchId: s.group.vendorBranchId ?? null,
           sectorId: s.branch?.marketplaceSectorId ?? null,
-          subtotalMinor: s.groupView.subtotalMinor == null ? null : Math.max(0, Number(s.groupView.subtotalMinor) - s.discountMinor),
+          subtotalMinor:
+            afterStore[i] == null
+              ? null
+              : Math.max(0, afterStore[i]! - (itemsAfterStore > 0 ? Math.ceil((hatlyItems * afterStore[i]!) / itemsAfterStore) : 0)),
         })),
         deliveryFeeMinor,
         deliveryZone: promoZone,
@@ -662,6 +672,7 @@ export class CheckoutPlannerService {
     couponCode?: string,
     eligibility?: CheckoutPlan['eligibility'],
     adHocRoute?: { origin: RouteEndpoint; destination: RouteEndpoint } | null,
+    hub?: ServiceAreaHub | null,
   ): string {
     const lines = view.groups.flatMap((g) =>
       g.items.map((i) => [
@@ -694,6 +705,8 @@ export class CheckoutPlannerService {
       // The address method (only when there is one, so legacy quotes keep their fingerprint): switching between GPS and manual can
       // never keep an old quote valid.
       ...(address?.mode ? [address.mode] : []),
+      // PD-024: the hub (only when one charges, so other quotes keep their fingerprint) — changing it makes a quote stale.
+      ...(hub ? [['hub', hub.latitude, hub.longitude, hub.freeRadiusMeters, hub.perKmMinor]] : []),
       // Hatly / Wasally route (PD-012), only when there is one so every other quote keeps its fingerprint.
       ...(adHocRoute
         ? [[adHocRoute.origin, adHocRoute.destination].map((e) => [Number(e.latitude.toFixed(5)), Number(e.longitude.toFixed(5)), e.source])]

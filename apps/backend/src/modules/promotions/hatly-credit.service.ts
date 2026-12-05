@@ -124,7 +124,7 @@ export class HatlyCreditService {
               p.max_discount_minor, p.scope_type, p.scope_ids, p.zone_ids, p.zone_keys,
               p.discount_value + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) AS balance
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-        WHERE c.assigned_customer_id = $1 AND p.benefit = 'CREDIT' AND c.disabled_at IS NULL AND b.disabled_at IS NULL
+        WHERE c.assigned_customer_id = $1 AND p.benefit = 'CREDIT' AND p.is_active AND c.disabled_at IS NULL AND b.disabled_at IS NULL
           AND c.expires_at IS NOT NULL AND c.expires_at > now()
         ORDER BY c.expires_at, c.id`,
       [customerId],

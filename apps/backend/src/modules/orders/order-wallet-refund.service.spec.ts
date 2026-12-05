@@ -79,4 +79,12 @@ describe('PD-024: Hatly credit is returned LAST (external first, wallet second, 
     const h = withCredit(4000, 3000);
     await expect(h.service.prepaidStillPayingMinor({} as any, h.order)).resolves.toBe(7000);
   });
+
+  it('without the credit service an order paid with credit is never refunded on a guess (fails closed)', async () => {
+    const wallet = { lockCustomerWallet: jest.fn(), getRefundedForOrderMinor: jest.fn(async () => 0), recordTransaction: jest.fn() };
+    const service = new OrderWalletRefundService(wallet as any);
+    const order = { id: 'o1', customerId: 'c1', walletAmountMinor: 7000, creditAmountMinor: 3000 } as any;
+    await expect(service.refundExcess({} as any, { order, owedAfterMinor: 3000, idempotencyKey: 'k', reason: 'r' })).rejects.toThrow(/HatlyCreditService/);
+    expect(wallet.recordTransaction).not.toHaveBeenCalled();
+  });
 });

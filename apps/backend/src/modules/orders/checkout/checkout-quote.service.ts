@@ -232,7 +232,10 @@ export class CheckoutQuoteService {
           // PD-009: DISTANCE (map pin) or DELIVERY_ZONE (no pin — the selected zone's fee is the base fee). Null until priced.
           pricingSource: !plan.eligibility?.serviceable ? null : isRegistered ? (pricedByZone ? 'DELIVERY_ZONE' : 'DISTANCE') : plan.eligibility.pricingSource ?? null,
           // PD-024: the far-store surcharge inside the fee (0 when none), for stores and Hatly / Wasally alike.
-          farStoreSurchargeMinor: Number((isRegistered ? breakdown.farStoreSurcharge : hatlyCharge?.farStoreSurcharge)?.surchargeMinor ?? 0),
+          // Hatly / Wasally: the surcharge is multiplied with the rest of the base fee, so the part of the fee it makes is × the multiplier.
+          farStoreSurchargeMinor: isRegistered
+            ? Number(breakdown.farStoreSurcharge?.surchargeMinor ?? 0)
+            : Math.round(Number(hatlyCharge?.farStoreSurcharge?.surchargeMinor ?? 0) * Number(hatlyCharge?.multiplierUsed ?? 1)),
           customerPointSource: isRegistered ? breakdown.customerPointSource ?? null : null,
           deliveryZone: plan.address?.deliveryZone ?? null,
           distanceMeters: isRegistered && !pricedByZone && breakdown.roundedTotalDistanceMeters != null ? Number(breakdown.roundedTotalDistanceMeters) : null,

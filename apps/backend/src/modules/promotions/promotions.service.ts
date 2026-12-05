@@ -884,6 +884,11 @@ export class PromotionsService {
     const [cur] = await this.ds.query(`SELECT * FROM promotions WHERE id = $1`, [id]);
     if (!cur) throw new NotFoundException('Promotion not found.');
     const v = await this.validate(input, id);
+    // PD-024: a credit voucher's amount is every holder's starting balance — once given, it cannot change (create a new voucher).
+    if (cur.benefit === 'CREDIT' && num(cur.discount_value) !== num(v.discountValue)) {
+      const [given] = await this.ds.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id IS NOT NULL LIMIT 1`, [id]);
+      if (given) throw new BadRequestException({ message: 'Customers already hold this credit: its amount cannot change. Create a new voucher.', details: { code: 'PROMO_CREDIT_AMOUNT_LOCKED' } });
+    }
     if ((cur.benefit ?? 'DISCOUNT') !== v.benefit) {
       // Customers may already hold credit from it: a credit voucher stays a credit voucher, and a discount stays a discount.
       const [given] = await this.ds.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id IS NOT NULL LIMIT 1`, [id]);
