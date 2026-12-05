@@ -1,3 +1,1 @@
-ACTION=qa-refresh
-ARG=
-# 2026-12-06: refresh QA from main 564186ebce89b389d19982ba669c35074788004a — store offers in cart, itemised discounts at checkout. Owner approved re-copying Production data into QA.
+ACTION=push-check
