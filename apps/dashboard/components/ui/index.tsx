@@ -250,6 +250,21 @@ export function Tabs({ tabs, value, onChange }: { tabs: Array<{ id: string; labe
   );
 }
 
+/** Pill filter chips with an optional count (the system's list filters, e.g. Banners: All 8 · Live 7). */
+export function FilterChips({ options, value, onChange, testId }: { options: Array<{ id: string; label: string; count?: number | null }>; value: string; onChange: (id: string) => void; testId?: string }) {
+  return (
+    <div className="flex flex-wrap gap-2" data-testid={testId}>
+      {options.map((o) => (
+        <button key={o.id} type="button" onClick={() => onChange(o.id)} aria-pressed={value === o.id} data-testid={testId ? `${testId}-${o.id}` : undefined}
+          className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-sm font-medium ${value === o.id ? 'border-hatly-orange bg-hatly-orange text-white' : 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50'}`}>
+          {o.label}
+          {o.count != null && <span className={`rounded-full px-1.5 text-xs ${value === o.id ? 'bg-white/25' : 'bg-gray-100 text-gray-600'}`}>{o.count}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 /* ------------------------------------------------------------------ data table (server-driven) */
 
 export interface Column<T> {
