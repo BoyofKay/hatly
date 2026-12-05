@@ -5,7 +5,7 @@ import { Badge, Button, ErrorState, LabeledInput, LabeledSelect, Modal, PageHead
 import { send, useApi } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
-import { parseEgpToMinor } from '../../lib/money';
+import { parseEgpToMinor, parseEgpToMinorAllowZero } from '../../lib/money';
 import { VoucherCodes } from '../../components/marketing/VoucherCodes';
 import { ZoneRef, ZoneScopePicker } from '../../components/marketing/ZoneScopePicker';
 
@@ -77,11 +77,13 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
   const save = async () => {
     if (!form) return;
     const minor = (v: string) => { if (!v.trim()) return null; const r = parseEgpToMinor(v); if (!r.ok) throw new Error(t(`"${v}" is not an amount in EGP.`, `«${v}» ليس مبلغًا بالجنيه.`)); return r.minor; };
+    // "Set the delivery fee to 0" = free delivery: 0 is a valid fee (owner UAT 2026-12-05); every other amount must be above 0.
+    const feeMinor = (v: string) => { const r = parseEgpToMinorAllowZero(v.trim() || '0'); if (!r.ok) throw new Error(t(`"${v}" is not an amount in EGP.`, `«${v}» ليس مبلغًا بالجنيه.`)); return r.minor; };
     setBusy(true); setErr(null);
     try {
       const body = {
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
-        discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : minor(form.discountValue) ?? 0,
+        discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : form.discountType === 'FIXED_FEE' ? feeMinor(form.discountValue) : minor(form.discountValue) ?? 0,
         maxDiscountMinor: minor(form.maxDiscount), minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         perCustomerLimit: form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
@@ -197,7 +199,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             <LabeledSelect label={t('Discount', 'الخصم')} value={form.discountType} onChange={(e) => set('discountType', e.target.value)}>
               <option value="PERCENTAGE">{t('Percentage %', 'نسبة %')}</option>
               <option value="FIXED">{t('Amount off (EGP)', 'مبلغ ثابت (ج.م)')}</option>
-              {form.target === 'DELIVERY_FEE' && <option value="FIXED_FEE">{t('Set the delivery fee to (EGP)', 'اجعل رسوم التوصيل (ج.م)')}</option>}
+              {form.target === 'DELIVERY_FEE' && <option value="FIXED_FEE">{t('Set the delivery fee to (EGP, 0 = free delivery)', 'اجعل رسوم التوصيل (ج.م، 0 = توصيل مجاني)')}</option>}
             </LabeledSelect>
             <LabeledInput label={form.discountType === 'PERCENTAGE' ? t('Percent (1–100)', 'النسبة (1–100)') : t('Amount (EGP)', 'المبلغ (ج.م)')} inputMode="decimal" value={form.discountValue} onChange={(e) => set('discountValue', e.target.value)} />
             </>)}
