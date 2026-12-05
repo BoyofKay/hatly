@@ -83,6 +83,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
     try {
       const isVoucher = form.kind === 'VOUCHER';
       const isCredit = isVoucher && form.benefit === 'CREDIT';
+      const poolCaps = isVoucher && Boolean(form.maxCodes);
       const body = {
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
         discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : form.discountType === 'FIXED_FEE' ? feeMinor(form.discountValue) : minor(form.discountValue) ?? 0,
@@ -90,8 +91,10 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         maxDiscountMinor: form.discountType === 'PERCENTAGE' || isCredit ? minor(form.maxDiscount) : null, minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         // A voucher: one per customer, one order per code, and the pool size is its limit and its cost — no separate uses or budget.
-        perCustomerLimit: isVoucher ? 1 : form.perCustomerLimit ? Number(form.perCustomerLimit) : null, totalUsesLimit: !isVoucher && form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
-        budgetCapMinor: isVoucher ? null : minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: isCredit ? false : form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
+        // An older voucher with no pool size keeps its uses / budget limits (they are its only cap).
+        perCustomerLimit: isVoucher ? 1 : form.perCustomerLimit ? Number(form.perCustomerLimit) : null,
+        totalUsesLimit: poolCaps ? null : form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
+        budgetCapMinor: poolCaps ? null : minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: isCredit ? false : form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
         autoIssue: form.kind === 'VOUCHER' && form.autoIssue ? 'ON_VERIFICATION' : null,
         voucherValidDays: form.voucherValidDays ? Number(form.voucherValidDays) : null,
         maxOrderSharePercent: form.maxOrderSharePercent ? Number(form.maxOrderSharePercent) : null,
