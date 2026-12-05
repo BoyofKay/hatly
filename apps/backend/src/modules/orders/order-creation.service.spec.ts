@@ -88,6 +88,7 @@ function buildHarness(opts: {
         const ids = (findOpts.where as any[]).map((w) => w.id);
         return ids.map((id) => branchesById.get(id)).filter(Boolean);
       }
+      if (EntityClass.name === 'ServiceArea') return []; // PD-024 hub lookup: no hub configured
       throw new Error(`unhandled manager.find for ${EntityClass.name}`);
     },
     create: (_EntityClass: any, data: any) => ({ ...data }),

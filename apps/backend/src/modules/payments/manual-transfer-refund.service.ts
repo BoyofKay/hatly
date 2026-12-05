@@ -126,7 +126,7 @@ export class ManualTransferRefundService {
 
   private async walletPaidMinor(orderId: string, manager: EntityManager): Promise<number> {
     const order = await manager.getRepository(Order).findOne({ where: { id: orderId } });
-    return Number(order?.walletAmountMinor ?? 0);
+    return Number(order?.walletAmountMinor ?? 0) + Number(order?.creditAmountMinor ?? 0); // PD-024: Hatly credit also pays before the transfer
   }
 
   static wholePaymentKey(paymentId: string): string {
@@ -316,7 +316,7 @@ export class ManualTransferRefundService {
 
     const dueMinor =
       Number(payment.amountMinor) -
-      ManualTransferRefundService.externalOwedAfter(owedMinor, Number(order.walletAmountMinor ?? 0)) -
+      ManualTransferRefundService.externalOwedAfter(owedMinor, Number(order.walletAmountMinor ?? 0) + Number(order.creditAmountMinor ?? 0)) -
       (await this.getRefundedAmountMinor(payment.id, manager));
 
     payment.pendingRefundResolvedAt = new Date();

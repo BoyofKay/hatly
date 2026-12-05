@@ -64,7 +64,7 @@ function build(params: {
   const manualTransferRefundService = {
     reconcileReducedTotal: jest.fn(async () => ({ refundedMinor: params.refundMinor ?? 0, pendingRefundMinor: params.pendingRefundMinor ?? 0 })),
   };
-  const walletRefund = { refundExcess: jest.fn(async () => 0), effectiveWalletPaidMinor: jest.fn(async () => params.walletStillPaying ?? 0) };
+  const walletRefund = { refundExcess: jest.fn(async () => 0), effectiveWalletPaidMinor: jest.fn(async () => params.walletStillPaying ?? 0), prepaidStillPayingMinor: jest.fn(async () => params.walletStillPaying ?? 0) };
   const service = new OrderSegmentCancellationService(
     new DeliveryFeeCalculationService({} as any, {} as any),
     manualTransferRefundService as any,

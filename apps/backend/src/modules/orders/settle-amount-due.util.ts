@@ -16,10 +16,10 @@ export async function settleAmountDue(
   const fresh = await manager.findOne(Order, { where: { id: order.id } });
   if (!fresh || fresh.totalMinor == null) return;
   const total = Number(fresh.totalMinor);
-  let walletStillPaying = Number(fresh.walletAmountMinor ?? 0);
+  let walletStillPaying = Number(fresh.walletAmountMinor ?? 0) + Number(fresh.creditAmountMinor ?? 0);
   if (walletRefunds) {
     await walletRefunds.refundExcess(manager, { order: fresh, owedAfterMinor: total, idempotencyKey: refund.idempotencyKey, reason: refund.reason });
-    walletStillPaying = await walletRefunds.effectiveWalletPaidMinor(manager, fresh);
+    walletStillPaying = await walletRefunds.prepaidStillPayingMinor(manager, fresh);
   }
   const due = Math.max(0, total - walletStillPaying);
   if (fresh.amountDueMinor == null || Number(fresh.amountDueMinor) !== due) {

@@ -4,6 +4,8 @@ import { PromotionDecision } from '../../promotions/promotion-engine';
 
 /** What the customer reads when a Hatly code does not apply (the app also translates the code). */
 const PROMO_MESSAGES: Record<string, string> = {
+  PROMO_NOT_IN_ZONE: 'This code is not available in your delivery area.',
+  PROMO_CREDIT_USE_MY_VOUCHERS: 'This is a Hatly credit voucher: add it in My vouchers and its credit pays your orders by itself.',
   PROMO_NOT_FOUND: 'This code is not valid.',
   PROMO_NOT_ACTIVE: 'This code is paused.',
   PROMO_EXPIRED: 'This code has expired.',
@@ -43,6 +45,9 @@ import { OfferCandidateItem, OfferConsumptionService, OfferSegmentPlan } from '.
 import { PricingUnit } from '../../products/pricing-unit.enum';
 import { InventoryMode } from '../../products/inventory-mode.enum';
 import { WalletService } from '../../wallet/wallet.service';
+import { ServiceArea } from '../../service-areas/entities/service-area.entity';
+import { CreditPlan, HatlyCreditService } from '../../promotions/hatly-credit.service';
+import { hubOf, ServiceAreaHub } from '../../delivery-fee/delivery-fee-calculation.service';
 import { ElectronicPaymentMethod } from '../../payments/electronic-payment-method.enum';
 import { OrderPaymentMethod } from '../order-payment-method';
 import { AddressValidationService } from './address-validation.service';
@@ -68,6 +73,7 @@ export class CheckoutPlannerService {
     private readonly addressValidationService: AddressValidationService,
     private readonly walletService: WalletService,
     @Optional() private readonly promotionsService?: PromotionsService,
+    @Optional() private readonly hatlyCreditService?: HatlyCreditService,
   ) {}
 
   async plan(manager: EntityManager, cart: Cart, input: CheckoutInput): Promise<CheckoutPlan> {
@@ -262,7 +268,6 @@ export class CheckoutPlannerService {
       .filter((b): b is VendorBranch => b !== undefined);
     let address = isPickup ? null : input.address;
     let eligibility: CheckoutPlan['eligibility'] = null;
-    let gpsDistanceUnavailable = false;
 
     // Registered vendors (PD-009): a pin → service-area radius; no pin → the selected active Delivery Zone.
     // Hatly Service (PD-009 amended): the active Delivery Zone is ALWAYS the serviceability source, pin or not (no vendor
@@ -284,20 +289,12 @@ export class CheckoutPlannerService {
         }
         blockers.push({ code: eligibility.code ?? 'ADDRESS_NOT_SERVICEABLE', message: eligibility.message ?? '', details: { vendors: eligibility.vendors } });
       }
-      // GPS METHOD needs the road-distance provider. When it is disabled the customer is told so — the fee is never taken from a zone.
-      if (!isAdHocCart && address?.mode === AddressMode.GPS && eligibility.serviceable && this.deliveryFeeCalculationService.roadDistancePricingAvailable === false) {
-        const unavailable = {
-          message: 'Delivery to a GPS location is not available right now. Please use a manually entered address.',
-          code: 'DISTANCE_PRICING_UNAVAILABLE',
-        };
-        if (isOrder) throw new BadRequestException({ message: unavailable.message, details: { code: unavailable.code } });
-        gpsDistanceUnavailable = true;
-        blockers.push(unavailable);
-      }
+      // PD-024 (owner 2026-12-05): a GPS address is priced by distance even with no routing service (the straight line × 1.3), so it
+      // is no longer refused when Maps are off.
       // The zone as it is NOW is frozen into the address snapshot (names resolved server-side, never sent by the client);
       // governorate/city follow the zone so the snapshot can never contradict it.
       if (address && eligibility.deliveryZone) {
-        const { deliveryFeeMinor: _fee, ...zone } = eligibility.deliveryZone;
+        const { deliveryFeeMinor: _fee, centerLatitude: _lat, centerLongitude: _lng, ...zone } = eligibility.deliveryZone;
         address = { ...address, deliveryZoneId: zone.id, deliveryZone: zone, governorate: zone.governorateAr, city: zone.cityAr };
       }
     }
@@ -310,7 +307,6 @@ export class CheckoutPlannerService {
 
     // ---- 6. delivery fee ------------------------------------------------------------------------------------------
     const delivery: CheckoutPlan['delivery'] = { applicable: !isPickup, feeMinor: null, breakdown: null, source: 'NONE', adHocLocations: null };
-    const pricedByZone = eligibility?.pricingSource === 'DELIVERY_ZONE';
     if (isPickup) {
       // PICKUP: nothing is delivered, so the fee is 0 (not an invented price) and no address / service area is involved.
       delivery.feeMinor = 0;
@@ -324,13 +320,17 @@ export class CheckoutPlannerService {
           delivery.source = 'FROZEN_QUOTE';
         } else {
           try {
-            // One formula either way: base fee (distance, or the zone's fee when there is no pin) + additional-vendor fees.
-            const breakdown = pricedByZone
-              ? await this.deliveryFeeCalculationService.calculateForZone(catalogBranches, eligibility!.deliveryZone!)
-              : await this.deliveryFeeCalculationService.calculate(catalogBranches, {
-                  latitude: address!.latitude!,
-                  longitude: address!.longitude!,
-                });
+            // PD-024 (owner 2026-12-05) — one formula for every store order:
+            //   fee = max(minimum, distance(farthest store → … → customer) × rate) + far-store surcharge + extra-store fees.
+            // The customer point is the GPS pin, else the neighborhood's centre point, else a legacy pin; only a neighborhood with no
+            // centre point yet falls back to its zone fee.
+            const point = customerPricingPoint(address!, eligibility!);
+            const breakdown = point
+              ? await this.deliveryFeeCalculationService.calculate(catalogBranches, { latitude: point.latitude, longitude: point.longitude }, {
+                  hub: await this.hubFor(eligibility!.serviceAreaId, manager),
+                  customerPointSource: point.source,
+                })
+              : await this.deliveryFeeCalculationService.calculateForZone(catalogBranches, eligibility!.deliveryZone!);
             delivery.breakdown = breakdown;
             delivery.feeMinor = breakdown.deliveryFeeMinor;
             delivery.source = 'FRESH';
@@ -345,13 +345,14 @@ export class CheckoutPlannerService {
       // ORIGIN → DESTINATION route) × the multiplier. The route endpoints were resolved above.
       const adHocGroup = cart.groups[0];
       const locations = adHocLocations!;
-      if (address && eligibility?.serviceable && !gpsDistanceUnavailable) {
+      if (address && eligibility?.serviceable) {
        try {
         const charge = await this.hatlyServicePricingService.calculateCharge({
           serviceType: adHocGroup.adHocServiceType!,
           origin: locations.route!.origin,
           destination: locations.route!.destination,
           deliveryZone: eligibility.deliveryZone,
+          hub: await this.hubFor(eligibility.serviceAreaId, manager),
           // Only an address with a method passes it (a legacy address calls exactly as before).
           ...(address.mode ? { addressMode: address.mode } : {}),
         });
@@ -491,6 +492,14 @@ export class CheckoutPlannerService {
     const storeDiscountMinor = segments.reduce((sum, s) => sum + s.discountMinor, 0);
 
     // ---- 8b. Hatly promotions: automatic campaigns + an entered Hatly code (items and/or delivery fee) ----------------
+    // PD-024: the delivery address's neighborhood and its whole zone, for deals limited to delivery zones (none for pickup).
+    const promoZone =
+      !isPickup && address?.deliveryZoneId
+        ? {
+            id: address.deliveryZoneId,
+            key: eligibility?.serviceAreaId && eligibility.deliveryZone?.zoneNameAr ? `${eligibility.serviceAreaId}|${eligibility.deliveryZone.zoneNameAr}` : null,
+          }
+        : null;
     let promotions: PromotionDecision | null = null;
     if (this.promotionsService) {
       promotions = await this.promotionsService.decideFor(manager, {
@@ -504,6 +513,7 @@ export class CheckoutPlannerService {
         existingStoreDiscountMinor: storeDiscountMinor,
         code: promotionCode,
         lock: isOrder,
+        deliveryZone: promoZone,
       });
       if (promotionCode) {
         const outcome = promotions.code;
@@ -520,6 +530,26 @@ export class CheckoutPlannerService {
     const discountMinor = storeDiscountMinor + (promotions?.itemsDiscountMinor ?? 0);
     const deliveryFeeMinor = delivery.feeMinor == null ? null : delivery.feeMinor - (promotions?.deliveryFeeDiscountMinor ?? 0);
     const totalMinor = deliveryFeeMinor !== null && !hasPendingAdHocPricing ? view.subtotalMinor + deliveryFeeMinor - discountMinor : null;
+
+    // ---- 8c. Hatly credit (PD-024): pays the total — delivery fee included — after every discount, before the wallet -------
+    // Not for Hatly / Wasally, pickup (paid at the counter), or an order whose total is not known yet.
+    let credit: CreditPlan | null = null;
+    if (this.hatlyCreditService && !isAdHocCart && !isPickup && !hasUnpricedItem && totalMinor !== null && totalMinor > 0) {
+      credit = await this.hatlyCreditService.planFor(manager, {
+        customerId: input.customerId,
+        groups: segments.map((s) => ({
+          vendorBranchId: s.group.vendorBranchId ?? null,
+          sectorId: s.branch?.marketplaceSectorId ?? null,
+          subtotalMinor: s.groupView.subtotalMinor == null ? null : Math.max(0, Number(s.groupView.subtotalMinor) - s.discountMinor),
+        })),
+        deliveryFeeMinor,
+        deliveryZone: promoZone,
+        payableMinor: totalMinor,
+        lock: isOrder,
+      });
+    }
+    const creditAppliedMinor = credit?.appliedMinor ?? 0;
+    const payableAfterCredit = totalMinor === null ? null : totalMinor - creditAppliedMinor;
 
     // ---- 9. wallet + amount due -----------------------------------------------------------------------------------
     let walletBalanceMinor = 0;
@@ -543,17 +573,17 @@ export class CheckoutPlannerService {
       } else {
         if (isOrder) await this.walletService.lockCustomerWallet(input.customerId, manager);
         walletBalanceMinor = Math.max(0, await this.walletService.getBalance(input.customerId, manager));
-        if (totalMinor !== null) {
+        if (payableAfterCredit !== null) {
           const cap = input.walletAmountMinor ?? Number.POSITIVE_INFINITY;
-          walletAppliedMinor = Math.max(0, Math.min(walletBalanceMinor, totalMinor, cap));
-          if (requestedMethod === 'WALLET' && walletAppliedMinor < totalMinor) {
-            fail('WALLET_INSUFFICIENT_BALANCE', 'Your wallet balance does not cover this order.', { balanceMinor: walletBalanceMinor, totalMinor });
+          walletAppliedMinor = Math.max(0, Math.min(walletBalanceMinor, payableAfterCredit, cap));
+          if (requestedMethod === 'WALLET' && walletAppliedMinor < payableAfterCredit) {
+            fail('WALLET_INSUFFICIENT_BALANCE', 'Your wallet balance does not cover this order.', { balanceMinor: walletBalanceMinor, totalMinor: payableAfterCredit });
           }
-          if (walletAppliedMinor > 0 && walletAppliedMinor === totalMinor) effectiveMethod = 'WALLET';
+          if (walletAppliedMinor > 0 && walletAppliedMinor === payableAfterCredit) effectiveMethod = 'WALLET';
         }
       }
     }
-    const amountDueMinor = totalMinor === null ? null : totalMinor - walletAppliedMinor;
+    const amountDueMinor = payableAfterCredit === null ? null : payableAfterCredit - walletAppliedMinor;
     if (effectiveMethod === 'WALLET') electronicMethod = null;
     if (isOrder && effectiveMethod === 'WALLET' && input.electronicPaymentMethod) {
       // A wallet-only order has no remainder to pay electronically.
@@ -579,6 +609,7 @@ export class CheckoutPlannerService {
       subtotalPlansByGroupIndex,
       coupon,
       promotions,
+      credit,
       subtotalMinor: view.subtotalMinor,
       discountMinor,
       deliveryFeeMinor,
@@ -588,6 +619,8 @@ export class CheckoutPlannerService {
         electronicMethod,
         walletBalanceMinor,
         walletAppliedMinor,
+        creditBalanceMinor: credit?.balanceMinor ?? 0,
+        creditAppliedMinor,
         amountDueMinor,
         awaitsPaymentApproval: effectiveMethod === 'MANUAL_TRANSFER' && (amountDueMinor ?? 1) > 0,
       },
@@ -595,6 +628,13 @@ export class CheckoutPlannerService {
       inputsHash,
       blockers,
     };
+  }
+
+  /** PD-024: the hub of the address's service area (null: none set, or no surcharge rate). */
+  private async hubFor(serviceAreaId: string | null | undefined, manager: EntityManager): Promise<ServiceAreaHub | null> {
+    if (!serviceAreaId) return null;
+    const [area] = await manager.find(ServiceArea, { where: { id: serviceAreaId }, take: 1 });
+    return hubOf(area);
   }
 
   /** Preparation (slowest vendor) + travel (the frozen route estimate). Anything unknown → unavailable, never a default. */
@@ -649,6 +689,8 @@ export class CheckoutPlannerService {
       address?.deliveryZoneId ?? null,
       eligibility?.deliveryZone?.deliveryFeeMinor ?? null,
       eligibility?.pricingSource ?? null,
+      // PD-024: a neighborhood's centre point is priced, so moving it makes a quote stale (only when set: other quotes keep their hash).
+      ...(eligibility?.deliveryZone?.centerLatitude != null ? [[eligibility.deliveryZone.centerLatitude, eligibility.deliveryZone.centerLongitude]] : []),
       // The address method (only when there is one, so legacy quotes keep their fingerprint): switching between GPS and manual can
       // never keep an old quote valid.
       ...(address?.mode ? [address.mode] : []),
@@ -758,4 +800,20 @@ export class CheckoutPlannerService {
       route: { origin, destination },
     };
   }
+}
+
+/**
+ * PD-024: where the customer is, for distance pricing — the map pin (GPS or a legacy address); else the neighborhood's centre point. Null
+ * only when there is no pin and the neighborhood has no centre point yet: the zone fee is then the fallback.
+ */
+export function customerPricingPoint(
+  address: { mode?: AddressMode | null; latitude?: number | null; longitude?: number | null },
+  eligibility: { deliveryZone?: { centerLatitude?: number; centerLongitude?: number } | null },
+): { latitude: number; longitude: number; source: 'PIN' | 'ZONE_CENTER' } | null {
+  const pin = address.latitude != null && address.longitude != null ? { latitude: Number(address.latitude), longitude: Number(address.longitude) } : null;
+  // A manually entered address's pin (optional, for the driver) is never priced — its neighborhood is (PD-009).
+  if (pin && address.mode !== AddressMode.MANUAL) return { ...pin, source: 'PIN' };
+  const z = eligibility.deliveryZone;
+  if (z?.centerLatitude != null && z.centerLongitude != null) return { latitude: z.centerLatitude, longitude: z.centerLongitude, source: 'ZONE_CENTER' };
+  return null;
 }

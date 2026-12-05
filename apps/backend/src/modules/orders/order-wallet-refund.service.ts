@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { HatlyCreditService } from '../promotions/hatly-credit.service';
 import { EntityManager } from 'typeorm';
 import { Order } from './entities/order.entity';
 import { WalletService } from '../wallet/wallet.service';
@@ -16,19 +17,37 @@ import { WalletTransactionType } from '../wallet/wallet-transaction-type.enum';
  */
 @Injectable()
 export class OrderWalletRefundService {
-  constructor(private readonly walletService: WalletService) {}
+  constructor(
+    private readonly walletService: WalletService,
+    @Optional() private readonly credit?: HatlyCreditService,
+  ) {}
 
-  /** Credits back what the wallet paid beyond `owedAfterMinor`. Returns the amount newly credited (0 = nothing due). */
+  /**
+   * Credits back what the wallet paid beyond `owedAfterMinor`. Returns the amount newly credited to the wallet (0 = nothing due).
+   *
+   * PD-024: Hatly credit is given back LAST (refunds go external first, wallet second, credit last): the credit keeps paying
+   * min(credit, owedAfter), only the rest goes back to the customer's credit vouchers, and the wallet then keeps paying the part
+   * of what is still owed that the credit does not cover.
+   */
   async refundExcess(
     manager: EntityManager,
     params: { order: Order; owedAfterMinor: number; idempotencyKey: string; reason: string; actorUserId?: string | null },
   ): Promise<number> {
+    let creditKeeps = 0;
+    if (Number(params.order.creditAmountMinor ?? 0) > 0 && this.credit) {
+      creditKeeps = await this.credit.returnExcess(manager, {
+        orderId: params.order.id,
+        customerId: params.order.customerId,
+        keepMinor: Math.max(0, params.owedAfterMinor),
+        idempotencyKey: `${params.idempotencyKey}:credit`,
+      });
+    }
     const walletPaid = Number(params.order.walletAmountMinor ?? 0);
     if (walletPaid <= 0) return 0;
 
     await this.walletService.lockCustomerWallet(params.order.customerId, manager);
     const alreadyRefunded = await this.walletService.getRefundedForOrderMinor(params.order.id, manager);
-    const dueMinor = walletPaid - Math.max(0, params.owedAfterMinor) - alreadyRefunded;
+    const dueMinor = walletPaid - Math.max(0, params.owedAfterMinor - creditKeeps) - alreadyRefunded;
     if (dueMinor <= 0) return 0;
 
     await this.walletService.recordTransaction(
@@ -44,6 +63,12 @@ export class OrderWalletRefundService {
       manager,
     );
     return dueMinor;
+  }
+
+  /** PD-024: wallet + Hatly credit still paying for the order — the amount still due is the total minus this. */
+  async prepaidStillPayingMinor(manager: EntityManager, order: Order): Promise<number> {
+    const credit = Number(order.creditAmountMinor ?? 0) > 0 && this.credit ? await this.credit.stillPayingMinor(manager, order.id) : 0;
+    return (await this.effectiveWalletPaidMinor(manager, order)) + credit;
   }
 
   /** What the wallet still effectively pays for an order after any refunds — the basis of the cash/electronic amount still due. */

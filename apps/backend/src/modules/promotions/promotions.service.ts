@@ -43,6 +43,9 @@ function toRule(r: any): PromotionRule {
     maxDeliveredOrders: r.max_delivered_orders == null ? null : Number(r.max_delivered_orders),
     maxOrderSharePercent: r.max_order_share_percent == null ? null : Number(r.max_order_share_percent),
     autoIssue: r.auto_issue ?? null,
+    benefit: r.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT',
+    zoneIds: r.zone_ids ?? [],
+    zoneKeys: r.zone_keys ?? [],
   };
 }
 
@@ -76,6 +79,12 @@ export interface PromotionInput {
   maxOrderSharePercent?: number | null;
   /** VOUCHER only: how many vouchers may be given out in total (on-screen QR and welcome vouchers); null = no limit. */
   maxCodes?: number | null;
+  /** PD-024: CREDIT = "Hatly credit" voucher (VOUCHER only; `discountValue` is the credit amount, `voucherValidDays` required). */
+  benefit?: 'DISCOUNT' | 'CREDIT';
+  /** PD-024: single neighborhoods / villages. */
+  zoneIds?: string[];
+  /** PD-024: whole delivery zones, as { serviceAreaId, zoneNameAr } (every village of the zone, also ones added later). */
+  zones?: Array<{ serviceAreaId: string; zoneNameAr: string }>;
 }
 
 /**
@@ -141,7 +150,16 @@ export class PromotionsService {
   /** The promotions of one order. In ORDER mode this customer's (and phone's) orders are serialized until the transaction ends. */
   async decideFor(
     manager: EntityManager,
-    params: { customerId: string; groups: OrderContextGroup[]; deliveryFeeMinor: number | null; existingStoreDiscountMinor: number; code: string | null; lock: boolean },
+    params: {
+      customerId: string;
+      groups: OrderContextGroup[];
+      deliveryFeeMinor: number | null;
+      existingStoreDiscountMinor: number;
+      code: string | null;
+      lock: boolean;
+      /** PD-024: the delivery address's neighborhood (zone-scoped deals). */
+      deliveryZone?: { id: string; key: string | null } | null;
+    },
   ): Promise<PromotionDecision> {
     const now = new Date();
     const deviceHash = this.device();
@@ -175,7 +193,9 @@ export class PromotionsService {
       if (v) {
         // A spare welcome code is given by the system only; typed in by anyone it is simply not a valid code. A code of the same pool shown
         // on an Admin screen ("Show next code", PD-022 C) is the exception: it works like any shown voucher code.
-        if (!v.assigned_customer_id && v.auto_issue && !v.code_shown_at) voucherReject = 'PROMO_NOT_FOUND';
+        // PD-024: a Hatly credit voucher is not a code for checkout: added in My vouchers, its credit then pays orders by itself.
+        if (v.benefit === 'CREDIT') voucherReject = 'PROMO_CREDIT_USE_MY_VOUCHERS';
+        else if (!v.assigned_customer_id && v.auto_issue && !v.code_shown_at) voucherReject = 'PROMO_NOT_FOUND';
         else if (v.code_disabled_at || v.batch_disabled_at) voucherReject = 'PROMO_NOT_ACTIVE';
         // An Admin-screen QR nobody scanned in time: typing the code printed under it later does not work either.
         else if (!v.assigned_customer_id && v.shown_timed_out) voucherReject = 'PROMO_NOT_ACTIVE';
@@ -196,7 +216,7 @@ export class PromotionsService {
       `SELECT c.id AS code_id, c.code AS voucher_code, p.*, least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
          LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-        WHERE c.assigned_customer_id = $1 AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL
+        WHERE c.assigned_customer_id = $1 AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL AND p.benefit = 'DISCOUNT'
           AND p.is_active AND p.ends_at > $2 AND (c.expires_at IS NULL OR c.expires_at > $2) ORDER BY least(p.ends_at, coalesce(c.expires_at, p.ends_at))`,
       [params.customerId, now],
     );
@@ -240,6 +260,7 @@ export class PromotionsService {
         hasDevice: !!deviceHash,
         deviceCheckWaived: c?.promo_device_check_waived === true,
         deviceUsedElsewhere: Object.fromEntries(elsewhere.map((e) => [e.promotion_id, true])),
+        deliveryZone: params.deliveryZone ?? null,
     };
     const decision: PromotionDecision = decide(rules, ctx, enteredForEngine);
     if (voucherReject && entered) decision.code = { code: entered.toUpperCase(), status: 'REJECTED', reason: voucherReject };
@@ -646,8 +667,12 @@ export class PromotionsService {
         const chunk = Array.from({ length: Math.min(500, quantity - made) }, () => voucherCode(prefix));
         const inserted = rows<{ id: string }>(
           await m.query(
-            `INSERT INTO promotion_codes (promotion_id, batch_id, code, assigned_customer_id, assigned_at)
-             SELECT $1, $2, c, $4::uuid, CASE WHEN $4::uuid IS NULL THEN NULL ELSE now() END FROM unnest($3::text[]) AS c
+            // A code given straight to a customer starts its "valid N days" now (PD-024: a credit voucher always has an end).
+            `INSERT INTO promotion_codes (promotion_id, batch_id, code, assigned_customer_id, assigned_at, expires_at)
+             SELECT $1, $2, c, $4::uuid, CASE WHEN $4::uuid IS NULL THEN NULL ELSE now() END,
+                    (SELECT CASE WHEN $4::uuid IS NULL OR p.voucher_valid_days IS NULL THEN NULL ELSE now() + make_interval(days => p.voucher_valid_days) END
+                       FROM promotions p WHERE p.id = $1)
+               FROM unnest($3::text[]) AS c
              ON CONFLICT DO NOTHING RETURNING id`,
             [promotionId, batch.id, chunk, input.customerId ?? null],
           ),
@@ -689,15 +714,28 @@ export class PromotionsService {
     return { disabled };
   }
 
-  /** The customer's vouchers (claimed or given, not used yet, deal still running) — "My vouchers" in the app. */
+  /**
+   * The customer's vouchers (claimed or given, not used yet, deal still running) — "My vouchers" in the app. PD-024: a Hatly credit
+   * voucher is listed while it has credit left and has not expired (`benefit: 'CREDIT'`, `creditLeftMinor`).
+   */
   async customerVouchers(customerId: string) {
     const r = await this.ds.query(
-      `SELECT c.code, c.assigned_at, p.id AS promotion_id, p.name, p.name_ar, p.target, p.discount_type, p.discount_value, p.max_discount_minor,
-              p.min_subtotal_minor, least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at, p.scope_type, p.max_delivered_orders, p.max_order_share_percent
-         FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-        WHERE c.assigned_customer_id = $1 AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL AND p.is_active AND p.ends_at > now()
-          AND (c.expires_at IS NULL OR c.expires_at > now())
-        ORDER BY least(p.ends_at, coalesce(c.expires_at, p.ends_at))`,
+      `SELECT * FROM (
+         SELECT c.code, c.assigned_at, p.id AS promotion_id, p.name, p.name_ar, p.target, p.discount_type, p.discount_value, p.max_discount_minor,
+                p.min_subtotal_minor, p.scope_type, p.max_delivered_orders, p.max_order_share_percent, p.benefit,
+                CASE WHEN p.benefit = 'CREDIT' THEN c.expires_at ELSE least(p.ends_at, coalesce(c.expires_at, p.ends_at)) END AS ends_at,
+                CASE WHEN p.benefit = 'CREDIT'
+                     THEN p.discount_value + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) END AS credit_left,
+                (cardinality(p.zone_ids) + cardinality(p.zone_keys)) > 0 AS zone_limited
+           FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
+          WHERE c.assigned_customer_id = $1 AND c.disabled_at IS NULL AND b.disabled_at IS NULL
+            AND (
+              (p.benefit = 'DISCOUNT' AND c.redeemed_order_id IS NULL AND p.is_active AND p.ends_at > now() AND (c.expires_at IS NULL OR c.expires_at > now()))
+              OR (p.benefit = 'CREDIT' AND c.expires_at > now())
+            )
+       ) v
+       WHERE v.credit_left IS NULL OR v.credit_left > 0
+       ORDER BY v.ends_at`,
       [customerId],
     );
     return r.map((v: any) => ({
@@ -706,6 +744,9 @@ export class PromotionsService {
       endsAt: v.ends_at, scopeType: v.scope_type, claimedAt: v.assigned_at,
       maxDeliveredOrders: v.max_delivered_orders == null ? null : Number(v.max_delivered_orders),
       maxOrderSharePercent: v.max_order_share_percent == null ? null : Number(v.max_order_share_percent),
+      benefit: v.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT',
+      creditLeftMinor: v.credit_left == null ? null : num(v.credit_left),
+      zoneLimited: v.zone_limited === true,
     }));
   }
 
@@ -829,11 +870,11 @@ export class PromotionsService {
     const [r] = await this.ds.query(
       `INSERT INTO promotions (name, name_ar, kind, code, target, discount_type, discount_value, max_discount_minor, min_subtotal_minor, scope_type, scope_ids,
          starts_at, ends_at, per_customer_limit, total_uses_limit, budget_cap_minor, new_customers_only, stackable, fee_bearer, created_by_user_id, max_delivered_orders,
-         auto_issue, voucher_valid_days, max_order_share_percent, max_codes)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25) RETURNING *`,
+         auto_issue, voucher_valid_days, max_order_share_percent, max_codes, benefit, zone_ids, zone_keys)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28) RETURNING *`,
       [v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     );
     return this.view(r);
   }
@@ -843,6 +884,11 @@ export class PromotionsService {
     const [cur] = await this.ds.query(`SELECT * FROM promotions WHERE id = $1`, [id]);
     if (!cur) throw new NotFoundException('Promotion not found.');
     const v = await this.validate(input, id);
+    if ((cur.benefit ?? 'DISCOUNT') !== v.benefit) {
+      // Customers may already hold credit from it: a credit voucher stays a credit voucher, and a discount stays a discount.
+      const [given] = await this.ds.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id IS NOT NULL LIMIT 1`, [id]);
+      if (given || num(cur.uses_count) > 0) throw new BadRequestException({ message: 'Vouchers of this deal were already given: its type cannot change. Create a new one.', details: { code: 'PROMO_LOCKED_AFTER_USE' } });
+    }
     if (num(cur.uses_count) > 0 && ((v.code ?? null) !== (cur.code ?? null) || v.kind !== cur.kind || v.target !== cur.target)) {
       throw new BadRequestException({ message: 'This promotion has been used: its code, kind and target cannot change. Pause it and create a new one.', details: { code: 'PROMO_LOCKED_AFTER_USE' } });
     }
@@ -850,11 +896,12 @@ export class PromotionsService {
     const [r] = rows<any>(await this.ds.query(
       `UPDATE promotions SET name=$2, name_ar=$3, kind=$4, code=$5, target=$6, discount_type=$7, discount_value=$8, max_discount_minor=$9, min_subtotal_minor=$10,
          scope_type=$11, scope_ids=$12, starts_at=$13, ends_at=$14, per_customer_limit=$15, total_uses_limit=$16, budget_cap_minor=$17, new_customers_only=$18,
-         stackable=$19, fee_bearer=$20, max_delivered_orders=$21, auto_issue=$22, voucher_valid_days=$23, max_order_share_percent=$24, max_codes=$25, updated_at=now()
+         stackable=$19, fee_bearer=$20, max_delivered_orders=$21, auto_issue=$22, voucher_valid_days=$23, max_order_share_percent=$24, max_codes=$25,
+         benefit=$26, zone_ids=$27, zone_keys=$28, updated_at=now()
        WHERE id=$1 RETURNING *`,
       [id, v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     ));
     return this.view(r);
   }
@@ -915,7 +962,26 @@ export class PromotionsService {
     const voucherValidDays = whole(i.voucherValidDays, 1, 365, 'Valid days');
     const maxOrderSharePercent = whole(i.maxOrderSharePercent, 1, 100, 'The share of the order');
     const pos = (v: unknown) => (v == null || v === '' ? null : Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : (() => { throw bad('Limits must be whole numbers above 0.'); })());
+    // PD-024 "Hatly credit" voucher: an amount of credit (FIXED), valid N days from the day it is given.
+    const benefit = i.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT';
+    if (benefit === 'CREDIT') {
+      if (i.kind !== 'VOUCHER') throw bad('Hatly credit is given only as a voucher.', 'PROMO_CREDIT_KIND');
+      if (i.discountType !== 'FIXED') throw bad('Hatly credit is an amount.', 'PROMO_CREDIT_AMOUNT');
+      if (voucherValidDays == null) throw bad('Set for how many days the credit can be used.', 'PROMO_CREDIT_DAYS_REQUIRED');
+    }
+    // PD-024 delivery zones: single neighborhoods and / or whole zones (every neighborhood of the zone, also ones added later).
+    const zoneIds = [...new Set((i.zoneIds ?? []).map(String))];
+    if (zoneIds.some((z) => !/^[0-9a-f-]{36}$/i.test(z))) throw bad('Choose the neighborhoods from the list.', 'PROMO_ZONE_INVALID');
+    if (zoneIds.length > 0) {
+      const found = await this.ds.query(`SELECT count(*)::int AS n FROM delivery_zones WHERE id = ANY($1::uuid[])`, [zoneIds]);
+      if (Number(found[0]?.n ?? 0) !== zoneIds.length) throw bad('One of the chosen neighborhoods does not exist.', 'PROMO_ZONE_INVALID');
+    }
+    const zoneKeys = [...new Set((i.zones ?? []).map((z) => `${String(z?.serviceAreaId ?? '').trim()}|${String(z?.zoneNameAr ?? '').trim()}`))];
+    if (zoneKeys.some((k) => /^\||\|$/.test(k))) throw bad('Choose the zones from the list.', 'PROMO_ZONE_INVALID');
     return {
+      benefit,
+      zoneIds,
+      zoneKeys,
       name, nameAr: i.nameAr?.trim() || null, kind: i.kind, code, target: i.target, discountType: i.discountType, discountValue: value,
       maxDiscountMinor: pos(i.maxDiscountMinor), minSubtotalMinor: i.minSubtotalMinor == null || (i.minSubtotalMinor as unknown) === '' ? null : Math.max(0, Number(i.minSubtotalMinor)),
       scopeType: i.scopeType, scopeIds, startsAt, endsAt, perCustomerLimit: pos(i.perCustomerLimit), totalUsesLimit: pos(i.totalUsesLimit),
@@ -931,7 +997,11 @@ export class PromotionsService {
 
   private view(r: any) {
     const rule = toRule(r);
-    return { ...rule, voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - rule.discountGivenMinor), createdAt: r.created_at, updatedAt: r.updated_at };
+    return {
+      ...rule,
+      // whole zones back in the shape the form sends them
+      zones: (rule.zoneKeys ?? []).map((k) => ({ serviceAreaId: k.slice(0, k.indexOf('|')), zoneNameAr: k.slice(k.indexOf('|') + 1) })),
+      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - rule.discountGivenMinor), createdAt: r.created_at, updatedAt: r.updated_at };
   }
 }
 

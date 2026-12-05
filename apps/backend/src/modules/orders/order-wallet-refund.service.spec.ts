@@ -52,3 +52,31 @@ describe('OrderWalletRefundService.refundExcess — wallet money goes back to th
     await expect(build(0).service.effectiveWalletPaidMinor({} as any, { id: 'x', walletAmountMinor: 0 } as any)).resolves.toBe(0);
   });
 });
+
+describe('PD-024: Hatly credit is returned LAST (external first, wallet second, credit last)', () => {
+  const withCredit = (walletPaid: number, creditPaid: number) => {
+    const wallet = { lockCustomerWallet: jest.fn(async () => undefined), getRefundedForOrderMinor: jest.fn(async () => 0), recordTransaction: jest.fn(async () => ({})) };
+    // the credit keeps paying min(credit, owed)
+    const credit = { returnExcess: jest.fn(async (_m: any, p: any) => Math.min(creditPaid, p.keepMinor)), stillPayingMinor: jest.fn(async () => creditPaid) };
+    const service = new OrderWalletRefundService(wallet as any, credit as any);
+    const order = { id: 'o1', customerId: 'c1', walletAmountMinor: walletPaid, creditAmountMinor: creditPaid } as any;
+    return { service, wallet, credit, order };
+  };
+
+  it('total drops from 10,000 to 6,000 (credit 3,000 + wallet 4,000 paid): the wallet gives back 1,000, the credit keeps paying 3,000', async () => {
+    const h = withCredit(4000, 3000);
+    await expect(h.service.refundExcess({} as any, { order: h.order, owedAfterMinor: 6000, idempotencyKey: 'k', reason: 'r' })).resolves.toBe(1000);
+    expect(h.credit.returnExcess).toHaveBeenCalledWith({}, { orderId: 'o1', customerId: 'c1', keepMinor: 6000, idempotencyKey: 'k:credit' });
+  });
+
+  it('cancelled: the wallet gets all its part back and the credit is asked to keep 0 (all of it returns to the vouchers)', async () => {
+    const h = withCredit(4000, 3000);
+    await expect(h.service.refundExcess({} as any, { order: h.order, owedAfterMinor: 0, idempotencyKey: 'k', reason: 'r' })).resolves.toBe(4000);
+    expect(h.credit.returnExcess).toHaveBeenCalledWith({}, expect.objectContaining({ keepMinor: 0 }));
+  });
+
+  it('the amount still paying = wallet still paying + credit still paying', async () => {
+    const h = withCredit(4000, 3000);
+    await expect(h.service.prepaidStillPayingMinor({} as any, h.order)).resolves.toBe(7000);
+  });
+});
