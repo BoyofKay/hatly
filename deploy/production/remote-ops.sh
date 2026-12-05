@@ -10,6 +10,7 @@
 #   remote-ops.sh rehearsal "<cutoff>" <KEEP>   (cleanup rehearsal on a disposable restore in the STAGING database server; production only read)
 #   remote-ops.sh qa-refresh <release-id>          (QA = former Sales staging: rebuild from this source + isolated copy of Production)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
+#   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
 # guarded migrate (only when the plan shows pending migrations; prod.sh migrate takes its own backup again) → switch → status → health.
@@ -317,6 +318,83 @@ SQL
       exit 1
     fi
     echo "PASS live backend MAPS_PROVIDER=$actual_mode"
+    "$PD/current/deploy/production/prod.sh" status
+    ;;
+  push-check|push-on|push-off)
+    # Phone push (Firebase Cloud Messaging), owner decision 2026-12-06: Production only — QA keeps no push key (qa-refresh refuses one).
+    # The service-account JSON arrives from the GitHub secret PROD_FCM_SERVICE_ACCOUNT_JSON as a 0600 file, is read once and deleted.
+    # It is checked from the live backend container: right project, a service account, Google accepts it, and a dry-run send reaches
+    # FCM (no message is delivered: dry run to a placeholder token). Nothing of the key is printed; only the project id and the
+    # last 4 characters of the account's key id. push-check changes nothing; push-on/push-off back up the settings and roll back on failure.
+    FCM_PROJECT_EXPECTED=hatly-production-5791a
+    if [ "$action" != push-off ]; then
+      KEYF="$PD/.fcm-key"
+      [ -s "$KEYF" ] || { echo "REFUSED: the Firebase service-account key was not supplied by the GitHub Actions secret"; exit 2; }
+      step "Firebase key preflight from the live backend container (no secret printed)"
+      # stdout = the three env lines (kept in a variable, never echoed); stderr = the readable result.
+      if ! FCM_LINES="$($SUDO docker exec -i -e EXPECTED="$FCM_PROJECT_EXPECTED" hatly-prod-backend-1 node -e '
+        (async () => {
+          const fail = (m) => { console.error("FAIL " + m); process.exit(1); };
+          let sa; try { sa = JSON.parse(require("fs").readFileSync(0, "utf8")); } catch { fail("the secret is not the JSON file Firebase downloads"); }
+          if (sa.type !== "service_account") fail("the JSON is not a service-account key (type " + String(sa.type).slice(0, 30) + ")");
+          if (sa.project_id !== process.env.EXPECTED) fail("the key belongs to Firebase project \"" + String(sa.project_id).slice(0, 60) + "\", expected \"" + process.env.EXPECTED + "\"");
+          if (!/^[^@\s]+@[a-z0-9-]+\.iam\.gserviceaccount\.com$/.test(String(sa.client_email))) fail("client_email is not a service-account address");
+          if (!String(sa.private_key).includes("BEGIN PRIVATE KEY")) fail("private_key is not a PEM private key");
+          console.error("Key: project " + sa.project_id + ", key id ends in …" + String(sa.private_key_id || "").slice(-4));
+          const { initializeApp, cert } = require("firebase-admin/app");
+          const { getMessaging } = require("firebase-admin/messaging");
+          const app = initializeApp({ credential: cert({ projectId: sa.project_id, clientEmail: sa.client_email, privateKey: sa.private_key }) }, "preflight");
+          try { await app.options.credential.getAccessToken(); } catch (e) { fail("Google refused the key (" + String(e.code || "auth") + ")"); }
+          console.error("PASS Google accepted the service-account key");
+          try {
+            await getMessaging(app).send({ token: "hatly-preflight-not-a-device", notification: { title: "preflight", body: "dry run" } }, true);
+          } catch (e) {
+            const ok = ["messaging/invalid-argument", "messaging/registration-token-not-registered", "messaging/invalid-registration-token"];
+            if (!ok.includes(e.code)) fail("Firebase Cloud Messaging refused the dry run (" + String(e.code).slice(0, 60) + ") — is the Cloud Messaging API enabled for the project?");
+          }
+          console.error("PASS dry-run send reached Firebase Cloud Messaging (nothing delivered)");
+          const pk = sa.private_key.replace(/\r?\n/g, "\\n");
+          if (/[\x00-\x1f]/.test(pk + sa.client_email + sa.project_id)) fail("unexpected control characters in the key");
+          process.stdout.write("FCM_PROJECT_ID=" + sa.project_id + "\nFCM_CLIENT_EMAIL=" + sa.client_email + "\nFCM_PRIVATE_KEY=" + pk + "\n");
+        })().catch((e) => { console.error("FAIL preflight (" + String(e && e.code || "error").slice(0, 60) + ")"); process.exit(1); });
+      ' < "$KEYF")"; then
+        rm -f "$KEYF"; unset FCM_LINES
+        echo "REFUSED: Firebase key validation failed — production settings unchanged"
+        exit 2
+      fi
+      rm -f "$KEYF"
+      if [ "$action" = push-check ]; then
+        unset FCM_LINES
+        echo "PUSH CHECK PASSED — settings unchanged (no restart)"
+        exit 0
+      fi
+    fi
+
+    ENVF="$PD/.env.production"
+    BAK="$ENVF.bak-$(date -u +%Y%m%dT%H%M%SZ)"
+    $SUDO cp -p "$ENVF" "$BAK"
+    $SUDO sed -i '/^FCM_PROJECT_ID=/d; /^FCM_CLIENT_EMAIL=/d; /^FCM_PRIVATE_KEY=/d; /^ALLOW_MISSING_PUSH_PROVIDER=/d' "$ENVF"
+    if [ "$action" = push-on ]; then
+      printf '%s\n' "$FCM_LINES" | $SUDO tee -a "$ENVF" >/dev/null
+      unset FCM_LINES
+      echo "Phone push enabled in the server settings (key hidden)"
+    else
+      echo 'ALLOW_MISSING_PUSH_PROVIDER=true' | $SUDO tee -a "$ENVF" >/dev/null
+      echo "Phone push disabled — in-app notifications keep working"
+    fi
+    restore() { echo "$1 — restoring the previous push settings"; $SUDO cp -p "$BAK" "$ENVF"; "$PD/current/deploy/production/prod.sh" apps || true; exit 1; }
+    step "env check"
+    if ! "$PD/current/deploy/production/prod.sh" env-check; then
+      echo "ENV CHECK FAILED — restoring previous settings (no restart)"; $SUDO cp -p "$BAK" "$ENVF"; exit 1
+    fi
+    step "restart apps"
+    "$PD/current/deploy/production/prod.sh" apps || restore "RESTART FAILED"
+    sleep 10
+    $SUDO docker exec hatly-prod-backend-1 curl -fsS -m 5 http://127.0.0.1:3000/api/v1/health/ready >/dev/null 2>&1 || restore "BACKEND UNHEALTHY"
+    expected=off; [ "$action" = push-on ] && expected=on
+    actual="$($SUDO docker exec hatly-prod-backend-1 node -e 'const e=process.env; process.stdout.write(e.FCM_PROJECT_ID && e.FCM_CLIENT_EMAIL && e.FCM_PRIVATE_KEY ? "on" : "off")')"
+    [ "$actual" = "$expected" ] || restore "PUSH MODE MISMATCH: the running backend did not load the requested setting"
+    echo "PASS live backend phone push: $actual"
     "$PD/current/deploy/production/prod.sh" status
     ;;
   inspect)
