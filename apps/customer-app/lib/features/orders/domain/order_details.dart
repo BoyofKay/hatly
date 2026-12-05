@@ -453,6 +453,7 @@ class OrderPaymentDetails {
     this.amountMinor,
     this.electronicMethod,
     this.walletAmountMinor = 0,
+    this.creditAmountMinor = 0,
     this.amountDueMinor,
     this.awaitingApproval = false,
   });
@@ -465,6 +466,9 @@ class OrderPaymentDetails {
   final int? amountMinor;
   final String? electronicMethod;
   final int walletAmountMinor;
+
+  /// PD-024: paid from the customer's Hatly credit.
+  final int creditAmountMinor;
   final int? amountDueMinor;
 
   /// A manual transfer the team has not approved yet — the order exists, the payment is not confirmed.
@@ -477,6 +481,7 @@ class OrderPaymentDetails {
       amountMinor: (json['amountMinor'] as num?)?.toInt(),
       electronicMethod: json['electronicMethod'] as String?,
       walletAmountMinor: (json['walletAmountMinor'] as num?)?.toInt() ?? 0,
+      creditAmountMinor: (json['creditAmountMinor'] as num?)?.toInt() ?? 0,
       amountDueMinor: (json['amountDueMinor'] as num?)?.toInt(),
       awaitingApproval: json['awaitingApproval'] as bool? ?? false,
     );
@@ -521,6 +526,7 @@ class OrderDetails {
     this.deliveryAddress,
     this.electronicPaymentMethod,
     this.walletAmountMinor = 0,
+    this.creditAmountMinor = 0,
     this.amountDueMinor,
     this.coupon,
     this.deliveryBreakdown,
@@ -570,6 +576,9 @@ class OrderDetails {
   final QuoteAddressSnapshot? deliveryAddress;
   final String? electronicPaymentMethod;
   final int walletAmountMinor;
+
+  /// PD-024: paid from the customer's Hatly credit.
+  final int creditAmountMinor;
   final int? amountDueMinor;
   final OrderCouponDetails? coupon;
   final OrderDeliveryBreakdown? deliveryBreakdown;
@@ -627,6 +636,7 @@ class OrderDetails {
           : null,
       electronicPaymentMethod: json['electronicPaymentMethod'] as String?,
       walletAmountMinor: (json['walletAmountMinor'] as num?)?.toInt() ?? 0,
+      creditAmountMinor: (json['creditAmountMinor'] as num?)?.toInt() ?? 0,
       amountDueMinor: (json['amountDueMinor'] as num?)?.toInt(),
       coupon: json['coupon'] is Map<String, dynamic>
           ? OrderCouponDetails.fromJson(json['coupon'] as Map<String, dynamic>)

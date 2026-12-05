@@ -183,10 +183,7 @@ Future<void> _tap(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Finder get _zoneDropdown => find.byWidgetPredicate((w) =>
-    w is DropdownButtonFormField<String> &&
-    w.key is ValueKey<String> &&
-    (w.key as ValueKey<String>).value.startsWith('address-zone-'));
+Finder get _zoneDropdown => find.byKey(const Key('address-zone-field'));
 
 void main() {
   setUp(() => MapPointScreen.tilesEnabled = false);

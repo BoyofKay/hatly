@@ -20,7 +20,18 @@ class Deal {
     this.discountMinor,
     this.shortByMinor,
     this.reason,
+    this.benefit = 'DISCOUNT',
+    this.creditLeftMinor,
+    this.zoneLimited = false,
   });
+
+  /// PD-024: DISCOUNT (an ordinary voucher) or CREDIT (Hatly credit: a balance used across orders until it runs out or expires).
+  final String benefit;
+  final int? creditLeftMinor;
+
+  /// Limited to some delivery zones / villages.
+  final bool zoneLimited;
+  bool get isCredit => benefit == 'CREDIT';
 
   final String promotionId;
   final String name;
@@ -88,6 +99,9 @@ class Deal {
         discountMinor: (j['discountMinor'] as num?)?.toInt(),
         shortByMinor: (j['shortByMinor'] as num?)?.toInt(),
         reason: j['reason'] as String?,
+        benefit: j['benefit'] as String? ?? 'DISCOUNT',
+        creditLeftMinor: (j['creditLeftMinor'] as num?)?.toInt(),
+        zoneLimited: j['zoneLimited'] as bool? ?? false,
       );
 }
 

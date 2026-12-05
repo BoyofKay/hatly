@@ -3231,4 +3231,32 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sortStoreMenu => 'Store\'s menu';
+
+  @override
+  String get checkoutCreditApplied => 'Hatly credit';
+
+  @override
+  String checkoutFarStoreSurcharge(String amount) {
+    return 'Includes far-store charge $amount';
+  }
+
+  @override
+  String voucherCreditLeft(String amount) {
+    return 'Hatly credit: $amount left';
+  }
+
+  @override
+  String get voucherCreditHint =>
+      'Used automatically on your orders (except Hatly and Wasally requests) until it runs out or expires.';
+
+  @override
+  String get voucherZoneLimited => 'For selected delivery areas only';
+
+  @override
+  String get checkoutCouponNotInZone =>
+      'This offer isn\'t available for your delivery address';
+
+  @override
+  String get checkoutCreditUseMyVouchers =>
+      'This is a Hatly credit code — add it from My vouchers';
 }
