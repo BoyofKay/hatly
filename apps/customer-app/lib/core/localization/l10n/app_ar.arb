@@ -1553,5 +1553,9 @@
   "@checkoutDiscountFromStore": {"placeholders": {"store": {"type": "String"}}},
   "checkoutDiscountFromHatly": "عرض هاتلي",
   "checkoutDiscountOnDelivery": "على رسوم التوصيل",
-  "checkoutDiscountsTotal": "إجمالي الخصومات"
+  "checkoutDiscountsTotal": "إجمالي الخصومات",
+  "appUpdateTitle": "إصدار جديد من هاتلي متاح",
+  "appUpdateBody": "حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.",
+  "appUpdateNow": "حدّث الآن",
+  "appUpdateLater": "ذكّرني لاحقًا"
 }

@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-05 23:35 UTC — PRODUCTION RELEASE: server + admin panel, phone push on, customer 1.4.9+41 and driver 1.2.7+31, by Claude
+- Owner go-live (chat, 2026-12-05). Approved source `6bd74a0a806fd7c136f6e52e5e364f1fec123c52` (main after PR #37). The tag `approved-2026-12-05` could not be pushed (the session's GitHub proxy refuses tag writes) — owner may add it on that SHA.
+- Phone push (Production only; QA stays without push, owner decision 2026-12-06): Firebase project `hatly-production-5791a`; `push-check` run 47579356258 PASS, `push-on` run 47579429056 PASS (backup of `.env.production`, health OK, live backend push on). Secrets: `GOOGLE_SERVICES_JSON`, `DRIVER_GOOGLE_SERVICES_JSON`, `PROD_FCM_SERVICE_ACCOUNT_JSON`.
+- Deploy run 47581429122: release `20261205T231540Z-33f408598eb2`; backup `hatly-prod-20261205T231810Z.dump` + restore drill OK; 9 migrations applied (111 → 120: InvalidateBlockedSessions … DistanceFeeHubCreditVouchersZoneScope); API ready 200, admin 200. Rollback reference: previous release `20261201T180953Z-293f6f746a21` (migrations are additive; never reverted).
+- Customer app 1.4.9+41 (run 47581800628): upload-key signed, push yes, AAB artifact `customer-app-1.4.9+41-aab` (sha256 c53f7abf…), APK release `customer-app-v1.4.9-b41-run47581800628`. Not uploaded to Play — the owner uploads.
+- Driver app 1.2.7+31 (run 47581802730): upload-key signed, push yes, APK release `driver-app-v1.2.7-b31-run47581802730` (sha256 8b0b2aaf…).
+- Open: owner device smoke test (sign in, order, status push on phone); Google Maps still off; QA needs its test set-up again after the refreshes.
+
 ### 2026-12-05 — distance fee with hub, Hatly credit vouchers, zone-limited deals, village list (PD-024): QA candidate ready, by Claude
 - Owner decisions 2026-12-05 (PD-024 A–D). PR #28 merged as `2b94e69` (CI green; one fix: the per-km surcharge column is bigint like every money column).
 - Changes:

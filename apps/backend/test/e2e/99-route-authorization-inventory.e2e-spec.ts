@@ -35,6 +35,8 @@ const PUBLIC_ALLOWED = new Set<string>([
   'GET /catalog-products/:id', 'GET /products', 'GET /products/:id', 'GET /search', 'GET /sectors', 'GET /sectors/:sectorId/subcategories', 'GET /home-banners',
   // Home aggregation (public catalogue composition) and the privacy-safe client telemetry intake / client config (no identifiers, throttled, size-limited)
   'GET /home/product-sections', 'POST /telemetry/client-metrics', 'GET /config/client',
+  // Owner decision 2026-12-06: customer app update prompt — the latest build number and the update link only.
+  'GET /app-updates/customer',
   'GET /vendor-branches/:branchId/categories', 'GET /vendor-branches/:branchId/products', 'GET /vendor-branches/:id', 'GET /vendors',
 ]);
 

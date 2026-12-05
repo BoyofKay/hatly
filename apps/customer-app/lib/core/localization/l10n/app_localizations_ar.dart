@@ -3273,4 +3273,17 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkoutDiscountsTotal => 'إجمالي الخصومات';
+
+  @override
+  String get appUpdateTitle => 'إصدار جديد من هاتلي متاح';
+
+  @override
+  String get appUpdateBody =>
+      'حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.';
+
+  @override
+  String get appUpdateNow => 'حدّث الآن';
+
+  @override
+  String get appUpdateLater => 'ذكّرني لاحقًا';
 }
