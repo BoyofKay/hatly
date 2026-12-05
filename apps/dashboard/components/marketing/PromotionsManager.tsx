@@ -15,7 +15,7 @@ type Promo = {
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
-  benefit?: 'DISCOUNT' | 'CREDIT'; zoneIds?: string[]; zones?: ZoneRef[];
+  benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -144,7 +144,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 </span>
               </div>
               <p className="mt-1 text-xs text-gray-600">
-                {dateTime(p.startsAt)} → {dateTime(p.endsAt)} · {t('used', 'استُخدم')} {p.usesCount}{p.totalUsesLimit ? `/${p.totalUsesLimit}` : ''} · {t('discount given', 'الخصم الممنوح')} {money(p.discountGivenMinor)}
+                {dateTime(p.startsAt)} → {dateTime(p.endsAt)} · {t('used', 'استُخدم')} {p.usesCount}{p.totalUsesLimit ? `/${p.totalUsesLimit}` : ''} · {p.benefit === 'CREDIT' ? <>{t('credit spent', 'الرصيد المصروف')} {money(p.creditSpentMinor ?? 0)}</> : <>{t('discount given', 'الخصم الممنوح')} {money(p.discountGivenMinor)}</>}
                 {p.budgetCapMinor != null && <> · {t('budget left', 'المتبقي من الميزانية')} {money(p.budgetLeftMinor)}</>}
                 {p.minSubtotalMinor != null && <> · {t('min', 'حد أدنى')} {money(p.minSubtotalMinor)}</>}
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
@@ -233,6 +233,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             {form.kind === 'VOUCHER' && (
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
                 <LabeledInput label={t('How many vouchers in the pool', 'عدد القسائم في المجموعة')} inputMode="numeric" value={form.maxCodes} onChange={(e) => set('maxCodes', e.target.value.replace(/\D/g, ''))} data-testid="promo-max-codes" />
+                {form.benefit === 'CREDIT' && <CreditPoolHint amount={form.discountValue} count={form.maxCodes} budget={form.budgetCap} />}
                 <LabeledInput label={form.benefit === 'CREDIT' ? t('Days the credit stays valid after it is given (required)', 'مدة صلاحية الرصيد بالأيام من يوم منحه (مطلوب)') : t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
                 <p className="text-sm font-medium">{t('How customers get them', 'كيف يحصل عليها العملاء')}</p>
                 <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
@@ -278,5 +279,25 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         </ul>
       </Modal>
     </div>
+  );
+}
+
+/**
+ * Owner decision 2026-12-05: while choosing how many credit vouchers to make, show what they cost if every one is fully spent, and
+ * warn when that is more than the budget (credit spent counts against it). Display only — the server does the money maths.
+ */
+function CreditPoolHint({ amount, count, budget }: { amount: string; count: string; budget: string }) {
+  const { t, money } = useLang();
+  const each = parseEgpToMinor(amount);
+  const n = Number(count);
+  if (!each.ok || !Number.isInteger(n) || n <= 0) return null;
+  const total = each.minor * n;
+  const cap = budget.trim() ? parseEgpToMinor(budget) : null;
+  const over = cap?.ok && total > cap.minor;
+  return (
+    <p className={`text-xs ${over ? 'text-amber-800' : 'text-blue-800'}`} data-testid="promo-credit-pool-total">
+      {t(`Total if every voucher is fully used: ${money(total)} (${n} × ${money(each.minor)}).`, `الإجمالي لو استُخدمت كل القسائم بالكامل: ${money(total)} (${n} × ${money(each.minor)}).`)}
+      {over && cap?.ok && <> {t(`That is more than the budget (${money(cap.minor)}): once the budget is spent, the remaining credit stops paying.`, `وهذا أكبر من الميزانية (${money(cap.minor)}): عند نفاد الميزانية يتوقف باقي الرصيد عن الدفع.`)}</>}
+    </p>
   );
 }

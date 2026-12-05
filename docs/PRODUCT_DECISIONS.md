@@ -778,6 +778,10 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **C — deals for specific delivery zones.** A Hatly discount, campaign or voucher may be limited to whole delivery zones and/or single villages. A whole zone includes all its villages. An order whose address is outside them gets "This offer isn't available for your delivery address".
 - **D — customer address screen.** Governorate / city / zone are no longer chosen. The customer picks from **one searchable list of every village / neighborhood**, with its zone name in small grey text (and the city when there are several). Search ignores Arabic letter forms (أ/إ/آ/ا, ة/ه, ى/ي). A single offered village is still selected automatically.
 - **Known limits (to decide later):** a GPS-only address with no village never matches a zone-limited deal; a failed-delivery refund does not return Hatly credit automatically (Operations handles it); zone limits apply to Hatly deals, not to stores' own offers.
+- **Owner decisions of 2026-12-05 (credit follow-up):**
+  1. **Pausing a credit deal freezes the credit customers hold:** while paused it neither pays at checkout nor shows in My vouchers; it comes back when the deal runs again. Each voucher's own expiry keeps running while paused.
+  2. **A failed delivery does NOT give credit back automatically** (confirmed; Operations decides case by case). A cancelled order still returns it.
+  3. **Credit spent counts against the deal's budget:** a voucher pays at most what is left of the budget (shared by all customers; checked again under lock when the order is placed). Admin shows credit spent and budget left. While choosing how many credit vouchers to make, the form shows the total if every voucher is fully used and warns when that is more than the budget.
 
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 

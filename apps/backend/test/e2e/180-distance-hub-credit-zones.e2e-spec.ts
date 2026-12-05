@@ -124,6 +124,19 @@ describe('E2E — distance fee hub, Hatly credit, zone-limited deals (PD-024)', 
     const codes = expectData<any[]>(await world.api('get', `/admin/promotions/${promo.id}/codes`, { token: admin.accessToken }));
     expect(codes.find((x) => x.code === code)).toMatchObject({ status: 'USED', creditSpentMinor: Number(r1.total_minor), creditLeftMinor: left1 });
 
+    // 2026-12-05: a paused credit deal freezes the credit (not listed, does not pay); running again brings it back
+    expectData(await world.api('patch', `/admin/promotions/${promo.id}/active`, { token: admin.accessToken, body: { active: false } }));
+    expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: c.accessToken }))).toHaveLength(0);
+    await s.addToCart(c, product.id, 1);
+    expect((await quote(c)).summary.creditAppliedMinor).toBe(0);
+    expectData(await world.api('patch', `/admin/promotions/${promo.id}/active`, { token: admin.accessToken, body: { active: true } }));
+    expect((await quote(c)).summary.creditAppliedMinor).toBe(left1);
+    // credit counts against the deal budget: only what is left of it pays
+    await world.ds.query(`UPDATE promotions SET budget_cap_minor = $2 WHERE id = $1`, [promo.id, Number(r1.total_minor) + 1000]);
+    expect((await quote(c)).summary.creditAppliedMinor).toBe(1000);
+    const listed = expectData<any[]>(await world.api('get', '/admin/promotions', { token: admin.accessToken })).find((x) => x.id === promo.id);
+    expect(listed).toMatchObject({ creditSpentMinor: Number(r1.total_minor), budgetLeftMinor: 1000 });
+
     // an unverified customer holds credit but it does not pay
     const u = await s.customer('Unverified credit');
     await world.ds.query(`UPDATE users SET is_phone_verified = false, promo_verified_at = NULL WHERE id = $1`, [u.id]);
