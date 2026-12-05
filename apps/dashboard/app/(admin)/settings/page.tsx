@@ -334,6 +334,24 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "helpAr": "رقم التواصل مع خدمة العملاء؛ يلزم مع بيانات وجهة التحويل لتفعيل التحويل اليدوي. ويُستخدم أيضًا بديلًا لرقم العمليات للمندوبين إذا لم يُحدَّد."
   },
   {
+    "key": "CUSTOMER_APP_LATEST_BUILD",
+    "label": "Latest customer app build",
+    "labelAr": "أحدث إصدار من تطبيق العملاء",
+    "type": "integer",
+    "help": "The number after \"+\" in the newest customer app version (e.g. 42 for 1.5.0+42). Customers on an older build see \"Update now / Remind me later\" when they open the app. Raise it after every new release. Blank = no prompt.",
+    "helpAr": "الرقم بعد علامة \"+\" في أحدث إصدار من تطبيق العملاء (مثلًا 42 للإصدار 1.5.0+42). العملاء على إصدار أقدم يرون \"حدّث الآن / ذكّرني لاحقًا\" عند فتح التطبيق. ارفعه بعد كل إصدار جديد. عدم التحديد = لا تذكير.",
+    "clearable": true
+  },
+  {
+    "key": "CUSTOMER_APP_UPDATE_URL",
+    "label": "Customer app update link",
+    "labelAr": "رابط تحديث تطبيق العملاء",
+    "type": "string",
+    "help": "Where \"Update now\" sends the customer: the Google Play page or a direct download (https://). Blank = the Google Play page of the Hatly app.",
+    "helpAr": "المكان الذي يفتحه زر \"حدّث الآن\": صفحة التطبيق على Google Play أو رابط تحميل مباشر (https://). عدم التحديد = صفحة تطبيق هاتلي على Google Play.",
+    "clearable": true
+  },
+  {
     "key": "OPERATIONS_CONTACT_PHONE",
     "label": "Operations phone for drivers",
     "labelAr": "رقم العمليات للمندوبين",
@@ -355,7 +373,7 @@ const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string;
   { id: 'payments', en: 'Payments & settlements', ar: 'المدفوعات والتسويات', helpEn: 'Manual transfer details and store settlements.', helpAr: 'بيانات التحويل اليدوي وتسويات المتاجر.' },
 ];
 const GROUP_OF: Record<string, SettingsGroup> = {
-  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
+  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', CUSTOMER_APP_LATEST_BUILD: 'customers', CUSTOMER_APP_UPDATE_URL: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',

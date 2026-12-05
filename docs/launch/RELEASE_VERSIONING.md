@@ -22,3 +22,13 @@ flutter build appbundle --release --dart-define=API_BASE_URL=https://api.hatly.d
 # iOS (signed archive is produced in Xcode / `flutter build ipa` once the Apple team is configured)
 flutter build ipa --release --dart-define=API_BASE_URL=https://api.hatly.dev/api/v1
 ```
+
+## Customer app "new version" prompt (owner decision 2026-12-06)
+
+From customer app 1.5.0+42 on, opening the app asks the server for the newest build. If the phone has an older build it shows
+"Update now / Remind me later" (Arabic and English); "Remind me later" waits 24 hours for that version, and a newer version asks again
+at once. It never blocks the app. After **every** customer release is live on Google Play (or its download link is shared):
+Admin → Settings → Customers & contact → **Latest customer app build** = the number after "+" (e.g. 42), and optionally
+**Customer app update link** (blank = the Google Play page `https://play.google.com/store/apps/details?id=dev.hatly.customer`).
+Raise it only once the new build can actually be installed — otherwise "Update now" opens a store page without the update.
+Builds older than 1.5.0+42 do not contain the prompt.

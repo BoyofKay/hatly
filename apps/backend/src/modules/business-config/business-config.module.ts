@@ -1,3 +1,4 @@
+import { AppUpdateController } from './app-update.controller';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BusinessConfig } from './entities/business-config.entity';
@@ -14,7 +15,7 @@ import { ServiceRouteDefaultsController } from './service-route-defaults.control
 
 @Module({
   imports: [TypeOrmModule.forFeature([BusinessConfig, VehicleType, HatlyServicePricingConfig])],
-  controllers: [BusinessConfigController, VehicleTypesController, HatlyServicePricingController, SupportContactController, ServiceRouteDefaultsController],
+  controllers: [BusinessConfigController, VehicleTypesController, HatlyServicePricingController, SupportContactController, ServiceRouteDefaultsController, AppUpdateController],
   providers: [BusinessConfigService, VehicleTypesService, HatlyServicePricingService],
   // Exported so the future Dispatch module can inject
   // BusinessConfigService (for isAutomaticDispatchEnabled()) and

@@ -1,3 +1,4 @@
+import '../../../core/update/app_update_gate.dart';
 import '../../promotions/presentation/welcome_offer_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -106,6 +107,7 @@ class HomeScreen extends ConsumerWidget {
                             bottom: HatlySpacing.lg),
                         children: [
                           if (!extended) const PhoneVerificationBanner(),
+                          const AppUpdateGate(),
                           const WelcomeOfferGate(),
                           // 3. Rotating promo carousel — INDEPENDENT of the product rows below: its own request starts with the screen, and a slow
                           // or failed product load can never hold it back. Admin banners when there are any, otherwise the offer-derived promos
