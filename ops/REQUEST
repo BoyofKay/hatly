@@ -1,3 +1,3 @@
 ACTION=qa-refresh
 ARG=
-# 2026-12-05: refresh QA from main fc960f6459cba35df90038f948f251cc88fb91f9 — admin Offers polish (owner UAT) on top of PD-024. Owner approved re-copying Production data into QA.
+# 2026-12-05: refresh QA from main 6c0e97d3793faabfdeaa97385a20712ebc8b500f — free delivery (fee 0) accepted in Offers. Owner approved re-copying Production data into QA.
