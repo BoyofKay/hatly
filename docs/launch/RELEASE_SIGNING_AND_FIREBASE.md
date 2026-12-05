@@ -10,7 +10,7 @@
 - ☐ **3. Fill `apps/customer-app/android/key.properties` and `apps/driver-app/android/key.properties`** from the `.example` files (git-ignored; the preflight checks they exist and name a real keystore file, and prints no value).
 - ☐ **4. Create the Firebase project** (free Spark plan) and register **four apps**: Android **`dev.hatly.customer`** (changed from `com.hatly.customer` on 2026-10-19), Android `com.hatly.driver`, iOS `com.hatly.customer`, iOS `com.hatly.driver` (§B).
 - ☐ **5. Download the two `google-services.json`** into `apps/<app>/android/app/` (git-ignored). The iOS plists wait for the Xcode step (Apple team).
-- ☐ **6. (Server, later, gated)** service-account key → `FCM_*` in the server env file only.
+- ☐ **6. (Server, later, gated)** service-account key → GitHub secret `PROD_FCM_SERVICE_ACCOUNT_JSON` → `ACTION=push-check`, then `push-on` (§B0).
 - ☐ **7. Run** `scripts/launch/release-preflight.sh --api-url <https URL>` and tell Claude the result (it prints PASS/FAIL, never a secret).
 
 **After Google identity verification completes:** create the two app records, enable **Play App Signing** at first upload, upload the first release-signed AAB to **Closed testing** (`GOOGLE_PLAY_TESTING_PLAN.md`). **After Apple approves you:** team in Xcode, Push capability, APNs key → Firebase, `GoogleService-Info.plist` into the Runner target (`APPLE_INDIVIDUAL_ENROLLMENT_CHECKLIST.md`).
@@ -54,6 +54,19 @@
 6. **If the upload key is ever lost or leaked:** with Play App Signing enabled, Play Console > your app > Test and release > App signing offers a way to request an upload-key reset (Google verifies you and registers a new key) — **UNVERIFIED by me**; read the Console's own instructions. Without Play App Signing a lost key cannot be replaced, which is why step 4 matters.
 
 **What is checked automatically and where:** `scripts/launch/test/build-android-release.test.sh` (85 cases — refusals, stale/failed builds, URL allow-list, versionCode, leaks; uses stubs, no real key), the Android-config guards in `apps/customer-app/test/core/config/android_release_config_test.dart`, and the real merged manifest of every build.
+
+## B0. Current state and steps — phone push (owner decision 2026-12-06)
+
+**Production only. QA has no phone push** (owner, 2026-12-06): the QA apps are built without Firebase (`hatlyQa` skips the Google Services plugin; the QA APK workflow never injects a file) and `qa-refresh` keeps refusing any push or SMS key in the QA settings. The `Hatly QA` Firebase project stays unused.
+
+| Piece | Where it lives | State |
+|---|---|---|
+| Firebase project | `hatly-production-5791a` ("Hatly Production"), apps `dev.hatly.customer` + `com.hatly.driver` (exact lowercase ids; an earlier capitalised registration did not match and was replaced) | created by the owner |
+| App half | ONE `google-services.json` covering both apps, stored as **two** GitHub repository secrets with the same content: `GOOGLE_SERVICES_JSON` (customer build) and `DRIVER_GOOGLE_SERVICES_JSON` (driver build). `customer-app-build.yml` / `driver-app-build.yml` write it before the build and delete it after; the Google Services plugin fails the build if the package id is not in the file | owner adds the secrets (agents cannot manage secrets) |
+| Server half | the service-account JSON as the GitHub secret `PROD_FCM_SERVICE_ACCOUNT_JSON`, then `ops/REQUEST` `ACTION=push-check` (Google-side validation from the live backend, dry-run send, no change) and `ACTION=push-on` (writes `FCM_*` into `.env.production`, removes `ALLOW_MISSING_PUSH_PROVIDER`, env-check, restart, health, verifies the running backend; rolls back on any failure). `push-off` switches it off again. The key must belong to `hatly-production-5791a` — a QA key is refused | owner adds the secret; `push-on` is a Production change and runs only on the owner's go |
+| Verify | Admin → System health shows "push OK"; a tester's real phone receives an order-status push | after the next Production app build |
+
+Firebase client config (`google-services.json`) is not a password, but the repository is public now, so it is kept out of git all the same. Recommended (owner, Google Cloud console → APIs & Services → Credentials): restrict the Android API key of the Production project to the two Android apps.
 
 ## B. Firebase (push notifications) — free (Spark plan), owner account
 
