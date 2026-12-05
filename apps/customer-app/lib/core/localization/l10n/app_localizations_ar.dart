@@ -3251,4 +3251,26 @@ class AppLocalizationsAr extends AppLocalizations {
   String welcomeCardCredit(String amount) {
     return 'رصيد هاتلي $amount';
   }
+
+  @override
+  String cartStoreOfferBanner(String name, String amount) {
+    return '$name: خصم $amount على منتجات المتجر';
+  }
+
+  @override
+  String get checkoutDiscountsTitle => 'الخصومات على هذا الطلب';
+
+  @override
+  String checkoutDiscountFromStore(String store) {
+    return 'عرض المتجر · $store';
+  }
+
+  @override
+  String get checkoutDiscountFromHatly => 'عرض هاتلي';
+
+  @override
+  String get checkoutDiscountOnDelivery => 'على رسوم التوصيل';
+
+  @override
+  String get checkoutDiscountsTotal => 'إجمالي الخصومات';
 }

@@ -186,7 +186,21 @@ class CartGroup {
     required this.items,
     this.subtotalMinor,
     this.hasSubtotalDiscountOffer = false,
+    this.storeOfferName,
+    this.storeOfferNameAr,
+    this.storeOfferDiscountMinor,
   });
+
+  /// Owner UAT 2026-12-05: the store offer on this basket and its amount (the checkout confirms it). Null = none to show.
+  final String? storeOfferName;
+  final String? storeOfferNameAr;
+  final int? storeOfferDiscountMinor;
+  bool get hasStoreOfferAmount =>
+      (storeOfferDiscountMinor ?? 0) > 0 && subtotalMinor != null;
+  String? storeOfferDisplayName(bool arabic) =>
+      arabic && storeOfferNameAr != null && storeOfferNameAr!.isNotEmpty
+          ? storeOfferNameAr
+          : storeOfferName;
 
   final String id;
 
@@ -247,6 +261,10 @@ class CartGroup {
       subtotalMinor: json['subtotalMinor'] as int?,
       hasSubtotalDiscountOffer:
           json['hasSubtotalDiscountOffer'] as bool? ?? false,
+      storeOfferName: (json['storeOffer'] as Map?)?['name'] as String?,
+      storeOfferNameAr: (json['storeOffer'] as Map?)?['nameAr'] as String?,
+      storeOfferDiscountMinor:
+          ((json['storeOffer'] as Map?)?['discountMinor'] as num?)?.toInt(),
     );
   }
 }

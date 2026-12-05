@@ -291,6 +291,18 @@ export class CheckoutQuoteService {
                 reasonCode: plan.coupon.reasonCode ?? null,
                 message: plan.coupon.message ?? null,
               },
+        // Owner UAT 2026-12-05: every discount on this order, itemised — each store's offers / coupon, then Hatly's deals (items and
+        // delivery). Display only: the amounts are the ones already inside discountMinor / deliveryFeeMinor.
+        discounts: [
+          ...plan.segments.flatMap((s) =>
+            (s.storeOffers ?? []).map((o) => ({
+              source: 'STORE', vendorName: s.groupView.vendorName ?? null, name: o.name, nameAr: o.nameAr, code: o.code, target: 'ITEMS', discountMinor: o.discountMinor,
+            })),
+          ),
+          ...(plan.promotions?.applied ?? []).map((p) => ({
+            source: 'HATLY', vendorName: null, name: p.name, nameAr: p.nameAr ?? null, code: p.code ?? null, target: p.target, discountMinor: p.discountMinor,
+          })),
+        ],
         // Hatly promotions (2026-11-27): already inside discountMinor (items) and deliveryFeeMinor (fee, as charged) — listed by name.
         promotions: (plan.promotions?.applied ?? []).map((p) => ({ name: p.name, nameAr: p.nameAr, code: p.code, target: p.target, discountMinor: p.discountMinor })),
         deliveryFeeDiscountMinor: plan.promotions?.deliveryFeeDiscountMinor ?? 0,

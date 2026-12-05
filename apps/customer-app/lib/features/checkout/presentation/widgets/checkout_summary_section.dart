@@ -183,15 +183,6 @@ class CheckoutTotals extends StatelessWidget {
                     context),
                 wasKey: const Key('checkout-subtotal-was'),
                 nowKey: const Key('checkout-subtotal-now')),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                l10n.checkoutDiscountIncluded(
-                    formatMinorUnits(summary.discountMinor, context)),
-                key: const Key('checkout-discount-included'),
-                style: context.type.caption.copyWith(color: p.success),
-              ),
-            ),
           ] else
             row(l10n.checkoutSubtotalLabel,
                 formatMinorUnits(summary.subtotalMinor, context)),
@@ -223,15 +214,9 @@ class CheckoutTotals extends StatelessWidget {
                 style: context.type.caption,
               ),
             ),
-          for (final promo in quote.promotions)
-            Padding(
-              key: Key('checkout-promo-${promo.code ?? promo.name}'),
-              padding: const EdgeInsets.only(top: 2),
-              child: Text(
-                '🎉 ${promo.displayName(Localizations.localeOf(context).languageCode == 'ar')} · -${formatMinorUnits(promo.discountMinor, context)}${promo.isDeliveryFee ? ' (${l10n.deliveryFee})' : ''}',
-                style: TextStyle(color: p.success, fontSize: 12),
-              ),
-            ),
+          // Owner UAT 2026-12-05: every discount, itemised — which store or Hatly deal, its code, and how much.
+          if (quote.discountLines.isNotEmpty)
+            _DiscountsBreakdown(lines: quote.discountLines),
           if (summary.creditAppliedMinor > 0)
             row(l10n.checkoutCreditApplied,
                 '-${formatMinorUnits(summary.creditAppliedMinor, context)}',
@@ -323,6 +308,90 @@ class _StruckRow extends StatelessWidget {
                       .copyWith(color: p.success, fontWeight: FontWeight.w700)),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscountsBreakdown extends StatelessWidget {
+  const _DiscountsBreakdown({required this.lines});
+  final List<QuoteDiscount> lines;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final total = lines.fold<int>(0, (s, d) => s + d.discountMinor);
+    return Container(
+      key: const Key('checkout-discounts'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: HatlySpacing.xs),
+      padding: const EdgeInsets.all(HatlySpacing.sm),
+      decoration: BoxDecoration(
+        color: p.success.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l10n.checkoutDiscountsTitle,
+              style: context.type.small
+                  .copyWith(fontWeight: FontWeight.w700, color: p.textPrimary)),
+          for (final d in lines)
+            Padding(
+              key: Key('checkout-discount-${d.source}-${d.code ?? d.name}'),
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(d.isStore ? '🏷️ ' : '🎉 '),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                            d.isStore
+                                ? l10n.checkoutDiscountFromStore(
+                                    d.vendorName ?? '')
+                                : l10n.checkoutDiscountFromHatly,
+                            style: context.type.caption),
+                        Text(d.displayName(arabic), style: context.type.small),
+                        if (((d.code ?? '').isNotEmpty && d.code != d.name) ||
+                            d.isDeliveryFee)
+                          Wrap(spacing: 6, children: [
+                            if ((d.code ?? '').isNotEmpty && d.code != d.name)
+                              LtrText(d.code!,
+                                  style: context.type.caption
+                                      .copyWith(fontWeight: FontWeight.w700)),
+                            if (d.isDeliveryFee)
+                              Text(l10n.checkoutDiscountOnDelivery,
+                                  style: context.type.caption),
+                          ]),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: HatlySpacing.sm),
+                  LtrText('-${formatMinorUnits(d.discountMinor, context)}',
+                      style: context.type.small.copyWith(
+                          color: p.success, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          if (lines.length > 1) ...[
+            const Divider(height: HatlySpacing.md),
+            Row(children: [
+              Expanded(
+                  child: Text(l10n.checkoutDiscountsTotal,
+                      style: context.type.small
+                          .copyWith(fontWeight: FontWeight.w700))),
+              LtrText('-${formatMinorUnits(total, context)}',
+                  key: const Key('checkout-discounts-total'),
+                  style: context.type.small
+                      .copyWith(color: p.success, fontWeight: FontWeight.w800)),
+            ]),
+          ],
         ],
       ),
     );

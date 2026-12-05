@@ -594,6 +594,48 @@ void main() {
     });
   });
 
+  group('discounts breakdown', () {
+    testWidgets(
+        'lists each store offer and Hatly deal with its amount, and the total',
+        (tester) async {
+      final h = _Harness();
+      h.checkout.respond = (r) => quoteJson(discount: 10000, overrides: {
+            'discounts': [
+              {
+                'source': 'STORE',
+                'vendorName': 'Crispo',
+                'name': 'Crepe week',
+                'nameAr': 'أسبوع الكريب',
+                'code': null,
+                'target': 'ITEMS',
+                'discountMinor': 5000
+              },
+              {
+                'source': 'HATLY',
+                'vendorName': null,
+                'name': 'Test deal',
+                'nameAr': 'تيست خصم',
+                'code': null,
+                'target': 'ITEMS',
+                'discountMinor': 5000
+              },
+            ],
+          });
+      await _pump(tester, harness: h);
+      expect(find.byKey(const Key('checkout-discount-STORE-Crepe week')),
+          findsOneWidget);
+      expect(find.byKey(const Key('checkout-discount-HATLY-Test deal')),
+          findsOneWidget);
+      expect(find.textContaining('Crispo'), findsWidgets);
+      expect(find.text('أسبوع الكريب'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byKey(const Key('checkout-discounts-total')),
+              matching: find.text('-100 ج.م')),
+          findsOneWidget);
+    });
+  });
+
   group('crossed-out amounts', () {
     testWidgets(
         'a discounted delivery fee shows the old fee crossed out next to the new one',
@@ -639,7 +681,8 @@ void main() {
       await tester.tap(find.byKey(const Key('checkout-coupon-apply')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('checkout-coupon-applied')), findsOneWidget);
-      expect(find.text('SAVE10'), findsOneWidget);
+      expect(find.text('SAVE10'),
+          findsWidgets); // the coupon box and the discounts breakdown
       expect(find.textContaining('وفّرت 10 ج.م'), findsOneWidget);
       // the subtotal reads old-crossed-out → new, and says how much discount it includes
       expect(
@@ -655,8 +698,7 @@ void main() {
               of: find.byKey(const Key('checkout-subtotal-now')),
               matching: find.text('90 ج.م')),
           findsOneWidget);
-      expect(
-          find.byKey(const Key('checkout-discount-included')), findsOneWidget);
+      expect(find.byKey(const Key('checkout-discounts')), findsOneWidget);
 
       await tester.tap(find.text('إزالة'));
       await tester.pumpAndSettle();

@@ -1545,5 +1545,13 @@
   "welcomeCardInVouchers": "موجودة في «قسائمي»",
   "welcomeCardStart": "ابدأ التسوق",
   "welcomeCardCredit": "رصيد هاتلي {amount}",
-  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}}
+  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}},
+  "cartStoreOfferBanner": "{name}: خصم {amount} على منتجات المتجر",
+  "@cartStoreOfferBanner": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "checkoutDiscountsTitle": "الخصومات على هذا الطلب",
+  "checkoutDiscountFromStore": "عرض المتجر · {store}",
+  "@checkoutDiscountFromStore": {"placeholders": {"store": {"type": "String"}}},
+  "checkoutDiscountFromHatly": "عرض هاتلي",
+  "checkoutDiscountOnDelivery": "على رسوم التوصيل",
+  "checkoutDiscountsTotal": "إجمالي الخصومات"
 }

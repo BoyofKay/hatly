@@ -585,6 +585,7 @@ class CheckoutQuote {
     required this.vendors,
     required this.coupon,
     this.promotions = const [],
+    this.discounts = const [],
     this.deliveryFeeDiscountMinor = 0,
     this.deals = const [],
     this.savedMinor = 0,
@@ -609,6 +610,30 @@ class CheckoutQuote {
 
   /// Hatly promotions applied (2026-11-27) — already inside summary.discountMinor (items) and summary.deliveryFeeMinor (fee as charged).
   final List<QuotePromotion> promotions;
+
+  /// Owner UAT 2026-12-05: every discount on the order, itemised (each store's offers / coupon, then Hatly's deals). An older
+  /// server sends none: the Hatly promotions are listed instead.
+  final List<QuoteDiscount> discounts;
+  List<QuoteDiscount> get discountLines => discounts.isNotEmpty
+      ? discounts
+      : [
+          if (coupon.status == 'APPLIED' && (coupon.discountMinor ?? 0) > 0)
+            QuoteDiscount(
+                source: 'STORE',
+                vendorName: coupon.vendorName,
+                name: coupon.code ?? '',
+                code: coupon.code,
+                target: 'ITEMS',
+                discountMinor: coupon.discountMinor!),
+          for (final p in promotions)
+            QuoteDiscount(
+                source: 'HATLY',
+                name: p.name,
+                nameAr: p.nameAr,
+                code: p.code,
+                target: p.target,
+                discountMinor: p.discountMinor)
+        ];
 
   /// How much the delivery fee was lowered by promotions (summary.deliveryFeeMinor is already the lowered fee).
   final int deliveryFeeDiscountMinor;
@@ -657,6 +682,10 @@ class CheckoutQuote {
       vendors: (json['vendors'] as List? ?? [])
           .map((e) => QuoteVendor.fromJson(e as Map<String, dynamic>))
           .toList(),
+      discounts: ((json['discounts'] as List?) ?? const [])
+          .map((e) => QuoteDiscount.fromJson(e as Map<String, dynamic>))
+          .where((d) => d.discountMinor > 0)
+          .toList(),
       promotions: ((json['promotions'] as List?) ?? const [])
           .map((e) => QuotePromotion.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -682,6 +711,41 @@ class CheckoutQuote {
 }
 
 /// One Hatly promotion applied to the order (a code or an automatic campaign).
+/// One line of the checkout's discounts breakdown.
+class QuoteDiscount {
+  const QuoteDiscount(
+      {required this.source,
+      this.vendorName,
+      required this.name,
+      this.nameAr,
+      this.code,
+      required this.target,
+      required this.discountMinor});
+
+  /// STORE (a store's offer or coupon) or HATLY (a Hatly deal).
+  final String source;
+  final String? vendorName;
+  final String name;
+  final String? nameAr;
+  final String? code;
+  final String target;
+  final int discountMinor;
+  bool get isStore => source == 'STORE';
+  bool get isDeliveryFee => target == 'DELIVERY_FEE';
+  String displayName(bool arabic) =>
+      arabic && nameAr != null && nameAr!.isNotEmpty ? nameAr! : name;
+
+  factory QuoteDiscount.fromJson(Map<String, dynamic> j) => QuoteDiscount(
+        source: j['source'] as String? ?? 'HATLY',
+        vendorName: j['vendorName'] as String?,
+        name: j['name'] as String? ?? '',
+        nameAr: j['nameAr'] as String?,
+        code: j['code'] as String?,
+        target: j['target'] as String? ?? 'ITEMS',
+        discountMinor: (j['discountMinor'] as num?)?.toInt() ?? 0,
+      );
+}
+
 class QuotePromotion {
   const QuotePromotion(
       {required this.name,

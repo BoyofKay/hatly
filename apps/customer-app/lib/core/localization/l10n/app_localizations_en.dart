@@ -3287,4 +3287,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String welcomeCardCredit(String amount) {
     return '$amount Hatly credit';
   }
+
+  @override
+  String cartStoreOfferBanner(String name, String amount) {
+    return '$name: $amount off this store\'s items';
+  }
+
+  @override
+  String get checkoutDiscountsTitle => 'Discounts on this order';
+
+  @override
+  String checkoutDiscountFromStore(String store) {
+    return 'Store offer · $store';
+  }
+
+  @override
+  String get checkoutDiscountFromHatly => 'Hatly deal';
+
+  @override
+  String get checkoutDiscountOnDelivery => 'on the delivery fee';
+
+  @override
+  String get checkoutDiscountsTotal => 'Total discounts';
 }
