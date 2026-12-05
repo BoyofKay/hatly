@@ -86,7 +86,35 @@ class CartVendorSection extends StatelessWidget {
                       const SizedBox(width: HatlySpacing.sm),
                       // The API's own vendor subtotal — never recomputed here. Null (custom request not
                       // priced yet) shows nothing rather than a fake 0.
-                      if (subtotal != null)
+                      if (subtotal != null && group.hasStoreOfferAmount)
+                        // Owner UAT 2026-12-05: the store's offer, the old total crossed out next to the new one.
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                              maxWidth: MediaQuery.sizeOf(context).width * .36),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                LtrText(formatMinorUnits(subtotal, context),
+                                    key: Key('cart-group-was-${group.id}'),
+                                    style: context.type.caption.copyWith(
+                                        decoration:
+                                            TextDecoration.lineThrough)),
+                                LtrText(
+                                    formatMinorUnits(
+                                        subtotal -
+                                            group.storeOfferDiscountMinor!,
+                                        context),
+                                    key: Key('cart-group-now-${group.id}'),
+                                    style: context.type.body.copyWith(
+                                        color: p.success,
+                                        fontWeight: FontWeight.w800)),
+                              ],
+                            ),
+                          ),
+                        )
+                      else if (subtotal != null)
                         ConstrainedBox(
                           constraints: BoxConstraints(
                               maxWidth: MediaQuery.sizeOf(context).width * .32),
@@ -152,7 +180,22 @@ class CartVendorSection extends StatelessWidget {
                                       const SizedBox(width: HatlySpacing.xs),
                                       Flexible(
                                         child: Text(
-                                            l10n.cartSubtotalDiscountBanner,
+                                            group.hasStoreOfferAmount
+                                                ? l10n.cartStoreOfferBanner(
+                                                    group.storeOfferDisplayName(
+                                                            Localizations.localeOf(
+                                                                        context)
+                                                                    .languageCode ==
+                                                                'ar') ??
+                                                        '',
+                                                    formatMinorUnits(
+                                                        group
+                                                            .storeOfferDiscountMinor!,
+                                                        context))
+                                                : l10n
+                                                    .cartSubtotalDiscountBanner,
+                                            key: Key(
+                                                'cart-store-offer-${group.id}'),
                                             style: context.type.caption
                                                 .copyWith(
                                                     color: p.link,

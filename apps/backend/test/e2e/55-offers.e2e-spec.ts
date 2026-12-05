@@ -92,6 +92,10 @@ describe('E2E — offers', () => {
       const over = await s.customer('Over Minimum');
       const preview = await s.addToCart(over, big.id, 1);
       expect(preview.groups[0].hasSubtotalDiscountOffer).toBe(true);
+      // owner UAT 2026-12-05: the basket shows the store offer and its amount; the quote itemises it
+      expect(preview.groups[0].storeOffer).toMatchObject({ name: '10% over 300', discountMinor: 4000 });
+      const q = expectData<any>(await world.api('post', '/checkout/quote', { token: over.accessToken, body: { deliveryAddress: { line1: 'Offer St', latitude: home.lat, longitude: home.lng }, paymentMethod: 'COD' } }), 201);
+      expect(q.discounts).toEqual([expect.objectContaining({ source: 'STORE', vendorName: 'Percent Vendor', name: '10% over 300', discountMinor: 4000 })]);
       const order = await s.checkout(over, home);
       // 10% of 500.00 = 50.00, capped at 40.00
       expect(order.discountMinor).toBe(4000);

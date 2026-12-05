@@ -84,6 +84,8 @@ export interface CheckoutSegmentPlan {
   discountMinor: number;
   preparationMinutes: number | null;
   couponApplied: boolean;
+  /** Owner UAT 2026-12-05: each store offer / coupon behind `discountMinor`, by name, for the checkout's discounts breakdown. */
+  storeOffers?: Array<{ offerId: string; name: string; nameAr: string | null; code: string | null; discountMinor: number }>;
 }
 
 export interface CouponOutcome {

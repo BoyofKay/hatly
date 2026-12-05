@@ -1531,5 +1531,13 @@
   "welcomeCardInVouchers": "Already in My vouchers",
   "welcomeCardStart": "Start shopping",
   "welcomeCardCredit": "{amount} Hatly credit",
-  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}}
+  "@welcomeCardCredit": {"placeholders": {"amount": {"type": "String"}}},
+  "cartStoreOfferBanner": "{name}: {amount} off this store's items",
+  "@cartStoreOfferBanner": {"placeholders": {"name": {"type": "String"}, "amount": {"type": "String"}}},
+  "checkoutDiscountsTitle": "Discounts on this order",
+  "checkoutDiscountFromStore": "Store offer · {store}",
+  "@checkoutDiscountFromStore": {"placeholders": {"store": {"type": "String"}}},
+  "checkoutDiscountFromHatly": "Hatly deal",
+  "checkoutDiscountOnDelivery": "on the delivery fee",
+  "checkoutDiscountsTotal": "Total discounts"
 }

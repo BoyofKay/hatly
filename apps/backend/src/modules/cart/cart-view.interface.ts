@@ -119,6 +119,11 @@ export interface CartGroupView {
    * AD_HOC_SERVICE group.
    */
   hasSubtotalDiscountOffer: boolean;
+  /**
+   * Owner UAT 2026-12-05: the store offer's name and its amount on this basket (an estimate — the checkout decides; a per-customer
+   * limit is checked there). Null when no store offer applies.
+   */
+  storeOffer?: { name: string; nameAr: string | null; discountMinor: number } | null;
 }
 
 export interface CartView {
