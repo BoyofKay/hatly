@@ -3228,4 +3228,27 @@ class AppLocalizationsAr extends AppLocalizations {
   String checkoutDiscountIncluded(String amount) {
     return 'شامل خصم $amount';
   }
+
+  @override
+  String get welcomeCardTitle => 'أهلاً بيك في هاتلي!';
+
+  @override
+  String get welcomeCardSubtitle => 'هدية ترحيب بانضمامك لينا:';
+
+  @override
+  String get welcomeCardUseCode => 'استخدم الكود ده عند الدفع:';
+
+  @override
+  String get welcomeCardAutomatic => 'يتطبق تلقائيًا عند الدفع';
+
+  @override
+  String get welcomeCardInVouchers => 'موجودة في «قسائمي»';
+
+  @override
+  String get welcomeCardStart => 'ابدأ التسوق';
+
+  @override
+  String welcomeCardCredit(String amount) {
+    return 'رصيد هاتلي $amount';
+  }
 }

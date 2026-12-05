@@ -23,6 +23,11 @@ class PromotionsApi {
           dio.post('/customer/vouchers/claim', data: {'code': code.trim()}),
       (_) {});
 
+  /// The festive welcome card (2026-12-05): deals for newly joined customers and their welcome vouchers.
+  Future<List<Deal>> welcomeOffers() => _ref.read(apiClientProvider).request(
+      (dio) => dio.get('/customer/welcome-offers'),
+      (d) => _list(d, Deal.fromJson));
+
   /// The basket's deals ("spend X more"); delivery deals show their minimum only (no address yet).
   Future<List<Deal>> cartDeals() => _ref.read(apiClientProvider).request(
       (dio) => dio.get('/customer/deals'), (d) => _list(d, Deal.fromJson));
