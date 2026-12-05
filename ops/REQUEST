@@ -1,3 +1,3 @@
 ACTION=qa-refresh
 ARG=
-# 2026-12-05: refresh QA from main 6c0e97d3793faabfdeaa97385a20712ebc8b500f — free delivery (fee 0) accepted in Offers. Owner approved re-copying Production data into QA.
+# 2026-12-05: refresh QA from main cc9eed9f6d63bc3327ca9b0111fe763e690bac5d — credit vouchers in Offers results, crossed-out checkout prices. Owner approved re-copying Production data into QA.
