@@ -54,7 +54,6 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
   const [err, setErr] = useState<string | null>(null);
   const [usesOf, setUsesOf] = useState<Promo | null>(null);
   const [codesOf, setCodesOf] = useState<Promo | null>(null);
-  const [picking, setPicking] = useState(false);
   const [more, setMore] = useState(false);
   const rows = (list.data ?? []).filter((p) => (vouchers ? p.kind === 'VOUCHER' : p.kind !== 'VOUCHER'));
   const uses = useApi<any[]>(usesOf ? `/admin/promotions/${usesOf.id}/redemptions` : null);
@@ -62,7 +61,6 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
 
   const open = (p?: Promo, kind?: Promo['kind']) => {
     setErr(null);
-    setPicking(false);
     setEditing(p ?? null);
     // The short form first; the extra rules open by themselves when an existing one uses them.
     setMore(Boolean(p && (p.perCustomerLimit !== 1 || p.totalUsesLimit || p.budgetCapMinor || p.maxDeliveredOrders || p.maxOrderSharePercent || p.newCustomersOnly || p.stackable || p.maxDiscountMinor || p.minSubtotalMinor)));
@@ -123,7 +121,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             actions={<Button variant="primary" onClick={() => open(undefined, 'VOUCHER')} data-testid="promo-new">{t('New voucher', 'قسيمة جديدة')}</Button>} />
         : <PageHeader title={t('Codes & deals', 'أكواد وخصومات')}
             subtitle={t('Hatly promo codes and automatic deals, for all stores or chosen sectors, on items or on the delivery fee. A discount for one store is made in Store offers; unique codes per customer are in Vouchers.', 'أكواد خصم وخصومات تلقائية من هاتلي، لكل المتاجر أو لأقسام محددة، على المنتجات أو رسوم التوصيل. خصم متجر واحد يُعمل من «عروض المتاجر»، والأكواد الفريدة لكل عميل في «القسائم».')}
-            actions={<Button variant="primary" onClick={() => setPicking(true)} data-testid="promo-new">{t('New', 'جديد')}</Button>} />}
+            actions={<Button variant="primary" onClick={() => open(undefined, 'CODE')} data-testid="promo-new">{t('New', 'جديد')}</Button>} />}
       {list.error && <ErrorState message={list.error} status={list.status} onRetry={list.reload} />}
       <ul className="space-y-2">
         {rows.map((p) => {
@@ -165,31 +163,20 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         {list.data && rows.length === 0 && <li className="rounded-xl bg-gray-50 px-4 py-8 text-center text-sm text-gray-500">{vouchers ? t('No vouchers yet.', 'لا توجد قسائم بعد.') : t('No codes or deals yet.', 'لا توجد أكواد أو خصومات بعد.')}</li>}
       </ul>
 
-      <Modal open={picking} title={t('What do you want to create?', 'ماذا تريد أن تنشئ؟')} onClose={() => setPicking(false)}>
-        <div className="grid gap-2" data-testid="promo-type-cards">
-          {([
-            ['CODE', t('Promo code', 'كود خصم'), t('One code for everyone (e.g. RAMADAN25) that customers type at checkout.', 'كود واحد للجميع (مثل RAMADAN25) يكتبه العميل عند الدفع.')],
-            ['AUTOMATIC', t('Automatic deal', 'خصم تلقائي'), t('Applies by itself when the order meets the rules — no code.', 'يُطبَّق وحده عندما يستوفي الطلب الشروط — بدون كود.')],
-          ] as const).map(([k, title, hint]) => (
-            <button key={k} type="button" onClick={() => open(undefined, k)} className="rounded-xl border border-gray-200 p-3 text-start hover:border-hatly-orange hover:bg-orange-50" data-testid={`promo-type-${k}`}>
-              <p className="font-semibold">{title}</p><p className="text-xs text-gray-600">{hint}</p>
-            </button>
-          ))}
-          <a href="/vouchers" className="rounded-xl border border-gray-200 p-3 text-start hover:border-hatly-orange hover:bg-orange-50" data-testid="promo-type-VOUCHER">
-            <p className="font-semibold">{t('Voucher', 'قسيمة')}</p><p className="text-xs text-gray-600">{t('A pool of unique codes, one per customer (given automatically or shown on your screen). Opens Vouchers.', 'مجموعة أكواد فريدة، كود لكل عميل (تُمنح تلقائيًا أو تُعرض على شاشتك). تفتح «القسائم».')}</p>
-          </a>
-          <a href="/offers" className="rounded-xl border border-gray-200 p-3 text-start hover:border-hatly-orange hover:bg-orange-50">
-            <p className="font-semibold">{t('A discount for one store', 'خصم لمتجر واحد')}</p><p className="text-xs text-gray-600">{t('Made in Store offers.', 'يُعمل من «عروض المتاجر».')}</p>
-          </a>
-        </div>
-      </Modal>
 
-      <Modal open={Boolean(form)} wide title={form ? `${editing ? t('Edit', 'تعديل') : t('New', 'جديد')} — ${kindLabel(form.kind)}` : ''} onClose={() => !busy && setForm(null)}
+      <Modal open={Boolean(form)} wide title={form ? (form.kind === 'VOUCHER' ? `${editing ? t('Edit', 'تعديل') : t('New', 'جديد')} — ${kindLabel(form.kind)}` : editing ? t('Edit code or deal', 'تعديل كود أو خصم') : t('New code or deal', 'كود أو خصم جديد')) : ''} onClose={() => !busy && setForm(null)}
         footer={<><Button onClick={() => setForm(null)} disabled={busy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" loading={busy} onClick={() => void save()} data-testid="promo-save">{t('Save', 'حفظ')}</Button></>}>
         {form && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <LabeledInput label={t('Name (EN)', 'الاسم (EN)')} value={form.name} onChange={(e) => set('name', e.target.value)} />
             <LabeledInput label={t('Name (AR)', 'الاسم (AR)')} dir="rtl" value={form.nameAr} onChange={(e) => set('nameAr', e.target.value)} />
+            {/* Owner UAT 2026-12-05: the type is one field of the form (no "what do you want to create?" step). */}
+            {form.kind !== 'VOUCHER' && (
+              <LabeledSelect label={t('Type', 'النوع')} value={form.kind} onChange={(e) => set('kind', e.target.value)} disabled={Boolean(editing && editing.usesCount > 0)} data-testid="promo-kind">
+                <option value="CODE">{t('Promo code — customers type it at checkout', 'كود خصم — يكتبه العميل عند الدفع')}</option>
+                <option value="AUTOMATIC">{t('Automatic deal — applies by itself, no code', 'خصم تلقائي — يُطبَّق وحده بدون كود')}</option>
+              </LabeledSelect>
+            )}
             {form.kind === 'CODE' ? <LabeledInput label={t('Code', 'الكود')} dir="ltr" value={form.code} onChange={(e) => set('code', e.target.value.toUpperCase())} placeholder="WELCOME50" disabled={Boolean(editing && editing.usesCount > 0)} /> : null}
             {form.kind === 'VOUCHER' && (
               <LabeledSelect label={t('Voucher type', 'نوع القسيمة')} value={form.benefit} onChange={(e) => { set('benefit', e.target.value); if (e.target.value === 'CREDIT') { set('target', 'ITEMS'); set('discountType', 'FIXED'); } }} disabled={Boolean(editing && editing.usesCount > 0)} data-testid="promo-benefit">

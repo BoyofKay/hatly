@@ -111,8 +111,8 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    // PD-022 (owner 2026-12-05): discounts in one place, by who gives them and how.
-    id: 'offers', en: 'Discounts', ar: 'الخصومات', icon: 'tag',
+    // PD-022 (owner 2026-12-05): discounts in one place, by who gives them and how. Named "Offers" (owner UAT 2026-12-05).
+    id: 'offers', en: 'Offers', ar: 'العروض', icon: 'tag',
     items: [
       { href: '/offers', en: 'Store offers', ar: 'عروض المتاجر', perms: ['MANAGE_OFFERS'] },
       { href: '/promotions', en: 'Codes & deals', ar: 'أكواد وخصومات', perms: ['MANAGE_OFFERS'] },
