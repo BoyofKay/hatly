@@ -1,0 +1,44 @@
+action=push-on arg= commit=d69b0b1d0e32cef5bd60314018c3f513ddb061a4 run=47579429056 started=2026-12-05T22:53:52Z
+
+==== Firebase key preflight from the live backend container (no secret printed)  (22:53:55 UTC)
+Key: project hatly-production-5791a, key id ends in …0354
+PASS Google accepted the service-account key
+PASS dry-run send reached Firebase Cloud Messaging (nothing delivered)
+Phone push enabled in the server settings (key hidden)
+
+==== env check  (22:53:55 UTC)
+ Container hatly-prod-prod-backend-run-80ab3eac1cb0 Creating 
+ Container hatly-prod-prod-backend-run-80ab3eac1cb0 Created 
+WARN   REDIS_URL is not TLS (redis://): acceptable only on a private network (e.g. the staging compose network); use rediss:// for a managed/remote Redis.
+WARN   MAPS_PROVIDER=none: Google Maps is disabled — delivery fees and serviceability come from the selected Delivery Zone only, address search/suggestions are off, and dispatch ranks drivers by straight-line distance (bicycle drivers are not auto-ranked).
+WARN   SMS provider (Unifonic) is not configured (ALLOW_MISSING_SMS_PROVIDER=true): OTP/phone-verification messages cannot be sent.
+ENV CHECK PASSED (3 warnings)
+
+==== restart apps  (22:53:56 UTC)
+ Container hatly-prod-dashboard-1 Running 
+ Container hatly-prod-postgres-1 Running 
+ Container hatly-prod-redis-1 Running 
+ Container hatly-prod-backend-1 Recreate 
+ Container hatly-prod-backend-1 Recreated 
+ Container hatly-prod-redis-1 Waiting 
+ Container hatly-prod-postgres-1 Waiting 
+ Container hatly-prod-postgres-1 Healthy 
+ Container hatly-prod-redis-1 Healthy 
+ Container hatly-prod-backend-1 Starting 
+ Container hatly-prod-backend-1 Started 
+ Container hatly-prod-backend-1 Waiting 
+ Container hatly-prod-backend-1 Healthy 
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED         STATUS                   PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261201T180953Z-293f6f746a21     "docker-entrypoint.s…"   prod-backend     7 seconds ago   Up 5 seconds (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261201T180953Z-293f6f746a21   "docker-entrypoint.s…"   prod-dashboard   4 days ago      Up 4 days (healthy)      3001/tcp
+PASS live backend phone push: on
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261201T180953Z-293f6f746a21     "docker-entrypoint.s…"   prod-backend     17 seconds ago   Up 16 seconds (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261201T180953Z-293f6f746a21   "docker-entrypoint.s…"   prod-dashboard   4 days ago       Up 4 days (healthy)       3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         6 weeks ago      Up 3 weeks (healthy)      5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            6 weeks ago      Up 3 weeks (healthy)      6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
