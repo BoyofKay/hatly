@@ -481,7 +481,22 @@ export class CheckoutPlannerService {
     const segments: CheckoutSegmentPlan[] = cart.groups.map((group, i) => {
       const branch = group.vendorBranchId ? branchById.get(group.vendorBranchId) ?? null : null;
       const flash = group.items.reduce((sum, item) => sum + (offerPlans.get(item.id)?.discountAmountMinor ?? 0), 0);
+      // The offers behind this segment's discount, by name (item offers summed per offer, then the subtotal offer / coupon).
+      const storeOffers = new Map<string, { offerId: string; name: string; nameAr: string | null; code: string | null; discountMinor: number }>();
+      for (const item of group.items) {
+        const fp = offerPlans.get(item.id);
+        if (!fp || fp.discountAmountMinor <= 0) continue;
+        const e = storeOffers.get(fp.offer.id) ?? { offerId: fp.offer.id, name: fp.offer.name, nameAr: fp.offer.nameAr ?? null, code: null, discountMinor: 0 };
+        e.discountMinor += fp.discountAmountMinor;
+        storeOffers.set(fp.offer.id, e);
+      }
+      const sp = subtotalPlansByGroupIndex.get(i);
+      if (sp && sp.discountAmountMinor > 0) {
+        const isCoupon = coupon.status === 'APPLIED' && coupon.groupIndex === i;
+        storeOffers.set(sp.offer.id, { offerId: sp.offer.id, name: sp.offer.name, nameAr: sp.offer.nameAr ?? null, code: isCoupon ? coupon.code ?? null : null, discountMinor: sp.discountAmountMinor });
+      }
       return {
+        storeOffers: [...storeOffers.values()],
         groupIndex: i,
         group,
         groupView: view.groups[i],

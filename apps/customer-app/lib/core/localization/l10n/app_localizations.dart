@@ -5761,6 +5761,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'رصيد هاتلي {amount}'**
   String welcomeCardCredit(String amount);
+
+  /// No description provided for @cartStoreOfferBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'{name}: خصم {amount} على منتجات المتجر'**
+  String cartStoreOfferBanner(String name, String amount);
+
+  /// No description provided for @checkoutDiscountsTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الخصومات على هذا الطلب'**
+  String get checkoutDiscountsTitle;
+
+  /// No description provided for @checkoutDiscountFromStore.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض المتجر · {store}'**
+  String checkoutDiscountFromStore(String store);
+
+  /// No description provided for @checkoutDiscountFromHatly.
+  ///
+  /// In ar, this message translates to:
+  /// **'عرض هاتلي'**
+  String get checkoutDiscountFromHatly;
+
+  /// No description provided for @checkoutDiscountOnDelivery.
+  ///
+  /// In ar, this message translates to:
+  /// **'على رسوم التوصيل'**
+  String get checkoutDiscountOnDelivery;
+
+  /// No description provided for @checkoutDiscountsTotal.
+  ///
+  /// In ar, this message translates to:
+  /// **'إجمالي الخصومات'**
+  String get checkoutDiscountsTotal;
 }
 
 class _AppLocalizationsDelegate

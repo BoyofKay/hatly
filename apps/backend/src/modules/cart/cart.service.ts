@@ -844,6 +844,23 @@ export class CartService {
       // is only known authoritatively at checkout.
       group.hasSubtotalDiscountOffer = groupHasSubtotalDiscount;
     }
+    // Owner UAT 2026-12-05: show the store offer's amount in the basket, the same calculation as the checkout (read only).
+    for (let i = 0; i < cart.groups.length; i++) {
+      const groupView = view.groups[i];
+      if (!groupView?.hasSubtotalDiscountOffer || !cart.groups[i].vendorBranchId) continue;
+      const items = candidates.filter((c) => c.vendorBranchId === cart.groups[i].vendorBranchId && groupView.items.some((it) => it.id === c.cartItemId));
+      try {
+        const { plan } = await this.offerConsumptionService.planSubtotalDiscountForSegment(this.dataSource.manager, {
+          vendorBranchId: cart.groups[i].vendorBranchId!,
+          items,
+          alreadyFlashSaledCartItemIds: new Set(flashSalePreviews.keys()),
+          readOnly: true,
+        });
+        groupView.storeOffer = plan && plan.discountAmountMinor > 0 ? { name: plan.offer.name, nameAr: plan.offer.nameAr ?? null, discountMinor: plan.discountAmountMinor } : null;
+      } catch {
+        groupView.storeOffer = null; // the banner still says there is an offer; the checkout shows the amount
+      }
+    }
     return view;
   }
 
