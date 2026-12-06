@@ -41,7 +41,11 @@ export function polygonsOverlap(a: LatLng[], b: LatLng[]): boolean {
   if (a.length < 3 || b.length < 3) return false;
   for (const [p1, p2] of edges(a)) for (const [q1, q2] of edges(b)) if (segmentsCross(p1, p2, q1, q2)) return true;
   const strictlyInside = (p: LatLng, poly: LatLng[]) => pointInPolygon(p, poly) && !edges(poly).some(([x, y]) => onSegment(p, x, y));
-  return a.some((p) => strictlyInside(p, b)) || b.some((p) => strictlyInside(p, a));
+  // Corners and edge midpoints: also catches identical shapes, or one whose corners all sit on the other's border.
+  const probes = (poly: LatLng[]): LatLng[] => [...poly, ...edges(poly).map(([x, y]): LatLng => [(x[0] + y[0]) / 2, (x[1] + y[1]) / 2])];
+  if (probes(a).some((p) => strictlyInside(p, b)) || probes(b).some((p) => strictlyInside(p, a))) return true;
+  const same = (x: LatLng[], y: LatLng[]) => x.length === y.length && x.every((p) => y.some((q) => q[0] === p[0] && q[1] === p[1]));
+  return same(a, b);
 }
 
 /** The outline's own border crosses itself (a "bow tie") — usually a corner dragged to the wrong place. */

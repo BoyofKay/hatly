@@ -300,6 +300,8 @@ describe('E2E — Delivery Zones (PD-009)', () => {
       expect(listed.find((o) => o.zoneNameAr === 'حدود الشمال')).toMatchObject({ ...key, points: saved.points });
 
       expect((await outline({ ...key, points: square().slice(0, 2) })).status).toBe(400);
+      expect((await outline({ ...key })).status).toBe(400); // a missing field never clears the outline
+      expect(expectData<any[]>(await world.api('get', `${zonePath()}/outlines`, { token: superAdmin.accessToken })).some((o) => o.zoneNameAr === 'حدود الشمال')).toBe(true);
       const far = await outline({ ...key, points: [...square(), [area.lat + 1, area.lng]] });
       expect(far.status).toBe(400);
       expect(far.body.error?.details?.code ?? JSON.stringify(far.body)).toContain('ZONE_OUTLINE_OUTSIDE_SERVICE_AREA');
@@ -315,9 +317,19 @@ describe('E2E — Delivery Zones (PD-009)', () => {
       expect(after.some((o) => o.zoneNameAr === 'حدود الشمال')).toBe(false);
       expect(after.find((o) => o.zoneNameAr === 'حدود الشمال 2')?.points).toEqual(saved.points);
 
-      expect(expectData<any>(await outline({ ...key, zoneName: 'Outline North 2', zoneNameAr: 'حدود الشمال 2', points: null })).points).toBeNull();
+      const renamed = { ...key, zoneName: 'Outline North 2', zoneNameAr: 'حدود الشمال 2' };
+      expect(expectData<any>(await outline({ ...renamed, points: null })).points).toBeNull();
       const cleared = expectData<any[]>(await world.api('get', `${zonePath()}/outlines`, { token: superAdmin.accessToken }));
       expect(cleared.some((o) => o.zoneNameAr === 'حدود الشمال 2')).toBe(false);
+
+      // Saving twice keeps one outline; removing the zone removes its outline (a new zone with that name starts blank).
+      expectData(await outline({ ...renamed, points: square() }));
+      expectData(await outline({ ...renamed, points: square().reverse() }));
+      const once = expectData<any[]>(await world.api('get', `${zonePath()}/outlines`, { token: superAdmin.accessToken }));
+      expect(once.filter((o) => o.zoneNameAr === 'حدود الشمال 2')).toHaveLength(1);
+      expectData(await world.api('delete', `${zonePath()}/group?serviceAreaId=${area.id}&zoneName=${encodeURIComponent(renamed.zoneName)}&zoneNameAr=${encodeURIComponent(renamed.zoneNameAr)}`, { token: superAdmin.accessToken }));
+      const gone = expectData<any[]>(await world.api('get', `${zonePath()}/outlines`, { token: superAdmin.accessToken }));
+      expect(gone.some((o) => o.zoneNameAr === 'حدود الشمال 2')).toBe(false);
     });
 
     it('a customer, and an admin without MANAGE_SERVICE_AREAS, can neither read nor draw outlines', async () => {

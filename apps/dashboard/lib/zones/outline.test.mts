@@ -16,6 +16,8 @@ test('polygonsOverlap: crossing borders and containment overlap; a shared border
   assert.equal(polygonsOverlap(sq(0, 0, 3), sq(1, 1)), true);
   assert.equal(polygonsOverlap(sq(0, 0), sq(0, 1)), false);
   assert.equal(polygonsOverlap(sq(0, 0), sq(5, 5)), false);
+  assert.equal(polygonsOverlap(sq(0, 0), sq(0, 0)), true); // drawn twice on top of each other
+  assert.equal(polygonsOverlap(sq(0, 0, 2), [[0, 1], [1, 2], [2, 1], [1, 0]]), true); // corners on the other's border
 });
 
 test('selfCrosses spots a bow tie, not a normal shape', () => {

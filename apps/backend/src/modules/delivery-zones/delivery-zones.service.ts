@@ -180,13 +180,17 @@ export class DeliveryZonesService {
           }
           results.push(await zones.save(zone));
         }
-        // A renamed or moved zone keeps its drawn outline (owner 2026-12-06), unless the new identity already has one.
+        // A renamed or moved zone keeps its drawn outline (owner 2026-12-06), unless the new name already has one or the shape
+        // lies outside the new service area: then the old shape is dropped and the zone is redrawn.
         if (originalProvided && (dto.originalServiceAreaId !== dto.serviceAreaId || dto.originalZoneName !== dto.zoneName.trim() || dto.originalZoneNameAr !== dto.zoneNameAr.trim())) {
           const outlines = manager.getRepository(DeliveryZoneOutline);
           const target = { serviceAreaId: dto.serviceAreaId, zoneName: dto.zoneName.trim(), zoneNameAr: dto.zoneNameAr.trim() };
-          if (!(await outlines.findOne({ where: target }))) {
-            await outlines.update({ serviceAreaId: dto.originalServiceAreaId!, zoneName: dto.originalZoneName!, zoneNameAr: dto.originalZoneNameAr! }, target);
-          }
+          const source = { serviceAreaId: dto.originalServiceAreaId!, zoneName: dto.originalZoneName!, zoneNameAr: dto.originalZoneNameAr! };
+          const moved = await outlines.findOne({ where: source });
+          const limit = Number(area.radiusMeters) + OUTLINE_EDGE_MARGIN_METERS;
+          const fits = moved?.points.every(([la, lo]) => haversineDistanceMeters(la, lo, Number(area.centerLatitude), Number(area.centerLongitude)) <= limit);
+          if (moved && fits && !(await outlines.findOne({ where: target }))) await outlines.update(source, target);
+          else if (moved) await outlines.delete(source); // moved far away, or the new name already has a shape: redraw it
         }
         const retainedIds = new Set(suppliedIds);
         for (const old of originals) {
@@ -235,8 +239,8 @@ export class DeliveryZonesService {
         details: { code: 'ZONE_OUTLINE_OUTSIDE_SERVICE_AREA' },
       });
     }
-    const existing = await this.outlinesRepository.findOne({ where: key });
-    await this.outlinesRepository.save(existing ? Object.assign(existing, { points }) : this.outlinesRepository.create({ ...key, points }));
+    // One statement, so two admins saving the same zone at once cannot collide on the unique key.
+    await this.outlinesRepository.upsert({ ...key, points }, { conflictPaths: ['serviceAreaId', 'zoneName', 'zoneNameAr'], skipUpdateIfNoValuesChanged: false });
     return { ...key, points };
   }
 
@@ -251,6 +255,8 @@ export class DeliveryZonesService {
         row.isSelectable = false;
         await repo.save(row);
       }
+      // Its drawn outline goes too, so a future zone with the same name does not inherit an old shape.
+      await manager.getRepository(DeliveryZoneOutline).delete({ serviceAreaId, zoneName, zoneNameAr });
     });
   }
 

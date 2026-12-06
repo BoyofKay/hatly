@@ -290,7 +290,10 @@ export default function DeliveryZonesMapPage() {
               'مناطق الخدمة والمراكز الرئيسية ونقاط مراكز القرى وحدود المناطق على خريطة واحدة. الحدود للإرشاد فقط: لا تتغير الرسوم ولا اختيار المنطقة.')}
           </p>
         </div>
-        <Link href="/delivery-zones" className="rounded-lg border bg-white px-4 py-2 text-sm">{t('Back to zones', 'العودة إلى المناطق')}</Link>
+        <Link href="/delivery-zones" className="rounded-lg border bg-white px-4 py-2 text-sm"
+          onClick={(e) => { if (editing?.dirty && !window.confirm(t('Discard the unsaved outline?', 'تجاهل الحدود غير المحفوظة؟'))) e.preventDefault(); }}>
+          {t('Back to zones', 'العودة إلى المناطق')}
+        </Link>
       </div>
 
       {error && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
@@ -368,7 +371,7 @@ export default function DeliveryZonesMapPage() {
                   <button type="button" className="min-w-0 flex-1 text-start" onClick={() => zoomTo(g)}>
                     <span className="block truncate text-sm font-medium">{zoneLabel(g)}</span>
                     <span className="block text-xs text-gray-500">
-                      {g.villages.length} {t('villages', 'قرية / حي')} · {has ? t('outline drawn', 'الحدود مرسومة') : t('no outline yet', 'لا توجد حدود بعد')}{g.isActive ? '' : ` · ${t('inactive', 'غير نشطة')}`}
+                      {t('Villages', 'القرى والأحياء')}: {g.villages.length} · {has ? t('outline drawn', 'الحدود مرسومة') : t('no outline yet', 'لا توجد حدود بعد')}{g.isActive ? '' : ` · ${t('inactive', 'غير نشطة')}`}
                     </span>
                   </button>
                   {canManage && (
