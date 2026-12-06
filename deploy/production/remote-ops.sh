@@ -181,8 +181,7 @@ SELECT name, round(hub_latitude::numeric, 6) AS hub_lat, round(hub_longitude::nu
   FROM service_areas WHERE deleted_at IS NULL ORDER BY name;
 \echo '== pricing settings (minor units)'
 SELECT key, value FROM business_config
- WHERE deleted_at IS NULL AND key IN ('REGISTERED_VENDOR_PRICE_PER_100M_MINOR', 'REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR',
-       'REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR', 'HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER') ORDER BY key;
+ WHERE deleted_at IS NULL AND (key LIKE 'REGISTERED\_VENDOR\_%' OR key = 'HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER') ORDER BY key;
 \echo '== village / neighborhood centre points (pipe-separated, owner 2026-12-06: distance-to-hub table)'
 \pset format unaligned
 \pset fieldsep '|'
