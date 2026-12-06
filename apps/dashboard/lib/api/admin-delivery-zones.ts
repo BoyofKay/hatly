@@ -127,6 +127,18 @@ export async function listZoneFeeEstimates(): Promise<ZoneFeeEstimate[]> {
   return res.data.data;
 }
 
+/** Where the cheaper long-distance rate starts around a hub; null while that rate is not set. */
+export interface LongDistanceCircle {
+  fromRoadMeters: number;
+  straightRadiusMeters: number;
+  pricePer100mMinor: number;
+}
+
+export async function getLongDistanceCircle(): Promise<LongDistanceCircle | null> {
+  const res = await apiClient.get('/admin/delivery-zones/long-distance-circle');
+  return res.data.data ?? null;
+}
+
 export async function listZoneOutlines(): Promise<ZoneOutline[]> {
   const res = await apiClient.get('/admin/delivery-zones/outlines');
   return res.data.data;

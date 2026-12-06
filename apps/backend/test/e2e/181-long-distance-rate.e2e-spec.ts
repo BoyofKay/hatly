@@ -94,4 +94,16 @@ describe('E2E — long-distance rate, maximum fee and zones map estimates (PD-02
     const customer = await s.customer('Not an admin');
     expect((await world.api('get', '/admin/delivery-zones/fee-estimates', { token: customer.accessToken })).status).toBe(403);
   });
+
+  it('zones map: the long-distance circle follows the settings (none while the rate is unset)', async () => {
+    const circle = async () => expectData<any>(await world.api('get', '/admin/delivery-zones/long-distance-circle', { token: admin.accessToken }));
+    expect(await circle()).toBeNull();
+    expectData(await set(LONG, 40));
+    expect(await circle()).toEqual({ fromRoadMeters: 3000, straightRadiusMeters: 2308, pricePer100mMinor: 40 }); // 3 km road ÷ 1.3
+    expectData(await set(FROM, 5000));
+    expect((await circle()).straightRadiusMeters).toBe(3846);
+    for (const k of [FROM, LONG]) expectData(await clear(k));
+    const customer = await s.customer('Circle viewer');
+    expect((await world.api('get', '/admin/delivery-zones/long-distance-circle', { token: customer.accessToken })).status).toBe(403);
+  });
 });

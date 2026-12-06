@@ -15,6 +15,16 @@ export interface ZoneFeeEstimate {
   feeMinor: number | null;
 }
 
+/** Where the cheaper long-distance rate starts around a hub (PD-026), for the zones map. */
+export interface LongDistanceCircle {
+  /** "Full rate up to", in road metres (unset = 3 km). */
+  fromRoadMeters: number;
+  /** The same point as a straight-line radius on the map: road metres ÷ 1.3 (the road allowance used while no routing service runs). */
+  straightRadiusMeters: number;
+  /** The cheaper price per 100 m after that point. */
+  pricePer100mMinor: number;
+}
+
 /**
  * Owner request 2026-12-06 (zones map): for each village / neighborhood with a centre point, the estimated distance and delivery fee
  * from its service area's hub, as if the store were at the hub. Read only. It uses the SAME formula as checkout
@@ -53,6 +63,17 @@ export class ZoneFeeEstimatesService {
       out.push(estimate);
     }
     return out;
+  }
+
+  /** Owner 2026-12-06: the long-distance circle for the map; null while the long-distance rate is not set (one rate everywhere). */
+  async longDistanceCircle(): Promise<LongDistanceCircle | null> {
+    const { longDistance } = await this.fees.longDistanceSettings();
+    if (!longDistance) return null;
+    return {
+      fromRoadMeters: longDistance.fromMeters,
+      straightRadiusMeters: Math.round(longDistance.fromMeters / STRAIGHT_LINE_ROAD_FACTOR),
+      pricePer100mMinor: longDistance.pricePer100mMinor,
+    };
   }
 }
 
