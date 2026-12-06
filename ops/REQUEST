@@ -1,2 +1,3 @@
-ACTION=service-areas
-NOTE=read-only check of pricing settings after PR 48 2026-12-06T22:06:56Z
+ACTION=menus
+ARG="hema santorini tarweqa"
+NOTE=read-only menus report for new Hema Crepe and Santorini Cafe menus and Tarweqa update
