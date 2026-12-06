@@ -1,0 +1,7 @@
+### Customer app 1.5.0+42 — success
+Signed with the **upload key** → the .aab can go to Google Play.
+Source: 3044f637cf4a1c811fbf35c6444707b576f0f467 - signing certificate SHA-256: 6E:9D:CF:06:3C:51:F2:BA:39:3E:29:55:4F:6F:43:2A:58:16:00:42:13:73:DD:BA:B4:BF:72:5C:3C:3D:4E:A8
+Push notifications: yes
+APK (direct download, no zip): https://github.com/BoyofKay/hatly/releases/tag/customer-app-v1.5.0-b42-run47585215544
+025d42963b605b28f83845f764a22b739a5fcef22cbcc189e46219f68bfe6145  hatly-customer-1.5.0+42.aab
+0f2a4e0b7ddf7c071ee2528076758bd650ed876d0fd31de2e7a9533a4d7c0d47  hatly-customer-1.5.0+42.apk
