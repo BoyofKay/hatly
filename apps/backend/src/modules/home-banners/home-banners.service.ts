@@ -11,8 +11,11 @@ import { VendorBranch } from '../vendors/entities/vendor-branch.entity';
 import { MarketplaceSector } from '../sectors/entities/marketplace-sector.entity';
 import { UploadsService } from '../uploads/uploads.service';
 
-/** At most this many banners are ever returned to customers (a carousel, not a catalogue). */
-export const MAX_PUBLIC_BANNERS = 10;
+/**
+ * Every live banner is shown (owner, 2026-12-06); this is only a safety ceiling so a mistake in the admin cannot send an endless
+ * carousel to phones.
+ */
+export const MAX_PUBLIC_BANNERS = 50;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const IMAGE_EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
 
@@ -170,7 +173,8 @@ export class HomeBannersService {
   // ---- customers -----------------------------------------------------------------------------------------------------------------
 
   /**
-   * The banners a customer may see RIGHT NOW: active, with an image, inside their schedule window, in the admin's order, capped. A
+   * The banners a customer may see RIGHT NOW: active, with an image, inside their schedule window, in the admin's order (banners
+   * sharing one order number are shuffled on every request, owner 2026-12-06), up to the safety ceiling. A
    * banner whose destination has since disappeared (product unavailable, branch or sector deactivated or removed) is left out
    * rather than leading to a dead page.
    */
@@ -192,8 +196,8 @@ export class HomeBannersService {
       [HomeBannerActionType.VENDOR]: await this.usableIds(this.branches, rows, HomeBannerActionType.VENDOR, { isActive: true }),
       [HomeBannerActionType.SECTOR]: await this.usableIds(this.sectors, rows, HomeBannerActionType.SECTOR, { isActive: true }),
     };
-    return rows
-      .filter((b) => b.actionType === HomeBannerActionType.NONE || usable[b.actionType].has(b.actionTargetId ?? ''))
+    const live = rows.filter((b) => b.actionType === HomeBannerActionType.NONE || usable[b.actionType].has(b.actionTargetId ?? ''));
+    return shuffleTies(live, (b) => b.sortOrder)
       .slice(0, MAX_PUBLIC_BANNERS)
       .map((b) => ({
         id: b.id,
@@ -282,4 +286,23 @@ export class HomeBannersService {
     if (b.endsAt && b.endsAt.getTime() <= now.getTime()) return 'EXPIRED';
     return 'LIVE';
   }
+}
+
+/**
+ * Keeps items already sorted by `key` in that order, but shuffles each run of equal keys (Fisher–Yates), so banners the admin gave
+ * the same order number take turns at the front.
+ */
+export function shuffleTies<T>(sorted: readonly T[], key: (item: T) => number, random: () => number = Math.random): T[] {
+  const out = [...sorted];
+  let start = 0;
+  while (start < out.length) {
+    let end = start + 1;
+    while (end < out.length && key(out[end]) === key(out[start])) end++;
+    for (let i = end - 1; i > start; i--) {
+      const j = start + Math.floor(random() * (i - start + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    start = end;
+  }
+  return out;
 }
