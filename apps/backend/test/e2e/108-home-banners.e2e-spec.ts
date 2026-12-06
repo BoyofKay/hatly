@@ -141,7 +141,7 @@ describe('E2E — Home banners', () => {
       expect(live).toMatchObject({ isActive: true, displayStatus: 'LIVE' });
       const list = await publicList();
       expect(list).toHaveLength(1);
-      expect(Object.keys(list[0]).sort()).toEqual(['actionTargetId', 'actionType', 'id', 'imageUrl', 'title', 'titleAr']);
+      expect(Object.keys(list[0]).sort()).toEqual(['actionTargetId', 'actionType', 'id', 'imageUrl', 'sectorId', 'title', 'titleAr']);
       expect(list[0]).toMatchObject({ id: live.id, title: 'Live one', titleAr: 'واحد', imageUrl: live.imageUrl, actionType: 'NONE', actionTargetId: null });
 
       expectData(await world.api('patch', `/admin/home-banners/${live.id}/deactivate`, admin()));
@@ -160,7 +160,7 @@ describe('E2E — Home banners', () => {
   });
 
   describe('order and schedule', () => {
-    it('customers get banners in the admin\'s sort order (ties: newest first), capped at 10', async () => {
+    it('customers get banners in the admin\'s sort order, and every live banner (more than 10)', async () => {
       const third = await publish({ title: 'C', sortOrder: 5 });
       const first = await publish({ title: 'A', sortOrder: 1 });
       const second = await publish({ title: 'B', sortOrder: 3 });
@@ -169,7 +169,23 @@ describe('E2E — Home banners', () => {
       expect((await publicList()).map((b) => b.id)).toEqual([third.id, first.id, second.id]);
 
       for (let i = 0; i < 12; i++) await publish({ title: `Extra ${i}`, sortOrder: 10 + i });
-      expect(await publicList()).toHaveLength(10);
+      expect(await publicList()).toHaveLength(15);
+    });
+
+    it('banners sharing one order number all appear, shuffled among themselves, after lower numbers and before higher ones', async () => {
+      const head = await publish({ title: 'Head', sortOrder: 1 });
+      const tied = [];
+      for (let i = 0; i < 6; i++) tied.push((await publish({ title: `Tie ${i}`, sortOrder: 5 })).id);
+      const tail = await publish({ title: 'Tail', sortOrder: 9 });
+      const orders = new Set<string>();
+      for (let n = 0; n < 12; n++) {
+        const ids = (await publicList()).map((b) => b.id);
+        expect(ids[0]).toBe(head.id);
+        expect(ids[ids.length - 1]).toBe(tail.id);
+        expect([...ids.slice(1, 7)].sort()).toEqual([...tied].sort());
+        orders.add(ids.slice(1, 7).join(','));
+      }
+      expect(orders.size).toBeGreaterThan(1); // 720 possible orders; 12 identical draws is practically impossible
     });
 
     it('a future banner is SCHEDULED and an ended one EXPIRED — both hidden; inside the window it is shown', async () => {

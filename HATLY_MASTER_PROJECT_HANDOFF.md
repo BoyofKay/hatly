@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-06 00:35 UTC — Production + QA: customer update prompt, option value order, village drag sorting, photo counts (PD-025), by Claude
+- PR #39 (3044f63): customer app 1.5.0+42 update prompt + admin settings; deploy run 47585202892 (no migrations). Customer app 1.5.0+42 build run 47585215544: upload-key signed, push yes, AAB `customer-app-1.5.0+42-aab` (sha256 025d4296…), APK release `customer-app-v1.5.0-b42-run47585215544`. Not uploaded to Play (owner).
+- PR #40 (a306220): option value order (migration OptionValueOrder1700012000000, 120 → 121), multi-select drag sorting, village grip, photo counts. Deploy run 47586589873 (backup + drill OK, health 200). QA refresh run 47586903399 PASS (QA reset from Production — QA-only set-up needs redoing).
+- Verified live: Hawawshi sizes S → M → L; Koshary extras identical on every item (A→Z, because only 4 of that store's 35 items have a description).
+- Owner to do: after 1.5.0+42 is live on Play, set Admin → Settings → Latest customer app build = 42.
+
 ### 2026-12-05 23:35 UTC — PRODUCTION RELEASE: server + admin panel, phone push on, customer 1.4.9+41 and driver 1.2.7+31, by Claude
 - Owner go-live (chat, 2026-12-05). Approved source `6bd74a0a806fd7c136f6e52e5e364f1fec123c52` (main after PR #37). The tag `approved-2026-12-05` could not be pushed (the session's GitHub proxy refuses tag writes) — owner may add it on that SHA.
 - Phone push (Production only; QA stays without push, owner decision 2026-12-06): Firebase project `hatly-production-5791a`; `push-check` run 47579356258 PASS, `push-on` run 47579429056 PASS (backup of `.env.production`, health OK, live backend push on). Secrets: `GOOGLE_SERVICES_JSON`, `DRIVER_GOOGLE_SERVICES_JSON`, `PROD_FCM_SERVICE_ACCOUNT_JSON`.
