@@ -1,2 +1,2 @@
-ACTION=deploy
-NOTE=2026-12-06 all live home banners + shuffle equal order (PR 42, 9845864)
+ACTION=qa-refresh
+NOTE=2026-12-06 QA refresh after all-banners deploy (PR 42)
