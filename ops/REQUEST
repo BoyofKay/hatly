@@ -1,2 +1,2 @@
-ACTION=service-areas
-NOTE=read-only check after PR 48 2026-12-06T21:53:37Z
+ACTION=qa-refresh
+NOTE=QA refresh after PR 48 (long-distance rate) 2026-12-06T21:57:58Z
