@@ -28,6 +28,7 @@ function buildHarness(seed: { branches?: any[]; categories?: any[]; products?: a
   };
 
   const productsRepository = {
+    manager: { query: async () => [] }, // photo counts (owner 2026-12-06): no photos in this fake store
     create: (data: any) => ({ ...data }),
     save: async (entity: any) => {
       const withId = { id: entity.id ?? randomUUID(), ...entity };

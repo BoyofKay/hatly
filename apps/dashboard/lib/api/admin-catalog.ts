@@ -27,6 +27,8 @@ export interface Product {
   isAvailable: boolean;
   inventoryMode: 'OPEN' | 'TRACKED';
   quantity: number | null;
+  /** Owner request 2026-12-06: how many photos the item has (admin list only). */
+  photoCount?: number;
 }
 
 export interface CreateProductCategoryInput {

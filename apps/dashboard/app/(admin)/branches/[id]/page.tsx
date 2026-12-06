@@ -579,7 +579,17 @@ export default function BranchDetailPage() {
 
       <div className="rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="sec-products" className="scroll-mt-16 font-semibold">{t("Products", "المنتجات")}</h2>
+          <h2 id="sec-products" className="scroll-mt-16 font-semibold">
+            {t("Products", "المنتجات")}
+            {(() => {
+              const missing = products.filter((p) => p.photoCount === 0).length;
+              return missing > 0 ? (
+                <span data-testid="products-missing-photos" className="ms-2 rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">
+                  {t(`${missing} without photos`, `${missing} بدون صور`)}
+                </span>
+              ) : null;
+            })()}
+          </h2>
           <div className="flex flex-wrap justify-end gap-2">
             <button onClick={() => setShowImport((v) => !v)} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium bg-white text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
               {showImport ? t("Close import", "إغلاق الاستيراد") : t("Import menu (Excel)", "استيراد القائمة (Excel)")}
@@ -692,6 +702,12 @@ export default function BranchDetailPage() {
                 {p.nameAr ? <span className="ms-2 text-gray-600"><bdi dir="rtl">{p.nameAr}</bdi></span> : <span className="ms-2 rounded bg-amber-50 px-1.5 text-xs text-amber-700">{t("no Arabic name", "لا يوجد اسم بالعربية")}</span>}
                 <p className="text-xs text-gray-500">
                   {categoryName_(p.categoryId)} &middot; {(p.priceMinor / 100).toFixed(2)} EGP {p.pricingUnit === 'WEIGHT' ? 'per kg' : 'per piece'}
+                  {p.photoCount !== undefined && (
+                    <span data-testid={`product-photo-count-${p.id}`}
+                      className={`ms-2 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${p.photoCount === 0 ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'}`}>
+                      📷 {p.photoCount === 0 ? t('No photos', 'بدون صور') : t(`${p.photoCount} ${p.photoCount === 1 ? 'photo' : 'photos'}`, `${p.photoCount} ${p.photoCount === 1 ? 'صورة' : p.photoCount === 2 ? 'صورتان' : 'صور'}`)}
+                    </span>
+                  )}
                 </p>
               </div>
               </div>

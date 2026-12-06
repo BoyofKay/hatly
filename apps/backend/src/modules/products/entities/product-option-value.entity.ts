@@ -28,4 +28,8 @@ export class ProductOptionValue extends BaseEntity {
 
   @Column({ name: 'price_delta_minor', type: 'bigint', default: 0 })
   priceDeltaMinor: number;
+
+  /** Owner request 2026-12-06: display order inside the group (admin-set; a new value goes last). */
+  @Column({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number;
 }
