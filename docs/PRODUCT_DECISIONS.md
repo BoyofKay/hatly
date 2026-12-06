@@ -787,6 +787,12 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
   2. **"Only the first N orders" is one limit shared by all customers** (a competition, e.g. the first 30 orders on Friday). Counted when the order is placed; a cancelled order frees its place for the next customer. This is the former "Total uses" field. The older per-customer rule ("each customer's first N delivered orders") is no longer offered; deals that already use it keep it until cleared.
   3. **Voucher form:** no "Total uses", "Uses per customer" or "Budget" — the pool size is the limit and its total (count × amount, shown while typing) is the most the vouchers can cost; one voucher per customer and phone. "Maximum discount" shows only for a percentage discount (for credit: "Max credit per order"). Credit vouchers do not show "Can combine with other promotions". A voucher also stops on the deal's end date, whichever comes first.
 
+### PD-025 — Owner decisions of 2026-12-06: option value order, update prompt, village sorting, photo counts (APPROVED; `iteration/2026-12-06-menu-order-photos`, `iteration/2026-12-06-app-update-prompt`)
+- **Option values have an order.** Existing menus (QA and Production) were arranged once: cheapest first; values of the same price follow the order the item's description names them (Arabic description first, then English); values the description does not name follow the order the same value has on the store's other items, so a store's "Extras" read the same on every item. New values go last (the order they are entered); admins drag them (grip, Ctrl/⌘+click for several) or use ▲ / ▼. Display only — prices, rules, carts and orders unchanged.
+- **Villages of a delivery zone** are arranged like menu items: drag grip plus ▲ / ▼; Ctrl/⌘+click (Shift+click for a range) selects several to move together.
+- **Photo count** on every item in the admin store page; items without photos are marked red and counted next to "Products".
+- **Customer app update prompt** (1.5.0+42 on): "Update now / Remind me later" when a newer build exists (Admin → Settings → Latest customer app build); "later" = 24 h for that version; never blocks.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

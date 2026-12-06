@@ -35,3 +35,13 @@ export class ReorderOptionGroupsDto {
   @IsUUID('all', { each: true })
   ids: string[];
 }
+
+/** The complete new order of one option group's values (owner request 2026-12-06). */
+export class ReorderOptionValuesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(100)
+  @ArrayUnique()
+  @IsUUID('all', { each: true })
+  ids: string[];
+}

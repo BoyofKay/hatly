@@ -10,7 +10,7 @@ import { VendorStaffAuthorizationService } from '../vendors/vendor-staff-authori
 import { Product } from './entities/product.entity';
 import { CreateProductOptionDto, ProductOptionValueDto, UpdateProductOptionDto, UpdateProductOptionValueDto } from './dto/product-option.dto';
 import { ProductAuthorizer, ProductOptionsService } from './product-options.service';
-import { ReorderOptionGroupsDto } from './dto/reorder.dto';
+import { ReorderOptionGroupsDto, ReorderOptionValuesDto } from './dto/reorder.dto';
 import { ProductChangeRequestsService, isDirectValueChange } from './product-change-requests.service';
 
 /**
@@ -61,6 +61,13 @@ export class AdminProductOptionsController {
   @RequiresPermission(Permission.MANAGE_CATALOG)
   async addValue(@Param('optionId') optionId: string, @Body() dto: ProductOptionValueDto) {
     return { data: await this.service.addValue(optionId, dto, this.allow) };
+  }
+
+  /** Owner request 2026-12-06: the order customers see this group's values in (the complete list, every value once). */
+  @Put('product-options/:optionId/values/order')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  async reorderValues(@Param('optionId') optionId: string, @Body() dto: ReorderOptionValuesDto) {
+    return { data: await this.service.reorderValues(optionId, dto.ids, this.allow) };
   }
 
   @Patch('product-option-values/:valueId')
