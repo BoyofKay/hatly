@@ -64,6 +64,9 @@ export interface HatlyServiceCharge {
   roundedDistanceMeters?: number;
   pricePer100mMinorUsed?: number;
   minimumDeliveryFeeMinorUsed?: number;
+  /** PD-026: the long-distance rate and maximum fee used (absent: not set). */
+  longDistance?: { fromMeters: number; pricePer100mMinor: number };
+  maximumDeliveryFeeMinorUsed?: number;
   /** The two ends of the measured road route (GPS method). Same points as `route`, kept for readers of earlier frozen charges. */
   routeOrigin?: GeoPoint;
   routeDestination?: GeoPoint;
@@ -148,6 +151,8 @@ export class HatlyServicePricingService {
         roundedDistanceMeters: route0.roundedDistanceMeters,
         pricePer100mMinorUsed: route0.pricePer100mMinorUsed,
         minimumDeliveryFeeMinorUsed: route0.minimumDeliveryFeeMinorUsed,
+        ...(route0.longDistance ? { longDistance: route0.longDistance } : {}),
+        ...(route0.maximumDeliveryFeeMinorUsed != null ? { maximumDeliveryFeeMinorUsed: route0.maximumDeliveryFeeMinorUsed } : {}),
         routeOrigin: { latitude: origin.latitude, longitude: origin.longitude },
         routeDestination: { latitude: destination.latitude, longitude: destination.longitude },
         distanceMethod: roadAvailable ? 'ROAD' : 'STRAIGHT_LINE',

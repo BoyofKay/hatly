@@ -8,6 +8,7 @@ import { UpdateDeliveryZoneDto } from './dto/update-delivery-zone.dto';
 import { UpdateDeliveryZoneFeeDto } from './dto/update-delivery-zone-fee.dto';
 import { SaveDeliveryZoneGroupDto } from './dto/save-delivery-zone-group.dto';
 import { SaveZoneOutlineDto } from './dto/save-zone-outline.dto';
+import { ZoneFeeEstimatesService } from './zone-fee-estimates.service';
 
 /**
  * Zones are service-area structure (MANAGE_SERVICE_AREAS). Anything that sets a PRICE additionally needs the existing
@@ -16,7 +17,10 @@ import { SaveZoneOutlineDto } from './dto/save-zone-outline.dto';
 @ApiTags('admin-delivery-zones')
 @Controller('admin/delivery-zones')
 export class AdminDeliveryZonesController {
-  constructor(private readonly zonesService: DeliveryZonesService) {}
+  constructor(
+    private readonly zonesService: DeliveryZonesService,
+    private readonly feeEstimatesService: ZoneFeeEstimatesService,
+  ) {}
 
   @Get()
   @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
@@ -48,6 +52,13 @@ export class AdminDeliveryZonesController {
   @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
   async saveOutline(@Body() dto: SaveZoneOutlineDto) {
     return { data: await this.zonesService.saveOutline(dto) };
+  }
+
+  /** Owner 2026-12-06: distance and fee of each centre point from its area's hub (store at the hub), for the zones map. Read only. */
+  @Get('fee-estimates')
+  @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
+  async feeEstimates() {
+    return { data: await this.feeEstimatesService.fromHubs() };
   }
 
   @Get(':id')

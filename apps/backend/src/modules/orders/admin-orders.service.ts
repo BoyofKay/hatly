@@ -153,6 +153,10 @@ export interface AdminHatlyFeeCalculation {
   roadFactorUsed: number | null;
   pricePer100mMinorUsed: number | null;
   minimumDeliveryFeeMinorUsed: number | null;
+  /** PD-026: the long-distance rate and maximum fee frozen with the charge (null: not set when the order was placed). */
+  longDistanceFromMetersUsed: number | null;
+  longDistancePricePer100mMinorUsed: number | null;
+  maximumDeliveryFeeMinorUsed: number | null;
   baseFeeMinor: number | null;
   multiplierUsed: number | null;
   chargeMinor: number | null;
@@ -170,6 +174,9 @@ function readFeeCalculation(snapshot: unknown): AdminHatlyFeeCalculation | null 
     roadFactorUsed: n(b.roadFactorUsed),
     pricePer100mMinorUsed: n(b.pricePer100mMinorUsed),
     minimumDeliveryFeeMinorUsed: n(b.minimumDeliveryFeeMinorUsed),
+    longDistanceFromMetersUsed: n((b.longDistance as Record<string, unknown> | undefined)?.fromMeters),
+    longDistancePricePer100mMinorUsed: n((b.longDistance as Record<string, unknown> | undefined)?.pricePer100mMinor),
+    maximumDeliveryFeeMinorUsed: n(b.maximumDeliveryFeeMinorUsed),
     baseFeeMinor: n(b.baseFeeMinor),
     multiplierUsed: n(b.multiplierUsed),
     chargeMinor: n(b.chargeMinor),

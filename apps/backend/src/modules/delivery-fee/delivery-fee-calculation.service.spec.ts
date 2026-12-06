@@ -1,7 +1,7 @@
 import { UnavailableMapProvider } from '../location/providers/unavailable-map.provider';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ConflictException } from '@nestjs/common';
-import { composeDeliveryFee, DeliveryFeeCalculationService, hubOf } from './delivery-fee-calculation.service';
+import { composeDeliveryFee, DeliveryFeeCalculationService, distanceFeeFormula, hubOf, isLongDistanceFromMeters } from './delivery-fee-calculation.service';
 
 /**
  * Keys by the actual latitude/longitude values, not by object
@@ -36,6 +36,7 @@ function buildBusinessConfigService(values: Partial<Record<string, number>>) {
       }
       return values[key];
     }),
+    get: jest.fn(async (key: string, fallback: unknown) => (key in values ? values[key] : fallback)),
   };
 }
 
@@ -306,7 +307,7 @@ describe('DeliveryFeeCalculationService.calculateForZone (PD-009)', () => {
 });
 
 describe('DeliveryFeeCalculationService — Maps disabled (PD-009 G)', () => {
-  const config = { getRequired: jest.fn(async () => 500) };
+  const config = { getRequired: jest.fn(async () => 500), get: jest.fn(async (_k: string, d: unknown) => d) };
 
   it('reports road-distance pricing as unavailable only for the disabled provider', () => {
     expect(new DeliveryFeeCalculationService(new UnavailableMapProvider(), config as any).roadDistancePricingAvailable).toBe(false);
@@ -341,7 +342,7 @@ describe('DeliveryFeeCalculationService — Maps disabled (PD-009 G)', () => {
 
 describe('DeliveryFeeCalculationService — PD-024 far-store surcharge (hub)', () => {
   // rate 100 / 100 m, minimum 1,000, extra store 500
-  const config = { getRequired: jest.fn(async (k: string) => (k.includes('PRICE_PER_100M') ? 100 : k.includes('MINIMUM') ? 1000 : 500)) };
+  const config = { getRequired: jest.fn(async (k: string) => (k.includes('PRICE_PER_100M') ? 100 : k.includes('MINIMUM') ? 1000 : 500)), get: jest.fn(async (_k: string, d: unknown) => d) };
   const map = (meters: Record<string, number>) => ({
     distanceAndEta: jest.fn(async (a: any, b: any) => ({ distanceMeters: meters[`${a.latitude}>${b.latitude}`] ?? 0, etaSeconds: 60 })),
   });
@@ -367,5 +368,55 @@ describe('DeliveryFeeCalculationService — PD-024 far-store surcharge (hub)', (
     expect(hubOf({ id: 'a', hubLatitude: 1, hubLongitude: 0, hubFreeRadiusMeters: 0, farStoreSurchargePerKmMinor: 0 })).toBeNull();
     expect(hubOf({ id: 'a', hubLatitude: null, hubLongitude: null, farStoreSurchargePerKmMinor: 500 })).toBeNull();
     expect(hubOf({ id: 'a', hubLatitude: 1, hubLongitude: 0, hubFreeRadiusMeters: null, farStoreSurchargePerKmMinor: 500 })).toMatchObject({ freeRadiusMeters: 0, perKmMinor: 500 });
+  });
+});
+
+describe('PD-026 long-distance rate and maximum fee', () => {
+  const base = { pricePer100mMinor: 100, minimumDeliveryFeeMinor: 1500 };
+
+  it('unset: one rate for the whole distance (unchanged)', () => {
+    expect(distanceFeeFormula({ ...base, roundedDistanceMeters: 15_600 })).toBe(15_600);
+    expect(distanceFeeFormula({ ...base, roundedDistanceMeters: 900 })).toBe(1500); // minimum
+  });
+
+  it('option A: 10 EGP/km for the first 3 km, 4 EGP/km after (owner table 2026-12-06)', () => {
+    const longDistance = { fromMeters: 3000, pricePer100mMinor: 40 };
+    expect(distanceFeeFormula({ ...base, longDistance, roundedDistanceMeters: 2_900 })).toBe(2_900); // inside 3 km: unchanged
+    expect(distanceFeeFormula({ ...base, longDistance, roundedDistanceMeters: 5_100 })).toBe(3_840); // كفر أيوب سليمان 38
+    expect(distanceFeeFormula({ ...base, longDistance, roundedDistanceMeters: 15_600 })).toBe(8_040); // البلاشون 80
+    expect(distanceFeeFormula({ ...base, longDistance, roundedDistanceMeters: 18_900 })).toBe(9_360); // كفر مسعود حجازي 94
+  });
+
+  it('the maximum caps the fee after the minimum; unset = the real calculation', () => {
+    const longDistance = { fromMeters: 3000, pricePer100mMinor: 40 };
+    expect(distanceFeeFormula({ ...base, longDistance, maximumDeliveryFeeMinor: 8000, roundedDistanceMeters: 18_900 })).toBe(8000);
+    expect(distanceFeeFormula({ ...base, longDistance, maximumDeliveryFeeMinor: 8000, roundedDistanceMeters: 5_100 })).toBe(3_840);
+    expect(distanceFeeFormula({ ...base, maximumDeliveryFeeMinor: null, roundedDistanceMeters: 18_900 })).toBe(18_900);
+  });
+
+  it('checkout freezes the settings it used; a blank "full rate up to" is 3 km', async () => {
+    const mapProvider = buildMapProvider({ '1,1->0,0': 5_100 });
+    const businessConfig = buildBusinessConfigService({
+      REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 100,
+      REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 1500,
+      REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 500,
+      REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 40,
+    });
+    const b = await new DeliveryFeeCalculationService(mapProvider as any, businessConfig as any).calculate([{ id: 'a', latitude: 1, longitude: 1 }], customer);
+    expect(b).toMatchObject({ distanceFeeMinor: 3_840, deliveryFeeMinor: 3_840, longDistance: { fromMeters: 3000, pricePer100mMinor: 40 } });
+    expect(b.maximumDeliveryFeeMinorUsed).toBeUndefined();
+  });
+
+  it('without the new settings the breakdown carries no new fields (earlier orders read the same)', async () => {
+    const mapProvider = buildMapProvider({ '1,1->0,0': 5_100 });
+    const businessConfig = buildBusinessConfigService({ REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 100, REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 1500, REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 500 });
+    const b = await new DeliveryFeeCalculationService(mapProvider as any, businessConfig as any).calculate([{ id: 'a', latitude: 1, longitude: 1 }], customer);
+    expect(b.deliveryFeeMinor).toBe(5_100);
+    expect('longDistance' in b).toBe(false);
+  });
+
+  it('full-rate distance must be whole 100 m steps from 100 m to 100 km', () => {
+    expect(isLongDistanceFromMeters(3000)).toBe(true);
+    for (const v of [0, 50, 3050, 100_100, '3000', null]) expect(isLongDistanceFromMeters(v)).toBe(false);
   });
 });

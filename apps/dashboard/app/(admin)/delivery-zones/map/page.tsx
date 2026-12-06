@@ -4,10 +4,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import 'leaflet/dist/leaflet.css';
 import type { LayerGroup, Map as LeafletMap } from 'leaflet';
-import { DeliveryZone, MANAGE_SERVICE_AREAS, ZoneOutline, listDeliveryZones, listZoneOutlines, saveZoneOutline, zoneErrorMessage } from '../../../../lib/api/admin-delivery-zones';
+import { DeliveryZone, MANAGE_SERVICE_AREAS, ZoneFeeEstimate, ZoneOutline, listDeliveryZones, listZoneFeeEstimates, listZoneOutlines, saveZoneOutline, zoneErrorMessage } from '../../../../lib/api/admin-delivery-zones';
 import { ServiceArea, listServiceAreas } from '../../../../lib/api/admin-service-areas';
 import { useAdminPermission } from '../../../../lib/auth/use-admin-permission';
 import { useLang } from '../../../../lib/ui/lang';
+import { formatMinor } from '../../../../lib/money';
 import { LatLng, pointInPolygon, polygonsOverlap, round6, selfCrosses } from '../../../../lib/zones/outline';
 
 /**
@@ -32,6 +33,7 @@ export default function DeliveryZonesMapPage() {
   const [zones, setZones] = useState<DeliveryZone[]>([]);
   const [areas, setAreas] = useState<ServiceArea[]>([]);
   const [outlines, setOutlines] = useState<Map<string, LatLng[]>>(new Map());
+  const [estimates, setEstimates] = useState<Map<string, ZoneFeeEstimate>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [layers, setLayers] = useState<Layers>({ areas: true, hubs: true, villages: true, outlines: true });
@@ -55,6 +57,8 @@ export default function DeliveryZonesMapPage() {
       setZones(z);
       setAreas(a);
       setOutlines(new Map(o.map((x: ZoneOutline) => [keyOf(x), x.points])));
+      // The estimates are extra information: the map still works if they cannot load.
+      listZoneFeeEstimates().then((list) => setEstimates(new Map(list.map((x) => [x.zoneId, x])))).catch(() => setEstimates(new Map()));
     } catch (e) {
       setError(zoneErrorMessage(e, t('Could not load the zones map.', 'تعذر تحميل خريطة المناطق.')));
     } finally {
@@ -82,6 +86,19 @@ export default function DeliveryZonesMapPage() {
 
   const zoneLabel = (g: Group) => (locale === 'ar' ? g.zoneNameAr : g.zoneName);
   const villageLabel = (v: DeliveryZone) => (locale === 'ar' ? v.nameAr : v.name);
+  const egp = (minor: number) => `${formatMinor(minor)} ${t('EGP', 'ج.م')}`;
+  // Owner 2026-12-06: hovering a village shows its distance from the hub and the delivery fee for a store at the hub (the real order
+  // adds the far-store surcharge of the actual store and the extra-store fee), next to the village's own "fee for this area".
+  const villageTooltip = (v: DeliveryZone, zone: string) => {
+    const e = estimates.get(v.id);
+    const lines = [`<strong>${esc(villageLabel(v))}</strong> — ${esc(zone)}`];
+    if (e) {
+      lines.push(esc(`${t('From the hub', 'من المقر')}: ${(e.roadMeters / 1000).toFixed(1)} ${t('km (road estimate)', 'كم (تقدير الطريق)')}`));
+      lines.push(esc(e.feeMinor != null ? `${t('Delivery fee by distance (store at the hub)', 'رسوم التوصيل حسب المسافة (المتجر عند المقر)')}: ${egp(e.feeMinor)}` : t('Delivery fee: pricing settings not set', 'رسوم التوصيل: إعدادات التسعير غير محددة')));
+    }
+    lines.push(esc(`${t('Fee for this area', 'رسوم المنطقة')}: ${egp(Number(v.deliveryFeeMinor))}`));
+    return lines.join('<br>');
+  };
   const shapeOf = (key: string): LatLng[] | undefined => (editing?.key === key ? editing.points : outlines.get(key));
 
   /** Things worth a look: overlapping zones, villages whose centre is outside their own zone's outline, a border crossing itself. */
@@ -168,7 +185,7 @@ export default function DeliveryZonesMapPage() {
         for (const v of g.villages) {
           if (v.representativeLatitude == null || v.representativeLongitude == null) continue;
           leaflet.circleMarker([v.representativeLatitude, v.representativeLongitude], { radius: 5, color: '#fff', weight: 1.5, fillColor: g.color, fillOpacity: v.isActive ? 1 : 0.35, interactive: !editing })
-            .bindTooltip(esc(`${villageLabel(v)} — ${zoneLabel(g)}`))
+            .bindTooltip(villageTooltip(v, zoneLabel(g)))
             .addTo(layer);
         }
       }
@@ -214,7 +231,7 @@ export default function DeliveryZonesMapPage() {
       if (pts.length) m.fitBounds(leaflet.latLngBounds(pts), { padding: [20, 20] });
       fitted.current = true;
     }
-  }, [tick, areas, groups, outlines, layers, editing, locale, canManage]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tick, areas, groups, outlines, layers, editing, locale, canManage, estimates]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving with unsaved corners asks first.
   useEffect(() => {

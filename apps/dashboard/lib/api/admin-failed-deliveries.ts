@@ -36,6 +36,9 @@ export interface AdminHatlyService {
     roadFactorUsed: number | null;
     pricePer100mMinorUsed: number | null;
     minimumDeliveryFeeMinorUsed: number | null;
+    longDistanceFromMetersUsed?: number | null;
+    longDistancePricePer100mMinorUsed?: number | null;
+    maximumDeliveryFeeMinorUsed?: number | null;
     baseFeeMinor: number | null;
     multiplierUsed: number | null;
     chargeMinor: number | null;
