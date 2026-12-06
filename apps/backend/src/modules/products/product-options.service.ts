@@ -86,10 +86,10 @@ export class ProductOptionsService {
         ProductOption,
         manager.create(ProductOption, { productId: product.id, name, nameAr: dto.nameAr?.trim() || null, ...shape, sortOrder }),
       );
-      for (const v of valueDtos) {
+      for (const [i, v] of valueDtos.entries()) {
         await manager.save(
           ProductOptionValue,
-          manager.create(ProductOptionValue, { optionId: option.id, name: v.name.trim(), nameAr: v.nameAr?.trim() || null, priceDeltaMinor: v.priceDeltaMinor ?? 0 }),
+          manager.create(ProductOptionValue, { optionId: option.id, name: v.name.trim(), nameAr: v.nameAr?.trim() || null, priceDeltaMinor: v.priceDeltaMinor ?? 0, sortOrder: i }),
         );
       }
       return (await this.loadGroup(manager, option.id))!;
@@ -140,6 +140,23 @@ export class ProductOptionsService {
     });
   }
 
+  /**
+   * Owner request 2026-12-06: the complete new order of one option group's values — customers see them in this order. Display only.
+   */
+  async reorderValues(optionId: string, ids: string[], authorize: ProductAuthorizer): Promise<ProductOption> {
+    return this.dataSource.transaction(async (manager) => {
+      const option = await this.requireOption(optionId, manager);
+      await this.requireProduct(option.productId, authorize, manager, true);
+      assertSameSet(option.values.map((v) => v.id), ids, 'option values');
+      await manager.query(
+        `UPDATE product_option_values v SET sort_order = x.ord - 1, updated_at = now()
+           FROM unnest($1::uuid[]) WITH ORDINALITY AS x(id, ord) WHERE v.id = x.id AND v.option_id = $2`,
+        [ids, option.id],
+      );
+      return (await this.loadGroup(manager, option.id))!;
+    });
+  }
+
   async deleteOption(optionId: string, authorize: ProductAuthorizer): Promise<void> {
     await this.dataSource.transaction(async (manager) => {
       const option = await this.requireOption(optionId, manager);
@@ -161,7 +178,10 @@ export class ProductOptionsService {
       this.assertValuesValid([dto], Number(product.priceMinor), option.values.map((v) => v.name));
       await manager.save(
         ProductOptionValue,
-        manager.create(ProductOptionValue, { optionId: option.id, name: dto.name.trim(), nameAr: dto.nameAr?.trim() || null, priceDeltaMinor: dto.priceDeltaMinor ?? 0 }),
+        manager.create(ProductOptionValue, {
+          optionId: option.id, name: dto.name.trim(), nameAr: dto.nameAr?.trim() || null, priceDeltaMinor: dto.priceDeltaMinor ?? 0,
+          sortOrder: option.values.reduce((max, v) => Math.max(max, (v.sortOrder ?? 0) + 1), 0), // a new value goes last (entry order)
+        }),
       );
       return (await this.loadGroup(manager, option.id))!;
     });
@@ -235,7 +255,7 @@ export class ProductOptionsService {
   }
 
   private loadGroup(manager: EntityManager, optionId: string): Promise<ProductOption | null> {
-    return manager.findOne(ProductOption, { where: { id: optionId }, relations: { values: true }, order: { values: { createdAt: 'ASC' } } });
+    return manager.findOne(ProductOption, { where: { id: optionId }, relations: { values: true }, order: { values: { sortOrder: 'ASC', createdAt: 'ASC', id: 'ASC' } } });
   }
 
   /** Removes the given values from every cart that holds them; the cart item stays and is re-validated at checkout. */

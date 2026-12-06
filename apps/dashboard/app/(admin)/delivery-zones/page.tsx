@@ -10,6 +10,7 @@ import { formatMinor, parseEgpToMinorAllowZero } from '../../../lib/money';
 import { useLang } from '../../../lib/ui/lang';
 import { LocationFromLink } from '../../../components/admin/LocationFromLink';
 import { Button, Modal } from '../../../components/ui';
+import { useDragSort } from '../../../components/ui/DragSort';
 
 type Child = { key: string; id?: string; name: string; nameAr: string; fee: string; isActive: boolean; lat: number | null; lng: number | null };
 type Draft = {
@@ -114,14 +115,10 @@ export default function DeliveryZonesPage() {
     ...d,children:d.children.map(c=>c.key===key?{...c,...patch}:c)
   }:d);
   // Owner 2026-12-05: customers see the neighborhoods / villages in this order (saved with the zone).
-  const moveChild=(index:number, by:-1|1)=>setDraft(d=>{
-    if(!d) return d;
-    const to=index+by;
-    if(to<0||to>=d.children.length) return d;
-    const children=[...d.children];
-    [children[index],children[to]]=[children[to],children[index]];
-    return {...d,children};
-  });
+  // Owner 2026-12-06: arranged like the menu items — drag the grip (Ctrl/⌘+click grips to move several together) or ▲ / ▼.
+  const childSort=useDragSort(draft?.children.map(c=>c.key)??[], keys=>setDraft(d=>d?{
+    ...d,children:keys.map(k=>d.children.find(c=>c.key===k)).filter((c):c is Child=>!!c)
+  }:d), 'villages');
   const cancel=()=>{setExpanded(null);setDraft(null);setRemoveConfirm(false);setFormError(null);};
   async function save() {
     if(!draft || busy) return;
@@ -200,9 +197,10 @@ export default function DeliveryZonesPage() {
       </p>
       <div className="border-t border-gray-200 pt-4">
         <h3 className="font-semibold">{t('Neighborhoods / Villages','الأحياء / القرى')}</h3>
-        <p className="mb-3 text-xs text-gray-500">{t('One entry per neighborhood, with its own fee and status. Customers see them in this order — use the arrows to arrange them.','سجل مستقل لكل حي أو قرية برسوم وحالة منفصلة. يراها العملاء بهذا الترتيب — استخدم الأسهم لترتيبها.')}</p>
+        <p className="mb-3 text-xs text-gray-500">{t('One entry per neighborhood, with its own fee and status. Customers see them in this order — drag the ⠿ grip or use the arrows to arrange them; Ctrl+click (⌘+click) several grips to move them together.','سجل مستقل لكل حي أو قرية برسوم وحالة منفصلة. يراها العملاء بهذا الترتيب — اسحب المقبض ⠿ أو استخدم الأسهم لترتيبها؛ واضغط Ctrl (أو ⌘) مع النقر على عدة مقابض لنقلها معًا.')}</p>
+        {childSort.selectedCount>1&&<p data-testid="villages-selection" className="mb-2 text-xs font-medium text-hatly-orange">{t(`${childSort.selectedCount} selected — drag any of them to move them together.`,`تم تحديد ${childSort.selectedCount} — اسحب أيًا منها لنقلها معًا.`)}</p>}
         <div className="space-y-3">
-          {draft.children.map((c,i)=><div key={c.key} data-testid="group-child-row" className="rounded-lg border border-gray-200 bg-white p-3">
+          {draft.children.map((c,i)=>{const sortRow=childSort.rowProps(c.key); return <div key={c.key} data-testid="group-child-row" {...(canSave&&!busy?sortRow:{})} className={`rounded-lg border border-gray-200 bg-white p-3 ${canSave&&!busy?sortRow.className:''}`}>
             <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px]">
               <label className="block text-xs font-medium">{t('Neighborhood / Village (EN)','الحي / القرية (إنجليزي)')} *
                 <input value={c.name} onChange={e=>changeChild(c.key,{name:e.target.value})} disabled={!canSave||busy} className="mt-1 w-full rounded-lg border border-gray-300 px-2 py-2 text-sm"/>
@@ -216,12 +214,7 @@ export default function DeliveryZonesPage() {
             </div>
             <div className="mt-2 flex items-center justify-between gap-3 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex">
-                <button type="button" data-testid="child-move-up" aria-label={t(`Move ${c.name||'up'} up`,`نقل ${c.nameAr||''} لأعلى`)} title={t('Move up','نقل لأعلى')}
-                  className="rounded-s-md border px-3 py-2 disabled:opacity-40" disabled={!canSave||busy||i===0} onClick={()=>moveChild(i,-1)}>↑</button>
-                <button type="button" data-testid="child-move-down" aria-label={t(`Move ${c.name||'down'} down`,`نقل ${c.nameAr||''} لأسفل`)} title={t('Move down','نقل لأسفل')}
-                  className="-ms-px rounded-e-md border px-3 py-2 disabled:opacity-40" disabled={!canSave||busy||i===draft.children.length-1} onClick={()=>moveChild(i,1)}>↓</button>
-              </span>
+              {canSave&&!busy&&draft.children.length>1&&<span className="rounded-md border px-1 py-1">{childSort.handle(c.key,t(`Drag to reorder ${c.name||''}`,`اسحب لترتيب ${c.nameAr||''}`))}</span>}
               <button type="button" className="rounded-md border px-3 py-2" onClick={()=>changeChild(c.key,{isActive:!c.isActive})} disabled={!canSave||busy}>
                 {c.isActive?t('Active — Deactivate','نشط — إيقاف'):t('Inactive — Activate','غير نشط — تفعيل')}
               </button>
@@ -236,7 +229,7 @@ export default function DeliveryZonesPage() {
                 onClick={()=>change({children:draft.children.filter(x=>x.key!==c.key)})}>{t('Remove','حذف')}</button>
                 :<span className="text-gray-400">{t('At least one required','سجل واحد مطلوب على الأقل')}</span>}
             </div>
-          </div>)}
+          </div>;})}
         </div>
         <button type="button" data-testid="add-group-child" className="mt-3 rounded-lg border border-hatly-orange px-3 py-2 text-sm font-medium text-hatly-orangeDark" disabled={!canSave||busy}
           onClick={()=>{change({children:[...draft.children,blankChild(childCounter)]});setChildCounter(c=>c+1);}}>

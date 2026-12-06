@@ -741,7 +741,7 @@ export class MenuImportService {
          JOIN product_categories c ON c.id = p.category_id
          LEFT JOIN product_option_values v ON v.option_id = o.id AND v.deleted_at IS NULL
         WHERE p.vendor_branch_id = $1 AND o.deleted_at IS NULL
-        ORDER BY c.sort_order, c.created_at DESC, p.sort_order, p.created_at DESC, p.id, o.sort_order, o.created_at, o.id, v.created_at, v.id`,
+        ORDER BY c.sort_order, c.created_at DESC, p.sort_order, p.created_at DESC, p.id, o.sort_order, o.created_at, o.id, v.sort_order, v.created_at, v.id`,
       [branchId],
     );
     const groups = new Map<string, ExistingGroup>();

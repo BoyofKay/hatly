@@ -104,6 +104,67 @@ describe('E2E — admin display orders (zones, option groups, store menu)', () =
     });
   });
 
+  describe('option values of a group (owner request 2026-12-06)', () => {
+    const admin = (who: Actor, method: 'get' | 'post' | 'put', path: string, body?: unknown) => world.api(method, `/admin${path}`, { token: who.accessToken, body });
+    const valueNames = async (productId: string) =>
+      expectData<any>(await world.api('get', `/products/${productId}`)).options[0].values.map((v: any) => v.name);
+
+    it('values keep the order they are entered, a new one goes last, and the admin order is the item page order', async () => {
+      const p = await s.product(vendor, { priceMinor: 10000 });
+      const g = expectData<any>(await admin(superAdmin, 'post', `/products/${p.id}/options`, {
+        name: 'Size', nameAr: 'الحجم', values: [{ name: 'L', priceDeltaMinor: 4500 }, { name: 'S', priceDeltaMinor: 0 }, { name: 'M', priceDeltaMinor: 2500 }],
+      }), 201);
+      expect(await valueNames(p.id)).toEqual(['L', 'S', 'M']);
+      const withXl = expectData<any>(await admin(superAdmin, 'post', `/product-options/${g.id}/values`, { name: 'XL', priceDeltaMinor: 6000 }), 201);
+      expect(withXl.values.map((v: any) => v.name)).toEqual(['L', 'S', 'M', 'XL']);
+      const id = (n: string) => withXl.values.find((v: any) => v.name === n).id;
+      const reordered = expectData<any>(await admin(superAdmin, 'put', `/product-options/${g.id}/values/order`, { ids: [id('S'), id('M'), id('L'), id('XL')] }));
+      expect(reordered.values.map((v: any) => v.name)).toEqual(['S', 'M', 'L', 'XL']);
+      expect(await valueNames(p.id)).toEqual(['S', 'M', 'L', 'XL']);
+      expect((await admin(superAdmin, 'put', `/product-options/${g.id}/values/order`, { ids: [id('S'), id('M')] })).status).toBe(400);
+      const outsider = await s.admin([Permission.VIEW_ORDERS]);
+      expect((await admin(outsider, 'put', `/product-options/${g.id}/values/order`, { ids: [id('XL'), id('S'), id('M'), id('L')] })).status).toBe(403);
+      expect(await valueNames(p.id)).toEqual(['S', 'M', 'L', 'XL']);
+    });
+
+    it('the one-time arrangement: cheapest first, same price by the description, unknown names unified across the store', async () => {
+      const store = await s.vendor({ name: `Koshary ${randomUUID().slice(0, 6)}`, serviceAreaId: area.id, lat: 30.425, lng: 31.565 });
+      const make = async (descriptionAr: string | null, values: Array<[string, string, number]>) => {
+        const p = await s.product(store, { priceMinor: 3000 });
+        await world.ds.query(`UPDATE products SET description_ar = $2, description = NULL WHERE id = $1`, [p.id, descriptionAr]);
+        expectData(await admin(superAdmin, 'post', `/products/${p.id}/options`, {
+          name: 'Extras', nameAr: 'إضافات', allowsMultiple: true, maxSelections: values.length,
+          values: values.map(([name, nameAr, priceDeltaMinor]) => ({ name, nameAr, priceDeltaMinor })),
+        }), 201);
+        return p.id as string;
+      };
+      const extras: Array<[string, string, number]> = [
+        ['Tomato Sauce', 'صلصة', 1000], ['Toast', 'عيش توست', 1000], ['Lentils', 'عدس', 1000], ['Hot Sauce', 'شطة', 1000], ['Chickpeas', 'حمص', 1000],
+      ];
+      const described = await make('رز ومكرونة وعدس وحمص مع صلصة وشطة', extras);
+      const undescribed = await make(null, [...extras].reverse());
+      const sized = await make(null, [['L', 'كبير', 4500], ['S', 'صغير', 0], ['M', 'وسط', 2500]]);
+      const { OptionValueOrder1700012000000 } = await import('../../src/database/migrations/1700012000000-OptionValueOrder');
+      const qr = world.ds.createQueryRunner();
+      try { await new OptionValueOrder1700012000000().up(qr); } finally { await qr.release(); }
+      const expected = ['Lentils', 'Chickpeas', 'Tomato Sauce', 'Hot Sauce', 'Toast'];
+      expect(await valueNames(described)).toEqual(expected);
+      expect(await valueNames(undescribed)).toEqual(expected);
+      expect(await valueNames(sized)).toEqual(['S', 'M', 'L']);
+    });
+
+    it("the admin item list shows each item's photo count (older single picture counts as one)", async () => {
+      const store = await s.vendor({ name: `Photos ${randomUUID().slice(0, 6)}`, serviceAreaId: area.id, lat: 30.425, lng: 31.565 });
+      const none = await s.product(store, { priceMinor: 1000 });
+      const legacy = await s.product(store, { priceMinor: 1000 });
+      await world.ds.query(`UPDATE products SET image_url = 'https://example.com/a.jpg' WHERE id = $1`, [legacy.id]);
+      const list = expectData<any[]>(await admin(superAdmin, 'get', `/products?vendorBranchId=${store.branchId}`));
+      const count = (id: string) => list.find((p) => p.id === id)?.photoCount;
+      expect(count(none.id)).toBe(0);
+      expect(count(legacy.id)).toBe(1);
+    });
+  });
+
   describe("a store's default item list", () => {
     it('follows the admin menu: category by category, then the items inside each one (never interleaved)', async () => {
       const store = await s.vendor({ name: `Menu Order ${randomUUID().slice(0, 6)}`, serviceAreaId: area.id, lat: 30.425, lng: 31.565 });

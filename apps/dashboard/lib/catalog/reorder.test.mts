@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuOrder, moveItem } from './reorder.ts';
+import { menuOrder, moveItem, moveMany, rangeOf } from './reorder.ts';
 
 test('moveItem moves one item and keeps the rest in order', () => {
   assert.deepEqual(moveItem(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
@@ -18,4 +18,18 @@ test('menuOrder groups products by category order, then their own order; ties ke
     { id: 'tea', categoryId: 'drinks', sortOrder: 0 },
   ];
   assert.deepEqual(menuOrder(ps, cats).map((p) => p.id), ['cola', 'tea', 'pizza', 'burger']);
+});
+
+test('moveMany moves the selected rows together, keeping their order, next to the target', () => {
+  const l = ['a', 'b', 'c', 'd', 'e', 'f'];
+  assert.deepEqual(moveMany(l, ['b', 'd'], 'f'), ['a', 'c', 'e', 'f', 'b', 'd']); // downwards: after the target
+  assert.deepEqual(moveMany(l, ['e', 'c'], 'a'), ['c', 'e', 'a', 'b', 'd', 'f']); // upwards: before it; list order kept
+  assert.deepEqual(moveMany(l, ['b', 'c'], 'c'), l); // target inside the selection
+  assert.deepEqual(moveMany(l, [], 'c'), l);
+  assert.deepEqual(moveMany(l, ['a'], 'zz'), l);
+});
+
+test('rangeOf returns the rows between two clicks, either direction', () => {
+  assert.deepEqual(rangeOf(['a', 'b', 'c', 'd'], 'd', 'b'), ['b', 'c', 'd']);
+  assert.deepEqual(rangeOf(['a', 'b'], 'x', 'b'), ['b']);
 });

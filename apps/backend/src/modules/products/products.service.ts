@@ -487,11 +487,25 @@ export class ProductsService {
     );
   }
 
-  async adminListProducts(vendorBranchId?: string, categoryId?: string): Promise<Product[]> {
+  async adminListProducts(vendorBranchId?: string, categoryId?: string): Promise<Array<Product & { photoCount: number }>> {
     const where: Record<string, string> = {};
     if (vendorBranchId) where.vendorBranchId = vendorBranchId;
     if (categoryId) where.categoryId = categoryId;
-    return this.productsRepository.find({ where, order: { sortOrder: 'ASC', createdAt: 'DESC' } });
+    const products = await this.productsRepository.find({ where, order: { sortOrder: 'ASC', createdAt: 'DESC' } });
+    // Owner request 2026-12-06: how many photos each item has, so items missing photos stand out. One grouped query for the list.
+    const counts = new Map<string, number>();
+    if (products.length) {
+      const rows: Array<{ product_id: string; n: number }> = await this.productsRepository.manager.query(
+        `SELECT pm.product_id, count(*)::int AS n
+           FROM product_media pm JOIN media_assets a ON a.id = pm.media_asset_id AND a.status = 'ACTIVE'
+          WHERE pm.product_id = ANY($1::uuid[])
+          GROUP BY pm.product_id`,
+        [products.map((p) => p.id)],
+      );
+      for (const r of rows) counts.set(r.product_id, Number(r.n));
+    }
+    // An item with only the older single picture (image_url) still has one photo.
+    return products.map((p) => Object.assign(p, { photoCount: counts.get(p.id) ?? (p.imageUrl ? 1 : 0) }));
   }
 
   /**

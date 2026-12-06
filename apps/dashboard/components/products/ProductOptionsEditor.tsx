@@ -11,6 +11,7 @@ import {
   formatSignedMinor,
   listOptionGroups,
   reorderOptionGroups,
+  reorderOptionValues,
   parseSignedEgpToMinor,
   updateOptionGroup,
   updateOptionValue,
@@ -18,6 +19,7 @@ import {
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { localizeAdminFormMessage } from '../../lib/admin/form-messages';
+import { useDragSort } from '../ui/DragSort';
 
 /**
  * Option groups ("modifiers") of one product: a group is single-choice or multiple-choice, optionally required, with optional
@@ -144,6 +146,17 @@ function GroupCard({
   const [valueName, setValueName] = useState('');
   const [valueNameAr, setValueNameAr] = useState('');
   const [valuePrice, setValuePrice] = useState('');
+  // Owner request 2026-12-06 (admin only): drag the values (grip, Ctrl+click for several) or use ▲ / ▼; customers see this order.
+  const canSortValues = scope === 'admin' && group.values.length > 1;
+  const valueSort = useDragSort(group.values.map((v) => v.id), (ids) => run(async () => {
+    onChanged({ ...group, values: ids.map((id) => group.values.find((v) => v.id === id)!) });
+    try {
+      onChanged(await reorderOptionValues(group.id, ids));
+    } catch (err) {
+      onChanged(group);
+      throw err;
+    }
+  }), `values-${group.id}`);
 
   async function run(action: () => Promise<void>) {
     if (busy) return;
@@ -201,8 +214,14 @@ function GroupCard({
 
       <ul className="mt-2 space-y-1">
         {group.values.map((v) => (
-          <ValueRow key={v.id} value={v} scope={scope} onChanged={onChanged} onError={setError} />
+          <ValueRow key={v.id} value={v} scope={scope} onChanged={onChanged} onError={setError}
+            sort={canSortValues ? { rowProps: valueSort.rowProps(v.id), handle: valueSort.handle(v.id, t(`Drag to reorder ${v.name}`, `اسحب لترتيب ${v.nameAr || v.name}`)) } : undefined} />
         ))}
+        {canSortValues && valueSort.selectedCount > 1 && (
+          <li data-testid="option-values-selection" className="text-[11px] text-hatly-orange">
+            {t(`${valueSort.selectedCount} selected — drag any of them to move them together.`, `تم تحديد ${valueSort.selectedCount} — اسحب أيًا منها لنقلها معًا.`)}
+          </li>
+        )}
       </ul>
 
       <form
@@ -242,11 +261,13 @@ function ValueRow({
   scope,
   onChanged,
   onError,
+  sort,
 }: {
   value: ProductOptionGroup['values'][number];
   scope: OptionsScope;
   onChanged: (g: ProductOptionGroup) => void;
   onError: (message: string | null) => void;
+  sort?: { rowProps: ReturnType<ReturnType<typeof useDragSort>['rowProps']>; handle: React.ReactNode };
 }) {
   const { t } = useLang();
   const [editing, setEditing] = useState(false);
@@ -293,10 +314,11 @@ function ValueRow({
   }
 
   return (
-    <li data-testid={`option-value-${value.id}`} className="flex items-center justify-between text-xs">
-      <span>
-        {value.name}
-        {value.nameAr ? <span className="text-gray-500"> / <bdi dir="rtl">{value.nameAr}</bdi></span> : null}
+    <li data-testid={`option-value-${value.id}`} {...(sort?.rowProps ?? {})} className={`flex items-center justify-between rounded text-xs ${sort?.rowProps.className ?? ''}`}>
+      <span className="flex items-center gap-1">
+        {sort?.handle}
+        <span>{value.name}
+        {value.nameAr ? <span className="text-gray-500"> / <bdi dir="rtl">{value.nameAr}</bdi></span> : null}</span>
       </span>
       {editing ? (
         <span className="flex flex-wrap items-center justify-end gap-1">
