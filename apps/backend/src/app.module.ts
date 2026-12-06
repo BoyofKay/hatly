@@ -101,6 +101,7 @@ import { VendorBranchSubcategory } from './modules/sectors/entities/vendor-branc
 import { Address } from './modules/addresses/entities/address.entity';
 import { ServiceArea } from './modules/service-areas/entities/service-area.entity';
 import { DeliveryZone } from './modules/delivery-zones/entities/delivery-zone.entity';
+import { DeliveryZoneOutline } from './modules/delivery-zones/entities/delivery-zone-outline.entity';
 import { OfferProduct } from './modules/offers/entities/offer-product.entity';
 import { OfferCategory } from './modules/offers/entities/offer-category.entity';
 import { OfferConsumption } from './modules/offers/entities/offer-consumption.entity';
@@ -216,6 +217,7 @@ import { ProductRating } from './modules/ratings/entities/product-rating.entity'
           Address,
           ServiceArea,
           DeliveryZone,
+          DeliveryZoneOutline,
         ],
         synchronize: false, // migrations only — see database/migrations
         autoLoadEntities: true,
