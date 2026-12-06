@@ -61,6 +61,13 @@ export class AdminDeliveryZonesController {
     return { data: await this.feeEstimatesService.fromHubs() };
   }
 
+  /** Owner 2026-12-06: where the cheaper long-distance rate starts around each hub (null while that rate is not set). Read only. */
+  @Get('long-distance-circle')
+  @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
+  async longDistanceCircle() {
+    return { data: await this.feeEstimatesService.longDistanceCircle() };
+  }
+
   @Get(':id')
   @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
   async getOne(@Param('id') id: string) {
