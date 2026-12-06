@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import 'leaflet/dist/leaflet.css';
 import type { LayerGroup, Map as LeafletMap } from 'leaflet';
-import { DeliveryZone, MANAGE_SERVICE_AREAS, ZoneFeeEstimate, ZoneOutline, listDeliveryZones, listZoneFeeEstimates, listZoneOutlines, saveZoneOutline, zoneErrorMessage } from '../../../../lib/api/admin-delivery-zones';
+import { DeliveryZone, LongDistanceCircle, MANAGE_SERVICE_AREAS, ZoneFeeEstimate, ZoneOutline, getLongDistanceCircle, listDeliveryZones, listZoneFeeEstimates, listZoneOutlines, saveZoneOutline, zoneErrorMessage } from '../../../../lib/api/admin-delivery-zones';
 import { ServiceArea, listServiceAreas } from '../../../../lib/api/admin-service-areas';
 import { useAdminPermission } from '../../../../lib/auth/use-admin-permission';
 import { useLang } from '../../../../lib/ui/lang';
@@ -15,14 +15,17 @@ import { LatLng, pointInPolygon, polygonsOverlap, round6, selfCrosses } from '..
  * Owner request 2026-12-06 (zones map, parts 1 + 2): one map with every service area (centre + radius), its hub (point + free
  * radius), every village centre point and each delivery zone's drawn outline. An admin draws a zone by clicking along the streets.
  * Outlines are GUIDANCE ONLY: fees, serviceability and which zone an address belongs to do not change.
+ * Owner 2026-12-06: a second circle round each hub shows where the cheaper long-distance rate starts (PD-026), drawn as the straight-line
+ * radius = "full rate up to" ÷ 1.3, the same road allowance pricing uses; hidden while the long-distance rate is not set.
  */
 
 const COLORS = ['#e0650a', '#2563eb', '#16a34a', '#9333ea', '#dc2626', '#0891b2', '#ca8a04', '#db2777', '#4f46e5', '#65a30d'];
 const HUB = '#111827';
 const AREA = '#e0650a';
+const FAR = '#7c3aed';
 
 type Group = { key: string; serviceAreaId: string; zoneName: string; zoneNameAr: string; color: string; villages: DeliveryZone[]; isActive: boolean };
-type Layers = { areas: boolean; hubs: boolean; villages: boolean; outlines: boolean };
+type Layers = { areas: boolean; hubs: boolean; farRate: boolean; villages: boolean; outlines: boolean };
 
 const keyOf = (o: { serviceAreaId: string; zoneName: string; zoneNameAr: string }) => JSON.stringify([o.serviceAreaId, o.zoneName, o.zoneNameAr]);
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -34,9 +37,10 @@ export default function DeliveryZonesMapPage() {
   const [areas, setAreas] = useState<ServiceArea[]>([]);
   const [outlines, setOutlines] = useState<Map<string, LatLng[]>>(new Map());
   const [estimates, setEstimates] = useState<Map<string, ZoneFeeEstimate>>(new Map());
+  const [longCircle, setLongCircle] = useState<LongDistanceCircle | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [layers, setLayers] = useState<Layers>({ areas: true, hubs: true, villages: true, outlines: true });
+  const [layers, setLayers] = useState<Layers>({ areas: true, hubs: true, farRate: true, villages: true, outlines: true });
   const [editing, setEditing] = useState<{ key: string; points: LatLng[]; dirty: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -59,6 +63,7 @@ export default function DeliveryZonesMapPage() {
       setOutlines(new Map(o.map((x: ZoneOutline) => [keyOf(x), x.points])));
       // The estimates are extra information: the map still works if they cannot load.
       listZoneFeeEstimates().then((list) => setEstimates(new Map(list.map((x) => [x.zoneId, x])))).catch(() => setEstimates(new Map()));
+      getLongDistanceCircle().then(setLongCircle).catch(() => setLongCircle(null));
     } catch (e) {
       setError(zoneErrorMessage(e, t('Could not load the zones map.', 'تعذر تحميل خريطة المناطق.')));
     } finally {
@@ -170,6 +175,20 @@ export default function DeliveryZonesMapPage() {
           .addTo(layer);
       }
     }
+    if (layers.farRate && longCircle) {
+      const km = (m: number) => (m / 1000).toFixed(1);
+      const tip = [
+        esc(t('Cheaper long-distance rate starts here', 'يبدأ سعر المسافات الطويلة الأقل من هنا')),
+        esc(`${km(longCircle.fromRoadMeters)} ${t('km by road', 'كم بالطريق')} ≈ ${km(longCircle.straightRadiusMeters)} ${t('km straight line from the hub', 'كم خط مستقيم من المقر')}`),
+        esc(`${t('After it', 'بعدها')}: ${egp(longCircle.pricePer100mMinor)} ${t('per 100 m', 'لكل 100 م')}`),
+      ].join('<br>');
+      for (const a of areas) {
+        if (a.hubLatitude == null || a.hubLongitude == null) continue;
+        leaflet.circle([a.hubLatitude, a.hubLongitude], { radius: longCircle.straightRadiusMeters, color: FAR, weight: 2, dashArray: '10 6', fill: false, interactive: !editing })
+          .bindTooltip(tip, { sticky: true })
+          .addTo(layer);
+      }
+    }
     if (layers.outlines) {
       for (const g of groups) {
         if (editing?.key === g.key) continue;
@@ -231,7 +250,7 @@ export default function DeliveryZonesMapPage() {
       if (pts.length) m.fitBounds(leaflet.latLngBounds(pts), { padding: [20, 20] });
       fitted.current = true;
     }
-  }, [tick, areas, groups, outlines, layers, editing, locale, canManage, estimates]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tick, areas, groups, outlines, layers, editing, locale, canManage, estimates, longCircle]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Leaving with unsaved corners asks first.
   useEffect(() => {
@@ -322,9 +341,10 @@ export default function DeliveryZonesMapPage() {
             {([
               ['areas', t('Service areas', 'مناطق الخدمة'), AREA],
               ['hubs', t('Hubs', 'المراكز الرئيسية'), HUB],
+              ['farRate', t('Long-distance rate circle', 'دائرة سعر المسافات الطويلة'), FAR],
               ['villages', t('Village centre points', 'نقاط مراكز القرى'), '#6b7280'],
               ['outlines', t('Zone outlines', 'حدود المناطق'), '#16a34a'],
-            ] as Array<[keyof Layers, string, string]>).map(([k, label, color]) => (
+            ] as Array<[keyof Layers, string, string]>).filter(([k]) => k !== 'farRate' || longCircle).map(([k, label, color]) => (
               <label key={k} className="flex items-center gap-1.5 rounded-full border bg-white px-3 py-1">
                 <input type="checkbox" checked={layers[k]} onChange={() => toggle(k)} />
                 <span aria-hidden="true" style={{ background: color }} className="inline-block h-2.5 w-2.5 rounded-full" />
