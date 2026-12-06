@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { DeliveryZone, MANAGE_SERVICE_AREAS, MANAGE_DELIVERY_FEE_MULTIPLIER,
   listDeliveryZones, saveDeliveryZoneGroup, removeDeliveryZoneGroup, zoneErrorMessage,
   ZoneGroupSaveInput } from '../../../lib/api/admin-delivery-zones';
@@ -270,9 +271,14 @@ export default function DeliveryZonesPage() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h1 className="text-2xl font-semibold">{t('Delivery Zones','مناطق التوصيل')}</h1>
         <p className="text-sm text-gray-600">{t('Each zone contains individually priced neighborhoods and villages.','كل منطقة تحتوي على أحياء وقرى برسوم توصيل مستقلة.')}</p></div>
-      <button type="button" data-testid="zone-new" disabled={!canSave||busy} onClick={newGroup} className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
-        + {t('New Delivery Zone','منطقة توصيل جديدة')}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/delivery-zones/map" data-testid="zones-map-link" className="rounded-lg border border-hatly-orange bg-white px-4 py-2 text-sm font-medium text-hatly-orange hover:bg-orange-50">
+          {t('Zones map','خريطة المناطق')}
+        </Link>
+        <button type="button" data-testid="zone-new" disabled={!canSave||busy} onClick={newGroup} className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
+          + {t('New Delivery Zone','منطقة توصيل جديدة')}
+        </button>
+      </div>
     </div>
     <div className="flex flex-wrap gap-2">
       <input aria-label={t('Search zones','البحث في المناطق')} value={search} onChange={e=>setSearch(e.target.value)} placeholder={t('Search zones or neighborhoods','بحث في المناطق أو الأحياء')} className="min-h-[44px] flex-1 rounded-lg border px-3 text-sm"/>
