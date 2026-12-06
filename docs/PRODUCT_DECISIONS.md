@@ -793,6 +793,14 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **Photo count** on every item in the admin store page; items without photos are marked red and counted next to "Products".
 - **Customer app update prompt** (1.5.0+42 on): "Update now / Remind me later" when a newer build exists (Admin → Settings → Latest customer app build); "later" = 24 h for that version; never blocks.
 
+### PD-026 — Owner decision of 2026-12-06: a lower rate for long distances (option A) (APPROVED; `iteration/2026-12-06-long-distance-rate`)
+
+- **Amends PD-024 A** (the distance part of the fee only). Distance fee = the first **"Full rate up to"** km × the price per 100 m + the rest × the **"Long-distance price per 100 m"**; then at least the minimum fee; then at most the **"Maximum distance-based delivery fee"** when one is set. The far-store surcharge, the extra-store fee and the Hatly / Wasally multiplier are added as before.
+- **Blanks:** long-distance price blank = the full price for the whole distance (as before); "Full rate up to" blank = **3 km**; maximum blank = **no cap** (the real calculation applies).
+- **Values chosen (option A):** 0.40 EGP per 100 m (4 EGP/km) after 3 km; no maximum. Set in Production (and its QA copy) by migration `LongDistanceRateVillageFees1700012300000`, which also sets the "fee for this area" of the 54 villages / neighborhoods beyond 3 km of the hub to the owner's option A table (whole EGP; checkout may show piastres, e.g. 38.40 for a 38 EGP area fee).
+- The settings used are frozen on each order's fee breakdown (`longDistance`, `maximumDeliveryFeeMinorUsed`); orders already placed keep their fee. Admin → Settings → Delivery fees shows the formula step by step; every setting has a hint with an example.
+- **Zones map:** hovering a village centre point shows its distance from the hub (straight line × 1.3, rounded to 100 m) and the fee by distance for a store at the hub (same formula as checkout), next to its "fee for this area".
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

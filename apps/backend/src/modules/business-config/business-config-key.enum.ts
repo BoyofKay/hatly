@@ -81,6 +81,17 @@ export enum BusinessConfigKey {
   REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR = 'REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR',
 
   /**
+   * PD-026 (owner decision 2026-12-06): a lower rate per 100 m for the distance beyond "full rate up to". All OPTIONAL:
+   *  - LONG_DISTANCE_PRICE_PER_100M_MINOR unset = no lower rate (the one rate for the whole distance, as before);
+   *  - LONG_DISTANCE_FROM_METERS unset = 3000 m (3 km);
+   *  - MAXIMUM_DELIVERY_FEE_MINOR unset = no cap (the real calculation applies).
+   * See `distanceFeeFormula` in delivery-fee-calculation.service.ts.
+   */
+  REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR = 'REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR',
+  REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS = 'REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS',
+  REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR = 'REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR',
+
+  /**
    * Hatly ("هاتلي من مكان") route defaults (PD-012). Value shape `{ latitude, longitude, label }`, validated on write. Deliberately
    * NOT seeded: the real locations were never supplied and must not be invented — an unset key means "no default", and a request
    * that would need it is refused with a clear code (`HATLY_DEFAULT_PICKUP_NOT_CONFIGURED` / `..._DESTINATION_...`).
