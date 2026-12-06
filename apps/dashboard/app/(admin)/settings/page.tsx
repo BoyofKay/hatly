@@ -33,7 +33,8 @@ const CUSTOMER_OTP_ENABLED_KEY = 'CUSTOMER_OTP_ENABLED';
  * not duplicated here.
  */
 /** `money`: stored as integer piastres, shown and typed as EGP with up to 2 decimals (10.50). */
-type ConfigFieldType = 'boolean' | 'integer' | 'decimal' | 'enum' | 'string' | 'money';
+/** `km`: stored as whole metres (steps of 100), shown and typed as km with up to 1 decimal (3 or 2.5). */
+type ConfigFieldType = 'boolean' | 'integer' | 'decimal' | 'enum' | 'string' | 'money' | 'km';
 
 interface ConfigFieldDef {
   key: string;
@@ -97,8 +98,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "money",
     "unit": "EGP",
     "unitAr": "ج.م",
-    "help": "Required EGP rate for road-distance pricing, applied to the rounded route distance per 100 m. Also used to calculate the GPS base fee for Hatly and Wasally. Not applied to fixed delivery-area fees.",
-    "helpAr": "سعر إلزامي بالجنيه المصري لكل 100 متر من مسافة الطريق بعد التقريب. يُستخدم أيضًا لحساب أساس رسوم هاتلي ووصّلي عند اختيار الموقع على الخريطة. لا يُطبَّق على الرسوم الثابتة لمنطقة التوصيل."
+    "help": "Required. The price of every 100 m of the delivery route, from the store to the customer (step 1 of the formula above). Used for store orders and for Hatly / Wasally. Example: 1.00 = 10 EGP per km. Beyond the \"Full rate up to\" distance, the long-distance price is used instead, when set.",
+    "helpAr": "إلزامي. سعر كل 100 متر من مسار التوصيل من المتجر إلى العميل (الخطوة 1 في المعادلة بالأعلى). يُستخدم لطلبات المتاجر ولهاتلي ووصّلي. مثال: 1.00 = 10 ج.م لكل كم. بعد مسافة «السعر الكامل حتى» يُستخدم سعر المسافات الطويلة بدلًا منه إذا تم تحديده."
   },
   {
     "key": "REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR",
@@ -107,8 +108,41 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "money",
     "unit": "EGP",
     "unitAr": "ج.م",
-    "help": "Required EGP floor for the distance-based base fee; the larger of distance charge and minimum is used. Fixed area fees are not raised to this minimum.",
-    "helpAr": "حد أدنى إلزامي بالجنيه المصري لأجرة التوصيل حسب المسافة؛ يُستخدم الأكبر من أجرة المسافة والحد الأدنى. لا تُرفع الرسوم الثابتة للمنطقة إلى هذا الحد."
+    "help": "Required. The lowest distance fee: when the distance fee is less, this amount is charged (step 2). Example: 15.00 means short trips cost 15 EGP. The fixed \"fee for this area\" of a village is not raised to it.",
+    "helpAr": "إلزامي. أقل رسوم توصيل حسب المسافة: إذا كانت رسوم المسافة أقل، يُحسب هذا المبلغ (الخطوة 2). مثال: 15.00 يعني أن المشاوير القصيرة بـ 15 ج.م. لا تُرفع «رسوم المنطقة» الثابتة للقرية إلى هذا الحد."
+  },
+  {
+    "key": "REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS",
+    "label": "Full rate up to",
+    "labelAr": "السعر الكامل حتى",
+    "type": "km",
+    "unit": "km",
+    "unitAr": "كم",
+    "help": "The distance charged at the full price per 100 m; beyond it the long-distance price applies (step 1). Blank = 3 km. Steps of 0.1 km, from 0.1 to 100 km. Has no effect while the long-distance price is blank.",
+    "helpAr": "المسافة التي تُحسب بالسعر الكامل لكل 100 متر؛ بعدها يُطبَّق سعر المسافات الطويلة (الخطوة 1). الفارغ = 3 كم. بخطوات 0.1 كم من 0.1 إلى 100 كم. ليس له تأثير طالما سعر المسافات الطويلة فارغ.",
+    "clearable": true
+  },
+  {
+    "key": "REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR",
+    "label": "Long-distance price per 100 m",
+    "labelAr": "سعر المسافات الطويلة لكل 100 متر",
+    "type": "money",
+    "unit": "EGP",
+    "unitAr": "ج.م",
+    "help": "The price of every 100 m beyond the \"Full rate up to\" distance (step 1), so far villages are not too expensive. Example: 0.40 = 4 EGP per km; a 15.6 km trip = 3 km × 10 + 12.6 km × 4 = 80.40 EGP. Must be more than 0. Blank = the full price for the whole distance.",
+    "helpAr": "سعر كل 100 متر بعد مسافة «السعر الكامل حتى» (الخطوة 1) حتى لا تكون القرى البعيدة مكلفة جدًا. مثال: 0.40 = 4 ج.م لكل كم؛ مشوار 15.6 كم = 3 كم × 10 + 12.6 كم × 4 = 80.40 ج.م. يجب أن يكون أكبر من 0. الفارغ = السعر الكامل لكل المسافة.",
+    "clearable": true
+  },
+  {
+    "key": "REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR",
+    "label": "Maximum distance-based delivery fee",
+    "labelAr": "الحد الأقصى لرسوم التوصيل حسب المسافة",
+    "type": "money",
+    "unit": "EGP",
+    "unitAr": "ج.م",
+    "help": "The highest distance fee: when the distance fee is more, this amount is charged (step 3). The far-store surcharge, extra-store fee and Hatly / Wasally multiplier are still added. It cannot be lower than the minimum fee. Blank = no maximum (the real calculation applies).",
+    "helpAr": "أعلى رسوم توصيل حسب المسافة: إذا كانت رسوم المسافة أكثر، يُحسب هذا المبلغ (الخطوة 3). تُضاف بعده رسوم المتجر البعيد ورسوم المتجر الإضافي ومعامل هاتلي ووصّلي. لا يمكن أن يكون أقل من الحد الأدنى. الفارغ = بدون حد أقصى (يُطبَّق الحساب الفعلي).",
+    "clearable": true
   },
   {
     "key": "REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR",
@@ -117,8 +151,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "money",
     "unit": "EGP",
     "unitAr": "ج.م",
-    "help": "Required EGP surcharge for each additional registered-vendor group after the first, on both fixed-area and GPS orders. Zero permits additional groups without a surcharge.",
-    "helpAr": "رسوم إلزامية بالجنيه المصري لكل مجموعة متجر مسجل إضافية بعد الأولى، سواء بالتسعير الثابت للمنطقة أو حسب المسافة. الصفر يعني عدم إضافة رسوم."
+    "help": "Required. Added once for each extra store in the same order, after the first (step 5). Example: 5.00 with 3 stores adds 10 EGP. 0 = no extra charge. Cancelling a store removes its extra fee.",
+    "helpAr": "إلزامي. يُضاف مرة لكل متجر إضافي في نفس الطلب بعد الأول (الخطوة 5). مثال: 5.00 مع 3 متاجر يضيف 10 ج.م. الصفر = بدون رسوم إضافية. إلغاء متجر يحذف رسومه الإضافية."
   },
   {
     "key": "PRICE_CONFIRMATION_WINDOW_MINUTES",
@@ -149,8 +183,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "decimal",
     "unit": "× base fee",
     "unitAr": "× الرسم الأساسي",
-    "help": "Applies once to the base delivery fee for both services: fixed delivery-area fee for manual addresses or road-distance base fee for GPS. Approved seeded value 1.5; positive, up to 10. Required. New quotes only; existing orders keep frozen fees.",
-    "helpAr": "يُطبّق مرة واحدة على أساس رسوم الخدمتين: رسوم منطقة التوصيل الثابتة للعنوان اليدوي أو رسوم الطريق الأساسية للموقع على الخريطة. القيمة المعتمدة عند التهيئة 1.5، ويجب أن تكون موجبة ولا تتجاوز 10. إلزامي. يسري على عروض الأسعار الجديدة فقط وتظل رسوم الطلبات القائمة كما هي."
+    "help": "Required. Hatly and Wasally requests pay the delivery fee (distance fee + far-store surcharge) times this number (step 6). Example: 1.5 turns a 20 EGP fee into 30 EGP. Positive, up to 10. New quotes only; orders already placed keep their fee.",
+    "helpAr": "إلزامي. طلبات هاتلي ووصّلي تدفع رسوم التوصيل (رسوم المسافة + رسوم المتجر البعيد) مضروبة في هذا الرقم (الخطوة 6). مثال: 1.5 يجعل رسوم 20 ج.م تصبح 30 ج.م. رقم موجب حتى 10. يسري على الأسعار الجديدة فقط؛ الطلبات القائمة تحتفظ برسومها."
   },
   {
     "key": "DRIVER_CASH_WARNING_MINOR",
@@ -376,6 +410,7 @@ const GROUP_OF: Record<string, SettingsGroup> = {
   CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', CUSTOMER_APP_LATEST_BUILD: 'customers', CUSTOMER_APP_UPDATE_URL: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
+  REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
   AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
   DISPATCH_ONE_ZONE_PER_DRIVER: 'dispatch', DISPATCH_ON_THE_WAY_METERS: 'dispatch',
   DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
@@ -398,7 +433,7 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
     setError(null);
     try {
       const raw = await getBusinessConfigValue<unknown>(field.key);
-      if (!edited.current) setValue(raw === null || raw === undefined ? '' : field.type === 'money' ? minorToEgpInput(Number(raw)) : String(raw));
+      if (!edited.current) setValue(raw === null || raw === undefined ? '' : field.type === 'money' ? minorToEgpInput(Number(raw)) : field.type === 'km' ? String(Number(raw) / 1000) : String(raw));
     } catch (err: any) {
       setError(apiErrorMessage(err, t('Failed to load.', 'تعذّر التحميل.')));
     } finally {
@@ -430,6 +465,13 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
         return;
       }
       parsed = p.minor;
+    } else if (field.type === 'km') {
+      const km = Number(value.trim());
+      if (!/^\d+(\.\d)?$/.test(value.trim()) || !(km >= 0.1) || km > 100) {
+        setError(t('Enter a distance in km from 0.1 to 100, e.g. 3 or 2.5.', 'أدخل مسافة بالكيلومتر من 0.1 إلى 100، مثل 3 أو 2.5.'));
+        return;
+      }
+      parsed = Math.round(km * 10) * 100;
     } else if (field.type === 'decimal') {
       const n = Number(value);
       if (!/^\d+(\.\d{1,4})?$/.test(value.trim()) || !(n > 0) || n > 10) {
@@ -504,7 +546,7 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
         ) : (
           <input
             type={field.type === 'integer' ? 'number' : 'text'}
-            inputMode={field.type === 'decimal' || field.type === 'money' ? 'decimal' : undefined}
+            inputMode={field.type === 'decimal' || field.type === 'money' || field.type === 'km' ? 'decimal' : undefined}
             data-testid={`config-input-${field.key}`}
             value={value}
             onChange={(e) => { edited.current = true; setValue(e.target.value); setSaved(false); }}
@@ -676,6 +718,40 @@ function RouteDefaultRow({ def, onChanged }: { def: RouteDefaultDef; onChanged: 
  * default; Wasally only a destination default (a Wasally pick-up is always the customer's choice). Nothing is pre-filled or invented:
  * until a default is saved the customer app asks the customer to choose that point.
  */
+/**
+ * PD-026 (owner request 2026-12-06): the delivery-fee formula in plain words, numbered like the settings' hints. Mirrors
+ * `distanceFeeFormula` and `farStoreSurcharge` in the backend's delivery-fee-calculation.service.ts.
+ */
+function FeeFormulaBox() {
+  const { t } = useLang();
+  const steps: Array<[string, string]> = [
+    ['Distance fee = the first "Full rate up to" km × "Delivery price per 100 m" + the rest of the distance × "Long-distance price per 100 m" (the full price when blank).',
+      'رسوم المسافة = أول «السعر الكامل حتى» كم × «سعر التوصيل لكل 100 متر» + باقي المسافة × «سعر المسافات الطويلة لكل 100 متر» (السعر الكامل إذا كان فارغًا).'],
+    ['If it is less than the "Minimum distance-based delivery fee", the minimum is charged.', 'إذا كانت أقل من «الحد الأدنى لرسوم التوصيل حسب المسافة» يُحسب الحد الأدنى.'],
+    ['If a "Maximum distance-based delivery fee" is set and the fee is more, the maximum is charged.', 'إذا تم تحديد «الحد الأقصى لرسوم التوصيل حسب المسافة» وكانت الرسوم أكثر منه يُحسب الحد الأقصى.'],
+    ['+ Far-store surcharge = (distance from the hub to the first store − the free radius) × the surcharge per km. The hub, free radius and surcharge are set per service area (Service areas → Edit).',
+      '+ رسوم المتجر البعيد = (المسافة من المقر إلى أول متجر − نطاق المجان) × الرسوم لكل كم. المقر ونطاق المجان والرسوم تُحدد لكل منطقة خدمة (مناطق الخدمة ← تعديل).'],
+    ['+ "Additional vendor delivery fee" × (number of stores − 1).', '+ «رسوم التوصيل لكل متجر إضافي» × (عدد المتاجر − 1).'],
+    ['Hatly / Wasally: (steps 1–4) × the "Hatly & Wasally delivery fee multiplier".', 'هاتلي / وصّلي: (الخطوات 1–4) × «معامل رسوم توصيل هاتلي ووصّلي».'],
+  ];
+  return (
+    <div className="mt-3 rounded-lg border border-orange-200 bg-orange-50/60 p-3 text-xs text-gray-700" data-testid="fee-formula">
+      <p className="text-sm font-semibold text-gray-900">{t('How the delivery fee is calculated', 'طريقة حساب رسوم التوصيل')}</p>
+      <ol className="mt-2 list-decimal space-y-1 ps-5">
+        {steps.map(([en, ar], i) => <li key={i}>{t(en, ar)}</li>)}
+      </ol>
+      <p className="mt-2">{t(
+        'Distance: the road route (store → customer; with several stores, from the farthest store through the others) when a routing service is connected, otherwise the straight line × 1.3. Rounded to 100 m (20 m or less is dropped). The customer point is the address pin, else the village / neighborhood centre point; only a village with no centre point uses its fixed "fee for this area".',
+        'المسافة: مسار الطريق (المتجر ← العميل؛ ومع عدة متاجر من أبعد متجر مرورًا بالباقي) عند ربط خدمة الخرائط، وإلا الخط المستقيم × 1.3. تُقرَّب إلى 100 متر (20 مترًا أو أقل تُهمل). نقطة العميل هي دبوس العنوان، وإلا نقطة منتصف القرية / الحي؛ والقرية التي ليس لها نقطة منتصف فقط تُحسب برسوم المنطقة الثابتة.',
+      )}</p>
+      <p className="mt-2">{t(
+        'Example (1.00 per 100 m, full rate up to 3 km, 0.40 after, minimum 15, store at the hub): 15.6 km → 3 × 10 + 12.6 × 4 = 80.40 EGP; 1.2 km → 12 EGP → minimum 15 EGP. Changes apply to new quotes only; orders already placed keep their fee.',
+        'مثال (1.00 لكل 100 متر، السعر الكامل حتى 3 كم، 0.40 بعدها، الحد الأدنى 15، المتجر عند المقر): 15.6 كم ← 3 × 10 + 12.6 × 4 = 80.40 ج.م؛ 1.2 كم ← 12 ج.م ← الحد الأدنى 15 ج.م. التغييرات تسري على الأسعار الجديدة فقط؛ الطلبات القائمة تحتفظ برسومها.',
+      )}</p>
+    </div>
+  );
+}
+
 function RouteDefaultsCard() {
   const { t } = useLang();
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -991,7 +1067,7 @@ export default function SettingsPage() {
       </div>
       </div>)}
       {groupCard('orders')}
-      {groupCard('fees')}
+      {groupCard('fees', <FeeFormulaBox />)}
       <div className="scroll-mt-16"><RouteDefaultsCard /></div>
       {groupCard('dispatch')}
       {groupCard('driverMoney')}

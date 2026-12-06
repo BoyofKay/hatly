@@ -258,7 +258,9 @@ function FeeCalculation({ c }: { c: NonNullable<AdminHatlyService['feeCalculatio
       {c.rawDistanceMeters != null && row(c.distanceMethod === 'STRAIGHT_LINE' ? tl('Distance with road factor', 'المسافة بعد معامل الطريق') : tl('Road distance', 'مسافة الطريق'), km(c.rawDistanceMeters), 'fee-calc-raw')}
       {c.roundedDistanceMeters != null && row(tl('Priced distance', 'المسافة المحتسبة'), km(c.roundedDistanceMeters), 'fee-calc-rounded')}
       {c.pricePer100mMinorUsed != null && row(tl('Rate per 100 m', 'السعر لكل 100 م'), money(c.pricePer100mMinorUsed), 'fee-calc-rate')}
+      {c.longDistancePricePer100mMinorUsed != null && c.longDistanceFromMetersUsed != null && row(tl(`Rate per 100 m after ${km(c.longDistanceFromMetersUsed)}`, `السعر لكل 100 م بعد ${km(c.longDistanceFromMetersUsed)}`), money(c.longDistancePricePer100mMinorUsed), 'fee-calc-long-rate')}
       {c.minimumDeliveryFeeMinorUsed != null && row(tl('Minimum fee', 'الحد الأدنى للرسوم'), money(c.minimumDeliveryFeeMinorUsed), 'fee-calc-minimum')}
+      {c.maximumDeliveryFeeMinorUsed != null && row(tl('Maximum fee', 'الحد الأقصى للرسوم'), money(c.maximumDeliveryFeeMinorUsed), 'fee-calc-maximum')}
       {c.baseFeeMinor != null && row(tl('Base fee', 'الرسوم الأساسية'), money(c.baseFeeMinor), 'fee-calc-base')}
       {c.multiplierUsed != null && row(tl('Hatly multiplier', 'معامل هاتلي'), `× ${c.multiplierUsed}`, 'fee-calc-multiplier')}
       {c.chargeMinor != null && row(tl('Delivery fee charged', 'رسوم التوصيل المحصلة'), money(c.chargeMinor), 'fee-calc-charge', true)}

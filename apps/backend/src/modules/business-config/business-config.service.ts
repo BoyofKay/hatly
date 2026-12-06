@@ -57,6 +57,10 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.EARLY_DISPATCH_ENABLED, // unset = off
   BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
   BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
+  // PD-026: unset = one rate for the whole distance / 3 km / no maximum fee.
+  BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR,
+  BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS,
+  BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR,
 ]);
 
 /** Keys whose value has a known shape: a write that does not match is refused (400) instead of breaking pricing later. */
@@ -118,6 +122,18 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.VOICE_NOTE_MAX_SECONDS]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= VOICE_NOTE_MIN_SECONDS && v <= VOICE_NOTE_MAX_ALLOWED_SECONDS,
     message: `The voice note limit must be a whole number of seconds from ${VOICE_NOTE_MIN_SECONDS} to ${VOICE_NOTE_MAX_ALLOWED_SECONDS}.`,
+  },
+  [BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR]: {
+    valid: (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= 100_000_000,
+    message: 'The long-distance price per 100 m must be more than 0; clear it to use one rate for the whole distance.',
+  },
+  [BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS]: {
+    valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 100_000 && v % 100 === 0,
+    message: 'The full-rate distance must be whole metres in steps of 100, from 100 to 100000; clear it for the 3000 m default.',
+  },
+  [BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR]: {
+    valid: (v) => typeof v === 'number' && Number.isSafeInteger(v) && v > 0 && v <= 100_000_000,
+    message: 'The maximum delivery fee must be a positive amount; clear it for no maximum.',
   },
   [BusinessConfigKey.HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER]: {
     valid: isValidHatlyServiceMultiplier,
@@ -259,6 +275,15 @@ export class BusinessConfigService {
     const validator = VALUE_VALIDATORS[key];
     if (validator && !validator.valid(value)) {
       throw new BadRequestException({ message: validator.message, details: { code: 'INVALID_BUSINESS_CONFIG_VALUE', key } });
+    }
+    // PD-026: the maximum distance fee can never be below the minimum (it would charge every order the maximum).
+    if (key === BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR || key === BusinessConfigKey.REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR) {
+      const other = await this.repo.findOne({ where: { key: key === BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR ? BusinessConfigKey.REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR : BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR } });
+      const max = key === BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR ? value : other?.value;
+      const min = key === BusinessConfigKey.REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR ? value : other?.value;
+      if (typeof max === 'number' && typeof min === 'number' && max < min) {
+        throw new BadRequestException({ message: 'The maximum delivery fee cannot be lower than the minimum delivery fee.', details: { code: 'INVALID_BUSINESS_CONFIG_VALUE', key } });
+      }
     }
     if (key===BusinessConfigKey.DRIVER_CASH_WARNING_MINOR || key===BusinessConfigKey.DRIVER_CASH_CAP_MINOR) {
       return this.repo.manager.transaction(async m=>{

@@ -115,6 +115,18 @@ export interface ZoneOutline {
   points: Array<[number, number]>;
 }
 
+/** Owner 2026-12-06: distance and fee of a village centre point from its area's hub, as if the store were at the hub (feeMinor null: pricing not set). */
+export interface ZoneFeeEstimate {
+  zoneId: string;
+  roadMeters: number;
+  feeMinor: number | null;
+}
+
+export async function listZoneFeeEstimates(): Promise<ZoneFeeEstimate[]> {
+  const res = await apiClient.get('/admin/delivery-zones/fee-estimates');
+  return res.data.data;
+}
+
 export async function listZoneOutlines(): Promise<ZoneOutline[]> {
   const res = await apiClient.get('/admin/delivery-zones/outlines');
   return res.data.data;

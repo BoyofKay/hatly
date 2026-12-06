@@ -12,6 +12,40 @@ export interface RouteBaseFee {
   pricePer100mMinorUsed: number;
   minimumDeliveryFeeMinorUsed: number;
   baseFeeMinor: number;
+  /** PD-026: the long-distance rate, when one is set (absent: the one rate applied to the whole distance). */
+  longDistance?: LongDistanceRateUsed;
+  /** PD-026: the maximum distance fee, when one is set (absent: no cap). */
+  maximumDeliveryFeeMinorUsed?: number;
+}
+
+/** PD-026 (owner decision 2026-12-06): beyond `fromMeters` the distance is priced at a lower rate per 100 m. */
+export interface LongDistanceRateUsed {
+  fromMeters: number;
+  pricePer100mMinor: number;
+}
+
+/** Blank "Full rate up to" = 3 km (owner decision 2026-12-06). */
+export const LONG_DISTANCE_DEFAULT_FROM_METERS = 3000;
+
+/**
+ * PD-026 — the one definition of the distance fee (pure, so the admin map estimate and checkout can never differ):
+ *   distance fee = first `fromMeters` × rate  +  the rest × long-distance rate (the same rate when none is set)
+ *   base fee     = max(minimum, distance fee), then capped at the maximum fee when one is set.
+ * `roundedDistanceMeters` and `fromMeters` are multiples of 100, so every term is exact integer arithmetic (piastres).
+ */
+export function distanceFeeFormula(params: {
+  roundedDistanceMeters: number;
+  pricePer100mMinor: number;
+  minimumDeliveryFeeMinor: number;
+  longDistance?: LongDistanceRateUsed | null;
+  maximumDeliveryFeeMinor?: number | null;
+}): number {
+  const { roundedDistanceMeters: d, pricePer100mMinor, minimumDeliveryFeeMinor, longDistance, maximumDeliveryFeeMinor } = params;
+  const fullMeters = longDistance ? Math.min(d, longDistance.fromMeters) : d;
+  const longMeters = d - fullMeters;
+  const distanceFee = (fullMeters / 100) * pricePer100mMinor + (longMeters / 100) * (longDistance?.pricePer100mMinor ?? pricePer100mMinor);
+  const floored = Math.max(minimumDeliveryFeeMinor, distanceFee);
+  return maximumDeliveryFeeMinor != null ? Math.min(floored, maximumDeliveryFeeMinor) : floored;
 }
 
 /**
@@ -104,6 +138,10 @@ export interface DeliveryFeeBreakdown {
   farStoreSurcharge?: FarStoreSurcharge | null;
   /** PD-024: the customer point was the address's pin (PIN) or its neighborhood's centre point (ZONE_CENTER). */
   customerPointSource?: 'PIN' | 'ZONE_CENTER';
+  /** PD-026: the long-distance rate used (absent: none set — one rate for the whole distance). */
+  longDistance?: LongDistanceRateUsed;
+  /** PD-026: the maximum distance fee used (absent: no cap). */
+  maximumDeliveryFeeMinorUsed?: number;
 }
 
 /**
@@ -217,7 +255,7 @@ export class DeliveryFeeCalculationService {
     const rawTotalDistanceMeters = legDistancesMeters.reduce((sum, d) => sum + d, 0);
     const roundedTotalDistanceMeters = roundPricingDistanceMeters(rawTotalDistanceMeters);
 
-    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor: distanceFeeMinor } = await this.distanceBaseFee(roundedTotalDistanceMeters);
+    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor: distanceFeeMinor, frozen } = await this.distanceBaseFee(roundedTotalDistanceMeters);
     // PD-024: the driver's ride from the hub to the start of the route (the farthest store) beyond the free radius.
     const farStoreSurcharge = await this.farStoreSurcharge(options.hub ?? null, { latitude: sorted[0].branch.latitude, longitude: sorted[0].branch.longitude });
     const additionalVendorFeeMinor = await this.businessConfigService.getRequired<number>(
@@ -242,6 +280,7 @@ export class DeliveryFeeCalculationService {
       roundedTotalDistanceMeters,
       pricePer100mMinorUsed: pricePer100mMinor,
       minimumDeliveryFeeMinorUsed: minimumDeliveryFeeMinor,
+      ...frozen,
       additionalVendorFeeMinorUsed: additionalVendorFeeMinor,
       additionalVendorChargeMinor,
       deliveryFeeMinor,
@@ -314,13 +353,14 @@ export class DeliveryFeeCalculationService {
     }
     const leg = await this.wrapMapProviderErrors(() => this.mapProvider.distanceAndEta(from, to));
     const roundedDistanceMeters = roundPricingDistanceMeters(leg.distanceMeters);
-    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor } = await this.distanceBaseFee(roundedDistanceMeters);
+    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor, frozen } = await this.distanceBaseFee(roundedDistanceMeters);
     return {
       rawDistanceMeters: leg.distanceMeters,
       roundedDistanceMeters,
       pricePer100mMinorUsed: pricePer100mMinor,
       minimumDeliveryFeeMinorUsed: minimumDeliveryFeeMinor,
       baseFeeMinor,
+      ...frozen,
     };
   }
 
@@ -331,13 +371,14 @@ export class DeliveryFeeCalculationService {
   async straightLineRouteBaseFee(from: GeoPoint, to: GeoPoint): Promise<RouteBaseFee & { distanceMethod: 'STRAIGHT_LINE' ; roadFactorUsed: number }> {
     const rawDistanceMeters = Math.round(haversineDistanceMeters(from.latitude, from.longitude, to.latitude, to.longitude) * STRAIGHT_LINE_ROAD_FACTOR);
     const roundedDistanceMeters = roundPricingDistanceMeters(rawDistanceMeters);
-    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor } = await this.distanceBaseFee(roundedDistanceMeters);
+    const { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor, frozen } = await this.distanceBaseFee(roundedDistanceMeters);
     return {
       rawDistanceMeters,
       roundedDistanceMeters,
       pricePer100mMinorUsed: pricePer100mMinor,
       minimumDeliveryFeeMinorUsed: minimumDeliveryFeeMinor,
       baseFeeMinor,
+      ...frozen,
       distanceMethod: 'STRAIGHT_LINE',
       roadFactorUsed: STRAIGHT_LINE_ROAD_FACTOR,
     };
@@ -376,7 +417,7 @@ export class DeliveryFeeCalculationService {
     };
   }
 
-  /** `baseFee = max(minimumFee, distanceBasedFee)` — the one definition of the distance base fee. */
+  /** The distance base fee with every input that produced it — see `distanceFeeFormula` (PD-026). */
   private async distanceBaseFee(roundedDistanceMeters: number) {
     const pricePer100mMinor = await this.businessConfigService.getRequired<number>(
       BusinessConfigKey.REGISTERED_VENDOR_PRICE_PER_100M_MINOR,
@@ -384,10 +425,33 @@ export class DeliveryFeeCalculationService {
     const minimumDeliveryFeeMinor = await this.businessConfigService.getRequired<number>(
       BusinessConfigKey.REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR,
     );
-    // roundedDistanceMeters is always an exact multiple of 100 by construction (see roundPricingDistanceMeters), so this
-    // division is exact integer arithmetic — never floating point money.
-    const distanceFeeMinor = (roundedDistanceMeters / 100) * pricePer100mMinor;
-    return { pricePer100mMinor, minimumDeliveryFeeMinor, baseFeeMinor: Math.max(minimumDeliveryFeeMinor, distanceFeeMinor) };
+    const { longDistance, maximumDeliveryFeeMinor } = await this.longDistanceSettings();
+    const baseFeeMinor = distanceFeeFormula({ roundedDistanceMeters, pricePer100mMinor, minimumDeliveryFeeMinor, longDistance, maximumDeliveryFeeMinor });
+    return {
+      pricePer100mMinor,
+      minimumDeliveryFeeMinor,
+      baseFeeMinor,
+      // Frozen with the fee only when set, so earlier breakdowns and unset settings read exactly as before.
+      frozen: {
+        ...(longDistance ? { longDistance } : {}),
+        ...(maximumDeliveryFeeMinor != null ? { maximumDeliveryFeeMinorUsed: maximumDeliveryFeeMinor } : {}),
+      },
+    };
+  }
+
+  /**
+   * PD-026 settings. Long-distance rate unset = none (one rate for the whole distance, as before); "full rate up to" unset = 3 km;
+   * maximum unset = no cap. A stored value of the wrong shape is ignored rather than guessed (writes are validated, so this is defensive).
+   */
+  async longDistanceSettings(): Promise<{ longDistance: LongDistanceRateUsed | null; maximumDeliveryFeeMinor: number | null }> {
+    const rate = await this.businessConfigService.get<unknown>(BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR, null);
+    const from = await this.businessConfigService.get<unknown>(BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS, null);
+    const max = await this.businessConfigService.get<unknown>(BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR, null);
+    const fromMeters = isLongDistanceFromMeters(from) ? from : LONG_DISTANCE_DEFAULT_FROM_METERS;
+    return {
+      longDistance: isWholeMinor(rate) ? { fromMeters, pricePer100mMinor: rate } : null,
+      maximumDeliveryFeeMinor: isWholeMinor(max) && max > 0 ? max : null,
+    };
   }
 
   /**
@@ -439,4 +503,13 @@ export class DeliveryFeeCalculationService {
       });
     }
   }
+}
+
+function isWholeMinor(v: unknown): v is number {
+  return typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= 100_000_000;
+}
+
+/** A whole number of metres, a multiple of 100 (pricing distances are rounded to 100 m), from 100 m to 100 km. */
+export function isLongDistanceFromMeters(v: unknown): v is number {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 100 && v <= 100_000 && v % 100 === 0;
 }
