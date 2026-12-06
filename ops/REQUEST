@@ -1,2 +1,2 @@
-ACTION=deploy
-NOTE=2026-12-06 zones map + zone outlines (PR 45, c3a87ca)
+ACTION=service-areas
+NOTE=2026-12-06 read-only: village centre points to hub distances
