@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-06 22:05 UTC — Production + QA: lower rate for long distances (PD-026 option A), zones map fee hover, village fees, by Claude
+- PR #48 (dd4f0ae): distance fee = first "Full rate up to" km (blank = 3 km) × price per 100 m + the rest × "Long-distance price per 100 m"; at least the minimum; at most an optional maximum (blank = none; refused below the minimum). Admin Settings → Delivery fees: formula box + hints with examples; Zones map hover shows distance from the hub and fee by distance (store at the hub). Server + admin panel only; no app change.
+- Migration `LongDistanceRateVillageFees1700012300000` (123 → 124): long-distance price 0.40 EGP / 100 m; the "fee for this area" of the 54 villages beyond 3 km set to the owner's option A table. Deploy run 47706389211 (release `20261206T215054Z-3e4df4d39d48`, backup + drill OK). Verified by run 47707065050: 54 / 54 fees match. Rollback reference: `20261206T184953Z-7e9742d292e8` (migration `down()` restores the previous fees and removes the rate).
+- QA refresh run 47707325636 PASS (release `20261206T220019Z-c61310484372`; QA-only set-up needs redoing).
+- `service-areas` report now lists every REGISTERED_VENDOR_* pricing setting.
+
 ### 2026-12-06 18:55 UTC — Production: admin Zones map + drawn zone outlines, by Claude
 - PR #45 (c3a87ca): admin "Zones map" page (button on Delivery Zones) — service area centre + radius, hub + free radius, village centre points and drawn zone outlines, with overlap / self-crossing / village-outside-outline warnings. Outlines are guidance only (fees, serviceability and zone choice unchanged). API: `GET /admin/delivery-zones/outlines`, `PUT /admin/delivery-zones/outline` (MANAGE_SERVICE_AREAS). Code review: 7 findings, all fixed.
 - Migration `DeliveryZoneOutlines1700012200000` (additive table, 122 → 123). Deploy run 47687633851, release `20261206T184953Z-7e9742d292e8`, health 200; new endpoint answers 401 without a session. Rollback reference: `20261206T181119Z-008d847c7baa`.
