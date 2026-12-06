@@ -1,2 +1,2 @@
-ACTION=service-areas
-NOTE=read-only fee estimate after hub change 2026-12-06T20:49:08Z
+ACTION=deploy
+NOTE=PR 48 long-distance rate option A, zones map fee hover, village fees (owner approved 2026-12-06) 2026-12-06T21:42:32Z
