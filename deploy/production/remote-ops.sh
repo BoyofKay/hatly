@@ -175,6 +175,23 @@ SELECT z.id AS zone_id, z.name AS zone_en, z.name_ar AS zone_ar,
        (SELECT count(*) FROM addresses ad WHERE ad.delivery_zone_id = z.id) AS linked_addresses
   FROM delivery_zones z JOIN service_areas a ON a.id = z.service_area_id
  ORDER BY a.name, z.display_order;
+\echo '== hubs (PD-024)'
+SELECT name, round(hub_latitude::numeric, 6) AS hub_lat, round(hub_longitude::numeric, 6) AS hub_lng, hub_free_radius_meters,
+       far_store_surcharge_per_km_minor / 100.0 AS surcharge_egp_per_km
+  FROM service_areas WHERE deleted_at IS NULL ORDER BY name;
+\echo '== pricing settings (minor units)'
+SELECT key, value FROM business_config
+ WHERE deleted_at IS NULL AND key IN ('REGISTERED_VENDOR_PRICE_PER_100M_MINOR', 'REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR',
+       'REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR', 'HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER') ORDER BY key;
+\echo '== village / neighborhood centre points (pipe-separated, owner 2026-12-06: distance-to-hub table)'
+\pset format unaligned
+\pset fieldsep '|'
+SELECT a.name AS area, z.zone_name, z.zone_name_ar, z.name, z.name_ar, z.is_active, z.parent_is_active, z.delivery_fee_minor / 100.0 AS zone_fee_egp,
+       round(z.representative_latitude::numeric, 6) AS lat, round(z.representative_longitude::numeric, 6) AS lng
+  FROM delivery_zones z JOIN service_areas a ON a.id = z.service_area_id
+ WHERE z.is_selectable AND a.deleted_at IS NULL
+ ORDER BY a.name, z.display_order, z.zone_name_ar, z.area_order, z.name_ar;
+\pset format aligned
 \echo '== active store branches: delivery on? in which service area?'
 SELECT v.name AS store, b.name AS branch, b.is_active, b.is_open, b.delivery_enabled, b.pickup_enabled, coalesce(a.name, '(none)') AS service_area
   FROM vendor_branches b JOIN vendors v ON v.id = b.vendor_id LEFT JOIN service_areas a ON a.id = b.service_area_id
