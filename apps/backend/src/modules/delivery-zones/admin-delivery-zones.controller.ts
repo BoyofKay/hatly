@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
@@ -7,6 +7,7 @@ import { CreateDeliveryZoneDto } from './dto/create-delivery-zone.dto';
 import { UpdateDeliveryZoneDto } from './dto/update-delivery-zone.dto';
 import { UpdateDeliveryZoneFeeDto } from './dto/update-delivery-zone-fee.dto';
 import { SaveDeliveryZoneGroupDto } from './dto/save-delivery-zone-group.dto';
+import { SaveZoneOutlineDto } from './dto/save-zone-outline.dto';
 
 /**
  * Zones are service-area structure (MANAGE_SERVICE_AREAS). Anything that sets a PRICE additionally needs the existing
@@ -34,6 +35,19 @@ export class AdminDeliveryZonesController {
   async removeGroup(@Query('serviceAreaId') serviceAreaId: string, @Query('zoneName') zoneName: string, @Query('zoneNameAr') zoneNameAr: string) {
     await this.zonesService.removeGroup(serviceAreaId, zoneName, zoneNameAr);
     return { data: { removed: true } };
+  }
+
+  /** Owner 2026-12-06: drawn zone outlines for the admin zones map (guidance only). Declared before `:id`. */
+  @Get('outlines')
+  @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
+  async listOutlines() {
+    return { data: await this.zonesService.listOutlines() };
+  }
+
+  @Put('outline')
+  @RequiresPermission(Permission.MANAGE_SERVICE_AREAS)
+  async saveOutline(@Body() dto: SaveZoneOutlineDto) {
+    return { data: await this.zonesService.saveOutline(dto) };
   }
 
   @Get(':id')

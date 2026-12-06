@@ -3,6 +3,8 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { DeliveryZone } from './entities/delivery-zone.entity';
+import { DeliveryZoneOutline } from './entities/delivery-zone-outline.entity';
+import { MAX_OUTLINE_POINTS, SaveZoneOutlineDto } from './dto/save-zone-outline.dto';
 import { ServiceArea } from '../service-areas/entities/service-area.entity';
 import { CreateDeliveryZoneDto } from './dto/create-delivery-zone.dto';
 import { UpdateDeliveryZoneDto } from './dto/update-delivery-zone.dto';
@@ -14,6 +16,7 @@ export class DeliveryZonesService {
   constructor(
     @InjectRepository(DeliveryZone) private readonly zonesRepository: Repository<DeliveryZone>,
     @InjectRepository(ServiceArea) private readonly serviceAreasRepository: Repository<ServiceArea>,
+    @InjectRepository(DeliveryZoneOutline) private readonly outlinesRepository: Repository<DeliveryZoneOutline>,
   ) {}
 
   /** Customer-facing: active zones of active service areas, in display order. */
@@ -177,6 +180,18 @@ export class DeliveryZonesService {
           }
           results.push(await zones.save(zone));
         }
+        // A renamed or moved zone keeps its drawn outline (owner 2026-12-06), unless the new name already has one or the shape
+        // lies outside the new service area: then the old shape is dropped and the zone is redrawn.
+        if (originalProvided && (dto.originalServiceAreaId !== dto.serviceAreaId || dto.originalZoneName !== dto.zoneName.trim() || dto.originalZoneNameAr !== dto.zoneNameAr.trim())) {
+          const outlines = manager.getRepository(DeliveryZoneOutline);
+          const target = { serviceAreaId: dto.serviceAreaId, zoneName: dto.zoneName.trim(), zoneNameAr: dto.zoneNameAr.trim() };
+          const source = { serviceAreaId: dto.originalServiceAreaId!, zoneName: dto.originalZoneName!, zoneNameAr: dto.originalZoneNameAr! };
+          const moved = await outlines.findOne({ where: source });
+          const limit = Number(area.radiusMeters) + OUTLINE_EDGE_MARGIN_METERS;
+          const fits = moved?.points.every(([la, lo]) => haversineDistanceMeters(la, lo, Number(area.centerLatitude), Number(area.centerLongitude)) <= limit);
+          if (moved && fits && !(await outlines.findOne({ where: target }))) await outlines.update(source, target);
+          else if (moved) await outlines.delete(source); // moved far away, or the new name already has a shape: redraw it
+        }
         const retainedIds = new Set(suppliedIds);
         for (const old of originals) {
           if (!retainedIds.has(old.id) && old.isSelectable) {
@@ -196,6 +211,39 @@ export class DeliveryZonesService {
     }
   }
 
+  /** Owner 2026-12-06: every drawn zone outline (guidance on the admin zones map; never used for pricing or containment). */
+  async listOutlines(): Promise<Array<Pick<DeliveryZoneOutline, 'serviceAreaId' | 'zoneName' | 'zoneNameAr' | 'points' | 'updatedAt'>>> {
+    const rows = await this.outlinesRepository.find({ order: { zoneNameAr: 'ASC' } });
+    return rows.map(({ serviceAreaId, zoneName, zoneNameAr, points, updatedAt }) => ({ serviceAreaId, zoneName, zoneNameAr, points, updatedAt }));
+  }
+
+  /**
+   * Save, or with `points: null` clear, the outline of one existing delivery zone. Points are [latitude, longitude] corners (3–500),
+   * each within the service area's circle plus a 2 km margin (streets on the edge), rounded to 6 decimals (about 10 cm).
+   */
+  async saveOutline(dto: SaveZoneOutlineDto): Promise<{ serviceAreaId: string; zoneName: string; zoneNameAr: string; points: Array<[number, number]> | null }> {
+    const key = { serviceAreaId: dto.serviceAreaId, zoneName: dto.zoneName.trim(), zoneNameAr: dto.zoneNameAr.trim() };
+    const zone = await this.zonesRepository.findOne({ where: { ...key, isSelectable: true } });
+    if (!zone) throw new NotFoundException({ message: 'Delivery zone not found.', details: { code: 'ZONE_NOT_FOUND' } });
+    if (dto.points == null) {
+      await this.outlinesRepository.delete(key);
+      return { ...key, points: null };
+    }
+    const area = await this.serviceAreasRepository.findOne({ where: { id: dto.serviceAreaId } });
+    if (!area) throw new BadRequestException({ message: 'Service area not found.', details: { code: 'SERVICE_AREA_NOT_FOUND' } });
+    const points = normalizeOutline(dto.points);
+    const limit = Number(area.radiusMeters) + OUTLINE_EDGE_MARGIN_METERS;
+    if (points.some(([la, lo]) => haversineDistanceMeters(la, lo, Number(area.centerLatitude), Number(area.centerLongitude)) > limit)) {
+      throw new BadRequestException({
+        message: `Part of the outline is far outside the service area ${area.name}. Keep the outline inside it.`,
+        details: { code: 'ZONE_OUTLINE_OUTSIDE_SERVICE_AREA' },
+      });
+    }
+    // One statement, so two admins saving the same zone at once cannot collide on the unique key.
+    await this.outlinesRepository.upsert({ ...key, points }, { conflictPaths: ['serviceAreaId', 'zoneName', 'zoneNameAr'], skipUpdateIfNoValuesChanged: false });
+    return { ...key, points };
+  }
+
   /** Remove a parent from new selections without deleting linked addresses or historical orders. */
   async removeGroup(serviceAreaId: string, zoneName: string, zoneNameAr: string): Promise<void> {
     await this.zonesRepository.manager.transaction(async manager => {
@@ -207,6 +255,8 @@ export class DeliveryZonesService {
         row.isSelectable = false;
         await repo.save(row);
       }
+      // Its drawn outline goes too, so a future zone with the same name does not inherit an old shape.
+      await manager.getRepository(DeliveryZoneOutline).delete({ serviceAreaId, zoneName, zoneNameAr });
     });
   }
 
@@ -242,4 +292,23 @@ export class DeliveryZonesService {
       throw error;
     }
   }
+}
+
+const OUTLINE_EDGE_MARGIN_METERS = 2000;
+
+/** Checks and tidies drawn corners: [lat, lng] numbers in range, 6 decimals, no repeated neighbours or closing duplicate, ≥ 3 left. */
+export function normalizeOutline(raw: unknown[]): Array<[number, number]> {
+  const bad = () => new BadRequestException({ message: 'The outline is not valid. Draw at least 3 corners.', details: { code: 'ZONE_OUTLINE_INVALID' } });
+  if (!Array.isArray(raw) || raw.length > MAX_OUTLINE_POINTS) throw bad();
+  const out: Array<[number, number]> = [];
+  for (const p of raw) {
+    if (!Array.isArray(p) || p.length !== 2) throw bad();
+    const [la, lo] = p.map((n) => (typeof n === 'number' && Number.isFinite(n) ? Math.round(n * 1e6) / 1e6 : NaN));
+    if (!(la >= -90 && la <= 90 && lo >= -180 && lo <= 180)) throw bad();
+    const prev = out[out.length - 1];
+    if (!prev || prev[0] !== la || prev[1] !== lo) out.push([la, lo]);
+  }
+  if (out.length > 1 && out[0][0] === out[out.length - 1][0] && out[0][1] === out[out.length - 1][1]) out.pop();
+  if (out.length < 3) throw bad();
+  return out;
 }

@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 import { randomUUID } from 'crypto';
-import { DeliveryZonesService } from './delivery-zones.service';
+import { DeliveryZonesService, normalizeOutline } from './delivery-zones.service';
 import { AdminDeliveryZonesController } from './admin-delivery-zones.controller';
 import { DeliveryZonesController } from './delivery-zones.controller';
 import { REQUIRED_PERMISSIONS_KEY } from '../permissions/decorators/requires-permission.decorator';
@@ -25,7 +25,16 @@ function harness(seed: { zones?: any[]; areas?: any[]; uniqueViolation?: boolean
     find: async () => [...zones.values()].filter((z) => z.isActive).map((z) => ({ ...z, serviceArea: areas.get(z.serviceAreaId) })),
   };
   const areasRepo = { findOne: async (o: any) => areas.get(o.where.id) ?? null };
-  return { service: new DeliveryZonesService(zonesRepo as any, areasRepo as any), zones, zonesRepo };
+  const outlines = new Map<string, any>();
+  const okey = (w: any) => JSON.stringify([w.serviceAreaId, w.zoneName, w.zoneNameAr]);
+  const outlinesRepo = {
+    find: async () => [...outlines.values()],
+    findOne: async (o: any) => outlines.get(okey(o.where)) ?? null,
+    create: (d: any) => ({ ...d }),
+    save: async (o: any) => { outlines.set(okey(o), { updatedAt: new Date(), ...o }); return o; },
+    delete: async (w: any) => { outlines.delete(okey(w)); },
+  };
+  return { service: new DeliveryZonesService(zonesRepo as any, areasRepo as any, outlinesRepo as any), zones, zonesRepo, outlines };
 }
 
 const dto = (over: any = {}) => ({
@@ -103,5 +112,18 @@ describe('Delivery Zone authorization metadata', () => {
     expect(Reflect.getMetadata(ROLES_KEY, DeliveryZonesController)).toEqual([Role.CUSTOMER]);
     const methods = Object.getOwnPropertyNames(DeliveryZonesController.prototype).filter((m) => m !== 'constructor');
     expect(methods).toEqual(['list']);
+  });
+});
+
+describe('normalizeOutline (zones map, owner 2026-12-06)', () => {
+  it('rounds to 6 decimals, drops repeated neighbours and the closing duplicate', () => {
+    expect(normalizeOutline([[30.1234567, 31.1], [30.1234567, 31.1], [30.2, 31.2], [30.3, 31.1], [30.1234567, 31.1]])).toEqual([
+      [30.123457, 31.1], [30.2, 31.2], [30.3, 31.1],
+    ]);
+  });
+  it('refuses fewer than 3 corners, bad shapes and out-of-range numbers', () => {
+    for (const bad of [[[30, 31], [30.1, 31]], [[30, 31], [30, 31], [30, 31]], [[30, 31, 1], [30.1, 31], [30.2, 31]], [[91, 31], [30.1, 31], [30.2, 31]], [['30', 31], [30.1, 31], [30.2, 31]], [null, [30.1, 31], [30.2, 31]]]) {
+      expect(() => normalizeOutline(bad as unknown[])).toThrow(BadRequestException);
+    }
   });
 });

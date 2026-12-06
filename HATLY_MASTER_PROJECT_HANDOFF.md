@@ -52,6 +52,10 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-06 18:15 UTC — Production + QA: every live promotion banner, shuffled ties; Tarweqa removable ingredients, Mama Crepe mozzarella extra, by Claude
+- PR #42 (9845864): the customer Home carousel shows every live banner (was capped at 10; safety ceiling 50); banners sharing one order number are shuffled on each load. Server only, no new app. Deploy run 47679707384 (release `20261206T173225Z-966330fcad01`, health 200; 21 live banners returned). QA refresh run 47680293459 PASS (QA reset from Production — QA-only set-up needs redoing).
+- PR #43 (1b58127): data migration `TarweqaRemovableMamaCrepeExtras1700012100000` (121 → 122). Tarweqa: "Removable Ingredients" on the 11 items whose description lists ingredients (6 burgers, 5 mixed crepes; main meats not removable). Mama Crepe: "Extras → Mozzarella" at 30 EGP (the store's own extra-mozzarella price) on all 25 Crepes + Mixed Crepes items. Deploy run 47683666615 (release `20261206T181119Z-008d847c7baa`, health 200). Verified live: 11 and 25 items. Rollback reference: previous release `20261206T173225Z-966330fcad01`. QA gets the menus at its next refresh.
+
 ### 2026-12-06 00:35 UTC — Production + QA: customer update prompt, option value order, village drag sorting, photo counts (PD-025), by Claude
 - PR #39 (3044f63): customer app 1.5.0+42 update prompt + admin settings; deploy run 47585202892 (no migrations). Customer app 1.5.0+42 build run 47585215544: upload-key signed, push yes, AAB `customer-app-1.5.0+42-aab` (sha256 025d4296…), APK release `customer-app-v1.5.0-b42-run47585215544`. Not uploaded to Play (owner).
 - PR #40 (a306220): option value order (migration OptionValueOrder1700012000000, 120 → 121), multi-select drag sorting, village grip, photo counts. Deploy run 47586589873 (backup + drill OK, health 200). QA refresh run 47586903399 PASS (QA reset from Production — QA-only set-up needs redoing).

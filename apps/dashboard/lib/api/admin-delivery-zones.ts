@@ -106,3 +106,22 @@ export async function saveDeliveryZoneGroup(input: ZoneGroupSaveInput): Promise<
 export async function removeDeliveryZoneGroup(group: {serviceAreaId:string;zoneName:string;zoneNameAr:string}): Promise<void> {
   await apiClient.delete('/admin/delivery-zones/group', {params:group});
 }
+
+/** Owner 2026-12-06 (zones map): a delivery zone's drawn outline — guidance only; points are [latitude, longitude]. */
+export interface ZoneOutline {
+  serviceAreaId: string;
+  zoneName: string;
+  zoneNameAr: string;
+  points: Array<[number, number]>;
+}
+
+export async function listZoneOutlines(): Promise<ZoneOutline[]> {
+  const res = await apiClient.get('/admin/delivery-zones/outlines');
+  return res.data.data;
+}
+
+/** Save an outline, or clear it with `points: null`. */
+export async function saveZoneOutline(input: { serviceAreaId: string; zoneName: string; zoneNameAr: string; points: Array<[number, number]> | null }): Promise<ZoneOutline | null> {
+  const res = await apiClient.put('/admin/delivery-zones/outline', input);
+  return res.data.data.points ? res.data.data : null;
+}
