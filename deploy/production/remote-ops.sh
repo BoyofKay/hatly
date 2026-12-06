@@ -9,6 +9,7 @@
 #   remote-ops.sh edge-move | edge-rollback        (ports 80/443 to the standalone hatly-edge project; automatic switch-back)
 #   remote-ops.sh rehearsal "<cutoff>" <KEEP>   (cleanup rehearsal on a disposable restore in the STAGING database server; production only read)
 #   remote-ops.sh qa-refresh <release-id>          (QA = former Sales staging: rebuild from this source + isolated copy of Production)
+#   remote-ops.sh menus "<words>"                (read-only: stores, and the full menus of stores whose name has one of the words)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
@@ -209,6 +210,40 @@ SELECT to_char(ad.created_at, 'YYYY-MM-DD HH24:MI') AS saved, coalesce(ad.mode, 
   FROM (SELECT * FROM addresses WHERE is_active ORDER BY created_at DESC LIMIT 10) ad
   LEFT JOIN service_areas a ON a.is_active AND a.deleted_at IS NULL AND ad.latitude IS NOT NULL
  ORDER BY ad.created_at DESC;
+SQL
+    ;;
+
+  menus)
+    # Read-only (owner 2026-12-06, new menus): every store with its branches and item counts, then the full menu (categories, items,
+    # option groups and choices, in their sort order) of the stores whose English name contains one of the words in ARG
+    # (e.g. ARG="hema santorini"). Menu data only: no phones, addresses, people or orders.
+    words="$(printf '%s' "$arg" | tr -cd 'A-Za-z ' | tr 'A-Z' 'a-z' | xargs)"
+    pat="${words// /|}"; pat="${pat:-^$}"
+    $SUDO docker exec -i -e PAT="$pat" hatly-prod-postgres-1 sh -c 'psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off -v pat="$PAT"' <<'SQL'
+\echo '== stores (branch: active / open / items / categories / sector)'
+SELECT v.name AS store, v.name_ar AS store_ar, v.is_active AS store_active, b.id AS branch_id, b.name AS branch, b.is_active, b.is_open,
+       (SELECT count(*) FROM products p WHERE p.vendor_branch_id = b.id AND p.deleted_at IS NULL) AS items,
+       (SELECT count(*) FROM product_categories c WHERE c.vendor_branch_id = b.id AND c.deleted_at IS NULL) AS categories,
+       coalesce(s.name, '-') AS sector
+  FROM vendors v LEFT JOIN vendor_branches b ON b.vendor_id = v.id AND b.deleted_at IS NULL
+  LEFT JOIN marketplace_sectors s ON s.id = b.marketplace_sector_id
+ WHERE v.deleted_at IS NULL ORDER BY v.name, b.name;
+\echo '== full menus (pipe-separated). C rows: branch|order|category|id. I rows: branch|category order|category|item order|id|en|ar|price EGP|available|description ar|photo|option groups'
+\pset format unaligned
+\pset fieldsep '|'
+SELECT 'C' AS k, b.name, c.sort_order, c.name || ' / ' || coalesce(c.name_ar, '') || CASE WHEN c.is_active THEN '' ELSE ' (hidden)' END, c.id
+  FROM product_categories c JOIN vendor_branches b ON b.id = c.vendor_branch_id JOIN vendors v ON v.id = b.vendor_id
+ WHERE c.deleted_at IS NULL AND b.deleted_at IS NULL AND lower(v.name) ~ :'pat' ORDER BY b.name, c.sort_order;
+SELECT 'I' AS k, b.name, c.sort_order, c.name, p.sort_order, p.id, p.name, p.name_ar, p.price_minor / 100.0, p.is_available,
+       coalesce(p.description_ar, ''), (p.image_url IS NOT NULL) AS has_photo,
+       (SELECT string_agg(o.sort_order || ':' || o.name || '/' || coalesce(o.name_ar, '') || ' req=' || o.is_required || ' multi=' || o.allows_multiple
+                          || ' ' || o.min_selections || '-' || coalesce(o.max_selections::text, '') || ' [' ||
+                          (SELECT string_agg(ov.name || '/' || coalesce(ov.name_ar, '') || '/' || ov.price_delta_minor / 100.0, ', ' ORDER BY ov.sort_order)
+                             FROM product_option_values ov WHERE ov.option_id = o.id AND ov.deleted_at IS NULL) || ']', ' ; ' ORDER BY o.sort_order)
+          FROM product_options o WHERE o.product_id = p.id AND o.deleted_at IS NULL) AS groups
+  FROM products p JOIN vendor_branches b ON b.id = p.vendor_branch_id JOIN vendors v ON v.id = b.vendor_id
+  LEFT JOIN product_categories c ON c.id = p.category_id
+ WHERE p.deleted_at IS NULL AND b.deleted_at IS NULL AND lower(v.name) ~ :'pat' ORDER BY b.name, c.sort_order, p.sort_order, p.name;
 SQL
     ;;
 
