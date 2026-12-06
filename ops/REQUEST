@@ -1,1 +1,2 @@
-ACTION=qa-refresh
+ACTION=deploy
+NOTE=2026-12-06 all live home banners + shuffle equal order (PR 42, 9845864)
