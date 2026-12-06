@@ -1,2 +1,1 @@
-ACTION=deploy
-NOTE=option value order, village drag sort, photo counts (PR 40)
+ACTION=qa-refresh
