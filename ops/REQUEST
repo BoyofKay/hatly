@@ -1,3 +1,3 @@
-ACTION=menus
-ARG="hema santorini tarweqa"
-NOTE=read-only check of the menus after deploy 2e0381a
+ACTION=qa-refresh
+ARG=""
+NOTE=QA refresh after deploy 2e0381a (menus + long-distance circle)
