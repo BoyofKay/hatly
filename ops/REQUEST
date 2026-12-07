@@ -1,3 +1,3 @@
-ACTION=qa-refresh
+ACTION=deploy
 ARG=""
-NOTE=QA refresh after deploy 2e0381a (menus + long-distance circle)
+NOTE=Deploy 694121f (PD-027 offer funding, Buy X get Y, per-store pickup, driver cash limits, store WhatsApp; migration OfferFundingDriverOps1700012500000) - owner go-ahead 2026-12-07
