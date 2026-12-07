@@ -1,3 +1,3 @@
-ACTION=deploy
+ACTION=qa-refresh
 ARG=""
-NOTE=Deploy 694121f (PD-027 offer funding, Buy X get Y, per-store pickup, driver cash limits, store WhatsApp; migration OfferFundingDriverOps1700012500000) - owner go-ahead 2026-12-07
+NOTE=QA refresh after deploy 694121f (PD-027)
