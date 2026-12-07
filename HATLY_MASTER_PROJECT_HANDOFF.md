@@ -52,6 +52,13 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-07 21:35 UTC — Production app builds: customer 1.6.0+43 (Play bundle), driver 1.3.0+32, first iOS build (unsigned), by Claude
+- Owner request 2026-12-07: Production apps + Play bundle + iOS readiness. PR #55 squash 75407f5: versions customer 1.5.0+42 → 1.6.0+43, driver 1.2.7+31 → 1.3.0+32; new manual workflow `ios-build.yml` (unsigned customer iOS archive, no secrets). CI 47921… path-selected: customer + driver app jobs green. Repo public for the window (owner), exposure audit GO earlier the same day.
+- Customer run 47921913692: upload-key signed (cert SHA-256 6E:9D:CF:06:…:3D:4E:A8); `hatly-customer-1.6.0+43.aab` sha256 1682b6c1…38ab51 (artifact, 30 days); APK on pre-release `customer-app-v1.6.0-b43-run47921913692`. Push on.
+- Driver run 47921919181: upload-key signed; `hatly-driver-1.3.0+32.apk` sha256 d7a892af…5343ec on pre-release `driver-app-v1.3.0-b32-run47921919181` (direct distribution); .aab as artifact.
+- iOS run 47921923929: `com.hatly.customer` 1.6.0 (43) archive builds on macOS; UNSIGNED (Apple account under review). Next: Team ID → `DEVELOPMENT_TEAM`, App Store Connect record, sign + upload from Xcode (IOS_RELEASE_TRACK.md P1–P4). The driver app has no iOS project yet.
+- Not yet: Play upload (owner) → then `record-upload` in RELEASE_UPLOAD_LOG.tsv and Admin → Settings → Latest customer app build = 43 once installable. Not tagged `approved-*` (no recorded UAT on these builds).
+
 ### 2026-12-07 17:05 UTC — Production + QA: who pays a discount, Buy X get Y, pickup per store, driver cash limits, store WhatsApp messages (PD-027), by Claude
 - PR #53 squash-merged as 694121f (owner go-ahead 2026-12-07 for the full SDLC). Migration `OfferFundingDriverOps1700012500000` (125 → 126): offer `funded_by` / store %, Buy X get Y fields, segment store parts (`store_paid_discount_minor`, `store_share_owed_minor`, check constraint added NOT VALID then validated), per-store `picked_up_at`, branch phones with a WhatsApp flag.
 - Rules recorded in docs/PRODUCT_DECISIONS.md PD-027 (A–G). Existing offers stay Hatly-paid (no backdating); new offers default to store-paid. Driver cash warning/cap = net amount owed to Hatly + cash float out + unpaid closings + expected commission on active cash orders (never order value). Pickup marks are cleared when an order moves to another driver.
