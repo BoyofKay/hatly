@@ -147,6 +147,16 @@ class DriverApi {
         }));
   }
 
+  /// PD-027: mark one store of a multi-store order picked up. Returns how many stores are left; the order turns PICKED_UP after the last.
+  Future<int> pickUpStore(String deliveryId, String segmentId) async {
+    final response = await retryTransient(() => _apiClient.dio
+        .post('/driver/deliveries/$deliveryId/segments/$segmentId/picked-up'));
+    final data = response.data;
+    return data is Map && data['storesLeft'] is num
+        ? (data['storesLeft'] as num).toInt()
+        : 0;
+  }
+
   Future<void> recordWeight(String orderItemId, int weightGrams) async {
     await _apiClient.dio.post('/driver/order-items/$orderItemId/weight',
         data: {'weightGrams': weightGrams});

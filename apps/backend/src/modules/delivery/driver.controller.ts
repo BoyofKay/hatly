@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -172,6 +172,12 @@ export class DriverController {
       recipientName: dto.recipientName,
     });
     return { data: order };
+  }
+
+  /** Owner 2026-12-07: mark one store of the order picked up; the order becomes "picked up" with its last store. */
+  @Post('deliveries/:id/segments/:segmentId/picked-up')
+  async pickUpStore(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Param('segmentId', ParseUUIDPipe) segmentId: string) {
+    return { data: await this.driverOrderActionsService.pickUpStore({ userId: user.id, deliveryId: id, segmentId }) };
   }
 
   @Post('order-items/:id/purchase-amount')

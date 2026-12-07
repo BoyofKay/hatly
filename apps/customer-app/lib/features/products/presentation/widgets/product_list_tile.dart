@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/localization/l10n/app_localizations.dart';
+import '../offer_labels.dart';
 import '../../../../core/theme/hatly_theme.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../../../shared_widgets/ltr_text.dart';
@@ -206,10 +207,13 @@ class ProductListTile extends StatelessWidget {
                               ],
                             ),
                             if (product.activeOffer?.mechanism ==
-                                'SUBTOTAL_DISCOUNT') ...[
+                                    'SUBTOTAL_DISCOUNT' ||
+                                product.activeOffer?.isBuyXGetY == true) ...[
                               const SizedBox(height: 2),
                               Text(
-                                l10n.subtotalDiscountAvailable,
+                                buyXGetYLabel(l10n, product.activeOffer) ??
+                                    l10n.subtotalDiscountAvailable,
+                                key: Key('offer-label-${product.id}'),
                                 style: Theme.of(context)
                                     .textTheme
                                     .labelLarge

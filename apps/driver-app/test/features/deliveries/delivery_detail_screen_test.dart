@@ -32,6 +32,16 @@ class FakeDriverApi implements DriverApi {
   @override
   Future<Delivery> getDelivery(String id) async => _delivery;
 
+  final List<String> pickUpStoreCalls = [];
+  Delivery Function()? afterPickUpStore;
+
+  @override
+  Future<int> pickUpStore(String deliveryId, String segmentId) async {
+    pickUpStoreCalls.add(segmentId);
+    if (afterPickUpStore != null) _delivery = afterPickUpStore!();
+    return _delivery.storesLeftToPickUp;
+  }
+
   final List<String> acknowledgeCalls = [];
   Delivery Function()? afterAcknowledge;
   String? operationsPhone = '+201000000777';
@@ -144,8 +154,174 @@ Future<FakeDriverApi> pump(WidgetTester tester, Delivery delivery) async {
   return fakeApi;
 }
 
+DeliverySegment _store(String id, String name,
+        {int? payStoreMinor, DateTime? pickedUpAt, String status = 'READY'}) =>
+    DeliverySegment(
+      id: id,
+      groupType: 'CATALOG',
+      status: status,
+      vendorBranchName: name,
+      items: const [],
+      payStoreMinor: payStoreMinor,
+      pickedUpAt: pickedUpAt,
+    );
+
+Delivery _twoStores(
+        {String status = 'ASSIGNED_TO_DRIVER',
+        bool firstPicked = false,
+        bool bothPicked = false}) =>
+    Delivery(
+      id: 'delivery-1',
+      orderId: 'order-1',
+      orderStatus: status,
+      fulfillmentType: 'DELIVERY',
+      paymentMethod: 'COD',
+      totalMinor: 30000,
+      amountDueMinor: 25000,
+      customerName: 'Jane Customer',
+      deliveryAddress: const DeliveryAddress(line1: '12 Market St'),
+      acknowledgedAt: DateTime(2026, 12, 7, 10),
+      segments: [
+        _store('s1', 'Store One',
+            payStoreMinor: 18000,
+            pickedUpAt:
+                firstPicked || bothPicked ? DateTime(2026, 12, 7, 11) : null),
+        _store('s2', 'Store Two',
+            payStoreMinor: 9000,
+            pickedUpAt: bothPicked ? DateTime(2026, 12, 7, 11, 10) : null),
+      ],
+      collectFromCustomerMinor: 25000,
+      payStoresTotalMinor: 27000,
+      walletPaidMinor: 5000,
+    );
+
 void main() {
   ackTests();
+  group('PD-027 per-store pickup and amounts', () {
+    setUp(() {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.platformDispatcher.views.first.physicalSize =
+          const Size(1080, 4800);
+      binding.platformDispatcher.views.first.devicePixelRatio = 2;
+    });
+    tearDown(() {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.platformDispatcher.views.first.resetPhysicalSize();
+      binding.platformDispatcher.views.first.resetDevicePixelRatio();
+    });
+    testWidgets(
+        'a two-store order offers a Picked up button per store and no order-level Picked Up',
+        (tester) async {
+      final api = await pump(tester, _twoStores());
+      expect(find.text('Picked Up'), findsNothing);
+      expect(find.byKey(const Key('pick-up-store-s1')), findsOneWidget);
+      expect(find.byKey(const Key('pick-up-store-s2')), findsOneWidget);
+      expect(find.byKey(const Key('stores-left')), findsOneWidget);
+      api.afterPickUpStore = () => _twoStores(firstPicked: true);
+      await tester.ensureVisible(find.byKey(const Key('pick-up-store-s1')));
+      await tester.tap(find.byKey(const Key('pick-up-store-s1')));
+      await tester.pumpAndSettle();
+      expect(api.pickUpStoreCalls, ['s1']);
+      expect(find.byKey(const Key('store-picked-up-s1')), findsOneWidget);
+      expect(find.byKey(const Key('pick-up-store-s2')), findsOneWidget);
+      expect(find.text('On The Way'), findsNothing);
+    });
+
+    testWidgets(
+        'while store two still prepares, only the ready store can be picked up',
+        (tester) async {
+      final d = _twoStores(status: 'PREPARING');
+      await pump(
+          tester,
+          Delivery(
+            id: d.id,
+            orderId: d.orderId,
+            orderStatus: 'PREPARING',
+            fulfillmentType: d.fulfillmentType,
+            paymentMethod: d.paymentMethod,
+            totalMinor: d.totalMinor,
+            customerName: d.customerName,
+            deliveryAddress: d.deliveryAddress,
+            acknowledgedAt: d.acknowledgedAt,
+            segments: [
+              _store('s1', 'Store One',
+                  payStoreMinor: 18000, status: 'READY_FOR_PICKUP'),
+              _store('s2', 'Store Two',
+                  payStoreMinor: 9000, status: 'PREPARING'),
+            ],
+          ));
+      expect(find.byKey(const Key('pick-up-store-s1')), findsOneWidget);
+      expect(find.byKey(const Key('pick-up-store-s2')), findsNothing);
+      expect(find.text('Picked Up'), findsNothing);
+    });
+
+    testWidgets(
+        'after the last store the order is picked up and On The Way appears',
+        (tester) async {
+      await pump(tester, _twoStores(status: 'PICKED_UP', bothPicked: true));
+      expect(find.text('On The Way'), findsOneWidget);
+      expect(find.byKey(const Key('pick-up-store-s1')), findsNothing);
+      expect(find.byKey(const Key('stores-left')), findsNothing);
+    });
+
+    testWidgets('a single-store order keeps the order-level Picked Up',
+        (tester) async {
+      final d = _twoStores();
+      await pump(
+          tester,
+          Delivery(
+            id: d.id,
+            orderId: d.orderId,
+            orderStatus: d.orderStatus,
+            fulfillmentType: d.fulfillmentType,
+            paymentMethod: d.paymentMethod,
+            totalMinor: d.totalMinor,
+            customerName: d.customerName,
+            deliveryAddress: d.deliveryAddress,
+            acknowledgedAt: d.acknowledgedAt,
+            segments: [
+              d.segments.first,
+              _store('s3', 'Gone', status: 'CANCELLED')
+            ],
+          ));
+      expect(find.text('Picked Up'), findsOneWidget);
+      expect(find.byKey(const Key('pick-up-store-s1')), findsNothing);
+    });
+
+    testWidgets(
+        'shows what to pay each store, the total, and what to collect from the customer',
+        (tester) async {
+      await pump(tester, _twoStores());
+      expect(find.byKey(const Key('money-box')), findsOneWidget);
+      expect(find.byKey(const Key('money-pay-stores')), findsOneWidget);
+      expect(find.byKey(const Key('money-collect')), findsOneWidget);
+      expect(find.byKey(const Key('money-wallet')), findsOneWidget);
+      expect(find.byKey(const Key('pay-store-s1')), findsOneWidget);
+      expect(find.byKey(const Key('pay-store-s2')), findsOneWidget);
+    });
+
+    testWidgets('a prepaid order says there is nothing to collect',
+        (tester) async {
+      final d = _twoStores();
+      await pump(
+          tester,
+          Delivery(
+            id: d.id,
+            orderId: d.orderId,
+            orderStatus: d.orderStatus,
+            fulfillmentType: d.fulfillmentType,
+            paymentMethod: 'ELECTRONIC',
+            totalMinor: d.totalMinor,
+            customerName: d.customerName,
+            deliveryAddress: d.deliveryAddress,
+            acknowledgedAt: d.acknowledgedAt,
+            segments: d.segments,
+            collectFromCustomerMinor: 0,
+            payStoresTotalMinor: 27000,
+          ));
+      expect(find.textContaining('Nothing to collect'), findsOneWidget);
+    });
+  });
   testWidgets(
       'early dispatch: an order still being prepared shows "head to the store", can be acknowledged, and offers no Picked up yet',
       (tester) async {

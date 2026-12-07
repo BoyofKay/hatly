@@ -32,6 +32,14 @@ export interface VendorBranch {
   preparationTimeMinutes?: number | null;
   /** PD-022 B: the store has its own delivery drivers (not used yet; Hatly drivers deliver). */
   hasOwnDrivers?: boolean;
+  /** 2026-12-07: the store's phone numbers, WhatsApp marked. */
+  contactPhones?: ContactPhone[];
+}
+
+export interface ContactPhone {
+  number: string;
+  whatsapp: boolean;
+  label: string | null;
 }
 
 /** Only `name`/`nameAr`/`logoUrl` — `category`/`commissionPercent` are excluded, per the closed decision. */
@@ -54,6 +62,7 @@ export interface CreateVendorBranchInput {
   pickupEnabled?: boolean;
   commissionRateBasisPoints?: number;
   hasOwnDrivers?: boolean;
+  contactPhones?: ContactPhone[];
 }
 
 export async function listVendors(): Promise<Vendor[]> {

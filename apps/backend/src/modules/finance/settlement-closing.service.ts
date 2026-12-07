@@ -182,7 +182,7 @@ export class SettlementClosingService {
     const rows: any[] = await m.query(
       `SELECT o.id, o.order_number, o.payment_method, o.total_minor, o.amount_due_minor, d.id AS delivery_id,
               (SELECT max(se.created_at) FROM order_status_events se WHERE se.order_id = o.id AND se.to_status = 'DELIVERED') AS delivered_at,
-              coalesce((SELECT sum(s.subtotal_minor) FROM order_vendor_segments s
+              coalesce((SELECT sum(s.subtotal_minor - s.store_paid_discount_minor) FROM order_vendor_segments s
                          WHERE s.order_id = o.id AND s.deleted_at IS NULL AND s.group_type = 'CATALOG' AND s.vendor_branch_id IS NOT NULL AND s.status <> 'CANCELLED'), 0)
               + coalesce((SELECT sum(a.amount_minor) FROM ad_hoc_purchase_records a JOIN order_items i ON i.id = a.order_item_id
                          JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id WHERE g.order_id = o.id), 0) AS goods,
@@ -394,10 +394,10 @@ export class SettlementClosingService {
     const [prev] = await m.query(`SELECT period_end, reference FROM vendor_settlement_periods WHERE vendor_branch_id = $1 AND status = 'CLOSED' AND deleted_at IS NULL ORDER BY period_end DESC LIMIT 1`, [branchId]);
     const rows: any[] = await m.query(
       `SELECT s.id AS segment_id, o.id AS order_id, o.order_number, o.fulfillment_type, s.subtotal_minor, h.at AS handed_over_at,
-              e.id AS commission_event_id, e.amount_minor AS commission
+              e.id AS commission_event_id, e.amount_minor AS commission, s.store_paid_discount_minor, s.store_share_owed_minor
          FROM order_vendor_segments s
          JOIN orders o ON o.id = s.order_id AND o.deleted_at IS NULL
-         JOIN LATERAL (SELECT min(se.created_at) AS at FROM order_status_events se WHERE se.order_id = o.id AND se.to_status IN ('PICKED_UP','COLLECTED')) h ON h.at IS NOT NULL
+         JOIN LATERAL (SELECT CASE WHEN count(*) > 0 THEN coalesce(s.picked_up_at, min(se.created_at)) END AS at FROM order_status_events se WHERE se.order_id = o.id AND se.to_status IN ('PICKED_UP','COLLECTED')) h ON h.at IS NOT NULL
          LEFT JOIN financial_events e ON e.order_vendor_segment_id = s.id AND e.type = 'VENDOR_COMMISSION_RECOGNIZED' AND e.deleted_at IS NULL
         WHERE s.vendor_branch_id = $1 AND s.deleted_at IS NULL AND s.group_type = 'CATALOG' AND s.status <> 'CANCELLED'
           AND h.at < $2::timestamptz
@@ -412,6 +412,9 @@ export class SettlementClosingService {
       segmentId: r.segment_id, orderId: r.order_id, orderNumber: r.order_number, fulfillmentType: r.fulfillment_type, handedOverAt: iso(r.handed_over_at),
       segmentSubtotalMinor: num(r.subtotal_minor), commissionMinor: r.commission_event_id ? num(r.commission) : null, commissionEventId: r.commission_event_id,
       rateUndefined: !r.commission_event_id,
+      // PD-027: the discount the store paid itself (the courier paid it that much less) and its share owed of shared offers / Hatly deals.
+      storePaidDiscountMinor: num(r.store_paid_discount_minor),
+      storeShareOwedMinor: num(r.store_share_owed_minor),
     }));
     return { prev, lines };
   }
@@ -442,9 +445,14 @@ export class SettlementClosingService {
       orders: new Set(lines.map((l) => l.orderId)).size,
       grossSalesMinor: lines.reduce((t, l) => t + l.segmentSubtotalMinor, 0),
       commissionOwedByVendorMinor: lines.reduce((t, l) => t + (l.commissionMinor ?? 0), 0),
+      storePaidDiscountMinor: lines.reduce((t, l) => t + l.storePaidDiscountMinor, 0),
+      storeShareOwedMinor: lines.reduce((t, l) => t + l.storeShareOwedMinor, 0),
+      /** What the store owes Hatly: its commission + its share of shared offers / Hatly deals. */
+      dueFromVendorMinor: 0,
       rateUndefinedParts: lines.filter((l) => l.rateUndefined).length,
       collectedByHatlyForVendorMinor: 0,
     };
+    totals.dueFromVendorMinor = totals.commissionOwedByVendorMinor + totals.storeShareOwedMinor;
     return {
       branch: { id: branch.id, vendorName: branch.vendor_name, vendorNameAr: branch.vendor_name_ar, branchName: branch.branch_name, commissionRateBasisPoints: branch.commission_rate_basis_points },
       previousClosing: prev ? { periodEnd: iso(prev.period_end), reference: prev.reference } : null,
@@ -452,8 +460,8 @@ export class SettlementClosingService {
       lines,
       totals,
       direction: 'COLLECTION' as const,
-      accountingNote: 'R32/R25/R26: the courier pays the store at pickup, so Hatly holds no money for the store; the amount due is the commission the store owes Hatly. Nothing is netted.',
-      previewToken: SettlementClosingService.token(lines.map((l) => ({ id: l.segmentId, net: l.commissionMinor ?? -1 }))),
+      accountingNote: 'R32/R25/R26 + PD-027: the courier pays the store at pickup (less any discount the store pays itself), so Hatly holds no money for the store; the amount due is the commission plus the store\'s share of shared offers and Hatly deals. Nothing is netted.',
+      previewToken: SettlementClosingService.token(lines.map((l) => ({ id: l.segmentId, net: (l.commissionMinor ?? -1) * 1_000_000_000 + l.storeShareOwedMinor }))),
     };
   }
 
@@ -476,18 +484,18 @@ export class SettlementClosingService {
         const t = preview.totals;
         const [p] = await m.query(
           `INSERT INTO vendor_settlement_periods (vendor_branch_id, frequency, period_start, period_end, status, gross_sales_minor, total_commission_owed_minor, closed_at,
-             closed_by_user_id, reference, method_version, orders_count, rate_undefined_count)
+             closed_by_user_id, reference, method_version, orders_count, rate_undefined_count, total_store_paid_discount_minor, total_store_share_owed_minor)
            VALUES ($1, $2, $3, $4, 'CLOSED', $5, $6, now(), $7,
                    'VS-' || to_char($4::timestamptz AT TIME ZONE 'Africa/Cairo', 'YYYYMMDD') || '-' || upper(left(replace(uuid_generate_v4()::text, '-', ''), 6)),
-                   2, $8, $9)
+                   2, $8, $9, $10, $11)
            RETURNING *`,
-          [branchId, String(frequency), start.toISOString(), end.toISOString(), t.grossSalesMinor, t.commissionOwedByVendorMinor, actorUserId, t.orders, t.rateUndefinedParts],
+          [branchId, String(frequency), start.toISOString(), end.toISOString(), t.grossSalesMinor, t.commissionOwedByVendorMinor, actorUserId, t.orders, t.rateUndefinedParts, t.storePaidDiscountMinor, t.storeShareOwedMinor],
         );
         for (const l of preview.lines) {
           await m.query(
-            `INSERT INTO vendor_settlement_period_lines (period_id, segment_id, order_id, commission_event_id, handed_over_at, fulfillment_type, segment_subtotal_minor, commission_minor)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-            [p.id, l.segmentId, l.orderId, l.commissionEventId, l.handedOverAt, l.fulfillmentType, l.segmentSubtotalMinor, l.commissionMinor],
+            `INSERT INTO vendor_settlement_period_lines (period_id, segment_id, order_id, commission_event_id, handed_over_at, fulfillment_type, segment_subtotal_minor, commission_minor, store_paid_discount_minor, store_share_owed_minor)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+            [p.id, l.segmentId, l.orderId, l.commissionEventId, l.handedOverAt, l.fulfillmentType, l.segmentSubtotalMinor, l.commissionMinor, l.storePaidDiscountMinor, l.storeShareOwedMinor],
           );
         }
         const { previewToken: _t, ...rest } = preview;
@@ -496,6 +504,7 @@ export class SettlementClosingService {
           id: p.id, reference: p.reference, status: p.status, frequency: p.frequency, methodVersion: 2, vendorBranchId: branchId,
           periodStart: iso(p.period_start), periodEnd: iso(p.period_end), closedAt: iso(p.closed_at), closedByUserId: p.closed_by_user_id,
           grossSalesMinor: num(p.gross_sales_minor), totalCommissionOwedMinor: num(p.total_commission_owed_minor),
+          totalStorePaidDiscountMinor: num(p.total_store_paid_discount_minor), totalStoreShareOwedMinor: num(p.total_store_share_owed_minor),
         };
       });
     } catch (error: any) {
@@ -596,16 +605,17 @@ export class SettlementClosingService {
       ? await this.ds.query(`SELECT l.*, o.order_number FROM vendor_settlement_period_lines l JOIN orders o ON o.id = l.order_id WHERE l.period_id = ANY($1) ORDER BY l.handed_over_at, o.order_number`, [ids])
       : [];
     const view = periods.map((p) => {
-      const due = vendorPeriodDue(num(p.total_commission_owed_minor));
+      const due = vendorPeriodDue(num(p.total_commission_owed_minor), num(p.total_store_share_owed_minor));
       const settled = num(p.settled);
       return {
         id: p.id, reference: p.reference, methodVersion: p.method_version, periodStart: iso(p.period_start), periodEnd: iso(p.period_end), closedAt: iso(p.closed_at), closedBy: p.closed_by_name,
         frequency: p.frequency, orders: p.orders_count, rateUndefinedParts: p.rate_undefined_count, grossSalesMinor: num(p.gross_sales_minor), commissionOwedByVendorMinor: num(p.total_commission_owed_minor),
+        storePaidDiscountMinor: num(p.total_store_paid_discount_minor), storeShareOwedMinor: num(p.total_store_share_owed_minor),
         dueMinor: due.dueMinor, settledMinor: settled, remainingMinor: remainingMinor(due.dueMinor, settled), paymentStatus: derivePaymentStatus(due.dueMinor, settled),
       };
     });
     const [earlier] = await this.ds.query(
-      `SELECT coalesce(sum(greatest(0, p.total_commission_owed_minor - coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0))), 0) AS open
+      `SELECT coalesce(sum(greatest(0, p.total_commission_owed_minor + p.total_store_share_owed_minor - coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0))), 0) AS open
          FROM vendor_settlement_periods p WHERE p.vendor_branch_id = $1 AND p.status = 'CLOSED' AND p.deleted_at IS NULL AND (p.closed_at AT TIME ZONE 'Africa/Cairo')::date < $2::date`,
       [branchId, r.from],
     );
@@ -616,18 +626,22 @@ export class SettlementClosingService {
       lines: lines.map((l) => ({
         periodId: l.period_id, segmentId: l.segment_id, orderId: l.order_id, orderNumber: l.order_number, fulfillmentType: l.fulfillment_type, handedOverAt: iso(l.handed_over_at),
         segmentSubtotalMinor: num(l.segment_subtotal_minor), commissionMinor: l.commission_minor == null ? null : num(l.commission_minor), rateUndefined: l.commission_minor == null,
+        storePaidDiscountMinor: num(l.store_paid_discount_minor), storeShareOwedMinor: num(l.store_share_owed_minor),
       })),
       totals: {
         closings: view.length,
         orders: view.reduce((t, p) => t + (p.orders ?? 0), 0),
         grossSalesMinor: view.reduce((t, p) => t + p.grossSalesMinor, 0),
         commissionOwedByVendorMinor: view.reduce((t, p) => t + p.commissionOwedByVendorMinor, 0),
+        storePaidDiscountMinor: view.reduce((t, p) => t + p.storePaidDiscountMinor, 0),
+        storeShareOwedMinor: view.reduce((t, p) => t + p.storeShareOwedMinor, 0),
+        dueMinor: view.reduce((t, p) => t + p.dueMinor, 0),
         settledMinor: view.reduce((t, p) => t + p.settledMinor, 0),
         remainingMinor: view.reduce((t, p) => t + p.remainingMinor, 0),
         remainingBeforeRangeMinor: num(earlier?.open),
         collectedByHatlyForVendorMinor: 0,
       },
-      accountingNote: 'The amount due is the commission the store owes Hatly (R32). Hatly holds no store money: the courier pays the store at pickup.',
+      accountingNote: 'The amount due is the commission the store owes Hatly (R32) plus its share of shared offers and Hatly deals (PD-027). Hatly holds no store money: the courier pays the store at pickup, less any discount the store pays itself.',
     };
   }
 }

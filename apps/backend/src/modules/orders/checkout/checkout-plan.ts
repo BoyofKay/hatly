@@ -82,6 +82,10 @@ export interface CheckoutSegmentPlan {
   branch: VendorBranch | null;
   /** Flash-sale discounts of this segment's items + its segment-level (subtotal/coupon) discount. */
   discountMinor: number;
+  /** PD-027: the part of `discountMinor` the store pays itself — the driver pays the store that much less at pickup. */
+  storePaidDiscountMinor: number;
+  /** PD-027: the store's share of shared offers and Hatly deals — paid in full at pickup, owed at the store's settlement. */
+  storeShareOwedMinor: number;
   preparationMinutes: number | null;
   couponApplied: boolean;
   /** Owner UAT 2026-12-05: each store offer / coupon behind `discountMinor`, by name, for the checkout's discounts breakdown. */

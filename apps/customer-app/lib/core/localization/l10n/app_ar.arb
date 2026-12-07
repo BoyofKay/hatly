@@ -1557,5 +1557,13 @@
   "appUpdateTitle": "إصدار جديد من هاتلي متاح",
   "appUpdateBody": "حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.",
   "appUpdateNow": "حدّث الآن",
-  "appUpdateLater": "ذكّرني لاحقًا"
+  "appUpdateLater": "ذكّرني لاحقًا",
+  "offerBuyXGetYFree": "اشتري {buy} وخد {get} مجانًا",
+  "@offerBuyXGetYFree": {"placeholders": {"buy": {"type": "int"}, "get": {"type": "int"}}},
+  "offerBuyXGetYPercent": "اشتري {buy} وخد {get} بخصم {percent}%",
+  "@offerBuyXGetYPercent": {"placeholders": {"buy": {"type": "int"}, "get": {"type": "int"}, "percent": {"type": "int"}}},
+  "cartBuyXGetYAddMore": "{count, plural, =1{ضيف قطعة كمان} =2{ضيف قطعتين كمان} few{ضيف {count} قطع كمان} other{ضيف {count} قطعة كمان}} وخد العرض: {offer}",
+  "@cartBuyXGetYAddMore": {"placeholders": {"count": {"type": "int"}, "offer": {"type": "String"}}},
+  "cartBuyXGetYApplied": "العرض اتطبق: {offer}",
+  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}}
 }

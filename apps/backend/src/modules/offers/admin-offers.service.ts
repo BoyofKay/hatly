@@ -6,7 +6,7 @@ import { OfferCategory } from './entities/offer-category.entity';
 import { Product } from '../products/entities/product.entity';
 import { ProductCategory } from '../products/entities/product-category.entity';
 import { DiscountType } from './discount-type.enum';
-import { OfferMechanism } from './offer-mechanism.enum';
+import { OfferFundedBy, OfferMechanism } from './offer-mechanism.enum';
 import { CreateOfferDto } from './dto/create-offer.dto';
 
 /**
@@ -82,12 +82,19 @@ export class AdminOffersService {
       perCustomerLifetimeLimit: current.perCustomerLifetimeLimit ?? undefined,
       totalAllocationLimit: current.totalAllocationLimit ?? undefined,
       budgetCapMinor: current.budgetCapMinor ?? undefined,
+      fundedBy: current.fundedBy,
+      storeSharePercent: current.storeSharePercent ?? undefined,
+      buyQuantity: current.buyQuantity ?? undefined,
+      getQuantity: current.getQuantity ?? undefined,
+      getDiscountPercent: current.getDiscountPercent ?? undefined,
       productIds: current.productIds,
       categoryIds: current.categoryIds,
       ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
     } as CreateOfferDto;
     // "no coupon" is sent as an empty string / null
     if ((input as any).couponCode === null || (input as any).couponCode === '') merged.couponCode = undefined;
+    // switching away from SHARED drops the store's percentage
+    if (merged.fundedBy !== OfferFundedBy.SHARED) merged.storeSharePercent = undefined;
     await this.save(merged, current, guard);
     return this.getOne(id);
   }
@@ -140,10 +147,16 @@ export class AdminOffersService {
       // offer would apply to, and check for any already-active offer
       // of the OPPOSITE mechanism (overlapping validity window) that
       // targets any of the same products.
-      const opposite = dto.mechanism === OfferMechanism.FLASH_SALE ? OfferMechanism.SUBTOTAL_DISCOUNT : OfferMechanism.FLASH_SALE;
+      // PD-027: a Buy X get Y offer cannot share a product with either other kind (and they cannot share one with it).
+      const opposite =
+        dto.mechanism === OfferMechanism.FLASH_SALE
+          ? [OfferMechanism.SUBTOTAL_DISCOUNT, OfferMechanism.BUY_X_GET_Y]
+          : dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT
+            ? [OfferMechanism.FLASH_SALE, OfferMechanism.BUY_X_GET_Y]
+            : [OfferMechanism.FLASH_SALE, OfferMechanism.SUBTOTAL_DISCOUNT, OfferMechanism.BUY_X_GET_Y];
 
       const oppositeOffers = (await manager.find(Offer, {
-        where: { vendorBranchId: dto.vendorBranchId, mechanism: opposite, isActive: true },
+        where: { vendorBranchId: dto.vendorBranchId, mechanism: In(opposite), isActive: true },
       })).filter((o) => o.id !== existing?.id);
       const newStart = new Date(dto.startAt);
       const newEnd = new Date(dto.endAt);
@@ -171,7 +184,9 @@ export class AdminOffersService {
         }
         if (conflict) {
           throw new BadRequestException({
-            message: 'This product is already covered by an active offer of the other mechanism during an overlapping period. Flash Sale and Subtotal Discount cannot apply to the same product at the same time.',
+            message: existing.mechanism === dto.mechanism
+              ? 'This product is already in another active Buy X get Y offer during an overlapping period. One Buy X get Y offer per product at a time.'
+              : 'This product is already covered by an active offer of another kind during an overlapping period. Flash Sale, Subtotal Discount and Buy X get Y cannot apply to the same product at the same time.',
             details: { code: 'OFFER_MECHANISM_CONFLICT', conflictingOfferId: existing.id },
           });
         }
@@ -202,6 +217,11 @@ export class AdminOffersService {
           minimumEligibleSubtotalMinor: dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT ? dto.minimumEligibleSubtotalMinor ?? null : null,
           maximumDiscountMinor: dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT ? dto.maximumDiscountMinor ?? null : null,
           specialPriceMinor: dto.mechanism === OfferMechanism.FLASH_SALE ? dto.specialPriceMinor : null,
+          buyQuantity: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.buyQuantity : null,
+          getQuantity: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.getQuantity : null,
+          getDiscountPercent: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.getDiscountPercent : null,
+          fundedBy: dto.fundedBy ?? OfferFundedBy.STORE,
+          storeSharePercent: (dto.fundedBy ?? OfferFundedBy.STORE) === OfferFundedBy.SHARED ? dto.storeSharePercent : null,
           startAt: newStart,
           endAt: newEnd,
           isActive: true,
@@ -240,6 +260,27 @@ export class AdminOffersService {
    * without validation."
    */
   private assertMechanismFieldsValid(dto: CreateOfferDto): void {
+    if ((dto.fundedBy ?? OfferFundedBy.STORE) === OfferFundedBy.SHARED && dto.storeSharePercent === undefined) {
+      throw new BadRequestException({ message: 'A shared offer needs the store\'s percentage (1–99).', details: { code: 'MISSING_STORE_SHARE' } });
+    }
+    if (dto.mechanism === OfferMechanism.BUY_X_GET_Y) {
+      if (dto.buyQuantity === undefined || dto.getQuantity === undefined || dto.getDiscountPercent === undefined) {
+        throw new BadRequestException({
+          message: 'A Buy X get Y offer needs how many to buy, how many get the discount, and the discount (100% = free).',
+          details: { code: 'MISSING_BUY_X_GET_Y_FIELDS' },
+        });
+      }
+      if (dto.specialPriceMinor !== undefined || dto.discountType !== undefined || dto.discountValue !== undefined || dto.couponCode) {
+        throw new BadRequestException({
+          message: 'A Buy X get Y offer has no special price, discount type, discount value or coupon code.',
+          details: { code: 'UNEXPECTED_OFFER_FIELD' },
+        });
+      }
+      return;
+    }
+    if (dto.buyQuantity !== undefined || dto.getQuantity !== undefined || dto.getDiscountPercent !== undefined) {
+      throw new BadRequestException({ message: 'Only a Buy X get Y offer has buy / get quantities.', details: { code: 'UNEXPECTED_BUY_X_GET_Y_FIELD' } });
+    }
     if (dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT) {
       if (dto.discountType === undefined || dto.discountValue === undefined) {
         throw new BadRequestException({

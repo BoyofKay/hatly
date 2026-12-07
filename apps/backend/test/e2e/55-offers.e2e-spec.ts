@@ -81,7 +81,7 @@ describe('E2E — offers', () => {
     it('percentage discount with a minimum and a cap: previewed in the cart, applied at checkout, snapshotted on the segment, total = subtotal + fee − discount', async () => {
       const v = await newVendor('Percent Vendor');
       const big = await s.product(v, { name: 'Big Ticket', priceMinor: 50000 });
-      const offer = expectData(await createOffer({ vendorBranchId: v.branchId, name: '10% over 300', mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 1000, minimumEligibleSubtotalMinor: 30000, maximumDiscountMinor: 4000, ...window() }), 201);
+      const offer = expectData(await createOffer({ vendorBranchId: v.branchId, name: '10% over 300', mechanism: 'SUBTOTAL_DISCOUNT', fundedBy: 'HATLY', discountType: 'PERCENTAGE', discountValue: 1000, minimumEligibleSubtotalMinor: 30000, maximumDiscountMinor: 4000, ...window() }), 201);
 
       const under = await s.customer('Under Minimum');
       const smallProduct = await s.product(v, { name: 'Small', priceMinor: 20000 });

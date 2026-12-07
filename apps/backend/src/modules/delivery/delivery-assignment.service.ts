@@ -300,8 +300,11 @@ export class DeliveryAssignmentService {
           const windowRow = await manager.findOne(BusinessConfig, { where: { key: BusinessConfigKey.DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES } });
           const acknowledgeBy = new Date(Date.now() + resolveAcknowledgementWindowMinutes(windowRow?.value) * 60_000);
           const fields = { driverId: driver.id, assignedAt: new Date(), acceptDeadlineAt: acknowledgeBy, acknowledgedAt: null, pickedUpAt: null, deliveredAt: null, earlyAssignedAt: new Date() };
+          const previousDriverId = existing?.driverId ?? null;
           const delivery = existing ? Object.assign(existing, fields) : manager.create(Delivery, { orderId: params.orderId, ...fields });
           const saved = await manager.save(delivery);
+          // PD-027: a new driver confirms each store himself; marks left by an earlier driver do not carry over.
+          if (previousDriverId !== driver.id) await manager.query(`UPDATE order_vendor_segments SET picked_up_at = NULL WHERE order_id = $1 AND picked_up_at IS NOT NULL`, [params.orderId]);
           await recomputeDriverAvailability(manager, [driver.id], { includeOrderId: params.orderId });
           return { delivery: saved, driverUserId: driver.userId };
         });
@@ -406,6 +409,7 @@ export class DeliveryAssignmentService {
     // R16: acknowledge-by deadline = now + the configured window (default 5 min), read at assignment time; same for manual and automatic.
     const windowRow = await manager.findOne(BusinessConfig, { where: { key: BusinessConfigKey.DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES } });
     const acknowledgeBy = new Date(Date.now() + resolveAcknowledgementWindowMinutes(windowRow?.value) * 60_000);
+    const previousDriverId = existingDelivery?.driverId ?? null;
     const delivery = existingDelivery
       ? Object.assign(existingDelivery, {
           driverId: driver.id,
@@ -423,6 +427,8 @@ export class DeliveryAssignmentService {
           acknowledgedAt: null,
         });
     const savedDelivery = await manager.save(delivery);
+    // PD-027: a new driver confirms each store himself; marks left by an earlier driver do not carry over.
+    if (previousDriverId !== driver.id) await manager.query(`UPDATE order_vendor_segments SET picked_up_at = NULL WHERE order_id = $1 AND picked_up_at IS NOT NULL`, [orderId]);
     // R18: the driver stays available while they have spare capacity (this order counts — its status is written just after).
     await recomputeDriverAvailability(manager, [driver.id], { includeOrderId: orderId });
 

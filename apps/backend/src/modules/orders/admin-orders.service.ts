@@ -1,5 +1,6 @@
 import { REPORTING_TIMEZONE } from '../admin-platform/common/platform-sql';
 import { isUUID } from 'class-validator';
+import { readContactPhones } from '../vendors/contact-phones';
 import { HatlyFundedDiscountSummary, loadHatlyFundedDiscountSummary, loadRefundSummary, OrderRefundSummary } from './order-refund-summary';
 import { loadSegmentHistory, SegmentHistoryEntry } from './order-segment-history';
 import { FrozenRoute, readFrozenRoute } from './frozen-route';
@@ -98,6 +99,10 @@ export interface AdminOrderItemView {
   id: string;
   productId: string | null;
   productNameSnapshot: string | null;
+  /** 2026-12-07: Arabic product name, the customer's choices / extras / removals and their note — for the order screen and the store message. */
+  productNameArSnapshot: string | null;
+  options: Array<{ name: string; nameAr: string | null; valueName: string; valueNameAr: string | null; priceDeltaMinor: number }>;
+  notes: string | null;
   freeTextDescription: string | null;
   imageUrls: string[] | null;
   voiceNoteUrl: string | null;
@@ -126,6 +131,14 @@ export interface AdminOrderSegmentView {
   removedItems: Array<{ id: string; productNameSnapshot: string | null; quantity: number; removedAmountMinor: number | null; removedAt: Date; exceptionId: string | null }>;
   vendorName: string | null;
   branchName: string | null;
+  /** 2026-12-07: the store's Arabic name and phone numbers (WhatsApp marked) — Operations contact the store for it (no store app yet). */
+  storeContact: { vendorNameAr: string | null; branchNameAr: string | null; phones: Array<{ number: string; whatsapp: boolean; label: string | null }> } | null;
+  /** PD-027: what the driver pays this store at pickup (items less the discount the store pays itself); null for Hatly / Wasally / cancelled. */
+  payStoreMinor: number | null;
+  /** PD-027: the discount this store pays itself, and its share owed at settlement (shared offers / Hatly deals). */
+  storePaidDiscountMinor: number;
+  storeShareOwedMinor: number;
+  pickedUpAt: string | null;
   /** Oldest first: who moved this segment, when, whether Hatly operations acted for the vendor, and the rejection reason. */
   history: SegmentHistoryEntry[];
   /** The reason given when this segment was rejected, if it was. */
@@ -356,6 +369,15 @@ export class AdminOrdersService {
     // is only "the order's driver" while on it or once they finished it (Control Tower milestone fix).
     const driverOnRecord = DRIVER_OF_RECORD_STATUSES.includes(order.status);
     const query = (sql: string, params?: unknown[]) => this.dataSource.query(sql, params);
+    const branchIds = [...new Set(segments.map((g) => g.vendorBranchId).filter((x): x is string => !!x))];
+    const storeContacts = new Map<string, AdminOrderSegmentView['storeContact']>();
+    if (branchIds.length > 0) {
+      const rows: Array<{ id: string; branch_name_ar: string | null; vendor_name_ar: string | null; contact_phones: unknown }> = await this.dataSource.query(
+        `SELECT b.id, b.name_ar AS branch_name_ar, v.name_ar AS vendor_name_ar, b.contact_phones FROM vendor_branches b JOIN vendors v ON v.id = b.vendor_id WHERE b.id = ANY($1::uuid[])`,
+        [branchIds],
+      );
+      for (const r of rows) storeContacts.set(r.id, { vendorNameAr: r.vendor_name_ar, branchNameAr: r.branch_name_ar, phones: readContactPhones(r.contact_phones) });
+    }
     const [timeline, dispatchAlerts, segmentHistory, refundSummary, attemptRows, hatlyFundedDiscount] = await Promise.all([
       loadOrderTimeline(this.dataSource.getRepository(OrderStatusEvent), orderId),
       this.dataSource.getRepository(DispatchAlert).find({ where: { orderId }, order: { createdAt: 'DESC' } }),
@@ -435,6 +457,14 @@ export class AdminOrdersService {
       refundSummary,
       hatlyFundedDiscount,
       segments: segments.map((segment) => ({
+        storeContact: storeContacts.get(segment.vendorBranchId ?? '') ?? null,
+        payStoreMinor:
+          segment.groupType === 'CATALOG' && segment.vendorBranchId && segment.status !== 'CANCELLED' && segment.subtotalMinor != null
+            ? Math.max(0, Number(segment.subtotalMinor) - Number(segment.storePaidDiscountMinor ?? 0))
+            : null,
+        storePaidDiscountMinor: Number(segment.storePaidDiscountMinor ?? 0),
+        storeShareOwedMinor: Number(segment.storeShareOwedMinor ?? 0),
+        pickedUpAt: segment.pickedUpAt ? new Date(segment.pickedUpAt).toISOString() : null,
         id: segment.id,
         groupType: segment.groupType,
         vendorBranchId: segment.vendorBranchId ?? null,
@@ -466,6 +496,9 @@ export class AdminOrdersService {
             id: item.id,
             productId: item.productId ?? null,
             productNameSnapshot: item.productNameSnapshot ?? null,
+            productNameArSnapshot: item.productNameArSnapshot ?? null,
+            options: (item.optionsSnapshot ?? []).map((o) => ({ name: o.name, nameAr: o.nameAr ?? null, valueName: o.valueName, valueNameAr: o.valueNameAr ?? null, priceDeltaMinor: Number(o.priceDeltaMinor ?? 0) })),
+            notes: item.notes ?? null,
             freeTextDescription: item.freeTextDescriptionSnapshot ?? null,
             imageUrls: item.imageUrlsSnapshot ?? null,
             voiceNoteUrl: item.voiceNoteUrlSnapshot ?? null,

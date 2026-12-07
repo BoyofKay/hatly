@@ -3286,4 +3286,32 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appUpdateLater => 'ذكّرني لاحقًا';
+
+  @override
+  String offerBuyXGetYFree(int buy, int get) {
+    return 'اشتري $buy وخد $get مجانًا';
+  }
+
+  @override
+  String offerBuyXGetYPercent(int buy, int get, int percent) {
+    return 'اشتري $buy وخد $get بخصم $percent%';
+  }
+
+  @override
+  String cartBuyXGetYAddMore(int count, String offer) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ضيف $count قطعة كمان',
+      few: 'ضيف $count قطع كمان',
+      two: 'ضيف قطعتين كمان',
+      one: 'ضيف قطعة كمان',
+    );
+    return '$_temp0 وخد العرض: $offer';
+  }
+
+  @override
+  String cartBuyXGetYApplied(String offer) {
+    return 'العرض اتطبق: $offer';
+  }
 }

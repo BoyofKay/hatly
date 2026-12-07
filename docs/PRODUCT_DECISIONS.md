@@ -801,6 +801,40 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - The settings used are frozen on each order's fee breakdown (`longDistance`, `maximumDeliveryFeeMinorUsed`); orders already placed keep their fee. Admin → Settings → Delivery fees shows the formula step by step; every setting has a hint with an example.
 - **Zones map:** hovering a village centre point shows its distance from the hub (straight line × 1.3, rounded to 100 m) and the fee by distance for a store at the hub (same formula as checkout), next to its "fee for this area".
 
+### PD-027 — Owner decisions of 2026-12-07: who pays a discount, Buy X get Y, pickup per store, driver cash limits, store phones and WhatsApp messages, special requests (APPROVED; `iteration/2026-12-07-offer-funding-driver-ops`)
+
+**A. Who pays a discount (store offers and Hatly deals).** Every store offer says who pays it:
+- **Store** (the default for new offers): the driver pays the store the reduced amount at pickup. Hatly records no cost. The store's settlement and the store reports show the discount it paid.
+- **Hatly**: the store is paid the full amount at pickup; the driver collects the reduced amount from the customer. Hatly bears the discount (the "Hatly-funded discount" ledger).
+- **Shared (store %)**: the store is paid the full amount at pickup and owes its percentage of the discount at its next settlement. Hatly records only its own part.
+- A **Hatly deal** (promotion) on items may list stores that pay a % of the discount given on their own items (answer 5: yes). They are paid in full at pickup and owe their share at settlement. Codes and vouchers with no store listed stay 100% Hatly.
+- **Commission** is on the full amount, before any discount (answer 4).
+- **Nothing is backdated** (answer 2). Existing offers were recorded as Hatly-paid, which is what happened until now. Who pays applies to orders placed after the change and is frozen on each order.
+- A cancelled order gives back only Hatly's part of the discount.
+- Store due at settlement = commission + the store's share of shared offers and Hatly deals. The store-paid discount is shown for information; it was already deducted from the cash at pickup.
+
+**B. Buy X get Y / Nth piece** (answer 1: yes). This is a store offer type: buy X, then Y more get N% off (100 = free). The cheapest pieces get the discount. The discount is recorded on each order item. The customer app shows "Buy 1, get 1 free" or "at 50% off" on products, and the basket says how many more pieces reach the offer.
+
+**C. What the driver sees on every order.** "Pay the store" per store (after a discount the store pays), the total for all stores, "Collect from the customer" (what is left after the wallet, Hatly credit and Hatly-paid discounts), and what the wallet or credit already paid.
+
+**D. Pickup per store.** On an order with more than one store, the driver marks "Picked up" at each store. "On the way" opens only after the last store, then "Delivered". A single-store order keeps the one "Picked up" button. Older app versions still work: the order-level "Picked up" marks every store.
+- A store that is ready can be picked up while another store of the order is still preparing (early dispatch); the last store is picked up once the whole order is assigned.
+- If the order is given to another driver, the store marks are cleared; the new driver confirms each store himself.
+- A store's part enters its settlement only after the whole order is picked up (when its commission is recorded), dated by the store's own pickup time.
+- A discount that is reversed (item removed, order or store part cancelled) also lowers the store's part of it.
+
+**E. Driver cash warning and cap** (correction of 2026-12-07). These are measured on **what the driver owes Hatly**, never on order value. The figure is:
+- Delivered, not yet closed: the driver's net balance by the courier closing rule. That is cash collected − goods paid to the stores − his own delivery earnings + change kept; for prepaid orders, minus the goods Hatly owes him. A positive balance in the driver's favour lowers what he owes and counts as zero at worst.
+- Plus the daily cash float he still holds.
+- Plus closings he has not yet paid.
+- Plus, for active cash orders and the candidate order, Hatly's expected commission on the delivery fee.
+
+**F. Store phones and the WhatsApp order message.** Each store branch has phone numbers, each marked with whether it has WhatsApp. On the admin order page, each store of the order has its own button. The button opens a ready message in Egyptian Arabic: order number, items, quantities, choices, extras, removals and notes. Operations can copy it or open WhatsApp with it. It is not offered for plain Hatly / Wasally requests. It is offered for a Hatly request from a known store, where it includes the special details.
+
+**F2. Reports (to confirm by the owner).** The revenue report (S10) now also subtracts delivery-fee discounts that Hatly pays and Hatly credit spent, so Hatly's net revenue shows every discount it bears. Report S28 shows discounts per store. Owner to confirm the S10 change; it can be reverted.
+
+**G. Special requests in the admin order page.** Items with choices, extras, removals or a note, and custom (off-menu) requests, get a light red card and red text, so Operations notice them.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

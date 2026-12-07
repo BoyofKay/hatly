@@ -238,6 +238,9 @@ function VendorClosing() {
     { key: 'f', header: t('Type', 'النوع'), cell: (x: any) => (x.fulfillmentType === 'PICKUP' ? t('Pickup', 'استلام') : t('Delivery', 'توصيل')) },
     { key: 's', header: t('Sales', 'المبيعات'), align: 'end' as const, cell: (x: any) => money(x.segmentSubtotalMinor) },
     { key: 'c', header: t('Commission owed by the store', 'عمولة مستحقة على المتجر'), align: 'end' as const, cell: (x: any) => (x.rateUndefined ? <Badge tone="red">{t('Rate not set', 'نسبة غير محددة')}</Badge> : money(x.commissionMinor)) },
+    // PD-027: store offers — what the store gave up at pickup (already netted in cash) and its share of Hatly/shared deals owed now
+    { key: 'spd', header: t('Discount paid by the store (at pickup)', 'خصم على حساب المتجر (عند الاستلام)'), align: 'end' as const, cell: (x: any) => money(x.storePaidDiscountMinor ?? 0) },
+    { key: 'sso', header: t("Store's share of discounts (owed)", 'نصيب المتجر من الخصومات (مستحق)'), align: 'end' as const, cell: (x: any) => money(x.storeShareOwedMinor ?? 0) },
   ], [t, money, dateTime]);
 
   const close = async () => {
@@ -292,6 +295,12 @@ function VendorClosing() {
                 <div className="rounded-lg bg-red-50 p-3"><dt className="text-xs text-red-800">{t('Owed by the store (Hatly commission)', 'مستحق على المتجر (عمولة Hatly)')}</dt><dd className="text-lg font-semibold tabular-nums text-red-800" data-testid="vendor-preview-commission">{money(p.totals.commissionOwedByVendorMinor)}</dd></div>
                 <div className="rounded-lg bg-gray-50 p-3"><dt className="text-xs text-gray-500">{t('Owed to the store (collected by Hatly)', 'مستحق للمتجر (حصّلته Hatly)')}</dt><dd className="text-lg font-semibold tabular-nums">{money(p.totals.collectedByHatlyForVendorMinor)}</dd></div>
               </dl>
+              {/* PD-027: store offers in this period */}
+              <dl className="mt-3 grid gap-3 sm:grid-cols-3 text-sm" data-testid="vendor-preview-discounts">
+                <div className="rounded-lg bg-gray-50 p-3"><dt className="text-xs text-gray-500">{t('Discounts paid by the store at pickup (already deducted from what the driver paid)', 'خصومات على حساب المتجر عند الاستلام (مخصومة مما دفعه المندوب)')}</dt><dd className="text-lg font-semibold tabular-nums">{money(p.totals.storePaidDiscountMinor ?? 0)}</dd></div>
+                <div className="rounded-lg bg-red-50 p-3"><dt className="text-xs text-red-800">{t("Store's share of Hatly / shared offers (owed)", 'نصيب المتجر من عروض هاتلي / المشتركة (مستحق)')}</dt><dd className="text-lg font-semibold tabular-nums text-red-800" data-testid="vendor-preview-share">{money(p.totals.storeShareOwedMinor ?? 0)}</dd></div>
+                <div className="rounded-lg bg-red-100 p-3"><dt className="text-xs font-semibold text-red-900">{t('Total owed by the store', 'إجمالي المستحق على المتجر')}</dt><dd className="text-lg font-bold tabular-nums text-red-900" data-testid="vendor-preview-due">{money(p.totals.dueFromVendorMinor ?? p.totals.commissionOwedByVendorMinor)}</dd></div>
+              </dl>
               <p className="mt-2 text-xs text-gray-500">{t('The courier pays the store for the goods at pickup (R25/R26), so Hatly holds no store money; commission is collected separately and never netted (R32). Refunds do not reverse commission (R34).', 'المندوب يدفع للمتجر ثمن البضاعة عند الاستلام (R25/R26) فلا تحتفظ Hatly بأموال للمتجر؛ والعمولة تُحصَّل منفصلة دون مقاصة (R32). الاسترداد لا يعكس العمولة (R34).')}</p>
               {p.totals.rateUndefinedParts > 0 && <p role="alert" className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t(`${p.totals.rateUndefinedParts} part(s) had no commission rate (R43): included in sales, no commission assumed.`, `${p.totals.rateUndefinedParts} جزء بلا نسبة عمولة (R43): ضمن المبيعات دون افتراض عمولة.`)}</p>}
             </Card>
@@ -303,7 +312,7 @@ function VendorClosing() {
               <Button variant="primary" className="min-h-[44px]" disabled={p.lines.length === 0} onClick={() => setConfirm(true)} data-testid="vendor-confirm">{t('Confirm closing', 'تأكيد التقفيل')}</Button>
             </div>
             <ConfirmDialog open={confirm} title={t('Confirm this store period closing?', 'تأكيد تقفيل فترة المتجر؟')}
-              message={`${t(`${p.totals.parts} part(s)`, `${p.totals.parts} جزء`)} · ${t('commission owed by the store', 'عمولة مستحقة على المتجر')} ${money(p.totals.commissionOwedByVendorMinor)}. ${t('A closing cannot be edited.', 'لا يُعدَّل التقفيل.')}`}
+              message={`${t(`${p.totals.parts} part(s)`, `${p.totals.parts} جزء`)} · ${t('total owed by the store', 'إجمالي المستحق على المتجر')} ${money(p.totals.dueFromVendorMinor ?? p.totals.commissionOwedByVendorMinor)}. ${t('A closing cannot be edited.', 'لا يُعدَّل التقفيل.')}`}
               confirmLabel={t('Close the period', 'تقفيل الفترة')} busy={busy} onConfirm={() => void close()} onClose={() => setConfirm(false)} />
           </>
         )}

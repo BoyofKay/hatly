@@ -84,7 +84,7 @@ export interface CartItemView {
    * an item — see `CartGroupView.hasSubtotalDiscountOffer` instead,
    * since that mechanism is segment-level, never per-item.
    */
-  offerMechanism: 'FLASH_SALE' | null;
+  offerMechanism: 'FLASH_SALE' | 'BUY_X_GET_Y' | null;
   /** FLASH_SALE only — the real replacement price. Null otherwise. */
   specialPriceMinor: number | null;
 }
@@ -119,6 +119,11 @@ export interface CartGroupView {
    * AD_HOC_SERVICE group.
    */
   hasSubtotalDiscountOffer: boolean;
+  /**
+   * PD-027: a "buy X get Y" offer on items of this basket, and how many more of its items complete the next round ("add 1 more and get
+   * it free"). Display only; the checkout computes the real discount. Absent when there is none.
+   */
+  buyXGetYHints?: Array<{ offerId: string; name: string; nameAr: string | null; buyQuantity: number; getQuantity: number; getDiscountPercent: number; piecesInBasket: number; piecesToNextRound: number }>;
   /**
    * Owner UAT 2026-12-05: the store offer's name and its amount on this basket (an estimate — the checkout decides; a per-customer
    * limit is checked there). Null when no store offer applies.

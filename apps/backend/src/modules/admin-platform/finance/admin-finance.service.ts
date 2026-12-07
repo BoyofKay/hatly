@@ -162,7 +162,7 @@ export class AdminFinanceService {
          SELECT e.vendor_branch_id, sum(e.amount_minor)::bigint AS recognised FROM financial_events e
           WHERE e.type = 'VENDOR_COMMISSION_RECOGNIZED' AND e.vendor_branch_id IS NOT NULL AND ${where.join(' AND ')} GROUP BY 1),
        per AS (
-         SELECT p.vendor_branch_id, sum(p.total_commission_owed_minor)::bigint AS closed_due,
+         SELECT p.vendor_branch_id, sum((p.total_commission_owed_minor + p.total_store_share_owed_minor))::bigint AS closed_due,
                 coalesce(sum((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED')), 0)::bigint AS collected
            FROM vendor_settlement_periods p WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL GROUP BY 1)
        SELECT b.id, b.name AS branch_name, v.name AS vendor_name, coalesce(rec.recognised, 0) AS recognised, coalesce(per.closed_due, 0) AS closed_due, coalesce(per.collected, 0) AS collected
@@ -216,7 +216,7 @@ export class AdminFinanceService {
         WHERE e.type = 'MANUAL_TRANSFER_REFUND_RECORDED' AND NOT EXISTS (SELECT 1 FROM refund_payouts rp WHERE rp.financial_event_id = e.id)`,
     );
     const vendor = await this.ds.query(
-      `SELECT p.total_commission_owed_minor AS due, coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0) AS settled
+      `SELECT (p.total_commission_owed_minor + p.total_store_share_owed_minor) AS due, coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0) AS settled
          FROM vendor_settlement_periods p WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL`,
     );
     const driver = await this.ds.query(
@@ -293,9 +293,9 @@ export class AdminFinanceService {
 
     // R6 — settlement payments: nothing overpaid without authorisation; one period per payment.
     const overpaid = await this.ds.query(
-      `SELECT p.id, 'VENDOR' AS party, p.total_commission_owed_minor AS due, s.settled, s.unauth
+      `SELECT p.id, 'VENDOR' AS party, (p.total_commission_owed_minor + p.total_store_share_owed_minor) AS due, s.settled, s.unauth
          FROM vendor_settlement_periods p JOIN LATERAL (SELECT sum(amount_minor) AS settled, bool_or(overpayment_authorised) AS unauth FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED') s ON true
-        WHERE s.settled > p.total_commission_owed_minor AND NOT coalesce(s.unauth, false)
+        WHERE s.settled > (p.total_commission_owed_minor + p.total_store_share_owed_minor) AND NOT coalesce(s.unauth, false)
        UNION ALL
        SELECT p.id, 'DRIVER', abs(p.net_payable_minor), s.settled, s.unauth
          FROM driver_settlement_periods p JOIN LATERAL (SELECT sum(amount_minor) AS settled, bool_or(overpayment_authorised) AS unauth FROM settlement_payments x WHERE x.driver_period_id = p.id AND x.status = 'RECORDED') s ON true
@@ -364,7 +364,7 @@ export class AdminFinanceService {
       return {
         table: 'vendor_settlement_periods', fk: 'vendor_period_id',
         from: `vendor_settlement_periods p JOIN vendor_branches b ON b.id = p.vendor_branch_id JOIN vendors v ON v.id = b.vendor_id`,
-        dueExpr: 'p.total_commission_owed_minor',
+        dueExpr: '(p.total_commission_owed_minor + p.total_store_share_owed_minor)',
         settledExpr: `coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0)`,
       };
     }
@@ -394,7 +394,7 @@ export class AdminFinanceService {
     }
     const { page, limit, offset } = pageParams(q);
     const partyCols = party === 'VENDOR'
-      ? `p.vendor_branch_id AS party_id, v.name AS vendor_name, b.name AS party_name, p.gross_sales_minor, p.total_commission_owed_minor, p.reference, p.method_version, p.orders_count, p.rate_undefined_count`
+      ? `p.vendor_branch_id AS party_id, v.name AS vendor_name, b.name AS party_name, p.gross_sales_minor, p.total_commission_owed_minor, p.total_store_share_owed_minor, p.total_store_paid_discount_minor, p.reference, p.method_version, p.orders_count, p.rate_undefined_count`
       : `p.driver_id AS party_id, u.full_name AS party_name, p.total_earnings_minor, p.total_commission_owed_minor, p.total_reimbursements_owed_minor, p.net_payable_minor, p.reference, p.method_version, p.orders_count, p.unresolved_count, p.courier_compensation_minor, p.goods_paid_to_stores_minor, p.goods_pass_through_minor, p.goods_reimbursement_minor, p.cash_collected_minor, p.cash_held_minor, p.change_kept_minor`;
     const base = `SELECT p.id, p.period_start, p.period_end, p.closed_at, ${partyCols}, ${s.dueExpr} AS due, ${s.settledExpr} AS settled FROM ${s.from} WHERE ${where.join(' AND ')}`;
     const wrapped = `SELECT t.*, ${STATUS_SQL('t.due', 't.settled')} AS payment_status FROM (${base}) t`;
@@ -407,7 +407,7 @@ export class AdminFinanceService {
   }
 
   private periodView(party: 'VENDOR' | 'DRIVER', r: any) {
-    const due = party === 'VENDOR' ? vendorPeriodDue(num(r.total_commission_owed_minor)) : driverPeriodDue(num(r.net_payable_minor));
+    const due = party === 'VENDOR' ? vendorPeriodDue(num(r.total_commission_owed_minor), num(r.total_store_share_owed_minor)) : driverPeriodDue(num(r.net_payable_minor));
     const settled = num(r.settled);
     return {
       id: r.id, party, partyId: r.party_id, partyName: r.party_name, vendorName: r.vendor_name ?? null,
@@ -420,6 +420,9 @@ export class AdminFinanceService {
       grossSalesMinor: party === 'VENDOR' ? num(r.gross_sales_minor) : null,
       totalEarningsMinor: party === 'DRIVER' ? num(r.total_earnings_minor) : null,
       commissionMinor: num(r.total_commission_owed_minor),
+      // PD-027: the store's share of shared offers / Hatly deals (owed on top of the commission) and the discounts it paid itself at pickup.
+      storeShareOwedMinor: party === 'VENDOR' ? num(r.total_store_share_owed_minor) : null,
+      storePaidDiscountMinor: party === 'VENDOR' ? num(r.total_store_paid_discount_minor) : null,
       reimbursementsMinor: party === 'DRIVER' ? num(r.total_reimbursements_owed_minor) : null,
       netPayableMinor: party === 'DRIVER' ? num(r.net_payable_minor) : null,
       direction: due.direction, dueMinor: due.dueMinor, settledMinor: settled, remainingMinor: remainingMinor(due.dueMinor, settled),
@@ -431,7 +434,7 @@ export class AdminFinanceService {
     assertUuid(id, 'id');
     const s = this.periodSelect(party);
     const partyCols = party === 'VENDOR'
-      ? `p.vendor_branch_id AS party_id, v.name AS vendor_name, b.name AS party_name, p.gross_sales_minor, p.total_commission_owed_minor, p.reference, p.method_version, p.orders_count, p.rate_undefined_count`
+      ? `p.vendor_branch_id AS party_id, v.name AS vendor_name, b.name AS party_name, p.gross_sales_minor, p.total_commission_owed_minor, p.total_store_share_owed_minor, p.total_store_paid_discount_minor, p.reference, p.method_version, p.orders_count, p.rate_undefined_count`
       : `p.driver_id AS party_id, u.full_name AS party_name, p.total_earnings_minor, p.total_commission_owed_minor, p.total_reimbursements_owed_minor, p.net_payable_minor, p.reference, p.method_version, p.orders_count, p.unresolved_count, p.courier_compensation_minor, p.goods_paid_to_stores_minor, p.goods_pass_through_minor, p.goods_reimbursement_minor, p.cash_collected_minor, p.cash_held_minor, p.change_kept_minor`;
     const [r] = await this.ds.query(`SELECT p.id, p.period_start, p.period_end, p.closed_at, ${partyCols}, ${s.dueExpr} AS due, ${s.settledExpr} AS settled FROM ${s.from} WHERE p.id = $1 AND p.deleted_at IS NULL`, [id]);
     if (!r) throw new NotFoundException('Settlement period not found.');
@@ -446,7 +449,7 @@ export class AdminFinanceService {
       // Closed by order / segment lines (2026-11-13): the statement IS the stored lines; the stored totals are re-checked against them.
       if (party === 'VENDOR') {
         const rows = await this.ds.query(`SELECT l.*, o.order_number FROM vendor_settlement_period_lines l JOIN orders o ON o.id = l.order_id WHERE l.period_id = $1 ORDER BY l.handed_over_at, o.order_number`, [id]);
-        lines = rows.map((x: any) => ({ orderId: x.order_id, orderNumber: x.order_number, segmentId: x.segment_id, at: new Date(x.handed_over_at).toISOString(), fulfillmentType: x.fulfillment_type, segmentSubtotalMinor: num(x.segment_subtotal_minor), commissionMinor: x.commission_minor == null ? null : num(x.commission_minor), rateUndefined: x.commission_minor == null }));
+        lines = rows.map((x: any) => ({ orderId: x.order_id, orderNumber: x.order_number, segmentId: x.segment_id, at: new Date(x.handed_over_at).toISOString(), fulfillmentType: x.fulfillment_type, segmentSubtotalMinor: num(x.segment_subtotal_minor), commissionMinor: x.commission_minor == null ? null : num(x.commission_minor), rateUndefined: x.commission_minor == null, storePaidDiscountMinor: num(x.store_paid_discount_minor ?? 0), storeShareOwedMinor: num(x.store_share_owed_minor ?? 0) }));
         const g = rows.reduce((t: number, x: any) => t + num(x.segment_subtotal_minor), 0);
         const c = rows.reduce((t: number, x: any) => t + num(x.commission_minor), 0);
         if (g !== num(r.gross_sales_minor)) exceptions.push(`GROSS_MISMATCH stored=${num(r.gross_sales_minor)} lines=${g}`);
@@ -543,7 +546,7 @@ export class AdminFinanceService {
         const [period] = await m.query(`SELECT p.* FROM ${s.table} p WHERE p.id = $1 AND p.deleted_at IS NULL FOR UPDATE`, [periodId]);
         if (!period) throw new NotFoundException('Settlement period not found.');
         if (period.status !== 'CLOSED') throw new ConflictException({ message: 'Payments can only be recorded against a CLOSED period.', details: { code: 'PERIOD_NOT_CLOSED' } });
-        const due = party === 'VENDOR' ? vendorPeriodDue(num(period.total_commission_owed_minor)) : driverPeriodDue(num(period.net_payable_minor));
+        const due = party === 'VENDOR' ? vendorPeriodDue(num(period.total_commission_owed_minor), num(period.total_store_share_owed_minor)) : driverPeriodDue(num(period.net_payable_minor));
         const [{ settled }] = await m.query(`SELECT coalesce(sum(amount_minor), 0)::bigint AS settled FROM settlement_payments WHERE ${s.fk} = $1 AND status = 'RECORDED'`, [periodId]);
         const remaining = remainingMinor(due.dueMinor, num(settled));
         if (due.dueMinor === 0) throw new ConflictException({ message: 'Nothing is due for this period.', details: { code: 'NOTHING_DUE' } });
