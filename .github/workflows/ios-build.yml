@@ -1,0 +1,57 @@
+name: Customer app iOS build
+
+# Owner request 2026-12-07: be ready for the App Store while the Apple account is under review.
+# Manual only. Until the Apple team exists (IOS_RELEASE_TRACK.md P1-P4) this makes an UNSIGNED archive: it proves the customer app
+# builds for iPhone from this commit, and the archive can be signed and uploaded from Xcode on a Mac once the team is set.
+# No signing secrets are used. macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-ios-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: apps/customer-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.3
+          cache: true
+      - run: flutter pub get
+      - name: Build unsigned iOS archive
+        id: build
+        run: |
+          V="$(sed -n 's/^version: //p' pubspec.yaml)"
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          flutter build ipa --release --no-codesign --dart-define=API_BASE_URL=https://api.hatly.dev/api/v1
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :CFBundleIdentifier' \
+            build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Info.plist
+          mkdir -p "$RUNNER_TEMP/out"
+          (cd build/ios/archive && ditto -c -k --keepParent Runner.xcarchive "$RUNNER_TEMP/out/hatly-customer-ios-$V-unsigned.xcarchive.zip")
+          (cd "$RUNNER_TEMP/out" && shasum -a 256 * > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: customer-ios-${{ steps.build.outputs.version }}-unsigned
+          path: |
+            ${{ runner.temp }}/out/*.zip
+            ${{ runner.temp }}/out/SHA256SUMS
+          retention-days: 30
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Customer app iOS ${{ steps.build.outputs.version }} - ${{ job.status }}"
+            echo "UNSIGNED archive (no Apple team yet). Not uploadable to TestFlight until signed in Xcode with the Hatly Apple team."
+            echo "Source: $GITHUB_SHA"
+          } >> "$GITHUB_STEP_SUMMARY"
