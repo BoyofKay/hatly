@@ -66,6 +66,7 @@ function harness(opts: { branches: any[]; balance?: number; enabled?: string[]; 
   };
   const offers = {
     planFlashSaleForCart: jest.fn(async () => ({ plans: new Map(), lockedOffers: new Map() })),
+    planBuyXGetYForCart: jest.fn(async () => new Map()),
     planSubtotalDiscountForSegment: jest.fn(async (_m: any, p: any) => ({ plan: opts.subtotalPlan?.[p.vendorBranchId] ?? null, lockedOffer: null })),
     checkSubtotalDiscountCustomerLimit: jest.fn(async () => true),
     planCouponForCart: jest.fn(async () => opts.couponResult ?? { status: 'REJECTED', reasonCode: 'COUPON_NOT_FOUND', message: 'nope' }),

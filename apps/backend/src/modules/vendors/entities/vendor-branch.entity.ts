@@ -111,6 +111,10 @@ export class VendorBranch extends BaseEntity {
   @Column({ name: 'has_own_drivers', type: 'boolean', default: false })
   hasOwnDrivers: boolean;
 
+  /** 2026-12-07 (owner): the store's phone numbers, each marked when it has WhatsApp (see contact-phones.ts). At most 5. */
+  @Column({ name: 'contact_phones', type: 'jsonb', default: () => "'[]'::jsonb" })
+  contactPhones: Array<{ number: string; whatsapp: boolean; label: string | null }>;
+
   /** Typical preparation time. The ONLY source of a preparation estimate: null means "no estimate", never a default. */
   @Column({ name: 'preparation_time_minutes', type: 'int', nullable: true })
   preparationTimeMinutes?: number | null;

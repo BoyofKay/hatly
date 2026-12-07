@@ -14,6 +14,7 @@ import {
   openVendorBranch,
   updateVendorBranch,
 } from '../../../../lib/api/admin-vendors';
+import type { ContactPhone } from '../../../../lib/api/admin-vendors';
 import {
   Product,
   ProductCategory,
@@ -80,6 +81,7 @@ export default function BranchDetailPage() {
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [pickupEnabled, setPickupEnabled] = useState(true);
   const [hasOwnDrivers, setHasOwnDrivers] = useState(false);
+  const [phones, setPhones] = useState<ContactPhone[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isTogglingOpen, setIsTogglingOpen] = useState(false);
   const [selectedSectorId, setSelectedSectorId] = useState('');
@@ -120,6 +122,7 @@ export default function BranchDetailPage() {
       setDeliveryEnabled(b.deliveryEnabled);
       setPickupEnabled(b.pickupEnabled);
       setHasOwnDrivers(!!b.hasOwnDrivers);
+      setPhones(b.contactPhones ?? []);
       setSelectedSectorId(b.marketplaceSectorId ?? '');
       setSelectedServiceAreaId(b.serviceAreaId ?? '');
       setSectors(s);
@@ -160,6 +163,7 @@ export default function BranchDetailPage() {
         deliveryEnabled,
         pickupEnabled,
         hasOwnDrivers,
+        contactPhones: phones.filter((p) => p.number.trim()).map((p) => ({ number: p.number.trim(), whatsapp: p.whatsapp, label: p.label?.trim() || null })),
         commissionRateBasisPoints: commissionBp,
       });
       setBranch(updated);
@@ -436,6 +440,30 @@ export default function BranchDetailPage() {
               <input type="checkbox" checked={pickupEnabled} onChange={(e) => setPickupEnabled(e.target.checked)} />
               {t("Pickup enabled", "الاستلام من الفرع مفعّل")}
             </label>
+          </div>
+          <div className="text-sm" data-testid="branch-phones">
+            <p className="font-medium">{t("Store phone numbers", "أرقام تليفون المتجر")}</p>
+            <p className="mt-0.5 text-xs text-gray-500">
+              {t("Operations see these on every order of this store, to call it or send the order on WhatsApp.", "يراها فريق العمليات في كل طلب من هذا المتجر للاتصال به أو إرسال الطلب على واتساب.")}
+            </p>
+            <div className="mt-2 space-y-2">
+              {phones.map((p, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2">
+                  <input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={p.number} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, number: e.target.value } : x)))} className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" data-testid={`branch-phone-${i}`} />
+                  <input placeholder={t("Label (e.g. Manager)", "وصف (مثلًا المدير)")} value={p.label ?? ''} maxLength={40} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" />
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={p.whatsapp} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, whatsapp: e.target.checked } : x)))} data-testid={`branch-phone-wa-${i}`} />
+                    {t("Has WhatsApp", "عليه واتساب")}
+                  </label>
+                  <button type="button" onClick={() => setPhones(phones.filter((_, j) => j !== i))} className="text-xs text-red-600 hover:underline">{t("Remove", "حذف")}</button>
+                </div>
+              ))}
+              {phones.length < 5 && (
+                <button type="button" onClick={() => setPhones([...phones, { number: '', whatsapp: true, label: null }])} className="text-xs font-medium text-hatly-orange hover:underline" data-testid="branch-phone-add">
+                  + {t("Add a phone number", "إضافة رقم")}
+                </button>
+              )}
+            </div>
           </div>
           <div className="text-sm">
             <label className="flex items-center gap-2">

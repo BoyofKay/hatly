@@ -5,7 +5,8 @@ import { OfferProduct } from './entities/offer-product.entity';
 import { OfferCategory } from './entities/offer-category.entity';
 import { OfferConsumption } from './entities/offer-consumption.entity';
 import { DiscountType } from './discount-type.enum';
-import { OfferMechanism } from './offer-mechanism.enum';
+import { ITEM_MECHANISMS, OfferFundedBy, OfferMechanism } from './offer-mechanism.enum';
+import { planBuyXGetY } from './buy-x-get-y';
 import { PricingUnit } from '../products/pricing-unit.enum';
 import { FinancialEventService } from '../finance/financial-event.service';
 import { FinancialEvent } from '../finance/entities/financial-event.entity';
@@ -81,6 +82,22 @@ export interface ActiveOfferSummary {
    * the server still computes every payable amount.
    */
   perOrderLimit?: number;
+  /** BUY_X_GET_Y only (PD-027): buy this many, this many more get getDiscountPercent % off (100 = free). */
+  buyQuantity?: number;
+  getQuantity?: number;
+  getDiscountPercent?: number;
+  /** BUY_X_GET_Y only: the offer, so pieces of different products in the same offer count together. */
+  offerId?: string;
+  nameAr?: string | null;
+  name?: string;
+}
+
+/** PD-027: the part of a discount the store pays, by the offer's "who pays" (STORE: all of it; SHARED: its percentage; HATLY: none). */
+export function storePartOf(offer: Pick<Offer, 'fundedBy' | 'storeSharePercent'>, discountMinor: number): number {
+  const d = Math.max(0, Math.round(Number(discountMinor) || 0));
+  if (offer.fundedBy === OfferFundedBy.STORE) return d;
+  if (offer.fundedBy === OfferFundedBy.SHARED) return Math.min(d, Math.round((d * Number(offer.storeSharePercent ?? 0)) / 100));
+  return 0;
 }
 
 /**
@@ -338,6 +355,21 @@ export class OfferConsumptionService {
         continue; // mutual exclusion — never also set SUBTOTAL_DISCOUNT for the same product
       }
 
+      const bxgy = matching.find((o) => o.mechanism === OfferMechanism.BUY_X_GET_Y && !o.couponCode);
+      if (bxgy) {
+        result.set(product.productId, {
+          mechanism: OfferMechanism.BUY_X_GET_Y,
+          offerId: bxgy.id,
+          name: bxgy.name,
+          nameAr: bxgy.nameAr ?? null,
+          buyQuantity: bxgy.buyQuantity ?? undefined,
+          getQuantity: bxgy.getQuantity ?? undefined,
+          getDiscountPercent: bxgy.getDiscountPercent ?? undefined,
+          ...(bxgy.perOrderLimit != null ? { perOrderLimit: bxgy.perOrderLimit } : {}),
+        });
+        continue;
+      }
+
       const subtotalMatch = matching.find((o) => o.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT);
       if (subtotalMatch) {
         result.set(product.productId, { mechanism: OfferMechanism.SUBTOTAL_DISCOUNT });
@@ -448,6 +480,70 @@ export class OfferConsumptionService {
     }
 
     return { plans, lockedOffers };
+  }
+
+  /**
+   * PD-027 — BUY_X_GET_Y planning, per store: every active (automatic, codeless) Buy X get Y offer of the store is applied to the cart
+   * lines it targets (lines already on a flash sale are left out). The rule itself is `planBuyXGetY` (cheapest pieces, rounds, limits).
+   * The offers' rows are locked like the flash-sale path when an order is created (never for a quote). Limits never reject: the
+   * customer simply gets fewer discounted pieces. Two Buy X get Y offers never share a product (checked when the offer is saved).
+   */
+  async planBuyXGetYForCart(
+    manager: EntityManager,
+    params: { customerId: string; items: OfferCandidateItem[]; excludeCartItemIds?: Set<string>; readOnly?: boolean },
+  ): Promise<Map<string, OfferItemPlan>> {
+    const plans = new Map<string, OfferItemPlan>();
+    const now = new Date();
+    const byBranch = new Map<string, OfferCandidateItem[]>();
+    for (const item of params.items) {
+      if (item.pricingUnit === PricingUnit.WEIGHT || params.excludeCartItemIds?.has(item.cartItemId)) continue;
+      byBranch.set(item.vendorBranchId, [...(byBranch.get(item.vendorBranchId) ?? []), item]);
+    }
+    for (const [vendorBranchId, items] of byBranch) {
+      const offers = (await manager.find(Offer, { where: { vendorBranchId, mechanism: OfferMechanism.BUY_X_GET_Y, isActive: true } }))
+        .filter((o) => !o.couponCode && o.startAt <= now && now < o.endAt)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      for (const candidate of offers) {
+        const offer = params.readOnly
+          ? candidate
+          : (await manager.findOne(Offer, { where: { id: candidate.id }, lock: { mode: 'pessimistic_write' as const } })) ?? candidate;
+        const lines: OfferCandidateItem[] = [];
+        for (const item of items) {
+          if (plans.has(item.cartItemId)) continue;
+          if (await this.offerTargetsProduct(manager, offer, vendorBranchId, item.productId, item.categoryId)) lines.push(item);
+        }
+        if (lines.length === 0) continue;
+        let maxPieces: number | null = null;
+        if (offer.totalAllocationLimit != null) maxPieces = Math.max(0, offer.totalAllocationLimit - Number(offer.consumedUnitsCount ?? 0));
+        if (offer.perCustomerLifetimeLimit != null) {
+          const used = await this.sumCustomerConsumedQuantity(manager, offer.id, params.customerId);
+          const left = Math.max(0, offer.perCustomerLifetimeLimit - used);
+          maxPieces = maxPieces == null ? left : Math.min(maxPieces, left);
+        }
+        const plan = planBuyXGetY(
+          lines.map((l) => ({ cartItemId: l.cartItemId, quantity: l.quantity, unitPriceMinor: l.unitPriceMinor })),
+          {
+            buyQuantity: offer.buyQuantity ?? 0,
+            getQuantity: offer.getQuantity ?? 0,
+            getDiscountPercent: offer.getDiscountPercent ?? 0,
+            maxRoundsPerOrder: offer.perOrderLimit ?? null,
+            maxDiscountedPieces: maxPieces,
+            budgetLeftMinor: offer.budgetCapMinor != null ? Math.max(0, Number(offer.budgetCapMinor) - Number(offer.consumedDiscountMinor ?? 0)) : null,
+          },
+        );
+        for (const [cartItemId, line] of plan.lines) {
+          const item = lines.find((l) => l.cartItemId === cartItemId)!;
+          plans.set(cartItemId, {
+            offer,
+            discountedQuantity: line.pieces,
+            discountPerUnitMinor: Math.round(line.discountMinor / line.pieces),
+            discountAmountMinor: line.discountMinor,
+            originalUnitPriceMinor: item.unitPriceMinor,
+          });
+        }
+      }
+    }
+    return plans;
   }
 
   /**
@@ -660,12 +756,13 @@ export class OfferConsumptionService {
           offerId: plan.offer.id,
           customerId: params.customerId,
           orderId: params.orderId,
-          mechanismSnapshot: OfferMechanism.FLASH_SALE,
+          mechanismSnapshot: plan.offer.mechanism === OfferMechanism.BUY_X_GET_Y ? OfferMechanism.BUY_X_GET_Y : OfferMechanism.FLASH_SALE,
           orderItemId,
           quantityConsumed: plan.discountedQuantity,
           discountAppliedMinor: plan.discountAmountMinor,
           originalUnitPriceMinorSnapshot: plan.originalUnitPriceMinor,
-          specialPriceMinorSnapshot: plan.offer.specialPriceMinor,
+          specialPriceMinorSnapshot: plan.offer.mechanism === OfferMechanism.FLASH_SALE ? plan.offer.specialPriceMinor : null,
+          storeShareMinor: storePartOf(plan.offer, plan.discountAmountMinor),
         }),
       );
 
@@ -689,6 +786,7 @@ export class OfferConsumptionService {
           discountTypeSnapshot: plan.offer.discountType,
           discountValueSnapshot: plan.offer.discountValue,
           eligibleSubtotalMinorSnapshot: plan.eligibleSubtotalMinor,
+          storeShareMinor: storePartOf(plan.offer, plan.discountAmountMinor),
         }),
       );
 
@@ -739,7 +837,7 @@ export class OfferConsumptionService {
     const consumptions = await manager.find(OfferConsumption, {
       where: {
         orderId,
-        mechanismSnapshot: OfferMechanism.FLASH_SALE,
+        mechanismSnapshot: In(ITEM_MECHANISMS),
         isReversed: false,
         ...(onlyOrderItemIds ? { orderItemId: In(onlyOrderItemIds) } : {}),
       },
@@ -773,7 +871,28 @@ export class OfferConsumptionService {
     for (const offer of lockedOffers.values()) {
       await manager.save(Offer, offer);
     }
+    await this.releaseStoreParts(manager, consumptions, lockedOffers);
     await this.recordDiscountRestorations(manager, orderId, consumptions);
+  }
+
+  /**
+   * PD-027: a reversed discount is no longer given, so the store's part of it leaves the order part too — the driver pays the store
+   * that much more (STORE) or the store no longer owes it at settlement (SHARED / a Hatly offer with a store share). Never below 0.
+   */
+  private async releaseStoreParts(manager: EntityManager, reversed: OfferConsumption[], offers: Map<string, Offer>): Promise<void> {
+    for (const c of reversed) {
+      const part = Number(c.storeShareMinor ?? 0);
+      if (part <= 0) continue;
+      const column = offers.get(c.offerId)?.fundedBy === OfferFundedBy.STORE ? 'store_paid_discount_minor' : 'store_share_owed_minor';
+      if (c.orderVendorSegmentId) {
+        await manager.query(`UPDATE order_vendor_segments SET ${column} = greatest(0, ${column} - $2) WHERE id = $1`, [c.orderVendorSegmentId, part]);
+      } else if (c.orderItemId) {
+        await manager.query(
+          `UPDATE order_vendor_segments s SET ${column} = greatest(0, s.${column} - $2) FROM order_items i WHERE i.id = $1 AND s.id = i.order_vendor_segment_id`,
+          [c.orderItemId, part],
+        );
+      }
+    }
   }
 
   /**
@@ -820,6 +939,7 @@ export class OfferConsumptionService {
       }
     }
     for (const offer of lockedOffers.values()) await manager.save(Offer, offer);
+    await this.releaseStoreParts(manager, consumptions, lockedOffers);
     await this.recordDiscountRestorations(manager, orderId, consumptions);
   }
 
@@ -831,7 +951,9 @@ export class OfferConsumptionService {
    * exist (an order that never recorded one) nothing is compensated - a restoration without an original would make the net negative.
    */
   private async recordDiscountRestorations(manager: EntityManager, orderId: string, reversed: OfferConsumption[]): Promise<void> {
-    const positive = reversed.filter((c) => Number(c.discountAppliedMinor) > 0);
+    // PD-027: only Hatly's part was recorded as Hatly's cost, so only Hatly's part is given back (the store's part left with the order).
+    const hatlyPart = (c: OfferConsumption) => Math.max(0, Number(c.discountAppliedMinor) - Number(c.storeShareMinor ?? 0));
+    const positive = reversed.filter((c) => hatlyPart(c) > 0);
     if (positive.length === 0) return;
     const original = await manager.getRepository(FinancialEvent).findOne({
       where: { idempotencyKey: `hatly-funded-offer-discount:${orderId}` },
@@ -854,7 +976,7 @@ export class OfferConsumptionService {
           type: FinancialEventType.HATLY_FUNDED_OFFER_DISCOUNT_RESTORED,
           direction: FinancialEventDirection.INFORMATIONAL,
           idempotencyKey: `hatly-funded-offer-discount-restored:${c.id}`,
-          amountMinor: Number(c.discountAppliedMinor),
+          amountMinor: hatlyPart(c),
           orderId,
           orderVendorSegmentId: c.orderVendorSegmentId ?? (c.orderItemId ? segmentByItem.get(c.orderItemId) ?? null : null),
           // No vendorBranchId on purpose: settlement derives a vendor's first activity from ANY event carrying one, and this
@@ -875,7 +997,7 @@ export class OfferConsumptionService {
       idempotencyKey: `hatly-funded-offer-discount:${orderId}`,
       amountMinor: totalDiscountMinor,
       orderId,
-      reason: 'Hatly-funded promotional discount - Vendor commission basis is unaffected (see OrderFinancialEventsService).',
+      reason: 'Hatly-funded promotional discount (the part stores pay is not included, PD-027) - Vendor commission basis is unaffected (see OrderFinancialEventsService).',
     });
   }
 

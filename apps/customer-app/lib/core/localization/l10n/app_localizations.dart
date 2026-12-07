@@ -5821,6 +5821,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'ذكّرني لاحقًا'**
   String get appUpdateLater;
+
+  /// No description provided for @offerBuyXGetYFree.
+  ///
+  /// In ar, this message translates to:
+  /// **'اشتري {buy} وخد {get} مجانًا'**
+  String offerBuyXGetYFree(int buy, int get);
+
+  /// No description provided for @offerBuyXGetYPercent.
+  ///
+  /// In ar, this message translates to:
+  /// **'اشتري {buy} وخد {get} بخصم {percent}%'**
+  String offerBuyXGetYPercent(int buy, int get, int percent);
+
+  /// No description provided for @cartBuyXGetYAddMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =1{ضيف قطعة كمان} =2{ضيف قطعتين كمان} few{ضيف {count} قطع كمان} other{ضيف {count} قطعة كمان}} وخد العرض: {offer}'**
+  String cartBuyXGetYAddMore(int count, String offer);
+
+  /// No description provided for @cartBuyXGetYApplied.
+  ///
+  /// In ar, this message translates to:
+  /// **'العرض اتطبق: {offer}'**
+  String cartBuyXGetYApplied(String offer);
 }
 
 class _AppLocalizationsDelegate

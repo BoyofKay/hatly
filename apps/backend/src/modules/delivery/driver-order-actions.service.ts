@@ -97,4 +97,60 @@ export class DriverOrderActionsService {
     }
     return order;
   }
+
+  /**
+   * Owner 2026-12-07: on an order from several stores the driver marks each store "picked up" as he leaves it. The order becomes
+   * PICKED_UP (and the driver may then mark "on the way") only when the last store is marked — through the usual transition, so every
+   * existing pickup rule (payment gate, weights, Hatly owes the driver, timestamps) still runs once. Repeats are harmless.
+   */
+  async pickUpStore(params: { userId: string; deliveryId: string; segmentId: string }): Promise<{ orderStatus: string; storesLeft: number }> {
+    if (!this.dataSource) throw new BadRequestException({ message: 'Not available.', details: { code: 'NOT_AVAILABLE' } });
+    const driver = await this.driverAuthorizationService.getDriverForUser(params.userId);
+    const delivery = await this.driverAuthorizationService.assertOwnsDelivery(driver.id, params.deliveryId);
+    const left = await this.dataSource.transaction(async (m) => {
+      const [order] = await m.query(`SELECT id, status FROM orders WHERE id = $1 FOR UPDATE`, [delivery.orderId]);
+      if (!order) throw new BadRequestException({ message: 'Order not found.', details: { code: 'ORDER_NOT_FOUND' } });
+      const [seg] = await m.query(
+        `SELECT id, status, picked_up_at FROM order_vendor_segments WHERE id = $1 AND order_id = $2 AND deleted_at IS NULL`,
+        [params.segmentId, delivery.orderId],
+      );
+      if (!seg) throw new BadRequestException({ message: 'This store is not part of the order.', details: { code: 'SEGMENT_NOT_IN_ORDER' } });
+      if (seg.status === 'CANCELLED') throw new BadRequestException({ message: 'This store part was cancelled.', details: { code: 'SEGMENT_CANCELLED' } });
+      if (!seg.picked_up_at) {
+        // Early dispatch: the order is "assigned" only once EVERY store is ready, but a store that is already ready can hand over its part
+        // while another store is still preparing — so the driver is not kept waiting at the first store. The last store is always picked up
+        // on an assigned order (that is the step that turns the whole order PICKED_UP, with its usual checks).
+        const earlyStatuses: string[] = [OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP];
+        let allowed = order.status === OrderStatus.ASSIGNED_TO_DRIVER;
+        if (!allowed && earlyStatuses.includes(order.status) && seg.status === 'READY_FOR_PICKUP') {
+          const [o] = await m.query(
+            `SELECT count(*)::int AS n FROM order_vendor_segments WHERE order_id = $1 AND id <> $2 AND deleted_at IS NULL AND status <> 'CANCELLED' AND picked_up_at IS NULL`,
+            [delivery.orderId, seg.id],
+          );
+          allowed = Number(o?.n ?? 0) > 0;
+        }
+        if (!allowed) {
+          throw new BadRequestException({ message: 'This store can be picked up once it is ready (the last store once the whole order is assigned to you), and not after the order is on the way.', details: { code: 'INVALID_STATUS_FOR_PICKUP', status: order.status } });
+        }
+        const [w] = await m.query(
+          `SELECT count(*)::int AS n FROM order_items WHERE order_vendor_segment_id = $1 AND removed_at IS NULL AND pricing_unit_snapshot = 'WEIGHT' AND actual_weight_grams IS NULL`,
+          [seg.id],
+        );
+        if (Number(w?.n ?? 0) > 0) {
+          throw new BadRequestException({ message: 'Record the actual weight of the weighed items of this store first.', details: { code: 'WEIGHT_NOT_RECORDED' } });
+        }
+        await m.query(`UPDATE order_vendor_segments SET picked_up_at = now() WHERE id = $1`, [seg.id]);
+      }
+      const [r] = await m.query(
+        `SELECT count(*)::int AS n FROM order_vendor_segments WHERE order_id = $1 AND deleted_at IS NULL AND status <> 'CANCELLED' AND picked_up_at IS NULL`,
+        [delivery.orderId],
+      );
+      return { left: Number(r?.n ?? 0), status: order.status as string };
+    });
+    if (left.left === 0 && left.status === OrderStatus.ASSIGNED_TO_DRIVER) {
+      const order = await this.updateStatus({ userId: params.userId, deliveryId: params.deliveryId, to: OrderStatus.PICKED_UP });
+      return { orderStatus: order.status, storesLeft: 0 };
+    }
+    return { orderStatus: left.status, storesLeft: left.left };
+  }
 }

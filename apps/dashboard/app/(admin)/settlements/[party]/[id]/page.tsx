@@ -73,7 +73,7 @@ export default function SettlementStatementPage() {
           <div className="space-y-4">
             <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs text-blue-900">{d.accountingNote}</p>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              {[[party === 'vendor' ? 'Commission due to Hatly' : 'Net payable', party === 'vendor' ? 'العمولة المستحقة لحاتلي' : 'صافي المستحق', money(party === 'vendor' ? p.commissionMinor : p.netPayableMinor)], ['Settled', 'المسدد', money(p.settledMinor)], ['Remaining', 'المتبقي', money(p.remainingMinor)], ['Direction', 'الاتجاه', p.direction === 'COLLECTION' ? t('Collect from the party', 'تحصيل من الطرف') : t('Pay the party', 'دفع للطرف')], ['Status', 'الحالة', '']].map(([en, ar, v]) => (
+              {[[party === 'vendor' ? 'Commission due to Hatly' : 'Net payable', party === 'vendor' ? 'العمولة المستحقة لهاتلي' : 'صافي المستحق', money(party === 'vendor' ? p.commissionMinor : p.netPayableMinor)], ...(party === 'vendor' ? [["Store's share of discounts (PD-027)", 'نصيب المتجر من الخصومات', money(p.storeShareOwedMinor ?? 0)], ['Total due to Hatly', 'إجمالي المستحق لهاتلي', money(p.dueMinor ?? p.commissionMinor)]] : []), ['Settled', 'المسدد', money(p.settledMinor)], ['Remaining', 'المتبقي', money(p.remainingMinor)], ['Direction', 'الاتجاه', p.direction === 'COLLECTION' ? t('Collect from the party', 'تحصيل من الطرف') : t('Pay the party', 'دفع للطرف')], ['Status', 'الحالة', '']].map(([en, ar, v]) => (
                 <div key={en} className="rounded-xl border border-gray-200 bg-white p-4"><p className="text-xs text-gray-500">{t(en, ar)}</p><p className="mt-1 text-lg font-semibold">{en === 'Status' ? <StatusPill status={p.paymentStatus} /> : v}</p></div>
               ))}
             </div>
@@ -97,6 +97,10 @@ export default function SettlementStatementPage() {
                 { key: 'at', header: t('Time', 'الوقت'), cell: (x: any) => dateTime(x.at) },
                 { key: 's', header: t('Part subtotal', 'مجموع الجزء'), align: 'end', cell: (x: any) => money(x.segmentSubtotalMinor) },
                 { key: 'c', header: t('Commission', 'العمولة'), align: 'end', cell: (x: any) => (x.rateUndefined ? t('Rate not set', 'نسبة غير محددة') : money(x.commissionMinor)) },
+                ...(party === 'vendor' ? [
+                  { key: 'spd', header: t('Discount paid by the store', 'خصم على حساب المتجر'), align: 'end' as const, cell: (x: any) => money(x.storePaidDiscountMinor ?? 0) },
+                  { key: 'sso', header: t("Store's share (owed)", 'نصيب المتجر (مستحق)'), align: 'end' as const, cell: (x: any) => money(x.storeShareOwedMinor ?? 0) },
+                ] : []),
               ] : v2 ? courierColumns : [
                 { key: 'o', header: t('Order', 'الطلب'), cell: (x: any) => <bdi>{x.orderNumber ?? '—'}</bdi> },
                 { key: 'at', header: t('Time', 'الوقت'), cell: (x: any) => dateTime(x.at) },

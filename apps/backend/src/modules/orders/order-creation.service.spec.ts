@@ -255,6 +255,7 @@ function buildHarness(opts: {
   // via the harness's own opts.
   const offerConsumptionService = opts.offerConsumptionService ?? {
     planFlashSaleForCart: jest.fn(async () => ({ plans: new Map(), lockedOffers: new Map() })),
+    planBuyXGetYForCart: jest.fn(async () => new Map()),
     // Offers Final System - Checkout Integration addition: createOrder
     // calls planSubtotalDiscountForSegment unconditionally for every
     // CATALOG segment with items — this default (no active
@@ -992,6 +993,7 @@ describe('OrderCreationService', () => {
       const subtotalPlansByBranch = opts.subtotalPlansByBranch ?? {};
       return {
         planFlashSaleForCart: jest.fn(async () => ({ plans, lockedOffers: new Map() })),
+        planBuyXGetYForCart: jest.fn(async () => new Map()),
         // CRITICAL REGRESSION FIX: the real order-creation.service.ts
         // now calls these two methods unconditionally for every
         // CATALOG group — without stubs here, EVERY existing test
@@ -1307,6 +1309,7 @@ describe('OrderCreationService — Offers Final System: SUBTOTAL_DISCOUNT real c
   function makeOfferMockWithSubtotal(subtotalPlansByBranch: Record<string, any>) {
     return {
       planFlashSaleForCart: jest.fn(async () => ({ plans: new Map(), lockedOffers: new Map() })),
+      planBuyXGetYForCart: jest.fn(async () => new Map()),
       planSubtotalDiscountForSegment: jest.fn(async (_manager: any, params: { vendorBranchId: string }) => ({
         plan: subtotalPlansByBranch[params.vendorBranchId] ?? null,
         lockedOffer: subtotalPlansByBranch[params.vendorBranchId]?.offer ?? null,

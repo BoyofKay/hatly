@@ -217,7 +217,9 @@ describe('Real PostgreSQL enum / state round-trips', () => {
         mechanism: v as OfferMechanism,
         ...(v === OfferMechanism.FLASH_SALE
           ? { specialPriceMinor: 900 }
-          : { discountType: DiscountType.PERCENTAGE, discountValue: 1_000 }),
+          : v === OfferMechanism.BUY_X_GET_Y
+            ? { buyQuantity: 1, getQuantity: 1, getDiscountPercent: 50 }
+            : { discountType: DiscountType.PERCENTAGE, discountValue: 1_000 }),
       }),
     );
     await roundTrip(Offer, 'discountType', all(DiscountType), (v) =>

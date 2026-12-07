@@ -266,7 +266,7 @@ export const REPORTS: ReportDefinition[] = [
   },
   {
     id: 'S10', family: 'FINANCE', en: 'Revenue and commissions', ar: 'الإيرادات والعمولات',
-    descriptionEn: 'Hatly revenue = vendor commission + driver commission + service charge − net Hatly-funded discount. Gross sales are not revenue.', descriptionAr: 'إيراد حاتلي = عمولة الموردين + عمولة السائقين + رسوم الخدمة − صافي الخصم الممول من حاتلي. إجمالي المبيعات ليس إيرادًا.',
+    descriptionEn: 'Hatly revenue = vendor commission + driver commission + service charge − Hatly\'s part of item discounts (net) − delivery-fee discounts Hatly pays − Hatly credit spent (net). Discounts the stores pay are not Hatly\'s cost. Gross sales are not revenue.', descriptionAr: 'إيراد هاتلي = عمولة الموردين + عمولة السائقين + رسوم الخدمة − نصيب هاتلي من خصومات الأصناف (صافي) − خصومات رسوم التوصيل على هاتلي − رصيد هاتلي المستخدم (صافي). الخصومات التي يدفعها المتجر ليست تكلفة على هاتلي. إجمالي المبيعات ليس إيرادًا.',
     view: [P.VIEW_REPORTS, P.VIEW_FINANCIALS], moneyPermission: P.VIEW_FINANCIALS, exportPermission: P.FINANCE_EXPORT,
     params: [...RANGE, GRANULARITY],
     columns: [
@@ -274,22 +274,36 @@ export const REPORTS: ReportDefinition[] = [
       { key: 'vendorCommissionMinor', en: 'Vendor commission', ar: 'عمولة الموردين', type: 'money', total: 'sum' },
       { key: 'driverCommissionMinor', en: 'Driver commission', ar: 'عمولة السائقين', type: 'money', total: 'sum' },
       { key: 'serviceChargeMinor', en: 'Service charge', ar: 'رسوم الخدمة', type: 'money', total: 'sum' },
-      { key: 'discountNetMinor', en: 'Hatly-funded discount (net)', ar: 'صافي الخصم الممول من حاتلي', type: 'money', total: 'sum' },
-      { key: 'revenueMinor', en: 'Hatly revenue', ar: 'إيراد حاتلي', type: 'money', total: 'sum' },
+      { key: 'discountNetMinor', en: 'Hatly-funded discount (net)', ar: 'صافي الخصم الممول من هاتلي', type: 'money', total: 'sum' },
+      { key: 'deliveryDiscountMinor', en: 'Delivery-fee discounts Hatly pays', ar: 'خصومات رسوم التوصيل على هاتلي', type: 'money', total: 'sum' },
+      { key: 'creditSpentMinor', en: 'Hatly credit spent (net)', ar: 'رصيد هاتلي المستخدم (صافي)', type: 'money', total: 'sum' },
+      { key: 'revenueMinor', en: 'Hatly revenue', ar: 'إيراد هاتلي', type: 'money', total: 'sum' },
     ],
     build: (p) => {
-      const v: unknown[] = []; const w: string[] = [];
+      const v: unknown[] = []; const w: string[] = []; const wr: string[] = [`r.target = 'DELIVERY_FEE'`, `r.fee_bearer = 'HATLY'`, 'r.reversed_at IS NULL']; const wc: string[] = [];
       range(p, 'e.created_at', v, w);
+      range(p, 'r.created_at', v, wr);
+      range(p, 'c.created_at', v, wc);
       const g = gran(p);
+      const b = (col: string) => `to_char(date_trunc('${g}', ${col} AT TIME ZONE '${TZ}')::date, 'YYYY-MM-DD')`;
+      // PD-027: delivery-fee deals Hatly pays (the driver still earns the full fee) and Hatly credit spent on orders are Hatly's costs too.
       return {
-        sql: `SELECT bucket, vc AS "vendorCommissionMinor", dc AS "driverCommissionMinor", sc AS "serviceChargeMinor", (dr - dres) AS "discountNetMinor", (vc + dc + sc - (dr - dres)) AS "revenueMinor" FROM (
-                SELECT to_char(date_trunc('${g}', e.created_at AT TIME ZONE '${TZ}')::date, 'YYYY-MM-DD') AS bucket,
-                  coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'VENDOR_COMMISSION_RECOGNIZED'), 0)::bigint AS vc,
-                  coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'DRIVER_COMMISSION_RECOGNIZED'), 0)::bigint AS dc,
-                  coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_SERVICE_CHARGE_RECOGNIZED'), 0)::bigint AS sc,
-                  coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_FUNDED_OFFER_DISCOUNT_RECORDED'), 0)::bigint AS dr,
-                  coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_FUNDED_OFFER_DISCOUNT_RESTORED'), 0)::bigint AS dres
-                FROM financial_events e ${clause(w)} GROUP BY 1) t ORDER BY bucket`,
+        sql: `SELECT bucket, vc AS "vendorCommissionMinor", dc AS "driverCommissionMinor", sc AS "serviceChargeMinor", (dr - dres) AS "discountNetMinor",
+                fd AS "deliveryDiscountMinor", cr AS "creditSpentMinor", (vc + dc + sc - (dr - dres) - fd - cr) AS "revenueMinor" FROM (
+                SELECT bucket, sum(vc)::bigint AS vc, sum(dc)::bigint AS dc, sum(sc)::bigint AS sc, sum(dr)::bigint AS dr, sum(dres)::bigint AS dres, sum(fd)::bigint AS fd, sum(cr)::bigint AS cr FROM (
+                  SELECT ${b('e.created_at')} AS bucket,
+                    coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'VENDOR_COMMISSION_RECOGNIZED'), 0) AS vc,
+                    coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'DRIVER_COMMISSION_RECOGNIZED'), 0) AS dc,
+                    coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_SERVICE_CHARGE_RECOGNIZED'), 0) AS sc,
+                    coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_FUNDED_OFFER_DISCOUNT_RECORDED'), 0) AS dr,
+                    coalesce(sum(e.amount_minor) FILTER (WHERE e.type = 'HATLY_FUNDED_OFFER_DISCOUNT_RESTORED'), 0) AS dres,
+                    0 AS fd, 0 AS cr
+                  FROM financial_events e ${clause(w)} GROUP BY 1
+                  UNION ALL
+                  SELECT ${b('r.created_at')}, 0, 0, 0, 0, 0, sum(r.discount_minor), 0 FROM promotion_redemptions r ${clause(wr)} GROUP BY 1
+                  UNION ALL
+                  SELECT ${b('c.created_at')}, 0, 0, 0, 0, 0, 0, -sum(c.amount_delta_minor) FROM hatly_credit_entries c ${clause(wc)} GROUP BY 1
+                ) u GROUP BY bucket) t ORDER BY bucket`,
         values: v,
       };
     },
@@ -327,8 +341,8 @@ export const REPORTS: ReportDefinition[] = [
     },
   },
   {
-    id: 'S12', family: 'FINANCE', en: 'Hatly-funded discounts', ar: 'الخصومات الممولة من حاتلي',
-    descriptionEn: 'Recorded and restored Hatly-funded discounts; net = recorded − restored.', descriptionAr: 'الخصومات الممولة من حاتلي المسجلة والمستردة؛ الصافي = المسجل − المسترد.',
+    id: 'S12', family: 'FINANCE', en: 'Hatly-funded discounts', ar: 'الخصومات الممولة من هاتلي',
+    descriptionEn: 'Recorded and restored Hatly-funded discounts; net = recorded − restored.', descriptionAr: 'الخصومات الممولة من هاتلي المسجلة والمستردة؛ الصافي = المسجل − المسترد.',
     view: [P.VIEW_REPORTS, P.VIEW_FINANCIALS], moneyPermission: P.VIEW_FINANCIALS, exportPermission: P.FINANCE_EXPORT,
     params: RANGE,
     columns: [
@@ -356,7 +370,7 @@ export const REPORTS: ReportDefinition[] = [
       sql: `SELECT * FROM (
         SELECT 1 AS ord, 'Customer wallet balances (Hatly owes customers)' AS item, coalesce((SELECT sum(b.bal) FROM (SELECT sum(amount_delta_minor) AS bal FROM wallet_transactions GROUP BY customer_id HAVING sum(amount_delta_minor) > 0) b), 0)::bigint AS "amountMinor"
         UNION ALL SELECT 2, 'Refunds recorded but not yet sent', coalesce((SELECT sum(e.amount_minor) FROM financial_events e WHERE e.type = 'MANUAL_TRANSFER_REFUND_RECORDED' AND NOT EXISTS (SELECT 1 FROM refund_payouts rp WHERE rp.financial_event_id = e.id)), 0)::bigint
-        UNION ALL SELECT 3, 'Vendor commission receivable (closed periods, uncollected)', coalesce((SELECT sum(greatest(p.total_commission_owed_minor - coalesce(s.settled, 0), 0)) FROM vendor_settlement_periods p LEFT JOIN LATERAL (SELECT sum(amount_minor) AS settled FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED') s ON true WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL), 0)::bigint
+        UNION ALL SELECT 3, 'Vendor commission receivable (closed periods, uncollected)', coalesce((SELECT sum(greatest((p.total_commission_owed_minor + p.total_store_share_owed_minor) - coalesce(s.settled, 0), 0)) FROM vendor_settlement_periods p LEFT JOIN LATERAL (SELECT sum(amount_minor) AS settled FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED') s ON true WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL), 0)::bigint
         UNION ALL SELECT 4, 'Driver payable (Hatly owes drivers, closed periods, unpaid)', coalesce((SELECT sum(greatest(p.net_payable_minor - coalesce(s.settled, 0), 0)) FROM driver_settlement_periods p LEFT JOIN LATERAL (SELECT sum(amount_minor) AS settled FROM settlement_payments x WHERE x.driver_period_id = p.id AND x.status = 'RECORDED') s ON true WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL AND p.net_payable_minor > 0), 0)::bigint
         UNION ALL SELECT 5, 'Driver receivable (drivers owe Hatly, closed periods, uncollected)', coalesce((SELECT sum(greatest(abs(p.net_payable_minor) - coalesce(s.settled, 0), 0)) FROM driver_settlement_periods p LEFT JOIN LATERAL (SELECT sum(amount_minor) AS settled FROM settlement_payments x WHERE x.driver_period_id = p.id AND x.status = 'RECORDED') s ON true WHERE p.status = 'CLOSED' AND p.deleted_at IS NULL AND p.net_payable_minor < 0), 0)::bigint
       ) t ORDER BY ord`,
@@ -365,7 +379,7 @@ export const REPORTS: ReportDefinition[] = [
   },
   {
     id: 'S15', family: 'FINANCE', en: 'Vendor settlements (receivable)', ar: 'تسويات الموردين (المستحقات)',
-    descriptionEn: 'Closed vendor periods: the commission the vendor owes Hatly, what was collected, and what is outstanding. Gross sales are for reference only.', descriptionAr: 'فترات الموردين المغلقة: العمولة المستحقة لحاتلي على المورد وما تم تحصيله والمتبقي. إجمالي المبيعات للاطلاع فقط.',
+    descriptionEn: 'Closed vendor periods: the commission the vendor owes Hatly, what was collected, and what is outstanding. Gross sales are for reference only.', descriptionAr: 'فترات الموردين المغلقة: العمولة المستحقة لهاتلي على المورد وما تم تحصيله والمتبقي. إجمالي المبيعات للاطلاع فقط.',
     view: [P.VIEW_REPORTS, P.VIEW_VENDOR_FINANCIAL_REPORTS], moneyPermission: P.VIEW_VENDOR_FINANCIAL_REPORTS, exportPermission: P.FINANCE_EXPORT,
     params: [...RANGE, { key: 'vendorBranchId', type: 'uuid', en: 'Vendor branch', ar: 'فرع المورد' }],
     columns: [
@@ -374,7 +388,10 @@ export const REPORTS: ReportDefinition[] = [
       { key: 'periodStart', en: 'From', ar: 'من', type: 'date' },
       { key: 'periodEnd', en: 'To', ar: 'إلى', type: 'date' },
       { key: 'grossSalesMinor', en: 'Gross sales (reference)', ar: 'إجمالي المبيعات (للاطلاع)', type: 'money', total: 'sum' },
-      { key: 'commissionDueMinor', en: 'Commission due to Hatly', ar: 'العمولة المستحقة لحاتلي', type: 'money', total: 'sum' },
+      { key: 'storePaidDiscountMinor', en: 'Store-paid discounts (driver paid less at pickup)', ar: 'خصومات على حساب المتجر (المندوب دفع أقل عند الاستلام)', type: 'money', total: 'sum' },
+      { key: 'commissionDueMinor', en: 'Commission due to Hatly', ar: 'العمولة المستحقة لهاتلي', type: 'money', total: 'sum' },
+      { key: 'storeShareOwedMinor', en: 'Store share of shared offers / Hatly deals', ar: 'نصيب المتجر من العروض المشتركة / عروض هاتلي', type: 'money', total: 'sum' },
+      { key: 'dueMinor', en: 'Total due to Hatly', ar: 'إجمالي المستحق لهاتلي', type: 'money', total: 'sum' },
       { key: 'collectedMinor', en: 'Collected', ar: 'المحصّل', type: 'money', total: 'sum' },
       { key: 'outstandingMinor', en: 'Outstanding', ar: 'المتبقي', type: 'money', total: 'sum' },
       { key: 'status', en: 'Payment status', ar: 'حالة السداد', type: 'enum' },
@@ -385,8 +402,10 @@ export const REPORTS: ReportDefinition[] = [
       const br = assertUuid(p.vendorBranchId, 'vendorBranchId');
       if (br) { v.push(br); w.push(`p.vendor_branch_id = $${v.length}`); }
       return {
-        sql: `SELECT t.*, greatest(t."commissionDueMinor" - t."collectedMinor", 0) AS "outstandingMinor", CASE WHEN t."commissionDueMinor" <= 0 THEN CASE WHEN t."collectedMinor" > 0 THEN 'OVERPAID' ELSE 'NOTHING_DUE' END WHEN t."collectedMinor" <= 0 THEN 'UNPAID' WHEN t."collectedMinor" < t."commissionDueMinor" THEN 'PARTIAL' WHEN t."collectedMinor" = t."commissionDueMinor" THEN 'PAID' ELSE 'OVERPAID' END AS status FROM (
-                SELECT ven.name AS vendor, b.name AS branch, ${d('p.period_start')} AS "periodStart", ${d('p.period_end')} AS "periodEnd", p.gross_sales_minor AS "grossSalesMinor", p.total_commission_owed_minor AS "commissionDueMinor",
+        sql: `SELECT t.*, greatest(t."dueMinor" - t."collectedMinor", 0) AS "outstandingMinor", CASE WHEN t."dueMinor" <= 0 THEN CASE WHEN t."collectedMinor" > 0 THEN 'OVERPAID' ELSE 'NOTHING_DUE' END WHEN t."collectedMinor" <= 0 THEN 'UNPAID' WHEN t."collectedMinor" < t."dueMinor" THEN 'PARTIAL' WHEN t."collectedMinor" = t."dueMinor" THEN 'PAID' ELSE 'OVERPAID' END AS status FROM (
+                SELECT ven.name AS vendor, b.name AS branch, ${d('p.period_start')} AS "periodStart", ${d('p.period_end')} AS "periodEnd", p.gross_sales_minor AS "grossSalesMinor",
+                  p.total_store_paid_discount_minor AS "storePaidDiscountMinor", p.total_commission_owed_minor AS "commissionDueMinor", p.total_store_share_owed_minor AS "storeShareOwedMinor",
+                  (p.total_commission_owed_minor + p.total_store_share_owed_minor) AS "dueMinor",
                   coalesce((SELECT sum(x.amount_minor) FROM settlement_payments x WHERE x.vendor_period_id = p.id AND x.status = 'RECORDED'), 0)::bigint AS "collectedMinor"
                 FROM vendor_settlement_periods p JOIN vendor_branches b ON b.id = p.vendor_branch_id JOIN vendors ven ON ven.id = b.vendor_id ${clause(w)}) t ORDER BY t."periodEnd" DESC, t.vendor`,
         values: v,
@@ -600,7 +619,9 @@ export const REPORTS: ReportDefinition[] = [
       { key: 'fulfillmentType', en: 'Fulfilment', ar: 'نوع الاستلام', type: 'enum' },
       { key: 'handedOverAt', en: 'Handed over (Cairo)', ar: 'وقت التسليم (القاهرة)', type: 'datetime' },
       { key: 'salesMinor', en: 'Sales', ar: 'المبيعات', type: 'money', total: 'sum' },
+      { key: 'storePaidDiscountMinor', en: 'Store-paid discount (paid less at pickup)', ar: 'خصم على حساب المتجر (دُفع أقل عند الاستلام)', type: 'money', total: 'sum' },
       { key: 'commissionMinor', en: 'Commission owed by store', ar: 'عمولة مستحقة على المتجر', type: 'money', total: 'sum' },
+      { key: 'storeShareOwedMinor', en: 'Store share of shared offers / Hatly deals', ar: 'نصيب المتجر من العروض المشتركة / عروض هاتلي', type: 'money', total: 'sum' },
       { key: 'rateUndefined', en: 'Rate undefined', ar: 'بلا نسبة عمولة', type: 'bool' },
     ],
     build: (p) => {
@@ -611,10 +632,53 @@ export const REPORTS: ReportDefinition[] = [
       if (p.reference) { v.push(String(p.reference).trim().slice(0, 40)); w.push(`vp.reference = $${v.length}`); }
       return {
         sql: `SELECT vp.reference, ${dt('vp.closed_at')} AS "closedAt", ven.name AS vendor, b.name AS branch, o.order_number AS "orderNumber", l.fulfillment_type AS "fulfillmentType",
-                ${dt('l.handed_over_at')} AS "handedOverAt", l.segment_subtotal_minor AS "salesMinor", coalesce(l.commission_minor, 0)::bigint AS "commissionMinor", (l.commission_minor IS NULL) AS "rateUndefined"
+                ${dt('l.handed_over_at')} AS "handedOverAt", l.segment_subtotal_minor AS "salesMinor", l.store_paid_discount_minor AS "storePaidDiscountMinor", coalesce(l.commission_minor, 0)::bigint AS "commissionMinor",
+                l.store_share_owed_minor AS "storeShareOwedMinor", (l.commission_minor IS NULL) AS "rateUndefined"
               FROM vendor_settlement_period_lines l JOIN vendor_settlement_periods vp ON vp.id = l.period_id JOIN orders o ON o.id = l.order_id
               JOIN vendor_branches b ON b.id = vp.vendor_branch_id JOIN vendors ven ON ven.id = b.vendor_id ${clause(w)}
               ORDER BY vp.closed_at DESC, vp.reference, l.handed_over_at, o.order_number`,
+        values: v,
+      };
+    },
+  },
+  {
+    id: 'S28', family: 'FINANCE', en: 'Discounts per store', ar: 'الخصومات لكل متجر',
+    descriptionEn: 'PD-027: per store, the discounts given on its items in orders placed in the period (cancelled parts excluded) and who pays them: the store at pickup (store offers), the store at its settlement (its share of shared offers and Hatly deals), or Hatly.',
+    descriptionAr: 'لكل متجر: الخصومات على أصنافه في الطلبات خلال الفترة (بدون الأجزاء الملغاة) ومن يدفعها: المتجر عند الاستلام (عروض المتجر)، أو المتجر في تسويته (نصيبه من العروض المشتركة وعروض هاتلي)، أو هاتلي.',
+    view: [P.VIEW_REPORTS, P.VIEW_VENDOR_FINANCIAL_REPORTS], moneyPermission: P.VIEW_VENDOR_FINANCIAL_REPORTS, exportPermission: P.FINANCE_EXPORT,
+    params: [...RANGE, { key: 'vendorBranchId', type: 'uuid', en: 'Vendor branch', ar: 'فرع المتجر' }],
+    columns: [
+      { key: 'vendor', en: 'Store', ar: 'المتجر', type: 'text' },
+      { key: 'branch', en: 'Branch', ar: 'الفرع', type: 'text' },
+      { key: 'orders', en: 'Orders with a discount', ar: 'طلبات بها خصم', type: 'int', total: 'sum' },
+      { key: 'storeOffersMinor', en: 'Store offers and coupons given', ar: 'خصومات عروض وكوبونات المتجر', type: 'money', total: 'sum' },
+      { key: 'storePaidAtPickupMinor', en: 'Paid by the store at pickup', ar: 'على المتجر عند الاستلام', type: 'money', total: 'sum' },
+      { key: 'storeSharedOffersMinor', en: 'Store share of shared offers (settlement)', ar: 'نصيب المتجر من العروض المشتركة (في التسوية)', type: 'money', total: 'sum' },
+      { key: 'storeShareOfHatlyDealsMinor', en: 'Store share of Hatly deals (settlement)', ar: 'نصيب المتجر من عروض هاتلي (في التسوية)', type: 'money', total: 'sum' },
+      { key: 'hatlyPartOfStoreOffersMinor', en: 'Hatly part of store offers', ar: 'نصيب هاتلي من عروض المتجر', type: 'money', total: 'sum' },
+    ],
+    build: (p) => {
+      const v: unknown[] = []; const w: string[] = ['s.deleted_at IS NULL', 's.vendor_branch_id IS NOT NULL', `s.status <> 'CANCELLED'`, 'o.deleted_at IS NULL'];
+      range(p, 'o.created_at', v, w);
+      const br = assertUuid(p.vendorBranchId, 'vendorBranchId');
+      if (br) { v.push(br); w.push(`s.vendor_branch_id = $${v.length}`); }
+      return {
+        sql: `SELECT ven.name AS vendor, b.name AS branch, count(DISTINCT x.order_id)::int AS orders, sum(x.offer_disc)::bigint AS "storeOffersMinor",
+                sum(x.store_paid)::bigint AS "storePaidAtPickupMinor", sum(x.offer_store_part - x.store_paid)::bigint AS "storeSharedOffersMinor",
+                greatest(sum(x.store_owed - (x.offer_store_part - x.store_paid)), 0)::bigint AS "storeShareOfHatlyDealsMinor",
+                sum(x.offer_disc - x.offer_store_part)::bigint AS "hatlyPartOfStoreOffersMinor"
+              FROM (
+                SELECT s.order_id, s.vendor_branch_id, s.store_paid_discount_minor AS store_paid, s.store_share_owed_minor AS store_owed,
+                       coalesce(c.disc, 0) AS offer_disc, coalesce(c.store_part, 0) AS offer_store_part
+                  FROM order_vendor_segments s JOIN orders o ON o.id = s.order_id
+                  LEFT JOIN LATERAL (
+                    SELECT sum(oc.discount_applied_minor) AS disc, sum(oc.store_share_minor) AS store_part
+                      FROM offer_consumptions oc LEFT JOIN order_items i ON i.id = oc.order_item_id
+                     WHERE NOT oc.is_reversed AND (oc.order_vendor_segment_id = s.id OR i.order_vendor_segment_id = s.id)) c ON true
+                 ${clause(w)}) x
+              JOIN vendor_branches b ON b.id = x.vendor_branch_id JOIN vendors ven ON ven.id = b.vendor_id
+              WHERE x.offer_disc > 0 OR x.store_owed > 0 OR x.store_paid > 0
+              GROUP BY ven.name, b.name ORDER BY sum(x.offer_disc) DESC, ven.name, b.name`,
         values: v,
       };
     },

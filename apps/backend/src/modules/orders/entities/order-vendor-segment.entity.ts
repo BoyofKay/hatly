@@ -146,4 +146,16 @@ export class OrderVendorSegment extends BaseEntity {
   /** The branch's preparation time when the order was placed (null = the branch had none configured). Operational ETA only. */
   @Column({ name: 'preparation_estimate_minutes', type: 'int', nullable: true })
   preparationEstimateMinutes?: number | null;
+
+  /** PD-027: the discount the store pays itself on this part — the driver pays the store this much less at pickup. Frozen at checkout. */
+  @Column({ name: 'store_paid_discount_minor', type: 'bigint', default: 0 })
+  storePaidDiscountMinor: number;
+
+  /** PD-027: the store's share of a shared offer / Hatly deal on this part — paid in full at pickup, owed at its settlement. */
+  @Column({ name: 'store_share_owed_minor', type: 'bigint', default: 0 })
+  storeShareOwedMinor: number;
+
+  /** PD-027: when the driver picked this store's part up (multi-store orders are picked up store by store). */
+  @Column({ name: 'picked_up_at', type: 'timestamptz', nullable: true })
+  pickedUpAt?: Date | null;
 }

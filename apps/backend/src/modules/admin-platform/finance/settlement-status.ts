@@ -18,8 +18,9 @@ export interface PeriodDue {
   dueMinor: number;
 }
 
-export function vendorPeriodDue(totalCommissionOwedMinor: number): PeriodDue {
-  return { direction: 'COLLECTION', dueMinor: Math.max(0, Number(totalCommissionOwedMinor) || 0) };
+/** PD-027: a store owes its commission plus its share of shared offers / Hatly deals (paid in full at pickup). */
+export function vendorPeriodDue(totalCommissionOwedMinor: number, totalStoreShareOwedMinor = 0): PeriodDue {
+  return { direction: 'COLLECTION', dueMinor: Math.max(0, (Number(totalCommissionOwedMinor) || 0) + (Number(totalStoreShareOwedMinor) || 0)) };
 }
 
 export function driverPeriodDue(netPayableMinor: number): PeriodDue {

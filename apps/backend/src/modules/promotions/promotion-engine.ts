@@ -61,6 +61,8 @@ export interface PromotionRule {
    */
   zoneIds?: string[];
   zoneKeys?: string[];
+  /** PD-027: stores that pay a share (%) of this deal's discount on their own items (vendor branch id → percent). */
+  storeShares?: Record<string, number>;
   usesCount: number;
   discountGivenMinor: number;
 }
@@ -108,6 +110,12 @@ export interface AppliedPromotion {
   discountMinor: number;
   feeBearer: FeeBearer | null;
   stackable: boolean;
+  /** PD-027, items deals: the discount per order group (same order as the context groups), split by the groups' items in scope. */
+  groupAmounts?: number[];
+  /** PD-027: per order group, the part the store pays (its share in the deal); the rest is Hatly's. */
+  groupStoreShares?: number[];
+  /** PD-027: the stores' part of `discountMinor` (the sum of `groupStoreShares`). */
+  storeShareMinor?: number;
 }
 
 export type PromotionRejection =
@@ -180,6 +188,31 @@ const inScope = (p: PromotionRule, g: OrderContextGroup) =>
   p.scopeType === 'ALL' ||
   (p.scopeType === 'BRANCHES' && !!g.vendorBranchId && p.scopeIds.includes(g.vendorBranchId)) ||
   (p.scopeType === 'SECTORS' && !!g.sectorId && p.scopeIds.includes(g.sectorId));
+
+/**
+ * PD-027: an items deal's discount split over the order's store parts in scope, in proportion to their items (largest remainder, so the
+ * parts add up exactly), and each store's share of its part when it pays one in this deal.
+ */
+export function splitAcrossGroups(p: PromotionRule, groups: OrderContextGroup[], amount: number): { amounts: number[]; storeShares: number[] } {
+  const weights = groups.map((g) => (inScope(p, g) ? Math.max(0, g.subtotalMinor ?? 0) : 0));
+  const total = weights.reduce((t, w) => t + w, 0);
+  const amounts = groups.map(() => 0);
+  if (total > 0 && amount > 0) {
+    const raw = weights.map((w) => (amount * w) / total);
+    let left = amount;
+    raw.forEach((r, i) => {
+      amounts[i] = Math.floor(r);
+      left -= amounts[i];
+    });
+    const byRemainder = raw.map((r, i) => ({ i, rem: r - Math.floor(r) })).filter((x) => weights[x.i] > 0).sort((a, b) => b.rem - a.rem || a.i - b.i);
+    for (let k = 0; left > 0 && byRemainder.length > 0; k++, left--) amounts[byRemainder[k % byRemainder.length].i] += 1;
+  }
+  const storeShares = groups.map((g, i) => {
+    const pct = g.vendorBranchId ? Number(p.storeShares?.[g.vendorBranchId] ?? 0) : 0;
+    return pct > 0 ? Math.min(amounts[i], Math.round((amounts[i] * Math.min(100, pct)) / 100)) : 0;
+  });
+  return { amounts, storeShares };
+}
 
 /** PD-024: is the delivery address inside the promotion's zones (always, when it has none)? */
 export function inZone(p: Pick<PromotionRule, 'zoneIds' | 'zoneKeys'>, zone: PromotionContext['deliveryZone']): boolean {
@@ -270,7 +303,12 @@ export function decide(candidates: PromotionRule[], ctx: PromotionContext, enter
       if (take <= 0) continue;
       if (p.target === 'ITEMS') items += take;
       else feeDisc += take;
-      applied.push({ promotionId: p.id, name: p.name, nameAr: p.nameAr, code: p.kind === 'CODE' ? p.code : null, target: p.target, discountMinor: take, feeBearer: p.target === 'DELIVERY_FEE' ? p.feeBearer : null, stackable: p.stackable });
+      const split = p.target === 'ITEMS' ? splitAcrossGroups(p, ctx.groups, take) : null;
+      applied.push({
+        promotionId: p.id, name: p.name, nameAr: p.nameAr, code: p.kind === 'CODE' ? p.code : null, target: p.target, discountMinor: take,
+        feeBearer: p.target === 'DELIVERY_FEE' ? p.feeBearer : null, stackable: p.stackable,
+        ...(split ? { groupAmounts: split.amounts, groupStoreShares: split.storeShares, storeShareMinor: split.storeShares.reduce((t, v) => t + v, 0) } : { storeShareMinor: 0 }),
+      });
     }
     return { applied, items, feeDisc };
   };

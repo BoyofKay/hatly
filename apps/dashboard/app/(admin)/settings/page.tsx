@@ -193,8 +193,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "money",
     "unit": "EGP",
     "unitAr": "ج.م",
-    "help": "Alerts Operations when unclosed plus closed-uncollected cash reaches the warning limit. Must not exceed the hard cap.",
-    "helpAr": "يُرسل تنبيهًا للعمليات عند بلوغ مجموع النقدية غير المقفلة والنقدية المقفلة غير المحصّلة حد التنبيه. يجب ألا يتجاوز الحد الأقصى."
+    "help": "Alerts Operations when the driver's net balance owed to Hatly reaches this amount: on his delivered orders not yet settled, the cash he collected minus what he paid the stores and minus what Hatly owes him (his earnings, goods he paid for prepaid orders), plus settled amounts he has not paid yet. A driver whose balance is in his favour counts as zero. The order value itself is not counted. Must not exceed the maximum.",
+    "helpAr": "يُرسل تنبيهًا للعمليات عندما يصل صافي المستحق على المندوب لهاتلي إلى هذا المبلغ: على طلباته المسلّمة التي لم تُقفل، النقدية التي حصّلها ناقص ما دفعه للمتاجر وناقص ما تدين به هاتلي له (أرباحه، وثمن البضاعة التي دفعها في الطلبات المدفوعة مسبقًا)، مع المبالغ المقفلة التي لم يدفعها بعد. المندوب الذي رصيده لصالحه يُحسب صفرًا. قيمة الطلبات نفسها لا تُحسب. يجب ألا يتجاوز الحد الأقصى."
   },
   {
     "key": "DRIVER_CASH_CAP_MINOR",
@@ -203,8 +203,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "money",
     "unit": "EGP",
     "unitAr": "ج.م",
-    "help": "Blocks new assignments at the cap or when projected COD collections would exceed it. Existing orders may be completed.",
-    "helpAr": "يمنع إسناد طلبات جديدة عند بلوغ الحد أو إذا كانت التحصيلات النقدية المتوقعة ستتجاوزه. يمكن إتمام الطلبات القائمة."
+    "help": "No new orders for a driver once his net balance owed to Hatly (as in the warning) reaches this amount, or would pass it with Hatly's expected commission on his open cash orders and the new one. The order value is not counted. He can finish the orders he has.",
+    "helpAr": "لا تُسند طلبات جديدة للمندوب عندما يصل صافي المستحق عليه لهاتلي (كما في التنبيه) إلى هذا المبلغ، أو سيتجاوزه بعمولة هاتلي المتوقعة على طلباته النقدية المفتوحة والطلب الجديد. قيمة الطلبات لا تُحسب. يمكنه إتمام الطلبات التي معه."
   },
   {
     "key": "DRIVER_ALLOWANCE_CAP_MINOR",

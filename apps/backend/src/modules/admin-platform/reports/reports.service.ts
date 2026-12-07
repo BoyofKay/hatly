@@ -33,7 +33,7 @@ const MAX_PER_HOUR = () => Number(process.env.EXPORT_MAX_PER_HOUR ?? 10);
 const KPI_LABELS: Record<string, [string, string]> = {
   ordersPlaced: ['Orders placed', 'الطلبات'], ordersDelivered: ['Orders delivered', 'الطلبات المسلمة'], cancellationRate: ['Cancellation rate %', 'نسبة الإلغاء %'],
   gmvMinor: ['GMV (goods value)', 'قيمة البضائع'], averageOrderValueMinor: ['Average order value', 'متوسط قيمة الطلب'], deliveryFeesMinor: ['Delivery fees (delivered orders)', 'رسوم التوصيل (الطلبات المسلمة)'],
-  hatlyRevenueMinor: ['Hatly revenue (recognised)', 'إيراد حاتلي'], hatlyFundedDiscountNetMinor: ['Hatly-funded discount (net)', 'صافي الخصم الممول من حاتلي'],
+  hatlyRevenueMinor: ['Hatly revenue (recognised)', 'إيراد هاتلي'], hatlyFundedDiscountNetMinor: ['Hatly-funded discount (net)', 'صافي الخصم الممول من هاتلي'],
   activeVendors: ['Active vendors', 'الموردون النشطون'], activeDrivers: ['Active drivers', 'السائقون النشطون'], medianDeliveryMinutes: ['Median delivery minutes', 'وسيط دقائق التوصيل'],
   openDispatchAlerts: ['Open dispatch alerts', 'تنبيهات التوزيع المفتوحة'], outstandingRefundsMinor: ['Outstanding refunds (recorded, not sent)', 'المستردات المسجلة وغير المرسلة'],
 };

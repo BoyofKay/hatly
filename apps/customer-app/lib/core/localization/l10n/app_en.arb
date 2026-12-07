@@ -1543,5 +1543,13 @@
   "appUpdateTitle": "A new version of Hatly is here",
   "appUpdateBody": "Update now to get the latest offers, fixes and a smoother experience.",
   "appUpdateNow": "Update now",
-  "appUpdateLater": "Remind me later"
+  "appUpdateLater": "Remind me later",
+  "offerBuyXGetYFree": "Buy {buy}, get {get} free",
+  "@offerBuyXGetYFree": {"placeholders": {"buy": {"type": "int"}, "get": {"type": "int"}}},
+  "offerBuyXGetYPercent": "Buy {buy}, get {get} at {percent}% off",
+  "@offerBuyXGetYPercent": {"placeholders": {"buy": {"type": "int"}, "get": {"type": "int"}, "percent": {"type": "int"}}},
+  "cartBuyXGetYAddMore": "{count, plural, =1{Add 1 more} other{Add {count} more}} to get the offer: {offer}",
+  "@cartBuyXGetYAddMore": {"placeholders": {"count": {"type": "int"}, "offer": {"type": "String"}}},
+  "cartBuyXGetYApplied": "Offer applied: {offer}",
+  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}}
 }

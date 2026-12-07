@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
+import 'offer_labels.dart';
 import '../../../core/theme/hatly_theme.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../shared_widgets/expandable_text.dart';
@@ -212,7 +213,8 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                               : HatlyBadgeKind.offer,
                           label: offer.isFlashSale
                               ? l10n.badgeFlashSale
-                              : l10n.subtotalDiscountAvailable,
+                              : buyXGetYLabel(l10n, offer) ??
+                                  l10n.subtotalDiscountAvailable,
                         ),
                       if (!product.isAvailable)
                         HatlyBadge(

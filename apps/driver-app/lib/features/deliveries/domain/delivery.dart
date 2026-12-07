@@ -110,6 +110,8 @@ class DeliverySegment {
     this.adHocDestinationLongitudeSnapshot,
     this.vendorNoteSnapshot,
     required this.items,
+    this.payStoreMinor,
+    this.pickedUpAt,
   });
 
   final String id;
@@ -128,6 +130,16 @@ class DeliverySegment {
   final double? adHocDestinationLongitudeSnapshot;
   final String? vendorNoteSnapshot;
   final List<DeliverySegmentItem> items;
+
+  /// PD-027: what the driver pays this store at pickup — after a discount the store pays, the full price otherwise. Null when not known
+  /// yet (a price still to be confirmed) or for an older backend.
+  final int? payStoreMinor;
+
+  /// PD-027: when the driver picked up this store's part; null = not yet.
+  final DateTime? pickedUpAt;
+
+  bool get isCancelled => status == 'CANCELLED';
+  bool get isPickedUp => pickedUpAt != null;
 
   factory DeliverySegment.fromJson(Map<String, dynamic> json) {
     return DeliverySegment(
@@ -154,6 +166,10 @@ class DeliverySegment {
       items: (json['items'] as List)
           .map((e) => DeliverySegmentItem.fromJson(e as Map<String, dynamic>))
           .toList(),
+      payStoreMinor: (json['payStoreMinor'] as num?)?.toInt(),
+      pickedUpAt: json['pickedUpAt'] != null
+          ? DateTime.parse(json['pickedUpAt'] as String)
+          : null,
     );
   }
 }
@@ -342,6 +358,10 @@ class Delivery {
     this.deliveredAt,
     required this.segments,
     this.serviceRoute,
+    this.collectFromCustomerMinor,
+    this.payStoresTotalMinor,
+    this.walletPaidMinor = 0,
+    this.creditPaidMinor = 0,
   });
 
   final String id;
@@ -416,6 +436,24 @@ class Delivery {
   /// every other order and for one placed before PD-012.
   final ServiceRoute? serviceRoute;
 
+  /// PD-027: what to collect from the customer at the door (0 = nothing, already paid). Null for an older backend.
+  final int? collectFromCustomerMinor;
+
+  /// PD-027: what to pay all the stores in total. Null for an older backend.
+  final int? payStoresTotalMinor;
+
+  /// PD-027: what the customer already paid from the Hatly wallet / Hatly credit.
+  final int walletPaidMinor;
+  final int creditPaidMinor;
+
+  /// PD-027 (owner 2026-12-07): the stores still active in this order. With more than one, the driver marks each store "Picked up"
+  /// on its own card; the order turns "Picked up" by itself after the last one.
+  List<DeliverySegment> get activeSegments =>
+      segments.where((s) => !s.isCancelled).toList();
+  bool get isMultiStore => activeSegments.length > 1;
+  int get storesLeftToPickUp =>
+      activeSegments.where((s) => !s.isPickedUp).length;
+
   /// Whether this delivery has cash/electronic money still owed to be collected at the door.
   /// What the driver and customer call this order: its number, or (older backend) a short id.
   String get displayNumber =>
@@ -462,6 +500,11 @@ class Delivery {
           .map((e) => DeliverySegment.fromJson(e as Map<String, dynamic>))
           .toList(),
       serviceRoute: ServiceRoute.tryParse(json['serviceRoute']),
+      collectFromCustomerMinor:
+          (json['collectFromCustomerMinor'] as num?)?.toInt(),
+      payStoresTotalMinor: (json['payStoresTotalMinor'] as num?)?.toInt(),
+      walletPaidMinor: (json['walletPaidMinor'] as num?)?.toInt() ?? 0,
+      creditPaidMinor: (json['creditPaidMinor'] as num?)?.toInt() ?? 0,
     );
   }
 }

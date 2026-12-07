@@ -17,11 +17,13 @@ import '../../../shared_widgets/voice_note_player.dart';
 /// CONFIRMED (locked decision): the lifecycle action buttons below are the ONLY status-changing actions this screen offers — no Accept, no
 /// Reject/Decline. `_nextActions` mirrors the approved lifecycle only for which buttons to show; the backend's own OrderStateMachineService
 /// (unmodified) is the sole authority.
-List<(String en, String ar, String status)> _nextActions(String currentStatus) {
+List<(String en, String ar, String status)> _nextActions(String currentStatus,
+    {bool multiStore = false}) {
   switch (currentStatus) {
     case 'ASSIGNED_TO_DRIVER':
+      // PD-027 (owner 2026-12-07): a multi-store order is picked up store by store, on each store's card below.
       return [
-        ('Picked Up', 'تم الاستلام من المتجر', 'PICKED_UP'),
+        if (!multiStore) ('Picked Up', 'تم الاستلام من المتجر', 'PICKED_UP'),
         ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
       ];
     case 'PICKED_UP':
@@ -107,6 +109,37 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
       } else {
         setState(() => _actionError = _serverMessage(error,
             context.t('Failed to update status.', 'تعذّر تحديث الحالة.')));
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
+  /// PD-027: mark one store picked up. Repeating is harmless (the server keeps the first time).
+  Future<void> _pickUpStore(DeliverySegment segment) async {
+    if (_isSubmitting) return;
+    setState(() {
+      _isSubmitting = true;
+      _actionError = null;
+    });
+    try {
+      await ref
+          .read(driverApiProvider)
+          .pickUpStore(widget.deliveryId, segment.id);
+      ref.invalidate(deliveryDetailProvider(widget.deliveryId));
+      ref.invalidate(deliveriesProvider);
+    } on DioException catch (error) {
+      if (!mounted) return;
+      if (_isUncertain(error)) {
+        ref.invalidate(deliveryDetailProvider(widget.deliveryId));
+        setState(() => _actionError = context.t(
+            'No connection — the pickup may not have been saved. Check the store card and try again.',
+            'لا يوجد اتصال — ربما لم يتم تسجيل الاستلام. راجع كارت المتجر وحاول مرة أخرى.'));
+      } else {
+        setState(() => _actionError = _serverMessage(
+            error,
+            context.t('Could not mark this store picked up.',
+                'تعذّر تسجيل الاستلام من هذا المتجر.')));
       }
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
@@ -423,7 +456,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     // R16: an unacknowledged assignment offers only the acknowledgement; the normal steps follow once it is confirmed.
     final actions = delivery == null || delivery.needsAcknowledgement
         ? const <(String, String, String)>[]
-        : _nextActions(delivery.orderStatus);
+        : _nextActions(delivery.orderStatus, multiStore: delivery.isMultiStore);
 
     return Scaffold(
       backgroundColor: const Color(0xFFFAFAFA),
@@ -566,7 +599,9 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                 : '${context.t('Total', 'الإجمالي')}: ${formatMinor(delivery.totalMinor, arabic: ar)}'),
             // The amount to actually collect — distinct from Total whenever a wallet credit already covered part of the order. Only when there
             // is something to collect at the door; a Manual Transfer order was already paid, so nothing is shown for it.
-            if (delivery.hasCollectionOnDelivery &&
+            if (delivery.collectFromCustomerMinor != null)
+              _MoneyBox(delivery: delivery)
+            else if (delivery.hasCollectionOnDelivery &&
                 delivery.amountDueMinor != null)
               Container(
                 margin: const EdgeInsets.only(top: 8),
@@ -712,6 +747,16 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                       latitude: segment.vendorBranchLatitude!,
                       longitude: segment.vendorBranchLongitude!),
                 ),
+              if (segment.payStoreMinor != null && !segment.isCancelled)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    '${context.t('Pay this store', 'ادفع لهذا المتجر')}: ${formatMinor(segment.payStoreMinor, arabic: ar)}',
+                    key: Key('pay-store-${segment.id}'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFF1F5FBF)),
+                  ),
+                ),
               const SizedBox(height: 8),
               for (final item in segment.items)
                 _ItemTile(
@@ -722,10 +767,138 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   onRecordPurchase: () => _recordPurchaseAmount(item.id),
                   onChanged: () => setState(() {}),
                 ),
+              // PD-027: per-store pickup on a multi-store order, once the order is assigned and confirmed.
+              // A store that is already ready can be picked up while another store is still preparing (early dispatch).
+              if (delivery.isMultiStore &&
+                  !segment.isCancelled &&
+                  !delivery.needsAcknowledgement &&
+                  (delivery.orderStatus == 'ASSIGNED_TO_DRIVER' ||
+                      (delivery.isBeingPrepared &&
+                          (segment.isPickedUp ||
+                              segment.status == 'READY_FOR_PICKUP'))))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: segment.isPickedUp
+                      ? Row(
+                          key: Key('store-picked-up-${segment.id}'),
+                          children: [
+                              const Icon(Icons.check_circle,
+                                  color: Color(0xFF2E7D32), size: 20),
+                              const SizedBox(width: 6),
+                              Text(
+                                  context.t('Picked up from this store',
+                                      'تم الاستلام من هذا المتجر'),
+                                  style: const TextStyle(
+                                      color: Color(0xFF2E7D32),
+                                      fontWeight: FontWeight.w700)),
+                            ])
+                      : FilledButton.icon(
+                          key: Key('pick-up-store-${segment.id}'),
+                          onPressed: _isSubmitting
+                              ? null
+                              : () => _pickUpStore(segment),
+                          icon: const Icon(Icons.shopping_bag_outlined),
+                          label: Text(context.t('Picked up from this store',
+                              'تم الاستلام من هذا المتجر')),
+                          style: FilledButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46)),
+                        ),
+                ),
             ],
+          ),
+        if (delivery.isMultiStore &&
+            (delivery.orderStatus == 'ASSIGNED_TO_DRIVER' ||
+                delivery.isBeingPrepared) &&
+            !delivery.needsAcknowledgement &&
+            delivery.storesLeftToPickUp > 0)
+          Padding(
+            key: const Key('stores-left'),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(
+              context.t(
+                  'Stores left to pick up: ${delivery.storesLeftToPickUp}. "On The Way" appears after the last one.',
+                  'المتاجر المتبقية للاستلام: ${delivery.storesLeftToPickUp}. زر "في الطريق للعميل" يظهر بعد آخر متجر.'),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+/// PD-027 (owner 2026-12-07): on every order the driver sees both amounts — what to pay the stores and what to collect from the
+/// customer (they differ when an offer Hatly pays for, a voucher, or the customer's wallet / credit covers part of the order).
+class _MoneyBox extends StatelessWidget {
+  const _MoneyBox({required this.delivery});
+
+  final Delivery delivery;
+
+  @override
+  Widget build(BuildContext context) {
+    final ar = context.isArabic;
+    final collect = delivery.collectFromCustomerMinor ?? 0;
+    Widget line(String key, String label, int amount, Color color,
+            {bool strong = true}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(key: Key(key), children: [
+            Expanded(child: Text(label)),
+            Text(formatMinor(amount, arabic: ar),
+                style: TextStyle(
+                    fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+                    fontSize: strong ? 16 : 14,
+                    color: color)),
+          ]),
+        );
+    return Container(
+      key: const Key('money-box'),
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+          color: const Color(0xFFFFF3E8),
+          borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (delivery.payStoresTotalMinor != null &&
+            delivery.payStoresTotalMinor! > 0)
+          line(
+              'money-pay-stores',
+              delivery.isMultiStore
+                  ? context.t(
+                      'Pay the stores (total)', 'ادفع للمتاجر (الإجمالي)')
+                  : context.t('Pay the store', 'ادفع للمتجر'),
+              delivery.payStoresTotalMinor!,
+              const Color(0xFF1F5FBF)),
+        collect > 0
+            ? line(
+                'money-collect',
+                context.t('Collect from the customer', 'حصّل من العميل'),
+                collect,
+                const Color(0xFFE0650A))
+            : Padding(
+                key: const Key('money-collect'),
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                    context.t('Nothing to collect, already paid',
+                        'لا يوجد تحصيل — العميل دفع بالفعل'),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+              ),
+        if (delivery.walletPaidMinor > 0)
+          line(
+              'money-wallet',
+              context.t('Paid from Hatly wallet', 'مدفوع من محفظة هاتلي'),
+              delivery.walletPaidMinor,
+              Colors.black54,
+              strong: false),
+        if (delivery.creditPaidMinor > 0)
+          line(
+              'money-credit',
+              context.t('Paid from Hatly credit', 'مدفوع من رصيد هاتلي'),
+              delivery.creditPaidMinor,
+              Colors.black54,
+              strong: false),
+      ]),
     );
   }
 }

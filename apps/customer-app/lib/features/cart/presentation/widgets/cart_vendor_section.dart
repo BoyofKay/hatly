@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/localization/l10n/app_localizations.dart';
+import '../../../products/presentation/offer_labels.dart';
 import '../../../../core/theme/hatly_theme.dart';
 import '../../../../core/utils/money_formatter.dart';
 import '../../../../shared_widgets/ltr_text.dart';
@@ -206,6 +207,50 @@ class CartVendorSection extends StatelessWidget {
                                   ),
                                 ),
                               ),
+                            ),
+                          ),
+                        // PD-027: "Buy X get Y" — applied, or how many more pieces reach it.
+                        for (final h in group.buyXGetYHints)
+                          Padding(
+                            key: Key('cart-bxgy-${group.id}-${h.offerId}'),
+                            padding: const EdgeInsets.only(
+                                top: HatlySpacing.xs, bottom: HatlySpacing.xs),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                    h.isApplied
+                                        ? Icons.check_circle_outline
+                                        : Icons.add_shopping_cart_outlined,
+                                    size: 16,
+                                    color: h.isApplied ? p.success : p.link),
+                                const SizedBox(width: HatlySpacing.xs),
+                                Expanded(
+                                  child: Text(
+                                    () {
+                                      final arabic =
+                                          Localizations.localeOf(context)
+                                                  .languageCode ==
+                                              'ar';
+                                      final offerText =
+                                          h.displayName(arabic).isNotEmpty
+                                              ? h.displayName(arabic)
+                                              : buyXGetYText(
+                                                  l10n,
+                                                  h.buyQuantity,
+                                                  h.getQuantity,
+                                                  h.getDiscountPercent);
+                                      return h.isApplied
+                                          ? l10n.cartBuyXGetYApplied(offerText)
+                                          : l10n.cartBuyXGetYAddMore(
+                                              h.piecesToNextRound, offerText);
+                                    }(),
+                                    style: context.type.caption.copyWith(
+                                        color: h.isApplied ? p.success : p.link,
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         for (var i = 0; i < children.length; i++) ...[

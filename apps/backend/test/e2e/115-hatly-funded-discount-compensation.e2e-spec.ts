@@ -28,7 +28,7 @@ describe('E2E — Hatly-funded discount compensation (PD-015)', () => {
     return { v, product: await s.product(v, { priceMinor: 20000, inventoryMode: 'OPEN' }) };
   };
   const createOffer = async (body: Record<string, unknown>) =>
-    expectData<any>(await world.api('post', '/admin/offers', { token: superAdmin.accessToken, body: { ...window(), ...body } }), 201);
+    expectData<any>(await world.api('post', '/admin/offers', { token: superAdmin.accessToken, body: { ...window(), fundedBy: 'HATLY', ...body } }), 201); // PD-027: this suite is about Hatly-paid discounts (new offers default to store-paid)
   const place = async (c: Actor, body: Record<string, unknown>) =>
     expectData<any>(
       await world.api('post', '/orders', { token: c.accessToken, body: await withQuoteToken(world, c.accessToken, { deliveryAddress: { line1: 'PD15', latitude: home.lat, longitude: home.lng }, ...body }) }),

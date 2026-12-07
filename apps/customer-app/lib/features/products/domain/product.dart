@@ -104,7 +104,12 @@ class Product {
 /// `discountValue`/limits/budget — those remain Admin-internal.
 class ActiveOffer {
   const ActiveOffer(
-      {required this.mechanism, this.specialPriceMinor, this.perOrderLimit});
+      {required this.mechanism,
+      this.specialPriceMinor,
+      this.perOrderLimit,
+      this.buyQuantity,
+      this.getQuantity,
+      this.getDiscountPercent});
 
   final String mechanism;
   final int? specialPriceMinor;
@@ -115,11 +120,22 @@ class ActiveOffer {
 
   bool get isFlashSale => mechanism == 'FLASH_SALE';
 
+  /// PD-027 "Buy X get Y" / "2nd piece at N% off": buy [buyQuantity], [getQuantity] more (the cheapest) get [getDiscountPercent] % off
+  /// (100 = free). The server computes the real discount; these are only for the badge.
+  final int? buyQuantity;
+  final int? getQuantity;
+  final int? getDiscountPercent;
+  bool get isBuyXGetY =>
+      mechanism == 'BUY_X_GET_Y' && buyQuantity != null && getQuantity != null;
+
   factory ActiveOffer.fromJson(Map<String, dynamic> json) {
     return ActiveOffer(
       mechanism: json['mechanism'] as String,
       specialPriceMinor: json['specialPriceMinor'] as int?,
       perOrderLimit: json['perOrderLimit'] as int?,
+      buyQuantity: (json['buyQuantity'] as num?)?.toInt(),
+      getQuantity: (json['getQuantity'] as num?)?.toInt(),
+      getDiscountPercent: (json['getDiscountPercent'] as num?)?.toInt(),
     );
   }
 }

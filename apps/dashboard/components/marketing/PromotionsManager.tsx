@@ -16,6 +16,8 @@ type Promo = {
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
   benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
+  /** PD-027: stores paying a share (%) of the discount on their own items. */
+  storeShares?: Array<{ vendorBranchId: string; sharePercent: number }>;
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -27,6 +29,7 @@ const blank = () => ({
   perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
   autoIssue: false, voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
   benefit: 'DISCOUNT', zoneIds: [] as string[], zones: [] as ZoneRef[],
+  storeShares: [] as Array<{ vendorBranchId: string; sharePercent: string }>,
 });
 
 export type PromotionsMode = 'deals' | 'vouchers';
@@ -71,6 +74,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
       totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
       autoIssue: p.autoIssue === 'ON_VERIFICATION', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
       benefit: p.benefit ?? 'DISCOUNT', zoneIds: p.zoneIds ?? [], zones: p.zones ?? [],
+      storeShares: (p.storeShares ?? []).map((x) => ({ vendorBranchId: x.vendorBranchId, sharePercent: String(x.sharePercent) })),
     } : { ...blank(), kind: kind ?? (vouchers ? 'VOUCHER' : 'CODE') });
   };
 
@@ -103,6 +107,10 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         benefit: form.kind === 'VOUCHER' ? form.benefit : 'DISCOUNT',
         ...(form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? { target: 'ITEMS', discountType: 'FIXED' } : {}),
         zoneIds: form.zoneIds, zones: form.zones,
+        // PD-027: only an items discount can be shared with stores.
+        storeShares: form.target === 'ITEMS' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT')
+          ? form.storeShares.filter((x) => x.vendorBranchId).map((x) => ({ vendorBranchId: x.vendorBranchId, sharePercent: Number(x.sharePercent) }))
+          : [],
       };
       if (editing) await send('put', `/admin/promotions/${editing.id}`, body); else await send('post', '/admin/promotions', body);
       toast.push('success', vouchers ? t('Voucher saved.', 'تم حفظ القسيمة.') : t('Saved.', 'تم الحفظ.'));
@@ -237,6 +245,29 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
               </div>
             )}
             <ZoneScopePicker zones={form.zones} zoneIds={form.zoneIds} onChange={(zones, zoneIds) => { set('zones', zones); set('zoneIds', zoneIds); }} />
+            {form.target === 'ITEMS' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') && (
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 sm:col-span-2" data-testid="promo-store-shares">
+                <p className="text-sm font-medium">{t('Stores that pay a share of this deal', 'متاجر تشارك في تكلفة العرض')}</p>
+                <p className="text-xs text-gray-600">{t("The store is paid in full at pickup and owes its share of the discount on its own items at its settlement. Leave empty when Hatly pays all of it.", 'يحصل المتجر على المبلغ كاملًا من المندوب، ويدفع نصيبه من الخصم على أصنافه في التسوية. اتركها فارغة إذا كانت هاتلي تتحمّل الخصم كله.')}</p>
+                {form.storeShares.map((row, i) => (
+                  <div key={i} className="flex flex-wrap items-end gap-2">
+                    <label className="min-w-[200px] flex-1 text-xs">
+                      {t('Store', 'المتجر')}
+                      <select value={row.vendorBranchId} onChange={(e) => set('storeShares', form.storeShares.map((x, j) => (j === i ? { ...x, vendorBranchId: e.target.value } : x)))} className="mt-1 w-full min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm">
+                        <option value="">{t('Choose a store…', 'اختر متجرًا…')}</option>
+                        {(branches.data ?? []).map((b: any) => <option key={b.id} value={b.id}>{`${b.vendorName} — ${b.name}`}</option>)}
+                      </select>
+                    </label>
+                    <label className="w-28 text-xs">
+                      {t('Share (%)', 'النسبة (%)')}
+                      <input inputMode="numeric" dir="ltr" value={row.sharePercent} onChange={(e) => set('storeShares', form.storeShares.map((x, j) => (j === i ? { ...x, sharePercent: e.target.value.replace(/\D/g, '') } : x)))} className="mt-1 w-full min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm" />
+                    </label>
+                    <button type="button" className="min-h-[40px] text-xs text-red-700 underline" onClick={() => set('storeShares', form.storeShares.filter((_, j) => j !== i))}>{t('Remove', 'حذف')}</button>
+                  </div>
+                ))}
+                <button type="button" className="text-xs font-medium text-hatly-orangeDark underline" onClick={() => set('storeShares', [...form.storeShares, { vendorBranchId: '', sharePercent: '50' }])}>{t('+ Add a store', '+ إضافة متجر')}</button>
+              </div>
+            )}
             {form.kind === 'VOUCHER' && (
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
                 <LabeledInput label={t('How many vouchers in the pool', 'عدد القسائم في المجموعة')} inputMode="numeric" value={form.maxCodes} onChange={(e) => set('maxCodes', e.target.value.replace(/\D/g, ''))} data-testid="promo-max-codes" />

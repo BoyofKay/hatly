@@ -5,7 +5,9 @@ import { apiClient } from './client';
  * exactly (Offer entity + CreateOfferDto) — no invented fields, no
  * invented endpoints.
  */
-export type OfferMechanism = 'SUBTOTAL_DISCOUNT' | 'FLASH_SALE';
+export type OfferMechanism = 'SUBTOTAL_DISCOUNT' | 'FLASH_SALE' | 'BUY_X_GET_Y';
+/** PD-027: who pays the discount — the store (the driver pays it less at pickup), Hatly, or both (the store's % owed at settlement). */
+export type OfferFundedBy = 'STORE' | 'HATLY' | 'SHARED';
 export type DiscountType = 'PERCENTAGE' | 'FIXED';
 
 export interface Offer {
@@ -19,6 +21,11 @@ export interface Offer {
   minimumEligibleSubtotalMinor: number | null;
   maximumDiscountMinor: number | null;
   specialPriceMinor: number | null;
+  fundedBy?: OfferFundedBy;
+  storeSharePercent?: number | null;
+  buyQuantity?: number | null;
+  getQuantity?: number | null;
+  getDiscountPercent?: number | null;
   startAt: string;
   endAt: string;
   isActive: boolean;
@@ -47,6 +54,12 @@ export interface CreateOfferInput {
   maximumDiscountMinor?: number;
   // FLASH_SALE only:
   specialPriceMinor?: number;
+  // BUY_X_GET_Y only:
+  buyQuantity?: number;
+  getQuantity?: number;
+  getDiscountPercent?: number;
+  fundedBy?: OfferFundedBy;
+  storeSharePercent?: number;
   startAt: string;
   endAt: string;
   productIds?: string[];
