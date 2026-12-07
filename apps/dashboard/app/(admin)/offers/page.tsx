@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import { VendorBranch, listVendorBranches } from '../../../lib/api/admin-vendors';
 import { Product, ProductCategory, listProducts, listCategories } from '../../../lib/api/admin-catalog';
 import {
+  type OfferFundedBy,
   CreateOfferInput,
   DiscountType,
   Offer,
@@ -47,6 +48,12 @@ export default function AdminOffersPage() {
   const [minimumEligibleSubtotal, setMinimumEligibleSubtotal] = useState('');
   const [maximumDiscount, setMaximumDiscount] = useState('');
   const [specialPrice, setSpecialPrice] = useState('');
+  // PD-027: who pays, and Buy X get Y
+  const [fundedBy, setFundedBy] = useState<OfferFundedBy>('STORE');
+  const [storeSharePercent, setStoreSharePercent] = useState('');
+  const [buyQuantity, setBuyQuantity] = useState('1');
+  const [getQuantity, setGetQuantity] = useState('1');
+  const [getDiscountPercent, setGetDiscountPercent] = useState('100');
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
   const [targetingMode, setTargetingMode] = useState<'BRANCH_WIDE' | 'PRODUCT' | 'CATEGORY'>('BRANCH_WIDE');
@@ -94,6 +101,11 @@ export default function AdminOffersPage() {
     setMinimumEligibleSubtotal('');
     setMaximumDiscount('');
     setSpecialPrice('');
+    setFundedBy('STORE');
+    setStoreSharePercent('');
+    setBuyQuantity('1');
+    setGetQuantity('1');
+    setGetDiscountPercent('100');
     setStartAt('');
     setEndAt('');
     setTargetingMode('BRANCH_WIDE');
@@ -121,7 +133,7 @@ export default function AdminOffersPage() {
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
     if (isCreating || !selectedBranchId) return;
-    if (mechanism === 'FLASH_SALE' && limitUnit === 'MIXED' && (perCustomerLifetimeLimit.trim() || totalAllocationLimit.trim())) {
+    if (mechanism !== 'SUBTOTAL_DISCOUNT' && limitUnit === 'MIXED' && (perCustomerLifetimeLimit.trim() || totalAllocationLimit.trim())) {
       setCreateError(tl("These products mix items sold by piece and by weight, so one limit cannot fit both. Create separate offers, or leave the limits empty.", "تجمع هذه المنتجات بين البيع بالقطعة والوزن، لذلك لا يصلح حد واحد لكليهما. أنشئ عروضًا منفصلة أو اترك الحدود فارغة."));
       return;
     }
@@ -144,12 +156,18 @@ export default function AdminOffersPage() {
         perCustomerLifetimeLimit: toLimit(perCustomerLifetimeLimit) ?? undefined,
         totalAllocationLimit: toLimit(totalAllocationLimit) ?? undefined,
         budgetCapMinor: budgetCapMinor ? Math.round(Number(budgetCapMinor) * 100) : undefined,
+        fundedBy,
+        storeSharePercent: fundedBy === 'SHARED' ? Number(storeSharePercent) : undefined,
       };
       if (mechanism === 'SUBTOTAL_DISCOUNT') {
         input.discountType = discountType;
         input.discountValue = discountType === 'PERCENTAGE' ? Math.round(Number(discountValue) * 100) : Math.round(Number(discountValue) * 100);
         input.minimumEligibleSubtotalMinor = minimumEligibleSubtotal ? Math.round(Number(minimumEligibleSubtotal) * 100) : undefined;
         input.maximumDiscountMinor = maximumDiscount ? Math.round(Number(maximumDiscount) * 100) : undefined;
+      } else if (mechanism === 'BUY_X_GET_Y') {
+        input.buyQuantity = Number(buyQuantity);
+        input.getQuantity = Number(getQuantity);
+        input.getDiscountPercent = Number(getDiscountPercent);
       } else {
         input.specialPriceMinor = Math.round(Number(specialPrice) * 100);
       }
@@ -194,7 +212,18 @@ export default function AdminOffersPage() {
     return tl("Branch-wide", "الفرع بالكامل");
   }
 
+  function fundingSummary(offer: Offer): string {
+    if (offer.fundedBy === 'STORE') return tl('Paid by the store (the driver pays the store less)', 'على حساب المتجر (المندوب يدفع للمتجر أقل)');
+    if (offer.fundedBy === 'SHARED') return tl(`Shared: the store pays ${offer.storeSharePercent}% at its settlement`, `مشترك: المتجر يدفع ${offer.storeSharePercent}% في التسوية`);
+    return tl('Paid by Hatly (the store is paid in full)', 'على حساب هاتلي (المتجر يأخذ المبلغ كاملًا)');
+  }
+
   function mechanismSummary(offer: Offer): string {
+    if (offer.mechanism === 'BUY_X_GET_Y') {
+      const pct = offer.getDiscountPercent ?? 100;
+      const what = pct >= 100 ? tl('free', 'مجانًا') : tl(`at ${pct}% off`, `بخصم ${pct}%`);
+      return tl(`Buy ${offer.buyQuantity}, get ${offer.getQuantity} ${what} (the cheapest pieces)`, `اشترِ ${offer.buyQuantity} واحصل على ${offer.getQuantity} ${what} (الأرخص)`);
+    }
     if (offer.mechanism === 'SUBTOTAL_DISCOUNT') {
       const value =
         offer.discountType === 'PERCENTAGE' ? `${((offer.discountValue ?? 0) / 100).toFixed(0)}%` : formatMinor(offer.discountValue);
@@ -256,6 +285,7 @@ export default function AdminOffersPage() {
                 >
                   <option value="SUBTOTAL_DISCOUNT">{tl("Subtotal Discount", "خصم الإجمالي")}</option>
                   <option value="FLASH_SALE">{tl("Flash Sale", "عرض سريع")}</option>
+                  <option value="BUY_X_GET_Y">{tl("Buy X get Y / 2nd piece discount", "اشترِ X واحصل على Y / خصم القطعة الثانية")}</option>
                   {/* PD-022 B: Hatly drivers deliver, so a store cannot give delivery-fee discounts yet. */}
                   <option value="DELIVERY_FEE" disabled>{tl("Delivery fee discount (stores with their own drivers — not ready yet)", "خصم على رسوم التوصيل (للمتاجر التي لديها مناديب خاصين — غير جاهز بعد)")}</option>
                 </select>
@@ -264,6 +294,21 @@ export default function AdminOffersPage() {
                     ? tl("This store has its own drivers, but delivery-fee offers are not ready yet.", "لدى هذا المتجر مناديب خاصون، لكن عروض رسوم التوصيل غير جاهزة بعد.")
                     : tl("Delivery-fee offers are only for stores with their own drivers. Hatly drivers deliver this store's orders; Hatly-wide delivery deals are in Codes & deals.", "عروض رسوم التوصيل للمتاجر التي لديها مناديب خاصون فقط. مناديب هاتلي يوصّلون طلبات هذا المتجر؛ خصومات التوصيل العامة في «أكواد وخصومات».")}
                 </p>
+              </div>
+
+              <div data-testid="offer-funded-by">
+                <label className="block text-sm font-medium">{tl('Who pays the discount?', 'من يتحمّل الخصم؟')}</label>
+                <select value={fundedBy} onChange={(e) => setFundedBy(e.target.value as OfferFundedBy)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30">
+                  <option value="STORE">{tl('The store — the driver pays the store the reduced amount', 'المتجر — المندوب يدفع للمتجر المبلغ بعد الخصم')}</option>
+                  <option value="HATLY">{tl('Hatly — the store is paid the full amount', 'هاتلي — المتجر يأخذ المبلغ كاملًا')}</option>
+                  <option value="SHARED">{tl('Shared — the store is paid in full and pays its share at settlement', 'مشترك — المتجر يأخذ المبلغ كاملًا ويدفع نصيبه في التسوية')}</option>
+                </select>
+                {fundedBy === 'SHARED' && (
+                  <label className="mt-2 block text-sm">
+                    {tl("Store's share of the discount (%)", 'نصيب المتجر من الخصم (%)')}
+                    <input type="number" min="1" max="99" step="1" required value={storeSharePercent} onChange={(e) => setStoreSharePercent(e.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm" />
+                  </label>
+                )}
               </div>
 
               <div>
@@ -371,6 +416,25 @@ export default function AdminOffersPage() {
                 </>
               ) : (
                 <>
+                  {mechanism === 'BUY_X_GET_Y' ? (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="offer-bxgy">
+                      <label className="block text-sm font-medium">
+                        {tl('Buy (pieces)', 'اشترِ (قطع)')}
+                        <input type="number" min="1" max="20" step="1" required value={buyQuantity} onChange={(e) => setBuyQuantity(e.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm" />
+                      </label>
+                      <label className="block text-sm font-medium">
+                        {tl('Get (pieces)', 'واحصل على (قطع)')}
+                        <input type="number" min="1" max="20" step="1" required value={getQuantity} onChange={(e) => setGetQuantity(e.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm" />
+                      </label>
+                      <label className="block text-sm font-medium">
+                        {tl('Discount on them (%) — 100 = free', 'خصم عليها (%) — 100 = مجانًا')}
+                        <input type="number" min="1" max="100" step="1" required value={getDiscountPercent} onChange={(e) => setGetDiscountPercent(e.target.value)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm" />
+                      </label>
+                      <p className="text-xs text-gray-500 sm:col-span-3">
+                        {tl('The cheapest pieces get the discount. Examples: buy 1 get 1 free; buy 1 get 1 at 50% (2nd piece half price); buy 2 get 1 free. Limits below count discounted pieces.', 'الخصم على القطع الأرخص. أمثلة: اشترِ 1 واحصل على 1 مجانًا؛ اشترِ 1 والثانية بخصم 50%؛ اشترِ 2 والثالثة مجانًا. الحدود بالأسفل تُحسب بعدد القطع المخصومة.')}
+                      </p>
+                    </div>
+                  ) : (
                   <div>
                     <label className="block text-sm font-medium">{tl("Special Price (EGP)", "السعر الخاص (ج.م)")}</label>
                     <input
@@ -382,6 +446,7 @@ export default function AdminOffersPage() {
                       className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
                     />
                   </div>
+                  )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
                       <label className="block text-sm font-medium">{tl('Per-Customer Cumulative Limit', 'الحد التراكمي لكل عميل')} {limitLabel}</label>
@@ -432,7 +497,7 @@ export default function AdminOffersPage() {
                 </div>
               </div>
 
-              {mechanism === 'SUBTOTAL_DISCOUNT' && (
+              {mechanism !== 'FLASH_SALE' && (
                 <div>
                   <label className="block text-sm font-medium">{tl("Budget Cap (EGP, optional)", "سقف الميزانية (ج.م، اختياري)")}</label>
                   <input
@@ -474,8 +539,8 @@ export default function AdminOffersPage() {
               <div key={offer.id} className="rounded-xl border bg-white p-3 border-gray-200 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${offer.mechanism === 'FLASH_SALE' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800'}`}>
-                      {offer.mechanism === 'FLASH_SALE' ? tl("FLASH SALE", "عرض سريع") : tl("SUBTOTAL DISCOUNT", "خصم الإجمالي")}
+                    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${offer.mechanism === 'FLASH_SALE' ? 'bg-purple-100 text-purple-800' : offer.mechanism === 'BUY_X_GET_Y' ? 'bg-green-100 text-green-800' : 'bg-blue-100 text-blue-800'}`}>
+                      {offer.mechanism === 'FLASH_SALE' ? tl("FLASH SALE", "عرض سريع") : offer.mechanism === 'BUY_X_GET_Y' ? tl('BUY X GET Y', 'اشترِ X واحصل على Y') : tl("SUBTOTAL DISCOUNT", "خصم الإجمالي")}
                     </span>
                     <span className="font-semibold">{offer.name}</span>
                     <span className={`rounded px-2 py-0.5 text-xs ${stateTone[offerState(offer)]}`}>{stateLabel[offerState(offer)]}</span>
@@ -488,6 +553,7 @@ export default function AdminOffersPage() {
                   </span>
                 </div>
                 <p className="mt-1 text-sm">{mechanismSummary(offer)}</p>
+                <p className="text-xs font-medium text-gray-600" data-testid="offer-funding">{fundingSummary(offer)}</p>
                 <p className="text-xs text-gray-500">
                   {targetingSummary(offer)} · {new Date(offer.startAt).toLocaleDateString()} –{' '}
                   {new Date(offer.endAt).toLocaleDateString()}

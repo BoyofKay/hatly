@@ -6,6 +6,8 @@ import { DataSource, EntityManager } from 'typeorm';
 import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 import { Deal, dealStatuses, decide, isNewAccountDeal, OrderContextGroup, PromotionContext, PromotionDecision, PromotionRejection, PromotionRule } from './promotion-engine';
 import { PromotionAlertsService } from './promotion-alerts.service';
+import { FinancialEvent } from '../finance/entities/financial-event.entity';
+import { FinancialEventDirection, FinancialEventType } from '../finance/financial-event-type.enum';
 
 /** Wrong codes allowed per customer per hour before code entry is paused (guessing protection). */
 export const PROMO_FAILED_ATTEMPTS_PER_HOUR = 10;
@@ -31,6 +33,10 @@ const BURN_ALERT_SHARE = 0.8;
 const num = (v: unknown) => (v == null ? 0 : Number(v));
 const rows = <T>(r: unknown): T[] => (Array.isArray(r) && Array.isArray(r[0]) ? (r[0] as T[]) : (r as T[]));
 
+/** PD-027: the stores paying a share of a deal, as {vendor branch id: percent}, for a query over promotions aliased `alias`. */
+const storeSharesSql = (alias: string) =>
+  `(SELECT coalesce(jsonb_object_agg(ss.vendor_branch_id, ss.share_percent), '{}'::jsonb) FROM promotion_store_shares ss WHERE ss.promotion_id = ${alias}.id) AS store_shares`;
+
 function toRule(r: any): PromotionRule {
   return {
     id: r.id, name: r.name, nameAr: r.name_ar ?? null, kind: r.kind, code: r.code ?? null, target: r.target, discountType: r.discount_type,
@@ -46,6 +52,7 @@ function toRule(r: any): PromotionRule {
     benefit: r.benefit === 'CREDIT' ? 'CREDIT' : 'DISCOUNT',
     zoneIds: r.zone_ids ?? [],
     zoneKeys: r.zone_keys ?? [],
+    storeShares: r.store_shares ?? {},
   };
 }
 
@@ -85,6 +92,11 @@ export interface PromotionInput {
   zoneIds?: string[];
   /** PD-024: whole delivery zones, as { serviceAreaId, zoneNameAr } (every village of the zone, also ones added later). */
   zones?: Array<{ serviceAreaId: string; zoneNameAr: string }>;
+  /**
+   * PD-027: stores that pay a share (%) of this deal's discount on their own items (items deals only). They are paid in full at pickup
+   * and owe the share at their settlement. Omitted on an edit = unchanged; [] = none.
+   */
+  storeShares?: Array<{ vendorBranchId: string; sharePercent: number }>;
 }
 
 /**
@@ -172,7 +184,7 @@ export class PromotionsService {
     await this.recordDevice(manager, params.customerId);
     const entered = params.code?.trim() || null;
     const list: any[] = await manager.query(
-      `SELECT * FROM promotions
+      `SELECT promotions.*, ${storeSharesSql('promotions')} FROM promotions
         WHERE (kind = 'AUTOMATIC' AND is_active AND starts_at <= $1 AND ends_at > $1) OR ($2::text IS NOT NULL AND kind = 'CODE' AND upper(code) = upper($2))
         ORDER BY id`,
       [now, entered],
@@ -183,7 +195,7 @@ export class PromotionsService {
     let enteredForEngine = entered;
     if (entered && !list.some((r) => r.kind === 'CODE' && String(r.code).toUpperCase() === entered.toUpperCase())) {
       const [v] = await manager.query(
-        `SELECT c.id AS code_id, c.code AS voucher_code, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at AS code_disabled_at, b.disabled_at AS batch_disabled_at, c.shown_at AS code_shown_at, p.*,
+        `SELECT c.id AS code_id, c.code AS voucher_code, c.assigned_customer_id, c.redeemed_order_id, c.disabled_at AS code_disabled_at, b.disabled_at AS batch_disabled_at, c.shown_at AS code_shown_at, p.*, ${storeSharesSql('p')},
               least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at,
               (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS shown_timed_out
            FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
@@ -213,7 +225,7 @@ export class PromotionsService {
     }
     // The customer's own vouchers, shown as "available" deals at checkout.
     const mine: any[] = await manager.query(
-      `SELECT c.id AS code_id, c.code AS voucher_code, p.*, least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
+      `SELECT c.id AS code_id, c.code AS voucher_code, p.*, ${storeSharesSql('p')}, least(p.ends_at, coalesce(c.expires_at, p.ends_at)) AS ends_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
          LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
         WHERE c.assigned_customer_id = $1 AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL AND b.disabled_at IS NULL AND p.benefit = 'DISCOUNT'
@@ -343,8 +355,8 @@ export class PromotionsService {
         throw new ConflictException({ message: `The offer "${a.name}" just ran out. Review your order and try again.`, details: { code: 'PROMO_JUST_RAN_OUT', promotionId: a.promotionId } });
       }
       await manager.query(
-        `INSERT INTO promotion_redemptions (promotion_id, order_id, customer_id, target, discount_minor, fee_bearer, device_hash, promotion_code_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-        [a.promotionId, orderId, customerId, a.target, a.discountMinor, a.feeBearer, deviceHash, a.promotionId === voucherPromotionId ? decision.voucherCodeId : null],
+        `INSERT INTO promotion_redemptions (promotion_id, order_id, customer_id, target, discount_minor, fee_bearer, device_hash, promotion_code_id, store_share_minor) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [a.promotionId, orderId, customerId, a.target, a.discountMinor, a.feeBearer, deviceHash, a.promotionId === voucherPromotionId ? decision.voucherCodeId : null, a.storeShareMinor ?? 0],
       );
     }
   }
@@ -353,9 +365,9 @@ export class PromotionsService {
   async reverseForOrder(manager: EntityManager, orderId: string): Promise<void> {
     // a voucher used on a cancelled order goes back to its owner
     await manager.query(`UPDATE promotion_codes SET redeemed_order_id = NULL, redeemed_at = NULL WHERE redeemed_order_id = $1`, [orderId]);
-    const reversed = rows<{ promotion_id: string; discount_minor: string; customer_id: string }>(
+    const reversed = rows<{ id: string; promotion_id: string; discount_minor: string; customer_id: string; target: string; store_share_minor: string }>(
       await manager.query(
-        `UPDATE promotion_redemptions SET reversed_at = now() WHERE order_id = $1 AND reversed_at IS NULL RETURNING promotion_id, discount_minor, customer_id`,
+        `UPDATE promotion_redemptions SET reversed_at = now() WHERE order_id = $1 AND reversed_at IS NULL RETURNING id, promotion_id, discount_minor, customer_id, target, store_share_minor`,
         [orderId],
       ),
     );
@@ -376,6 +388,40 @@ export class PromotionsService {
       await manager.query(
         `UPDATE promotions SET uses_count = greatest(0, uses_count - 1), discount_given_minor = greatest(0, discount_given_minor - $2), updated_at = now() WHERE id = $1`,
         [r.promotion_id, num(r.discount_minor)],
+      );
+    }
+    await this.recordItemsDiscountRestorations(manager, orderId, reversed);
+  }
+
+  /**
+   * PD-027: an items deal's discount was part of the order's "Hatly-funded discount" (HATLY_FUNDED_OFFER_DISCOUNT_RECORDED, Hatly's part
+   * only). When the order is cancelled, Hatly's part of each reversed items deal is given back with a compensating RESTORED event, once
+   * per redemption — exactly as store offers already do. Delivery-fee deals were never in that ledger. No original event: nothing to give
+   * back.
+   */
+  private async recordItemsDiscountRestorations(
+    manager: EntityManager,
+    orderId: string,
+    reversed: Array<{ id: string; target: string; discount_minor: string; store_share_minor: string }>,
+  ): Promise<void> {
+    const items = reversed.filter((r) => r.target === 'ITEMS' && num(r.discount_minor) - num(r.store_share_minor) > 0);
+    if (items.length === 0) return;
+    const repo = manager.getRepository(FinancialEvent);
+    const original = await repo.findOne({ where: { idempotencyKey: `hatly-funded-offer-discount:${orderId}` } });
+    if (!original) return;
+    for (const r of items) {
+      const key = `hatly-funded-promotion-discount-restored:${r.id}`;
+      if (await repo.findOne({ where: { idempotencyKey: key } })) continue;
+      await repo.save(
+        repo.create({
+          type: FinancialEventType.HATLY_FUNDED_OFFER_DISCOUNT_RESTORED,
+          direction: FinancialEventDirection.INFORMATIONAL,
+          idempotencyKey: key,
+          amountMinor: num(r.discount_minor) - num(r.store_share_minor),
+          orderId,
+          relatedEventId: original.id,
+          reason: 'Hatly deal discount restored: the order was cancelled (compensates HATLY_FUNDED_OFFER_DISCOUNT_RECORDED; the original is unchanged).',
+        }),
       );
     }
   }
@@ -929,7 +975,8 @@ export class PromotionsService {
     // A credit deal's "given" is the credit spent (its ledger), which also counts against its budget (2026-12-05).
     const r = await this.ds.query(
       `SELECT p.*, CASE WHEN p.benefit = 'CREDIT' THEN coalesce((SELECT -sum(e.amount_delta_minor) FROM hatly_credit_entries e
-                       JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id), 0) END AS credit_spent_minor
+                       JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id), 0) END AS credit_spent_minor,
+              ${storeSharesSql('p')}
          FROM promotions p ORDER BY p.created_at DESC LIMIT 500`,
     );
     const now = Date.now();
@@ -959,7 +1006,8 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     );
-    return this.view(await this.withCreditSpent(r));
+    await this.saveStoreShares(r.id, v.storeShares);
+    return this.view(await this.withCreditSpent(await this.withStoreShares(r)));
   }
 
   /** Editing keeps the uses so far; the code cannot change once used (customers may have it), nor can the kind. */
@@ -991,13 +1039,15 @@ export class PromotionsService {
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
        v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
     ));
-    return this.view(await this.withCreditSpent(r));
+    // Changing who pays applies to orders from now on; orders already placed keep the shares they were placed with (frozen per order).
+    if (v.storeShares !== undefined) await this.saveStoreShares(id, v.storeShares);
+    return this.view(await this.withCreditSpent(await this.withStoreShares(r)));
   }
 
   async setActive(id: string, active: boolean): Promise<any> {
     const [r] = rows<any>(await this.ds.query(`UPDATE promotions SET is_active = $2, updated_at = now() WHERE id = $1 RETURNING *`, [id, active]));
     if (!r) throw new NotFoundException('Promotion not found.');
-    return this.view(await this.withCreditSpent(r));
+    return this.view(await this.withCreditSpent(await this.withStoreShares(r)));
   }
 
   private async validate(i: PromotionInput, selfId?: string) {
@@ -1066,7 +1116,23 @@ export class PromotionsService {
     }
     const zoneKeys = [...new Set((i.zones ?? []).map((z) => `${String(z?.serviceAreaId ?? '').trim()}|${String(z?.zoneNameAr ?? '').trim()}`))];
     if (zoneKeys.some((k) => /^\||\|$/.test(k))) throw bad('Choose the zones from the list.', 'PROMO_ZONE_INVALID');
+    // PD-027: stores paying a share of an items deal (1–100 % of the discount on their own items).
+    let storeShares: Array<{ vendorBranchId: string; sharePercent: number }> | undefined;
+    if (i.storeShares !== undefined && i.storeShares !== null) {
+      if (!Array.isArray(i.storeShares) || i.storeShares.length > 100) throw bad('Choose up to 100 stores that share this deal.', 'PROMO_STORE_SHARE_INVALID');
+      storeShares = i.storeShares.map((x) => ({ vendorBranchId: String(x?.vendorBranchId ?? ''), sharePercent: Number(x?.sharePercent) }));
+      if (storeShares.length > 0 && (i.target !== 'ITEMS' || benefit !== 'DISCOUNT')) throw bad('Stores can share only a discount on items.', 'PROMO_STORE_SHARE_INVALID');
+      if (storeShares.some((x) => !/^[0-9a-f-]{36}$/i.test(x.vendorBranchId) || !Number.isInteger(x.sharePercent) || x.sharePercent < 1 || x.sharePercent > 100)) {
+        throw bad('Each store share is a whole percentage from 1 to 100.', 'PROMO_STORE_SHARE_INVALID');
+      }
+      if (new Set(storeShares.map((x) => x.vendorBranchId)).size !== storeShares.length) throw bad('A store is listed twice.', 'PROMO_STORE_SHARE_INVALID');
+      if (storeShares.length > 0) {
+        const found = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [storeShares.map((x) => x.vendorBranchId)]);
+        if (Number(found[0]?.n ?? 0) !== storeShares.length) throw bad('One of the chosen stores does not exist.', 'PROMO_STORE_SHARE_INVALID');
+      }
+    }
     return {
+      storeShares,
       benefit,
       zoneIds,
       zoneKeys,
@@ -1084,6 +1150,22 @@ export class PromotionsService {
   }
 
   /** A credit deal's spent credit (its ledger) for the single-promotion responses; the list computes it in its own query. */
+  private async withStoreShares(r: any) {
+    if (!r || r.store_shares != null) return r;
+    const [x] = await this.ds.query(`SELECT ${storeSharesSql('p')} FROM promotions p WHERE p.id = $1`, [r.id]);
+    return { ...r, store_shares: x?.store_shares ?? {} };
+  }
+
+  private async saveStoreShares(promotionId: string, shares: Array<{ vendorBranchId: string; sharePercent: number }> | undefined) {
+    if (shares === undefined) return;
+    await this.ds.transaction(async (m) => {
+      await m.query(`DELETE FROM promotion_store_shares WHERE promotion_id = $1`, [promotionId]);
+      for (const sh of shares) {
+        await m.query(`INSERT INTO promotion_store_shares (promotion_id, vendor_branch_id, share_percent) VALUES ($1, $2, $3)`, [promotionId, sh.vendorBranchId, sh.sharePercent]);
+      }
+    });
+  }
+
   private async withCreditSpent(r: any) {
     if (!r || r.benefit !== 'CREDIT' || r.credit_spent_minor != null) return r;
     const [x] = await this.ds.query(
@@ -1099,6 +1181,7 @@ export class PromotionsService {
       ...rule,
       // whole zones back in the shape the form sends them
       zones: (rule.zoneKeys ?? []).map((k) => ({ serviceAreaId: k.slice(0, k.indexOf('|')), zoneNameAr: k.slice(k.indexOf('|') + 1) })),
+      storeShares: Object.entries(rule.storeShares ?? {}).map(([vendorBranchId, sharePercent]) => ({ vendorBranchId, sharePercent: Number(sharePercent) })),
       voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), creditSpentMinor: r.credit_spent_minor == null ? null : num(r.credit_spent_minor), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - (r.credit_spent_minor != null ? num(r.credit_spent_minor) : rule.discountGivenMinor)), createdAt: r.created_at, updatedAt: r.updated_at };
   }
 }

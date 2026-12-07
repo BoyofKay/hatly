@@ -254,7 +254,9 @@ export class OrderCreationService {
       segmentCount: createdOrder.segments?.length ?? 0,
     });
 
-    await this.offerConsumptionService.recordHatlyFundedDiscountEvent(createdOrder.id, createdOrder.discountMinor);
+    // PD-027: Hatly's cost is the discount minus what the stores pay (less at pickup, or owed at settlement).
+    const storesPartMinor = (createdOrder.segments ?? []).reduce((t, seg) => t + Number(seg.storePaidDiscountMinor ?? 0) + Number(seg.storeShareOwedMinor ?? 0), 0);
+    await this.offerConsumptionService.recordHatlyFundedDiscountEvent(createdOrder.id, Math.max(0, Number(createdOrder.discountMinor) - storesPartMinor));
 
     // Hatly / Wasally have no vendor to accept them: once the payment gate passes they become ready for dispatch (best effort — a
     // failure never undoes or fails the placed order; the periodic pass retries).
@@ -396,6 +398,8 @@ export class OrderCreationService {
           offerEligibleSubtotalMinorSnapshot: subtotalPlan?.eligibleSubtotalMinor ?? null,
           offerDiscountAmountMinor: subtotalPlan?.discountAmountMinor ?? null,
           couponCodeSnapshot: seg.couponApplied ? plan.coupon.code ?? null : null,
+          storePaidDiscountMinor: seg.storePaidDiscountMinor ?? 0,
+          storeShareOwedMinor: seg.storeShareOwedMinor ?? 0,
         }),
       );
 
@@ -421,6 +425,9 @@ export class OrderCreationService {
           name: sov.optionValue.option?.name ?? '',
           valueName: sov.optionValue.name,
           priceDeltaMinor: sov.optionValue.priceDeltaMinor,
+          // 2026-12-07: the Arabic names too, for the store's WhatsApp order message and the Arabic order screens.
+          nameAr: sov.optionValue.option?.nameAr ?? null,
+          valueNameAr: sov.optionValue.nameAr ?? null,
         }));
 
         const isWeighted = item.product?.pricingUnit === PricingUnit.WEIGHT;
@@ -456,7 +463,7 @@ export class OrderCreationService {
             offerDiscountValueSnapshot: offerPlan?.offer.discountValue ?? null,
             offerDiscountAmountMinor: offerPlan?.discountAmountMinor ?? null,
             offerSpecialPriceMinorSnapshot: offerPlan?.offer.specialPriceMinor ?? null,
-            offerMechanismSnapshot: offerPlan ? 'FLASH_SALE' : null,
+            offerMechanismSnapshot: offerPlan ? offerPlan.offer.mechanism : null,
           }),
         );
         if (offerPlan) {

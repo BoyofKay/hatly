@@ -339,6 +339,15 @@ export class OrderStateMachineService {
       }
     }
 
+    // Owner 2026-12-07: a multi-store order is picked up store by store (DriverOrderActionsService.pickUpStore). The order itself becomes
+    // PICKED_UP with its last store — or at once (older driver apps, single-store orders): every store not marked yet is marked now.
+    if (params.to === OrderStatus.PICKED_UP) {
+      await manager.query(
+        `UPDATE order_vendor_segments SET picked_up_at = now() WHERE order_id = $1 AND picked_up_at IS NULL AND status <> 'CANCELLED' AND deleted_at IS NULL`,
+        [order.id],
+      );
+    }
+
     fromStatus = order.status;
     order.status = params.to;
 

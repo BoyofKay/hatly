@@ -127,6 +127,21 @@ export class OrderItemRemovalService {
     const deliveryFeeMinor = order.deliveryFeeMinor == null ? 0 : Number(order.deliveryFeeMinor);
     // Hatly promotions (2026-11-27): the item promotion stays, capped at what is left of the items.
     const promotionMinor = Math.min(Number(order.promotionDiscountMinor ?? 0), Math.max(0, Number(order.subtotalMinor) - discountMinor));
+    // PD-027: a store's share of the Hatly deal shrinks with the deal (its share of the offers is released with the offer, below).
+    const promotionBeforeMinor = Number(order.promotionDiscountMinor ?? 0);
+    if (promotionBeforeMinor > 0 && promotionMinor < promotionBeforeMinor) {
+      await manager.query(
+        `UPDATE order_vendor_segments s
+            SET store_share_owed_minor = (s.store_share_owed_minor - x.promo_share) + round(x.promo_share * $2::numeric / $3::numeric)
+           FROM (SELECT s2.id, greatest(0, s2.store_share_owed_minor - coalesce((
+                   SELECT sum(oc.store_share_minor) FROM offer_consumptions oc JOIN offers f ON f.id = oc.offer_id
+                     LEFT JOIN order_items i ON i.id = oc.order_item_id
+                    WHERE NOT oc.is_reversed AND f.funded_by <> 'STORE' AND (oc.order_vendor_segment_id = s2.id OR i.order_vendor_segment_id = s2.id)), 0)) AS promo_share
+                   FROM order_vendor_segments s2 WHERE s2.order_id = $1) x
+          WHERE s.id = x.id AND x.promo_share > 0`,
+        [order.id, promotionMinor, promotionBeforeMinor],
+      );
+    }
     order.promotionDiscountMinor = promotionMinor;
     order.discountMinor = discountMinor + promotionMinor;
     order.totalMinor = order.totalMinor == null ? null : Number(order.subtotalMinor) + deliveryFeeMinor - order.discountMinor;

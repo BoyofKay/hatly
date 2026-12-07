@@ -77,7 +77,8 @@ export class OrderFinancialEventsService {
     const catalogSegments = await this.recognizeVendorCommission(order);
 
     if (order.paymentMethod === 'MANUAL_TRANSFER' && catalogSegments.length > 0) {
-      const vendorAmountMinor = catalogSegments.reduce((sum, s) => sum + (s.subtotalMinor ?? 0), 0);
+      // PD-027: the driver paid each store the amount after a discount the store pays itself.
+      const vendorAmountMinor = catalogSegments.reduce((sum, s) => sum + Math.max(0, (s.subtotalMinor ?? 0) - Number(s.storePaidDiscountMinor ?? 0)), 0);
       const delivery = await this.deliveriesRepository.findOne({ where: { orderId: order.id } });
       if (delivery?.driverId && vendorAmountMinor > 0) {
         await this.financialEventService.record({

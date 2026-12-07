@@ -189,7 +189,11 @@ class CartGroup {
     this.storeOfferName,
     this.storeOfferNameAr,
     this.storeOfferDiscountMinor,
+    this.buyXGetYHints = const [],
   });
+
+  /// PD-027: the store's "Buy X get Y" offers on this basket and how many more pieces reach the next free / discounted piece.
+  final List<BuyXGetYHint> buyXGetYHints;
 
   /// Owner UAT 2026-12-05: the store offer on this basket and its amount (the checkout confirms it). Null = none to show.
   final String? storeOfferName;
@@ -265,8 +269,53 @@ class CartGroup {
       storeOfferNameAr: (json['storeOffer'] as Map?)?['nameAr'] as String?,
       storeOfferDiscountMinor:
           ((json['storeOffer'] as Map?)?['discountMinor'] as num?)?.toInt(),
+      buyXGetYHints: ((json['buyXGetYHints'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(BuyXGetYHint.fromJson)
+          .toList(),
     );
   }
+}
+
+/// PD-027: display only — the checkout computes the real discount.
+class BuyXGetYHint {
+  const BuyXGetYHint({
+    required this.offerId,
+    required this.name,
+    this.nameAr,
+    required this.buyQuantity,
+    required this.getQuantity,
+    required this.getDiscountPercent,
+    required this.piecesInBasket,
+    required this.piecesToNextRound,
+  });
+
+  final String offerId;
+  final String name;
+  final String? nameAr;
+  final int buyQuantity;
+  final int getQuantity;
+  final int getDiscountPercent;
+  final int piecesInBasket;
+  final int piecesToNextRound;
+
+  /// At least one discounted round is already in the basket.
+  bool get isApplied => piecesInBasket >= buyQuantity + getQuantity;
+
+  String displayName(bool arabic) =>
+      arabic && nameAr != null && nameAr!.isNotEmpty ? nameAr! : name;
+
+  factory BuyXGetYHint.fromJson(Map<String, dynamic> json) => BuyXGetYHint(
+        offerId: json['offerId'] as String,
+        name: json['name'] as String? ?? '',
+        nameAr: json['nameAr'] as String?,
+        buyQuantity: (json['buyQuantity'] as num).toInt(),
+        getQuantity: (json['getQuantity'] as num).toInt(),
+        getDiscountPercent:
+            (json['getDiscountPercent'] as num?)?.toInt() ?? 100,
+        piecesInBasket: (json['piecesInBasket'] as num?)?.toInt() ?? 0,
+        piecesToNextRound: (json['piecesToNextRound'] as num?)?.toInt() ?? 0,
+      );
 }
 
 class Cart {

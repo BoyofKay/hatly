@@ -46,7 +46,9 @@ function PeriodsTable({ rows, party }: { rows: any[]; party: 'driver' | 'vendor'
       { key: 'n', header: t('Orders', 'الطلبات'), align: 'end', cell: (r: any) => (r.methodVersion === 2 ? r.orders : <Badge>{t('earlier method', 'طريقة سابقة')}</Badge>) },
       ...(party === 'driver'
         ? [{ key: 'net', header: t('Net', 'الصافي'), align: 'end' as const, cell: (r: any) => <CourierNet minor={r.netToCourierMinor} /> }]
-        : [{ key: 'com', header: t('Owed by the store', 'مستحق على المتجر'), align: 'end' as const, cell: (r: any) => money(r.commissionOwedByVendorMinor) }]),
+        : [{ key: 'com', header: t('Commission', 'العمولة'), align: 'end' as const, cell: (r: any) => money(r.commissionOwedByVendorMinor) },
+           { key: 'sso', header: t("Store's share of discounts", 'نصيب المتجر من الخصومات'), align: 'end' as const, cell: (r: any) => money(r.storeShareOwedMinor ?? 0) },
+           { key: 'due', header: t('Owed by the store', 'مستحق على المتجر'), align: 'end' as const, cell: (r: any) => money((r.commissionOwedByVendorMinor ?? 0) + (r.storeShareOwedMinor ?? 0)) }]),
       { key: 'set', header: t('Settled', 'تم تسويته'), align: 'end', cell: (r: any) => money(r.settledMinor) },
       { key: 'rem', header: t('Remaining', 'المتبقي للتسوية'), align: 'end', cell: (r: any) => money(r.remainingMinor) },
       { key: 'st', header: t('Status', 'الحالة'), cell: (r: any) => <StatusPill status={r.paymentStatus} /> },
@@ -103,10 +105,12 @@ function VendorStatement({ from, to }: { from: string; to: string }) {
       {st.error && <ErrorState message={st.error} onRetry={st.reload} />}
       {d && (
         <>
-          <div className="grid gap-3 sm:grid-cols-5" data-testid="vendor-statement-totals">
+          <div className="grid gap-3 sm:grid-cols-4" data-testid="vendor-statement-totals">
             <Kpi label={t('Closings', 'التقفيلات')} value={String(d.totals.closings)} />
             <Kpi label={t('Gross sales', 'إجمالي المبيعات')} value={money(d.totals.grossSalesMinor)} />
             <Kpi label={t('Owed by the store (commission)', 'مستحق على المتجر (العمولة)')} value={money(d.totals.commissionOwedByVendorMinor)} />
+            <Kpi label={t("Store's share of Hatly / shared offers", 'نصيب المتجر من عروض هاتلي / المشتركة')} value={money(d.totals.storeShareOwedMinor ?? 0)} />
+            <Kpi label={t('Discounts paid by the store at pickup', 'خصومات على حساب المتجر عند الاستلام')} value={money(d.totals.storePaidDiscountMinor ?? 0)} />
             <Kpi label={t('Remaining', 'المتبقي للتسوية')} value={money(d.totals.remainingMinor)} />
             <Kpi label={t('Owed to the store (collected by Hatly)', 'مستحق للمتجر (حصّلته Hatly)')} value={money(d.totals.collectedByHatlyForVendorMinor)} />
           </div>
@@ -118,6 +122,8 @@ function VendorStatement({ from, to }: { from: string; to: string }) {
               { key: 'at', header: t('Handed over', 'التسليم من المتجر'), cell: (x: any) => dateTime(x.handedOverAt) },
               { key: 's', header: t('Sales', 'المبيعات'), align: 'end', cell: (x: any) => money(x.segmentSubtotalMinor) },
               { key: 'c', header: t('Commission', 'العمولة'), align: 'end', cell: (x: any) => (x.rateUndefined ? <Badge tone="red">{t('Rate not set', 'نسبة غير محددة')}</Badge> : money(x.commissionMinor)) },
+              { key: 'spd', header: t('Discount paid by the store', 'خصم على حساب المتجر'), align: 'end', cell: (x: any) => money(x.storePaidDiscountMinor ?? 0) },
+              { key: 'sso', header: t("Store's share (owed)", 'نصيب المتجر (مستحق)'), align: 'end', cell: (x: any) => money(x.storeShareOwedMinor ?? 0) },
             ]} />
           </Card>
         </>

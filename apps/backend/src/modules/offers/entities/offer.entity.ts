@@ -2,7 +2,7 @@ import { Column, Entity, Index, JoinColumn, ManyToOne } from 'typeorm';
 import { BaseEntity } from '../../../database/base.entity';
 import { VendorBranch } from '../../vendors/entities/vendor-branch.entity';
 import { DiscountType } from '../discount-type.enum';
-import { OfferMechanism } from '../offer-mechanism.enum';
+import { OfferFundedBy, OfferMechanism } from '../offer-mechanism.enum';
 
 /**
  * CONFIRMED business decisions (Offers & Promotions, do not reopen):
@@ -143,4 +143,22 @@ export class Offer extends BaseEntity {
 
   @Column({ name: 'consumed_discount_minor', type: 'bigint', default: 0 })
   consumedDiscountMinor: number;
+
+  /** PD-027: who pays this offer's discount (existing offers: HATLY). */
+  @Column({ name: 'funded_by', type: 'varchar', length: 8, default: OfferFundedBy.HATLY })
+  fundedBy: OfferFundedBy;
+
+  /** PD-027, SHARED only: the store's percentage of the discount (1–99), owed at its settlement. */
+  @Column({ name: 'store_share_percent', type: 'int', nullable: true })
+  storeSharePercent?: number | null;
+
+  /** BUY_X_GET_Y only: pieces to buy, pieces that get the discount, and the discount on them (100 = free). */
+  @Column({ name: 'buy_quantity', type: 'int', nullable: true })
+  buyQuantity?: number | null;
+
+  @Column({ name: 'get_quantity', type: 'int', nullable: true })
+  getQuantity?: number | null;
+
+  @Column({ name: 'get_discount_percent', type: 'int', nullable: true })
+  getDiscountPercent?: number | null;
 }

@@ -18,7 +18,9 @@ import { AddAdHocCartItemDto } from './dto/add-adhoc-cart-item.dto';
 import { UpdateAdHocRouteDto } from './dto/update-adhoc-route.dto';
 import { AddVendorCustomItemDto } from './dto/add-vendor-custom-item.dto';
 import { CartPricingService } from './cart-pricing.service';
-import { CartView } from './cart-view.interface';
+import { CartGroupView, CartView } from './cart-view.interface';
+import { OfferMechanism } from '../offers/offer-mechanism.enum';
+import { piecesToNextRound } from '../offers/buy-x-get-y';
 import { UploadsService } from '../uploads/uploads.service';
 import { DeliveryFeeCalculationService } from '../delivery-fee/delivery-fee-calculation.service';
 import { PricingUnit } from '../products/pricing-unit.enum';
@@ -813,6 +815,8 @@ export class CartService {
     const { flashSalePreviews, subtotalDiscountPreviews } = await this.offerConsumptionService.previewOffersForItems(
       candidates,
     );
+    // PD-027: Buy X get Y — the discount the basket gets now (read only; the checkout decides), and "add N more" hints.
+    await this.applyBuyXGetYPreview(view, cart, candidates, new Set(flashSalePreviews.keys()));
     if (flashSalePreviews.size === 0 && subtotalDiscountPreviews.size === 0) return view;
 
     for (const group of view.groups) {
@@ -853,7 +857,8 @@ export class CartService {
         const { plan } = await this.offerConsumptionService.planSubtotalDiscountForSegment(this.dataSource.manager, {
           vendorBranchId: cart.groups[i].vendorBranchId!,
           items,
-          alreadyFlashSaledCartItemIds: new Set(flashSalePreviews.keys()),
+          // As at checkout: items that already got an item offer (flash sale or Buy X get Y) are not discounted again.
+          alreadyFlashSaledCartItemIds: new Set([...flashSalePreviews.keys(), ...groupView.items.filter((it) => it.offerMechanism === 'BUY_X_GET_Y').map((it) => it.id)]),
           readOnly: true,
         });
         groupView.storeOffer = plan && plan.discountAmountMinor > 0 ? { name: plan.offer.name, nameAr: plan.offer.nameAr ?? null, discountMinor: plan.discountAmountMinor } : null;
@@ -862,6 +867,55 @@ export class CartService {
       }
     }
     return view;
+  }
+
+  private async applyBuyXGetYPreview(view: CartView, cart: Cart, candidates: OfferCandidateItem[], flashSaled: Set<string>): Promise<void> {
+    try {
+      const plans = await this.offerConsumptionService.planBuyXGetYForCart(this.dataSource.manager, {
+        customerId: cart.customerId,
+        items: candidates,
+        excludeCartItemIds: flashSaled,
+        readOnly: true,
+      });
+      for (const group of view.groups) {
+        for (const itemView of group.items) {
+          const p = plans.get(itemView.id);
+          if (!p || p.discountAmountMinor <= 0) continue;
+          itemView.offerId = p.offer.id;
+          itemView.offerMechanism = 'BUY_X_GET_Y';
+          itemView.offerDiscountedQuantity = p.discountedQuantity;
+          itemView.offerDiscountAmountMinor = p.discountAmountMinor;
+          itemView.payableLineTotalMinor = itemView.lineTotalMinor != null ? itemView.lineTotalMinor - p.discountAmountMinor : null;
+        }
+      }
+      const byBranch = new Map<string, OfferCandidateItem[]>();
+      for (const c of candidates) {
+        if (flashSaled.has(c.cartItemId) || c.pricingUnit === PricingUnit.WEIGHT) continue;
+        byBranch.set(c.vendorBranchId, [...(byBranch.get(c.vendorBranchId) ?? []), c]);
+      }
+      for (const [branchId, items] of byBranch) {
+        const summaries = await this.offerConsumptionService.resolveActiveOffersForProducts({
+          vendorBranchId: branchId,
+          products: items.map((c) => ({ productId: c.productId, categoryId: c.categoryId, pricingUnit: c.pricingUnit ?? undefined })),
+        });
+        const hints = new Map<string, NonNullable<CartGroupView['buyXGetYHints']>[number]>();
+        for (const c of items) {
+          const sm = summaries.get(c.productId);
+          if (sm?.mechanism !== OfferMechanism.BUY_X_GET_Y || !sm.offerId || !sm.buyQuantity || !sm.getQuantity) continue;
+          const h = hints.get(sm.offerId) ?? {
+            offerId: sm.offerId, name: sm.name ?? '', nameAr: sm.nameAr ?? null, buyQuantity: sm.buyQuantity, getQuantity: sm.getQuantity,
+            getDiscountPercent: sm.getDiscountPercent ?? 100, piecesInBasket: 0, piecesToNextRound: 0,
+          };
+          h.piecesInBasket += c.quantity;
+          hints.set(sm.offerId, h);
+        }
+        const group = view.groups.find((g) => g.vendorBranchId === branchId);
+        if (!group || hints.size === 0) continue;
+        group.buyXGetYHints = [...hints.values()].map((h) => ({ ...h, piecesToNextRound: piecesToNextRound(h.piecesInBasket, h.buyQuantity, h.getQuantity) }));
+      }
+    } catch {
+      // Display only: the checkout still applies the offer.
+    }
   }
 
   private validateSelectedOptions(product: Product, selectedOptionValueIds: string[]): void {

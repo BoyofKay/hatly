@@ -77,6 +77,13 @@ export interface DriverDeliverySegmentView {
   adHocDestinationLatitudeSnapshot: number | null;
   adHocDestinationLongitudeSnapshot: number | null;
   vendorNoteSnapshot: string | null;
+  /**
+   * PD-027 (owner 2026-12-07): what the driver pays this store at pickup — its items less any discount the store pays itself. Shown on
+   * every store order, with or without an offer. Null for a Hatly / Wasally part or a cancelled store.
+   */
+  payStoreMinor: number | null;
+  /** When the driver marked this store picked up (multi-store orders: one store at a time). Null = not yet. */
+  pickedUpAt: Date | null;
   items: DriverDeliverySegmentItemView[];
 }
 
@@ -102,6 +109,16 @@ export interface DriverDeliveryView {
    * so a driver has nothing left to collect even though this field is still populated for completeness.
    */
   amountDueMinor: number | null;
+  /**
+   * PD-027 (owner 2026-12-07): what the driver collects from the customer — after every discount, Hatly wallet and Hatly credit. 0 when
+   * the order was paid before delivery (electronic / transfer / wallet); null while the total is not known yet.
+   */
+  collectFromCustomerMinor: number | null;
+  /** The sum of `payStoreMinor` of the order's stores (what the driver pays all the stores). */
+  payStoresTotalMinor: number;
+  /** Paid by the customer's Hatly wallet / Hatly credit (so the driver collects less than the order total). */
+  walletPaidMinor: number;
+  creditPaidMinor: number;
   customerName: string;
   customerPhone: string;
   /** The order's frozen address snapshot, with the structured details drivers need to find the door. Null for a pickup order. */
@@ -255,6 +272,11 @@ export class DriverDeliveriesService {
       return match ? { ...point, address: savedSnapshot(match) } : point;
     };
 
+    const isCash = (m: string) => m === 'COD' || m === 'PAY_AT_DELIVERY';
+    const payStore = (segment: { groupType: string; status: string; vendorBranchId?: string | null; subtotalMinor?: number | null; storePaidDiscountMinor?: number | null }) =>
+      segment.groupType === 'CATALOG' && segment.vendorBranchId && segment.status !== 'CANCELLED' && segment.subtotalMinor != null
+        ? Math.max(0, Number(segment.subtotalMinor) - Number(segment.storePaidDiscountMinor ?? 0))
+        : null;
     return deliveries.map((delivery) => ({
       id: delivery.id,
       orderId: delivery.orderId,
@@ -267,6 +289,12 @@ export class DriverDeliveriesService {
       electronicPaymentMethod: delivery.order.electronicPaymentMethod ?? null,
       totalMinor: delivery.order.totalMinor ?? null,
       amountDueMinor: delivery.order.amountDueMinor ?? null,
+      collectFromCustomerMinor: isCash(String(delivery.order.paymentMethod))
+        ? delivery.order.amountDueMinor != null ? Number(delivery.order.amountDueMinor) : delivery.order.totalMinor != null ? Number(delivery.order.totalMinor) : null
+        : 0,
+      payStoresTotalMinor: delivery.order.segments.reduce((t, seg) => t + (payStore(seg) ?? 0), 0),
+      walletPaidMinor: Number(delivery.order.walletAmountMinor ?? 0),
+      creditPaidMinor: Number(delivery.order.creditAmountMinor ?? 0),
       customerName: delivery.order.customer.fullName,
       customerPhone: delivery.order.customer.phone,
       deliveryAddress: delivery.order.deliveryAddressSnapshot,
@@ -297,6 +325,8 @@ export class DriverDeliveriesService {
           adHocDestinationLatitudeSnapshot: segment.adHocDestinationLatitudeSnapshot ?? null,
           adHocDestinationLongitudeSnapshot: segment.adHocDestinationLongitudeSnapshot ?? null,
           vendorNoteSnapshot: segment.vendorNoteSnapshot ?? null,
+          payStoreMinor: payStore(segment),
+          pickedUpAt: segment.pickedUpAt ?? null,
           items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
             id: item.id,
             productId: item.productId ?? null,

@@ -1,3 +1,4 @@
+import { readContactPhones } from './contact-phones';
 import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -177,6 +178,13 @@ export class AdminVendorsService {
     if (dto.deliveryEnabled !== undefined) branch.deliveryEnabled = dto.deliveryEnabled;
     if (dto.pickupEnabled !== undefined) branch.pickupEnabled = dto.pickupEnabled;
     if (dto.hasOwnDrivers !== undefined) branch.hasOwnDrivers = dto.hasOwnDrivers;
+    if (dto.contactPhones !== undefined) {
+      const phones = readContactPhones(dto.contactPhones);
+      if (phones.length !== dto.contactPhones.length) {
+        throw new BadRequestException({ message: 'Each phone number needs 7 to 15 digits.', details: { code: 'INVALID_CONTACT_PHONE' } });
+      }
+      branch.contactPhones = phones;
+    }
     if (dto.preparationTimeMinutes !== undefined) {
       branch.preparationTimeMinutes = dto.preparationTimeMinutes;
     }

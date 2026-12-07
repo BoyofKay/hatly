@@ -41,7 +41,8 @@ import { BusinessConfigKey } from '../../business-config/business-config-key.enu
 import { DeliveryFeeCalculationService } from '../../delivery-fee/delivery-fee-calculation.service';
 import { HatlyServicePricingService, RouteEndpoint } from '../../finance/hatly-service-pricing.service';
 import { assertNonNegativeUnitPrice, validateOptionSelection } from '../../products/option-selection';
-import { OfferCandidateItem, OfferConsumptionService, OfferSegmentPlan } from '../../offers/offer-consumption.service';
+import { OfferCandidateItem, OfferConsumptionService, OfferItemPlan, OfferSegmentPlan, storePartOf } from '../../offers/offer-consumption.service';
+import { OfferFundedBy } from '../../offers/offer-mechanism.enum';
 import { PricingUnit } from '../../products/pricing-unit.enum';
 import { InventoryMode } from '../../products/inventory-mode.enum';
 import { WalletService } from '../../wallet/wallet.service';
@@ -403,6 +404,14 @@ export class CheckoutPlannerService {
       items: offerCandidateItems,
       readOnly,
     });
+    // PD-027: Buy X get Y on the items no flash sale took (one item offer per product).
+    const bxgyPlans = await this.offerConsumptionService.planBuyXGetYForCart(manager, {
+      customerId: input.customerId,
+      items: offerCandidateItems,
+      excludeCartItemIds: new Set(offerPlans.keys()),
+      readOnly,
+    });
+    for (const [cartItemId, plan] of bxgyPlans) offerPlans.set(cartItemId, plan);
     const alreadyFlashSaledCartItemIds = new Set(offerPlans.keys());
 
     const subtotalPlansByGroupIndex = new Map<number, OfferSegmentPlan>();
@@ -495,7 +504,20 @@ export class CheckoutPlannerService {
         const isCoupon = coupon.status === 'APPLIED' && coupon.groupIndex === i;
         storeOffers.set(sp.offer.id, { offerId: sp.offer.id, name: sp.offer.name, nameAr: sp.offer.nameAr ?? null, code: isCoupon ? coupon.code ?? null : null, discountMinor: sp.discountAmountMinor });
       }
+      // PD-027: who pays this segment's store discounts. STORE offers: the driver pays the store less; SHARED offers: the store is
+      // paid in full and owes its share at settlement. (Hatly deals with a store share are added below, after the promotions.)
+      let storePaidDiscountMinor = 0;
+      let storeShareOwedMinor = 0;
+      const funded = [...group.items.map((item) => offerPlans.get(item.id)).filter((p): p is OfferItemPlan => !!p).map((p) => ({ offer: p.offer, d: p.discountAmountMinor }))];
+      if (sp) funded.push({ offer: sp.offer, d: sp.discountAmountMinor });
+      for (const f of funded) {
+        const part = storePartOf(f.offer, f.d);
+        if (f.offer.fundedBy === OfferFundedBy.STORE) storePaidDiscountMinor += part;
+        else storeShareOwedMinor += part;
+      }
       return {
+        storePaidDiscountMinor,
+        storeShareOwedMinor,
         storeOffers: [...storeOffers.values()],
         groupIndex: i,
         group,
@@ -543,6 +565,12 @@ export class CheckoutPlannerService {
           if (isOrder) throw new BadRequestException({ message: coupon.message, details: { code: coupon.reasonCode, couponCode: coupon.code, minSubtotalMinor: outcome?.minSubtotalMinor } });
         }
       }
+    }
+    // PD-027: a store that pays a share of a Hatly items deal is paid in full at pickup and owes its share at its settlement.
+    for (const a of promotions?.applied ?? []) {
+      a.groupStoreShares?.forEach((share, i) => {
+        if (share > 0 && segments[i]) segments[i].storeShareOwedMinor += share;
+      });
     }
     const discountMinor = storeDiscountMinor + (promotions?.itemsDiscountMinor ?? 0);
     const deliveryFeeMinor = delivery.feeMinor == null ? null : delivery.feeMinor - (promotions?.deliveryFeeDiscountMinor ?? 0);

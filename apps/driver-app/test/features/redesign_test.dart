@@ -27,6 +27,8 @@ const _delegates = [
 
 class _Api implements DriverApi {
   @override
+  Future<int> pickUpStore(String deliveryId, String segmentId) async => 0;
+  @override
   Future<bool?> getOnlineStatus() async => null;
   @override
   Future<Delivery> acknowledgeDelivery(String id) async =>

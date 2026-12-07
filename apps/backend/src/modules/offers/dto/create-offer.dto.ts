@@ -1,6 +1,6 @@
-import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Min, MaxLength } from 'class-validator';
+import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MaxLength } from 'class-validator';
 import { DiscountType } from '../discount-type.enum';
-import { OfferMechanism } from '../offer-mechanism.enum';
+import { OfferFundedBy, OfferMechanism } from '../offer-mechanism.enum';
 
 /**
  * Offers - Final System. mechanism is now required and discriminates
@@ -112,4 +112,37 @@ export class CreateOfferDto {
   @IsString()
   @Matches(/^[A-Za-z0-9_-]{6,50}$/, { message: 'couponCode must be 6-50 letters, digits, "-" or "_".' })
   couponCode?: string;
+
+  /** PD-027: who pays the discount. New offers default to STORE (the store's own offer); SHARED needs storeSharePercent. */
+  @IsOptional()
+  @IsEnum(OfferFundedBy)
+  fundedBy?: OfferFundedBy;
+
+  /** PD-027, SHARED only: the store's percentage of the discount, 1–99. */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  storeSharePercent?: number;
+
+  /** BUY_X_GET_Y only: buy this many pieces… */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  buyQuantity?: number;
+
+  /** …and this many more pieces (the cheapest)… */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(20)
+  getQuantity?: number;
+
+  /** …get this % off (100 = free). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  getDiscountPercent?: number;
 }

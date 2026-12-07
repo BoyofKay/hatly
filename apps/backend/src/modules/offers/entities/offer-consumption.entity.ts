@@ -147,4 +147,8 @@ export class OfferConsumption extends BaseEntity {
 
   @Column({ name: 'reversed_at', type: 'timestamptz', nullable: true })
   reversedAt?: Date | null;
+
+  /** PD-027: the part of this discount the store pays (itself at pickup, or its share at settlement); the rest is Hatly's. */
+  @Column({ name: 'store_share_minor', type: 'bigint', default: 0 })
+  storeShareMinor: number;
 }

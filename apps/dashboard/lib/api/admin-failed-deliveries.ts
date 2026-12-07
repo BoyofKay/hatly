@@ -141,12 +141,20 @@ export interface AdminOrderDetail {
     /** Every transition of the segment, oldest first (who, in which role, on whose behalf, and why). */
     history?: AdminSegmentHistoryEntry[];
     rejectionReason?: string | null;
+    /** 2026-12-07: the store's Arabic name and phone numbers (WhatsApp marked). */
+    storeContact?: { vendorNameAr: string | null; branchNameAr: string | null; phones: Array<{ number: string; whatsapp: boolean; label: string | null }> } | null;
+    /** 2026-12-07: what the driver pays this store (after a discount the store pays); null before pricing. */
+    payStoreMinor?: number | null;
     /** Hatly Service request details — present only for an AD_HOC_SERVICE segment. */
     hatlyService?: AdminHatlyService | null;
     items: Array<{
       id: string;
       productId: string | null;
       productNameSnapshot: string | null;
+      productNameArSnapshot?: string | null;
+      /** The customer's choices, extras and removals (Arabic names on orders from 2026-12-07). */
+      options?: Array<{ name: string; nameAr: string | null; valueName: string; valueNameAr: string | null; priceDeltaMinor: number }>;
+      notes?: string | null;
       freeTextDescription: string | null;
       imageUrls: string[] | null;
       /** The customer's voice note (Hatly upload), or null. */

@@ -52,6 +52,17 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-06 23:15 UTC — Production + QA: Hema Crepe and Santorini Cafe menus, new Tarweqa menu, long-distance circle on the Zones map, by Claude
+- PR #51 (2e0381a). Data migration `MenusHemaSantoriniTarweqa1700012400000` (124 → 125), no schema change. It uses the house pattern: English + Arabic names; a required Size / Cheese / Flavor / Type group whose first choice is the item price; optional Extras; free "Without …" removables; menu order.
+  - Hema Crepe: 8 categories, 59 items.
+  - Santorini Cafe: 11 categories, 65 items. Skipped: "New Santorini" (no price) and the three Oreo items (printed price 0).
+  - Tarweqa: 76 → 70 items in 9 categories. New prices; crepes gain Small; burgers gain Triple; new "Mixed Pizza" category; 11 new items; 17 items no longer printed are soft-deleted; "Tarweqa Beef/Chicken Burger" renamed "Super Beef/Chicken Burger". Removed choices are dropped from open carts.
+  - The migration `down()` restores Tarweqa from a snapshot and removes the two new menus. It would also undo admin edits made to those items afterwards.
+- The Zones map draws a dashed purple circle around each hub where the long-distance rate starts: "Full rate up to" (3 km road) ÷ 1.3 ≈ 2.3 km straight line. It has a hover label and a layer toggle, and appears only while the long-distance rate is set.
+- Deploy run 47714207854 (release `20261206T230703Z-e807fae60e01`; backup + drill OK; health OK; 0 backend errors). Rollback reference: `20261206T215054Z-3e4df4d39d48`. Verified by `menus` report run 47714685464: 59 / 65 / 70 items.
+- QA refresh run 47714743049 PASS (release `20261206T231207Z-4109bc5ed1e0`). Server + admin panel only; no app build.
+- Item photos for the three stores are still to be uploaded.
+
 ### 2026-12-06 22:05 UTC — Production + QA: lower rate for long distances (PD-026 option A), zones map fee hover, village fees, by Claude
 - PR #48 (dd4f0ae): distance fee = first "Full rate up to" km (blank = 3 km) × price per 100 m + the rest × "Long-distance price per 100 m"; at least the minimum; at most an optional maximum (blank = none; refused below the minimum). Admin Settings → Delivery fees: formula box + hints with examples; Zones map hover shows distance from the hub and fee by distance (store at the hub). Server + admin panel only; no app change.
 - Migration `LongDistanceRateVillageFees1700012300000` (123 → 124): long-distance price 0.40 EGP / 100 m; the "fee for this area" of the 54 villages beyond 3 km set to the owner's option A table. Deploy run 47706389211 (release `20261206T215054Z-3e4df4d39d48`, backup + drill OK). Verified by run 47707065050: 54 / 54 fees match. Rollback reference: `20261206T184953Z-7e9742d292e8` (migration `down()` restores the previous fees and removes the rate).

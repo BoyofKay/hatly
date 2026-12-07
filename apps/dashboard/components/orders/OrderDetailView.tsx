@@ -24,6 +24,8 @@ import { SegmentOperations } from '../../components/operations/SegmentOperations
 import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
 import { DispatchAttemptsList, RefundSummaryCard } from '../../components/operations/OrderRefundsAndAttempts';
 import { MessageKey } from '../../lib/i18n/messages';
+import { StoreMessageButton } from './StoreMessageButton';
+import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/orders/store-message';
 import { resolveMediaUrl } from '../../lib/media-url';
 
 /**
@@ -179,7 +181,17 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                     <span>{t('detailSegment')} <span dir="ltr">{segment.id.slice(0, 8)}</span></span>
                     <Badge>{segment.groupType === 'AD_HOC_SERVICE' ? tl('Hatly Service', 'خدمة هاتلي') : tl('Vendor order', 'طلب من متجر')}</Badge>
                     <StatusPill status={segment.status} label={label(ORDER_STATUS, segment.status, tl)} />
+                    {segmentHasStoreMessage(segment) && segment.status !== 'CANCELLED' && <StoreMessageButton orderNumber={detail.orderNumber} segment={segment} />}
                   </p>
+                  {segment.groupType !== 'AD_HOC_SERVICE' && (segment.vendorName || segment.storeContact?.phones?.length) ? (
+                    <p className="mt-1 text-xs text-gray-600" data-testid={`segment-store-${segment.id}`}>
+                      <span className="font-medium">{locale === 'ar' ? segment.storeContact?.vendorNameAr || segment.vendorName : segment.vendorName}</span>
+                      {(segment.storeContact?.phones ?? []).map((p) => (
+                        <span key={p.number} className="ms-2">📞 <a href={`tel:${p.number}`} dir="ltr" className="hover:underline">{p.number}</a>{p.whatsapp ? ' 💬' : ''}</span>
+                      ))}
+                      {segment.payStoreMinor != null && <span className="ms-2">· {tl('Driver pays the store', 'يدفع المندوب للمتجر')} <span className="tabular-nums font-medium">{money(segment.payStoreMinor)}</span></span>}
+                    </p>
+                  ) : null}
                   {segment.groupType === 'AD_HOC_SERVICE' ? (
                     <>
                       <p className="mt-1 text-sm font-medium">{t('hsHeading')}</p>
@@ -198,7 +210,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                             <HatlyServiceItem item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
                           </li>
                         ) : (
-                        <li key={item.id} className="py-1.5">
+                        <li key={item.id} className={isSpecialItem(item) ? 'my-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5' : 'py-1.5'} data-testid={isSpecialItem(item) ? `special-item-${item.id}` : undefined}>
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
                             {/* UAT 2026-11-29: the LINE amount (as ordered), not the unit price — a weighed item's unit price is per kg. */}
@@ -206,6 +218,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                               <span className="shrink-0 tabular-nums text-gray-600" data-testid={`item-amount-${item.id}`}>{money((item.estimatedAmountMinor ?? item.unitPriceMinor! * item.quantity)!)}</span>
                             )}
                           </div>
+                          <ItemSpecials item={item} />
                           {item.requestedWeightGrams != null && (
                             <p className="text-xs text-gray-500">{tl('Ordered', 'المطلوب')} {(item.requestedWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}{item.actualWeightGrams != null && <> · {tl('Final', 'الفعلي')} {(item.actualWeightGrams / 1000).toFixed(3)} {tl('kg', 'كجم')}</>}{item.unitPriceMinor != null && <> · <span className="tabular-nums">{money(item.unitPriceMinor)}</span> {tl('per kg', 'للكيلو')}</>}</p>
                           )}
@@ -287,6 +300,28 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Owner 2026-12-07: the customer's choices, extras, removals and note, in red so Operations do not miss them. */
+function ItemSpecials({ item }: { item: AdminOrderDetail['segments'][number]['items'][number] }) {
+  const { t: tl, locale } = useLang();
+  const lang = locale;
+  const opts = item.options ?? [];
+  if (opts.length === 0 && !item.notes?.trim()) return null;
+  const v = (o: (typeof opts)[number]) => (lang === 'ar' ? o.valueNameAr || o.valueName : o.valueName);
+  const g = (o: (typeof opts)[number]) => (lang === 'ar' ? o.nameAr || o.name : o.name);
+  const strip = (x: string) => x.replace(/^\s*(without|بدون|من غير)\s+/i, '');
+  const choices = opts.filter((o) => optionKind(o) === 'CHOICE');
+  const extras = opts.filter((o) => optionKind(o) === 'EXTRA');
+  const removed = opts.filter((o) => optionKind(o) === 'REMOVE');
+  return (
+    <ul className="mt-1 space-y-0.5 text-xs font-medium text-red-700" data-testid={`item-specials-${item.id}`}>
+      {choices.map((o, i) => <li key={`c${i}`}>• {g(o)}: {v(o)}</li>)}
+      {extras.length > 0 && <li>• {tl('Extra', 'زيادة')}: {extras.map(v).join(lang === 'ar' ? '، ' : ', ')}</li>}
+      {removed.length > 0 && <li>• {tl('Without', 'بدون')}: {removed.map((o) => strip(v(o))).join(lang === 'ar' ? '، ' : ', ')}</li>}
+      {item.notes?.trim() && <li>• {tl("Customer's note", 'ملاحظة العميل')}: {item.notes.trim()}</li>}
+    </ul>
   );
 }
 

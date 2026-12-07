@@ -17,6 +17,8 @@ import 'package:hatly_driver/features/shift/shift_api.dart';
 /// `FakeDriverApi` shape `delivery_detail_screen_test.dart` already establishes for this app.
 class FakeDriverApi implements DriverApi {
   @override
+  Future<int> pickUpStore(String deliveryId, String segmentId) async => 0;
+  @override
   Future<Delivery> acknowledgeDelivery(String id) async =>
       throw UnimplementedError();
 

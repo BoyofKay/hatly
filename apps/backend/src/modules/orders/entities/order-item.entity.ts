@@ -54,7 +54,7 @@ export class OrderItem extends BaseEntity {
   unitPriceMinor?: number | null;
 
   @Column({ name: 'options_snapshot', type: 'jsonb', default: [] })
-  optionsSnapshot: Array<{ name: string; valueName: string; priceDeltaMinor: number }>;
+  optionsSnapshot: Array<{ name: string; valueName: string; priceDeltaMinor: number; nameAr?: string | null; valueNameAr?: string | null }>;
 
   @Column({ type: 'varchar', nullable: true })
   notes?: string | null;

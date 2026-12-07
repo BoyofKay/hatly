@@ -11,7 +11,8 @@ import { usePermissions } from '../../lib/ui/permissions';
 
 type EditableOffer = {
   id: string; name: string; nameAr?: string | null; endAt: string; startAt?: string; budgetCapMinor: number | null; totalAllocationLimit: number | null;
-  mechanism?: 'SUBTOTAL_DISCOUNT' | 'FLASH_SALE'; discountType?: 'PERCENTAGE' | 'FIXED' | null; discountValue?: number | null;
+  mechanism?: 'SUBTOTAL_DISCOUNT' | 'FLASH_SALE' | 'BUY_X_GET_Y'; fundedBy?: 'STORE' | 'HATLY' | 'SHARED'; storeSharePercent?: number | null;
+  buyQuantity?: number | null; getQuantity?: number | null; getDiscountPercent?: number | null; discountType?: 'PERCENTAGE' | 'FIXED' | null; discountValue?: number | null;
   minimumEligibleSubtotalMinor?: number | null; maximumDiscountMinor?: number | null; specialPriceMinor?: number | null; couponCode?: string | null;
   consumedUnitsCount?: number;
   productIds?: string[]; categoryIds?: string[];
@@ -43,7 +44,14 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
   const [maxDiscount, setMaxDiscount] = useState(egp(offer.maximumDiscountMinor));
   const [specialPrice, setSpecialPrice] = useState(egp(offer.specialPriceMinor));
   const [coupon, setCoupon] = useState(offer.couponCode ?? '');
-  const isSubtotal = offer.mechanism !== 'FLASH_SALE';
+  const isBxgy = offer.mechanism === 'BUY_X_GET_Y';
+  const isSubtotal = offer.mechanism !== 'FLASH_SALE' && !isBxgy;
+  // PD-027: who pays (applies to orders placed from now on) and the Buy X get Y numbers
+  const [fundedBy, setFundedBy] = useState(offer.fundedBy ?? 'HATLY');
+  const [share, setShare] = useState(offer.storeSharePercent == null ? '' : String(offer.storeSharePercent));
+  const [buyQ, setBuyQ] = useState(String(offer.buyQuantity ?? ''));
+  const [getQ, setGetQ] = useState(String(offer.getQuantity ?? ''));
+  const [getPct, setGetPct] = useState(String(offer.getDiscountPercent ?? ''));
   const used = (offer.consumedUnitsCount ?? 0) > 0;
   const [pickedProducts, setPickedProducts] = useState<string[]>(offer.productIds ?? []);
   const [pickedCategories, setPickedCategories] = useState<string[]>(offer.categoryIds ?? []);
@@ -77,7 +85,19 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
         if (!m.ok) { setError(t(`Enter ${label[0]} in EGP, e.g. 25 or 12.50.`, `أدخل ${label[1]} بالجنيه، مثل 25 أو 12.50.`)); return undefined; }
         return m.minor;
       };
-      if (isSubtotal) {
+      if (fundedBy !== (offer.fundedBy ?? 'HATLY') || (fundedBy === 'SHARED' && share !== String(offer.storeSharePercent ?? ''))) {
+        body.fundedBy = fundedBy;
+        if (fundedBy === 'SHARED') {
+          const n = Number(share);
+          if (!Number.isInteger(n) || n < 1 || n > 99) { setError(t("Enter the store's share as a whole % from 1 to 99.", 'أدخل نصيب المتجر كنسبة صحيحة من 1 إلى 99.')); return; }
+          body.storeSharePercent = n;
+        }
+      }
+      if (isBxgy) {
+        if (buyQ !== String(offer.buyQuantity ?? '')) body.buyQuantity = Number(buyQ);
+        if (getQ !== String(offer.getQuantity ?? '')) body.getQuantity = Number(getQ);
+        if (getPct !== String(offer.getDiscountPercent ?? '')) body.getDiscountPercent = Number(getPct);
+      } else if (isSubtotal) {
         if (discount !== (offer.discountValue == null ? '' : String(offer.discountValue / 100))) {
           const n = Number(discount);
           if (!Number.isFinite(n) || n <= 0) { setError(t('Enter the discount above 0.', 'أدخل خصمًا أكبر من صفر.')); return; }
@@ -117,7 +137,22 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
         <div className="space-y-3">
           <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} value={name} onChange={(e) => setName(e.target.value)} />
           <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
-          {isSubtotal ? (
+          <label className="block text-sm">
+            {t('Who pays the discount? (orders from now on)', 'من يتحمّل الخصم؟ (للطلبات الجديدة)')}
+            <select data-testid="offer-edit-funded-by" value={fundedBy} onChange={(e) => setFundedBy(e.target.value as typeof fundedBy)} className="mt-1 w-full min-h-[40px] rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm">
+              <option value="STORE">{t('The store (driver pays it less)', 'المتجر (المندوب يدفع له أقل)')}</option>
+              <option value="HATLY">{t('Hatly (store paid in full)', 'هاتلي (المتجر يأخذ المبلغ كاملًا)')}</option>
+              <option value="SHARED">{t('Shared (store pays its % at settlement)', 'مشترك (المتجر يدفع نسبته في التسوية)')}</option>
+            </select>
+          </label>
+          {fundedBy === 'SHARED' && <LabeledInput label={t("Store's share (%)", 'نصيب المتجر (%)')} inputMode="numeric" dir="ltr" value={share} onChange={(e) => setShare(e.target.value.replace(/\D/g, ''))} />}
+          {isBxgy ? (
+            <div className="grid grid-cols-3 gap-2">
+              <LabeledInput label={t('Buy', 'اشترِ')} inputMode="numeric" dir="ltr" value={buyQ} onChange={(e) => setBuyQ(e.target.value.replace(/\D/g, ''))} />
+              <LabeledInput label={t('Get', 'واحصل على')} inputMode="numeric" dir="ltr" value={getQ} onChange={(e) => setGetQ(e.target.value.replace(/\D/g, ''))} />
+              <LabeledInput label={t('Off (%)', 'خصم (%)')} inputMode="numeric" dir="ltr" value={getPct} onChange={(e) => setGetPct(e.target.value.replace(/\D/g, ''))} />
+            </div>
+          ) : isSubtotal ? (
             <>
               <LabeledInput data-testid="offer-edit-discount" label={offer.discountType === 'PERCENTAGE' ? t('Discount (%)', 'الخصم (%)') : t('Discount (EGP)', 'الخصم (جنيه)')} inputMode="decimal" dir="ltr" value={discount} onChange={(e) => setDiscount(e.target.value)} />
               <LabeledInput label={t('Minimum order (EGP)', 'الحد الأدنى للطلب (جنيه)')} inputMode="decimal" dir="ltr" value={minOrder} onChange={(e) => setMinOrder(e.target.value)} />

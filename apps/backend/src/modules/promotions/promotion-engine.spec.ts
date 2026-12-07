@@ -1,4 +1,4 @@
-import { decide, evaluate, isNewAccountDeal, PromotionContext, PromotionRule } from './promotion-engine';
+import { decide, evaluate, isNewAccountDeal, PromotionContext, PromotionRule, splitAcrossGroups } from './promotion-engine';
 
 const now = new Date('2026-12-01T12:00:00Z');
 const rule = (over: Partial<PromotionRule> = {}): PromotionRule => ({
@@ -139,5 +139,31 @@ describe('phase 3 — welcome vouchers', () => {
     expect(isNewAccountDeal(p)).toBe(true);
     expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
     expect(evaluate(p, ctx({ ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
+  });
+});
+
+describe('PD-027: an items deal split over the stores, and the stores\' shares', () => {
+  const groups = [
+    { vendorBranchId: 'b1', sectorId: null, subtotalMinor: 20000 },
+    { vendorBranchId: 'b2', sectorId: null, subtotalMinor: 10000 },
+    { vendorBranchId: null, sectorId: null, subtotalMinor: 0 },
+  ];
+  it('splits by each store\'s items and the parts add up exactly', () => {
+    const r = splitAcrossGroups(rule({ storeShares: { b1: 50 } }), groups, 1000);
+    expect(r.amounts).toEqual([667, 333, 0]);
+    expect(r.amounts.reduce((t, v) => t + v, 0)).toBe(1000);
+    expect(r.storeShares).toEqual([334, 0, 0]);
+  });
+  it('only stores in the deal\'s scope get a part', () => {
+    const r = splitAcrossGroups(rule({ scopeType: 'BRANCHES', scopeIds: ['b2'], storeShares: { b2: 100 } }), groups, 900);
+    expect(r.amounts).toEqual([0, 900, 0]);
+    expect(r.storeShares).toEqual([0, 900, 0]);
+  });
+  it('decide() carries the per-store parts on an applied items deal', () => {
+    const d = decide([rule({ kind: 'AUTOMATIC', target: 'ITEMS', discountType: 'FIXED', discountValue: 3000, storeShares: { b2: 40 } })], ctx({ groups }), null);
+    const a = d.applied[0];
+    expect(a.groupAmounts).toEqual([2000, 1000, 0]);
+    expect(a.groupStoreShares).toEqual([0, 400, 0]);
+    expect(a.storeShareMinor).toBe(400);
   });
 });
