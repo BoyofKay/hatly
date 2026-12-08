@@ -3348,4 +3348,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String cartBuyXGetYApplied(String offer) {
     return 'Offer applied: $offer';
   }
+
+  @override
+  String appVersionLabel(String version) {
+    return 'Version $version';
+  }
 }

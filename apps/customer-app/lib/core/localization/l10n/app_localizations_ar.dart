@@ -3314,4 +3314,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String cartBuyXGetYApplied(String offer) {
     return 'العرض اتطبق: $offer';
   }
+
+  @override
+  String appVersionLabel(String version) {
+    return 'الإصدار $version';
+  }
 }

@@ -23,6 +23,24 @@ flutter build appbundle --release --dart-define=API_BASE_URL=https://api.hatly.d
 flutter build ipa --release --dart-define=API_BASE_URL=https://api.hatly.dev/api/v1
 ```
 
+## Version shown in the apps (owner request 2026-12-08)
+
+Every app shows its version in small grey text, so anyone can tell which build is in their hand:
+
+| App | Where | Shows | Where the number comes from |
+|---|---|---|---|
+| Customer | Profile, under **Logout**; sign-in, under **Continue** | `Version 1.6.0 (43)` / `الإصدار 1.6.0 (43)` | `version:` in `apps/customer-app/pubspec.yaml`, read from the installed app (`package_info_plus`) |
+| Driver | Profile, under the **Sign out** card; bottom of the login screen | `Version 1.3.0 (32)` | `version:` in `apps/driver-app/pubspec.yaml`, read from the installed app |
+| Admin panel (and store panel) | Sidebar, under the Hatly logo; sign-in page, under "Passwords are never saved…" | `Version 2026.12.07 · ba37d53` | The deploy's release id (`NEXT_PUBLIC_APP_RELEASE` ← `PROD_RELEASE` / `STAGING_RELEASE`, set by `prod.sh` / `remote-ops.sh`): release date + commit |
+
+QA apps add `· QA` (package id ends in `.qa`). Local builds of the admin panel show `dev`.
+
+**Part of every release:** nothing is typed by hand. Raising `version:` in `pubspec.yaml` (above) is the only step; the Customer, Driver and
+QA app workflows and the Production/QA deploys stamp the number automatically. After each release, check it once:
+1. Install the new APK (or open the admin panel) and confirm the version line shows the number just built / deployed.
+2. Record that number with the build in HATLY_MASTER_PROJECT_HANDOFF.md §12.
+3. When a user reports a problem, ask them for the version line first.
+
 ## Customer app "new version" prompt (owner decision 2026-12-06)
 
 From customer app 1.5.0+42 on, opening the app asks the server for the newest build. If the phone has an older build it shows

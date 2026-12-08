@@ -5845,6 +5845,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'العرض اتطبق: {offer}'**
   String cartBuyXGetYApplied(String offer);
+
+  /// No description provided for @appVersionLabel.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإصدار {version}'**
+  String appVersionLabel(String version);
 }
 
 class _AppLocalizationsDelegate

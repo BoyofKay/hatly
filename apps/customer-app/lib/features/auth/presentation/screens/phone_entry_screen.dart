@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/localization/l10n/app_localizations.dart';
+import '../../../../core/app_version/app_version_label.dart';
 import '../../../../core/theme/hatly_theme.dart';
 import '../../../../core/utils/egypt_phone_number.dart';
 import '../../../../shared_widgets/hatly_primary_button.dart';
@@ -207,6 +208,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                       isLoading: flowState.isSubmitting,
                       onPressed: () => _submit(l10n),
                     ),
+                    const AppVersionLabel(),
                   ],
                 ),
               ),
