@@ -39,6 +39,10 @@ case "$action" in
     fi
     mode="$($SUDO sed -n 's/^MAPS_PROVIDER=//p' "$PD/.env.production" | tail -1)"
     echo "MAPS_PROVIDER=${mode:-unset}"
+    # Load test 2026-12-08: the backend runs BACKEND_WORKERS copies (primary + copies = processes); memory against the 2.5 GB cap.
+    echo "backend API processes (1 supervisor + copies): $($SUDO docker top hatly-prod-backend-1 -o pid,args 2>/dev/null | grep -c 'dist/src/main.js' || true)"
+    echo "backend: $($SUDO docker logs hatly-prod-backend-1 2>&1 | grep -o 'Running [0-9]* API copies' | tail -1 || true)"
+    $SUDO docker stats --no-stream --format 'memory {{.Name}}: {{.MemUsage}} (cpu {{.CPUPerc}})' hatly-prod-backend-1 hatly-prod-postgres-1 2>/dev/null || true
     step "backend public outbound IPv4 (read-only)"
     public_ipv4="$($SUDO docker exec hatly-prod-backend-1 node -e '
       fetch("https://api4.ipify.org", {signal: AbortSignal.timeout(8000)})
