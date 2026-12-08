@@ -16,6 +16,10 @@ COPY apps/dashboard apps/dashboard
 # Tailwind only compiles when apps/dashboard/postcss.config.js exists (without it the stylesheet is ~100 bytes and the dashboard renders
 # UNSTYLED). The file now lives in the repository; fail the build loudly instead of silently shipping an unstyled dashboard.
 RUN test -f apps/dashboard/postcss.config.js
+# The version shown under the logo and on the sign-in page (owner request 2026-12-08): the release id from the deploy. Declared here, after
+# `npm ci`, so a new release does not throw away the cached dependency layer.
+ARG NEXT_PUBLIC_APP_RELEASE=local
+ENV NEXT_PUBLIC_APP_RELEASE=${NEXT_PUBLIC_APP_RELEASE}
 RUN test -n "$NEXT_PUBLIC_API_BASE_URL" && cd apps/dashboard && npx next build
 
 FROM node:22-bookworm-slim AS runtime

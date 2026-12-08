@@ -14,6 +14,7 @@ import { getEnvelope } from '../../lib/ui/api';
 import { Button, Spinner } from '../ui';
 import { NAV, NavGroup, NavItem, locate } from './nav';
 import { StaffAlertsBell } from './StaffAlertsBell';
+import { AppVersion } from './AppVersion';
 import { adminHref } from '../../lib/notifications/wording';
 import { fetchAdminChanges } from '../../lib/api/changes';
 import { OpsAlarmBar, OpsAlarmProvider } from '../alerts/OpsAlarm';
@@ -163,6 +164,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <img src="/hatly-logo.jpg" alt="" aria-hidden width={34} height={34} className="h-[34px] w-[34px] rounded-xl object-cover ring-2 ring-white/70" />
         <span>Hatly</span>
       </Link>
+      <AppVersion className="-mt-4 mb-4" />
       <nav aria-label={t('Main navigation', 'التنقل الرئيسي')}>
         {perms.failed && <div role="alert" className="mx-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800"><p>{t('Could not load your menu.', 'تعذّر تحميل القائمة.')}</p><button className="mt-1 font-medium underline" onClick={perms.reload}>{t('Retry', 'إعادة المحاولة')}</button></div>}
         {!perms.loaded && !perms.failed && <div className="space-y-2 px-2"><div className="h-8 animate-pulse rounded-xl bg-gray-100" /><div className="h-8 animate-pulse rounded-xl bg-gray-100" /><div className="h-8 animate-pulse rounded-xl bg-gray-100" /></div>}

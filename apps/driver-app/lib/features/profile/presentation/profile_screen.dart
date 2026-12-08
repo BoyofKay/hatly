@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/localization/bilingual.dart';
 import '../../../core/utils/money.dart';
+import '../../../shared_widgets/app_version_label.dart';
 import '../../../shared_widgets/driver_ui.dart';
 import '../../auth/presentation/auth_state_provider.dart';
 import '../../deliveries/data/driver_providers.dart';
@@ -96,6 +97,7 @@ class ProfileScreen extends ConsumerWidget {
                 },
               ),
             ),
+            const AppVersionLabel(),
           ],
         ),
       ),

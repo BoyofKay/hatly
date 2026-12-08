@@ -93,6 +93,7 @@ services:
       dockerfile: deploy/staging/dashboard.Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${PROD_PUBLIC_API_URL:?set in .env.production}
+        NEXT_PUBLIC_APP_RELEASE: ${PROD_RELEASE}
     image: hatly-prod-dashboard:${PROD_RELEASE:?set PROD_RELEASE (prod.sh does)}
     restart: unless-stopped
     depends_on:
