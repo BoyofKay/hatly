@@ -5,6 +5,8 @@ import { unreadByOrder } from '../../lib/notifications/group-by-order';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '../../lib/ui/api';
+import { useChangeFeed } from '../../lib/changes/use-change-feed';
+import { fetchAdminChanges } from '../../lib/api/changes';
 import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
 import { apiErrorMessage } from '../../lib/api/errors';
@@ -112,7 +114,11 @@ function Board() {
   const toast = useToast();
   const canStore = can('MANAGE_ORDER_FULFILMENT');
   const canAssign = can('ASSIGN_REASSIGN_ORDERS');
-  const board = useApi<any>('/admin/operations/board', undefined, { refreshInterval: 10_000 });
+  // Owner remark 2026-12-08: no full reload every 10 s. The board reloads when an order or store part changes (a tiny "anything new?" check
+  // every 8 s), and once a minute regardless, because some flags are time-based (store not accepting, driver not acknowledging, late).
+  // If the change check is unavailable it falls back to a full reload every 20 s.
+  const board = useApi<any>('/admin/operations/board', undefined, { refreshInterval: 0 });
+  useChangeFeed((since) => fetchAdminChanges('orders,exceptions', since), () => board.reload(), true, { safetyReloadMs: 60_000 });
   // Owner request 2026-11-27: each order row also shows its own unread notifications, so one place holds the order's updates and actions.
   const [orderAlerts, setOrderAlerts] = useState<Map<string, number>>(new Map());
   useEffect(() => {

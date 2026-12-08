@@ -54,6 +54,8 @@ services:
       # QA (launch brief 2026-11-30): /health says which build and environment answered.
       HATLY_RELEASE: ${STAGING_RELEASE:-local}
       HATLY_ENVIRONMENT: qa
+      # Two API copies on QA so the multi-copy mode (src/main.ts) is exercised before Production (which runs three).
+      BACKEND_WORKERS: ${QA_BACKEND_WORKERS:-2}
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }

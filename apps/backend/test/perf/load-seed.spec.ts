@@ -52,7 +52,7 @@ describe('load-test world', () => {
     });
 
     const drivers: string[] = [];
-    for (let i = 0; i < DRIVERS; i++) drivers.push((await s.driver({ lat: CENTER.lat + i * 0.001, lng: CENTER.lng })).phone);
+    for (let i = 0; i < DRIVERS; i++) drivers.push((await s.driver({ lat: CENTER.lat + (i % 20) * 0.001, lng: CENTER.lng + Math.floor(i / 20) * 0.001 })).phone);
 
     const ops: string[] = [];
     for (let i = 0; i < OPS; i++) ops.push((await s.admin(Object.values(Permission) as Permission[], `Load Ops ${i + 1}`)).phone);

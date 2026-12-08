@@ -1,0 +1,15 @@
+import { workerCount } from './workers';
+
+describe('workerCount', () => {
+  it('defaults to one copy', () => {
+    expect(workerCount(undefined)).toBe(1);
+    expect(workerCount('')).toBe(1);
+  });
+  it('accepts 1–16', () => {
+    expect(workerCount('3')).toBe(3);
+    expect(workerCount('16')).toBe(16);
+  });
+  it('falls back to one copy for anything invalid', () => {
+    for (const v of ['0', '-2', '2.5', 'four', '17']) expect(workerCount(v)).toBe(1);
+  });
+});

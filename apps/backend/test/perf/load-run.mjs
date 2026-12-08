@@ -172,19 +172,29 @@ async function driverWorker(phone, n) {
 }
 
 async function opsWorker(phone, n) {
+  // Mirrors the Operations board screen (2026-12-08): a tiny "anything changed?" check every 8 s, the full board only when something did
+  // (or once a minute), the summary every 20 s, open alarms every 8 s, notifications every 60 s, and one order opened now and then.
   const ip = `10.202.0.${n}`;
   let token = await login('staff', phone, ip);
+  let cursor; let lastBoard = 0; let lastSummary = 0; let lastAlerts = 0; let tick = 0;
   while (!stopping && token) {
-    const r = await Promise.all([
-      call('ops', 'GET', '/admin/operations/board', { token }),
-      call('ops', 'GET', '/admin/orders?limit=20', { token }),
-      call('ops', 'GET', '/admin/control-tower/summary', { token }),
-      call('ops', 'GET', '/admin/alerts', { token }),
-    ]);
-    if (r.some((x) => x.status === 401)) { token = await login('staff', phone, ip); continue; }
-    const first = (Array.isArray(r[1].data) ? r[1].data : r[1].data?.items ?? [])[0];
-    if (first?.id) await call('ops', 'GET', `/admin/orders/${first.id}`, { token });
-    await sleep(rand(8000, 12000));
+    const now = Date.now();
+    const feed = await call('ops', 'GET', `/admin/changes?topics=orders,exceptions${cursor ? `&since=${encodeURIComponent(cursor)}` : ''}`, { token });
+    if (feed.status === 401) { token = await login('staff', phone, ip); continue; }
+    const page = feed.data ?? {};
+    const changed = !cursor || (page.changes?.length ?? 0) > 0 || page.reset;
+    if (page.cursor) cursor = page.cursor;
+    const r = [call('ops', 'GET', '/admin/ops-alerts', { token })];
+    if (changed || now - lastBoard >= 60_000) { r.push(call('ops', 'GET', '/admin/operations/board', { token })); lastBoard = now; }
+    if (now - lastSummary >= 20_000) { r.push(call('ops', 'GET', '/admin/control-tower/summary', { token })); lastSummary = now; }
+    if (now - lastAlerts >= 60_000) { r.push(call('ops', 'GET', '/admin/alerts', { token })); lastAlerts = now; }
+    await Promise.all(r);
+    if (++tick % 4 === 0) {
+      const list = await call('ops', 'GET', '/admin/orders?limit=20', { token });
+      const first = (Array.isArray(list.data) ? list.data : list.data?.items ?? [])[0];
+      if (first?.id) await call('ops', 'GET', `/admin/orders/${first.id}`, { token });
+    }
+    await sleep(8000);
   }
 }
 

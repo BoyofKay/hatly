@@ -1,4 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
+import type Redis from 'ioredis';
+import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 import { DataSource } from 'typeorm';
 import { AdminDispatchService } from './admin-dispatch.service';
 import { ACTIVE_DRIVER_ORDER_STATUSES } from './driver-capacity';
@@ -10,6 +12,14 @@ const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
 export const STORE_ACCEPT_ALERT_MINUTES = 5;
 /** How many "needs a driver" orders get a suggested driver per board read (the ranking is a real query each). */
 const SUGGESTION_LIMIT = 25;
+/**
+ * Load test 2026-12-08: every open Operations screen refreshes every 10 s and re-ranked the drivers for up to 25 waiting orders, one
+ * after another — the board was the slowest screen and grew slower exactly when orders piled up. Suggestions are advice only (the
+ * operator chooses; automatic dispatch always ranks afresh), so they are shared between screens and server copies for 10 s.
+ */
+const SUGGESTION_TTL_SECONDS = 10;
+const SUGGESTION_CONCURRENCY = 4;
+type Suggestion = { id: string; name: string; active: number; capacity: number };
 /** The newest live orders the board carries; when there are more, the response says so (never silently cut). */
 export const BOARD_LIMIT = 500;
 const LIVE = `o.deleted_at IS NULL
@@ -38,7 +48,39 @@ export class OperationsBoardService {
   constructor(
     private readonly ds: DataSource,
     private readonly dispatch: AdminDispatchService,
+    @Optional() @Inject(REDIS_CLIENT) private readonly redis?: Redis,
   ) {}
+
+  private readonly logger = new Logger(OperationsBoardService.name);
+
+  /** Driver suggestions per order: shared copies from Redis when fresh, the rest ranked a few at a time. A Redis failure only means ranking afresh. */
+  async suggestionsFor(orderIds: string[]): Promise<Map<string, Suggestion[]>> {
+    const out = new Map<string, Suggestion[]>();
+    if (orderIds.length === 0) return out;
+    const key = (id: string) => `ops:board:suggest:${id}`;
+    if (this.redis) {
+      try {
+        const cached = await this.redis.mget(...orderIds.map(key));
+        cached.forEach((v, i) => { if (v) out.set(orderIds[i], JSON.parse(v)); });
+      } catch (e) {
+        this.logger.warn(`Board suggestions cache unavailable: ${(e as Error).message}`);
+      }
+    }
+    const missing = orderIds.filter((id) => !out.has(id));
+    for (let i = 0; i < missing.length; i += SUGGESTION_CONCURRENCY) {
+      await Promise.all(missing.slice(i, i + SUGGESTION_CONCURRENCY).map(async (id) => {
+        out.set(id, await this.dispatch.suggestDrivers(id, 3).catch(() => []));
+      }));
+    }
+    if (this.redis && missing.length > 0) {
+      try {
+        const m = this.redis.multi();
+        for (const id of missing) m.set(key(id), JSON.stringify(out.get(id)), 'EX', SUGGESTION_TTL_SECONDS);
+        await m.exec();
+      } catch { /* the next refresh ranks again */ }
+    }
+    return out;
+  }
 
   async board(opts: { withSuggestions?: boolean } = {}) {
     const rows: any[] = await this.ds.query(
@@ -99,14 +141,15 @@ export class OperationsBoardService {
         driver: r.driver_id && !assignedButReleased
           ? { id: r.driver_id, name: r.driver_name, phone: r.driver_phone, online: Boolean(r.driver_online), acknowledgedAt: iso(r.acknowledged_at), assignedAt: iso(r.assigned_at) }
           : null,
-        suggestedDrivers: [] as Array<{ id: string; name: string; active: number; capacity: number }>,
+        suggestedDrivers: [] as Suggestion[],
       };
     });
     items.sort((a, b) => b.score - a.score || Date.parse(a.createdAt!) - Date.parse(b.createdAt!));
 
     if (opts.withSuggestions !== false) {
       const needing = items.filter((i) => i.reason === 'NEEDS_DRIVER').slice(0, SUGGESTION_LIMIT);
-      for (const item of needing) item.suggestedDrivers = await this.dispatch.suggestDrivers(item.id, 3).catch(() => []);
+      const suggestions = await this.suggestionsFor(needing.map((i) => i.id));
+      for (const item of needing) item.suggestedDrivers = suggestions.get(item.id) ?? [];
     }
     const counts: Record<string, number> = {};
     for (const i of items) counts[i.reason] = (counts[i.reason] ?? 0) + 1;
