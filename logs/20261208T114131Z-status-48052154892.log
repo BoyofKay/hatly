@@ -1,0 +1,44 @@
+action=status arg= commit=ef6fc15997f2a409a21377f6a1acd7ec9bead814 run=48052154892 started=2026-12-08T11:41:23Z
+
+==== current release  (11:41:25 UTC)
+20261208T113632Z-3d64129140de
+
+==== status  (11:41:25 UTC)
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED         STATUS                   PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261208T113632Z-3d64129140de     "docker-entrypoint.s…"   prod-backend     2 minutes ago   Up 2 minutes (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261208T113632Z-3d64129140de   "docker-entrypoint.s…"   prod-dashboard   2 minutes ago   Up 2 minutes (healthy)   3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         6 weeks ago     Up 3 weeks (healthy)     5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            6 weeks ago     Up 3 weeks (healthy)     6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+
+==== migrations  (11:41:26 UTC)
+ Container hatly-prod-prod-backend-run-4da979d8372e Creating 
+ Container hatly-prod-prod-backend-run-4da979d8372e Created 
+ Container hatly-prod-prod-backend-run-f7c9848607d9 Creating 
+ Container hatly-prod-prod-backend-run-f7c9848607d9 Created 
+[X] 122 TarweqaRemovableMamaCrepeExtras1700012100000
+[X] 123 DeliveryZoneOutlines1700012200000
+[X] 124 LongDistanceRateVillageFees1700012300000
+[X] 125 MenusHemaSantoriniTarweqa1700012400000
+[X] 126 OfferFundingDriverOps1700012500000
+
+==== releases on disk  (11:41:27 UTC)
+20261208T113632Z-3d64129140de
+20261207T170026Z-ba37d531b7eb
+20261206T230703Z-e807fae60e01
+
+==== disk  (11:41:27 UTC)
+/dev/sda1        96G   23G   74G  24% /
+
+==== Google Routes readiness (read-only; no key printed)  (11:41:27 UTC)
+deployed Maps backend: Routes API computeRoutes
+MAPS_PROVIDER=none
+backend API processes (1 supervisor + copies): 4
+backend: Running 3 API copies
+memory hatly-prod-backend-1: 392.8MiB / 2.5GiB (cpu 8.00%)
+memory hatly-prod-postgres-1: 177MiB / 1GiB (cpu 0.02%)
+
+==== backend public outbound IPv4 (read-only)  (11:41:30 UTC)
+backend egress IPv4: 152.228.240.4 (must match Google key IP restriction)
+job status: success
