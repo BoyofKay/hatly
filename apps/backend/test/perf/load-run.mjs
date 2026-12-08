@@ -124,12 +124,11 @@ async function storeWorker(store, n) {
     const list = await call('store', 'GET', '/vendor/orders', { token, ip });
     if (list.status === 401) { token = await login('staff', store.managerPhone, ip); continue; }
     const rows = Array.isArray(list.data) ? list.data : (list.data?.items ?? list.data?.orders ?? []);
+    // The list already carries each order's store parts and their status (as the store panel uses it): act only on what needs a step.
     for (const row of rows) {
-      const orderId = row.orderId ?? row.order?.id ?? row.id;
-      const view = await call('store', 'GET', `/vendor/orders/${orderId}`, { token });
-      for (const seg of view.data?.segments ?? []) {
+      for (const seg of row.segments ?? []) {
         const next = { PENDING: 'CONFIRMED', CONFIRMED: 'PREPARING', PREPARING: 'READY_FOR_PICKUP' }[seg.status];
-        if (next) await call('store', 'PATCH', `/vendor/orders/segments/${seg.id}/status`, { token, body: { status: next }, okStatuses: [400, 409] });
+        if (next) await call('store', 'PATCH', `/vendor/orders/segments/${seg.id}/status`, { token, ip, body: { status: next }, okStatuses: [400, 409] });
       }
     }
     await sleep(rand(6000, 10000));
