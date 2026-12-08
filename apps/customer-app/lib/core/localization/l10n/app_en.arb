@@ -1551,5 +1551,7 @@
   "cartBuyXGetYAddMore": "{count, plural, =1{Add 1 more} other{Add {count} more}} to get the offer: {offer}",
   "@cartBuyXGetYAddMore": {"placeholders": {"count": {"type": "int"}, "offer": {"type": "String"}}},
   "cartBuyXGetYApplied": "Offer applied: {offer}",
-  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}}
+  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}},
+  "appVersionLabel": "Version {version}",
+  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}}
 }

@@ -1565,5 +1565,7 @@
   "cartBuyXGetYAddMore": "{count, plural, =1{ضيف قطعة كمان} =2{ضيف قطعتين كمان} few{ضيف {count} قطع كمان} other{ضيف {count} قطعة كمان}} وخد العرض: {offer}",
   "@cartBuyXGetYAddMore": {"placeholders": {"count": {"type": "int"}, "offer": {"type": "String"}}},
   "cartBuyXGetYApplied": "العرض اتطبق: {offer}",
-  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}}
+  "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}},
+  "appVersionLabel": "الإصدار {version}",
+  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}}
 }

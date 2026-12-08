@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation';
 import { getCurrentUser } from '../../lib/auth/session';
 import { useApi } from '../../lib/ui/api';
 import { useLang } from '../../lib/ui/lang';
+import { AppVersion } from './AppVersion';
 import { useVendorOrdersFeed } from '../../lib/vendor/orders-feed';
 import type { VendorOverview } from '../../lib/api/vendor-business';
 import { StaffAlertsBell } from './StaffAlertsBell';
@@ -100,6 +101,7 @@ export function VendorShell({ children, onSignOut }: { children: ReactNode; onSi
         <img src="/hatly-logo.jpg" alt="" aria-hidden width={34} height={34} className="h-[34px] w-[34px] rounded-xl object-cover ring-2 ring-white/70" />
         <span>Hatly</span>
       </Link>
+      <AppVersion className="-mt-4 mb-4" />
       <nav aria-label={t('Main navigation', 'التنقل الرئيسي')}>
         <ul className="space-y-1">
           {SECTIONS.map((s) => {

@@ -9,6 +9,7 @@ import '../../../core/network/providers.dart';
 import '../data/driver_auth_api.dart';
 import 'forgot_password_screen.dart';
 import 'auth_state_provider.dart';
+import '../../../shared_widgets/app_version_label.dart';
 
 /// CONFIRMED (locked decision): phone + password only, no OTP, no
 /// registration. On success, updates the existing [authStateProvider]
@@ -235,6 +236,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             )
                           : Text(context.t('Login', 'تسجيل الدخول')),
                     ),
+                    const SizedBox(height: 16),
+                    const AppVersionLabel(),
                   ],
                 ),
               )),

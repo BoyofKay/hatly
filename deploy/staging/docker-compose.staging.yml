@@ -75,6 +75,7 @@ services:
       dockerfile: deploy/staging/dashboard.Dockerfile
       args:
         NEXT_PUBLIC_API_BASE_URL: ${STAGING_PUBLIC_API_URL:?set in .env.staging}
+        NEXT_PUBLIC_APP_RELEASE: ${STAGING_RELEASE:-local}
     image: hatly-staging-dashboard:local
     restart: unless-stopped
     depends_on:

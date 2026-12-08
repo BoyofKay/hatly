@@ -7,6 +7,7 @@ import { egyptPhoneForAuth, egyptNationalNumber } from '../../../lib/auth/egypt-
 import { ForgotPasswordPanel } from '../../../components/auth/ForgotPasswordPanel';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { LangProvider, useLang } from '../../../lib/ui/lang';
+import { AppVersion } from '../../../components/shell/AppVersion';
 import { forgetAccount, maskPhone, readRecentAccounts, rememberAccount, RecentAccount } from '../../../lib/auth/recent-accounts';
 
 /**
@@ -202,6 +203,7 @@ function LoginForm() {
           </form>
         </div>
         <p className="mt-4 text-center text-xs text-gray-400">{t('Passwords are never saved — everyone types their own password each time.', 'كلمات المرور لا تُحفظ أبداً — كل شخص يكتب كلمة مروره في كل مرة.')}</p>
+        <AppVersion className="mt-3" />
       </div>
     </main>
   );
