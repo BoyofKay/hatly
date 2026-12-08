@@ -1,12 +1,12 @@
 import 'reflect-metadata';
-import cluster from 'node:cluster';
+
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { ConfigService } from '@nestjs/config';
 import { configureApp } from './app.setup';
-import { workerCount } from './config/workers';
+import { clusterApi, workerCount } from './config/workers';
 import { collectEnvIssues, ConfigurationError } from './config/env.validation';
 
 async function bootstrap() {
@@ -57,6 +57,7 @@ function supervise(workers: number): void {
   log.log(`Running ${workers} API copies`);
 }
 
+const cluster = clusterApi();
 const startedAt = Date.now();
 const workers = workerCount();
 if (workers > 1 && cluster.isPrimary) supervise(workers);
