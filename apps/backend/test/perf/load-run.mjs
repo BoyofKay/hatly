@@ -11,7 +11,10 @@ import fs from 'node:fs';
 import { execSync } from 'node:child_process';
 
 const args = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, all) => (v.startsWith('--') ? [...a, [v.slice(2), all[i + 1]]] : a), []));
-const BASE = (args.base ?? 'http://localhost:3900') + '/api/v1';
+// --base may list several API copies (comma-separated): each simulated person sticks to one, as a load balancer would spread them.
+const BASES = String(args.base ?? 'http://localhost:3900').split(',').map((b) => b + '/api/v1');
+const BASE = BASES[0];
+let baseSeq = 0;
 const FX = JSON.parse(fs.readFileSync(args.fixtures ?? '/tmp/hatly-load-fixtures.json', 'utf8'));
 const STAGES = String(args.stages ?? '100,250,500,1000,1500,2000,3000').split(',').map(Number);
 const STAGE_S = Number(args['stage-seconds'] ?? 120);
@@ -38,14 +41,15 @@ function record(group, ms, ok, status) {
 }
 const pct = (xs, p) => { if (!xs.length) return 0; const s = [...xs].sort((a, b) => a - b); return Math.round(s[Math.min(s.length - 1, Math.floor((p / 100) * s.length))]); };
 
-async function call(group, method, path, { token, body, ip, okStatuses } = {}) {
+async function call(group, method, path, { token, body, ip, okStatuses, base } = {}) {
+  if (!base && ip) base = stickyBase(ip);
   const headers = { 'content-type': 'application/json' };
   if (token) headers.authorization = `Bearer ${token}`;
   if (ip) headers['x-forwarded-for'] = ip;
   const t = performance.now();
   let status = 0, json = null;
   try {
-    const res = await fetch(BASE + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
+    const res = await fetch((base ?? BASE) + path, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(30000) });
     status = res.status;
     const text = await res.text();
     try { json = JSON.parse(text); } catch { /* not JSON */ }
@@ -56,6 +60,12 @@ async function call(group, method, path, { token, body, ip, okStatuses } = {}) {
   const ok = typeof status === 'number' && (status < 400 || (okStatuses ?? []).includes(status));
   record(group, ms, ok, status);
   return { status, json, data: json?.data };
+}
+
+const sticky = new Map();
+function stickyBase(ip) {
+  if (!sticky.has(ip)) sticky.set(ip, BASES[baseSeq++ % BASES.length]);
+  return sticky.get(ip);
 }
 
 // ---------- actors ----------
@@ -183,7 +193,11 @@ const samples = [];
 function sampleServer() {
   if (!SERVER_PID) return;
   try {
-    const [cpu, rss] = execSync(`ps -o %cpu=,rss= -p ${SERVER_PID}`).toString().trim().split(/\s+/).map(Number);
+    // --server-pid may list several processes (comma-separated): CPU and memory are summed.
+    let cpu = 0, rss = 0;
+    for (const line of execSync(`ps -o %cpu=,rss= -p ${SERVER_PID}`).toString().trim().split('\n')) {
+      const [c, r] = line.trim().split(/\s+/).map(Number); cpu += c; rss += r;
+    }
     let pg = null;
     try { pg = Number(execSync(`psql -At -d postgres://hatly:hatly@localhost:5432/hatly_e2e_test -c "select count(*) from pg_stat_activity where datname='hatly_e2e_test'"`).toString().trim()); } catch { /* ignore */ }
     samples.push({ stage: stage.name, cpu, rssMb: Math.round(rss / 1024), pgConnections: pg });
