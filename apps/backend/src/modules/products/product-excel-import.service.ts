@@ -7,6 +7,7 @@ import { ProductsService } from './products.service';
 import { Product } from './entities/product.entity';
 import { InventoryMode } from './inventory-mode.enum';
 import { resolveInventoryFieldsForUpdate } from './resolve-inventory-fields';
+import { MENU_COLS, menuRowsInOrder, menuRowValues } from './menu-import.service';
 
 /**
  * Excel Inventory & Price Management. The single shared service both
@@ -25,7 +26,14 @@ import { resolveInventoryFieldsForUpdate } from './resolve-inventory-fields';
 export const EXCEL_IMPORT_MAX_ROWS = 500;
 export const EXCEL_IMPORT_MAX_FILE_SIZE_BYTES = 2 * 1024 * 1024;
 
+/** The store sheet's editable values, in the order the row checks read them. */
 const EXPECTED_HEADERS = ['productId', 'name', 'nameAr', 'price', 'inventoryMode', 'quantity', 'isAvailable'];
+/** Owner decision 2026-12-09 (option B): the store sheet uses the full menu template's columns, names and order.
+ *  Only these columns are read back; the rest (category, positions, description, unit, photo) are shown for reference. */
+const MENU_KEY_FOR: Record<string, string> = {
+  productId: 'productId', name: 'name', nameAr: 'nameAr', price: 'price', inventoryMode: 'stock', quantity: 'quantity', isAvailable: 'available',
+};
+const STORE_READ_ONLY_KEYS = MENU_COLS.map((c) => c.key).filter((k) => !Object.values(MENU_KEY_FOR).includes(k));
 
 export interface ExcelImportRowResult {
   rowNumber: number;
@@ -81,35 +89,34 @@ export class ProductExcelImportService {
     @Optional() private readonly governance?: ProductChangeRequestsService,
   ) {}
 
-  generateTemplate(products: Product[]): Buffer {
-    const rows: any[][] = [EXPECTED_HEADERS];
-    for (const p of products) {
-      rows.push([
-        p.id,
-        p.name,
-        p.nameAr ?? '',
-        (p.priceMinor / 100).toFixed(2),
-        p.inventoryMode,
-        p.quantity === null || p.quantity === undefined ? '' : p.pricingUnit === 'WEIGHT' ? p.quantity / 1000 : p.quantity,
-        p.isAvailable ? 'TRUE' : 'FALSE',
-      ]);
+  /** The store's stock and price sheet. Same columns, names and order as the full menu template (owner decision 2026-12-09, option B);
+   *  `branchId` null gives an empty sheet. Rows are in the order customers see the menu. */
+  async generateTemplate(branchId: string | null): Promise<Buffer> {
+    const rows = branchId ? await menuRowsInOrder(this.dataSource, branchId) : [];
+    const sheetRows: any[][] = [MENU_COLS.map((c) => `${c.key} | ${c.ar}`), MENU_COLS.map((c) => c.en)];
+    for (const p of rows) {
+      const v = menuRowValues(p);
+      sheetRows.push(MENU_COLS.map((c) => v[c.key] ?? ''));
     }
-    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    const sheet = XLSX.utils.aoa_to_sheet(sheetRows);
+    sheet['!cols'] = MENU_COLS.map((c) => ({ wch: c.width }));
     const instructions = XLSX.utils.aoa_to_sheet([
-      ['Instructions'],
-      ['productId identifies the Product and never changes it.'],
+      ['Instructions | التعليمات'],
+      ['This sheet has the same columns as Hatly\'s full menu template. You can change: name, nameAr, price, stock, quantity, available.'],
+      ['هذا الملف بنفس أعمدة قالب المنيو الكامل. يمكنك تعديل: الاسم، الاسم بالعربي، السعر، المخزون، الكمية، متاح.'],
+      [`Shown for reference only (changes are ignored): ${STORE_READ_ONLY_KEYS.join(', ')}. To add products, categories or choices, or to change the order, ask Hatly.`],
+      ['للعرض فقط (أي تعديل عليها لا يُحفظ): القسم، الترتيب، الوصف، الوحدة، الصورة. لإضافة منتجات أو أقسام أو اختيارات أو لتغيير الترتيب تواصل مع هاتلي.'],
+      ['productId identifies the product and never changes it. Do not rename the column headers (row 1). Row 2 is a hint row and is ignored.'],
       ['Leave a cell blank to keep its current value unchanged.'],
-      ['price is a normal currency value, e.g. 12.50 (not minor units).'],
+      ['price is in EGP, e.g. 12.50. A price increase or a name change is sent to Hatly for approval.'],
       ['For WEIGHT products, quantity is in KILOGRAMS (e.g. 12.5, up to 3 decimals). For PIECE products, quantity is a count of pieces.'],
-      ['inventoryMode can be OPEN or TRACKED.'],
-      ['TRACKED requires a quantity in the same row.'],
-      ['isAvailable accepts TRUE/FALSE (or 1/0).'],
-      ['quantity = 0 is a real value, not "no change".'],
-      ['Category and Pricing Unit cannot be changed through this import.'],
+      ['stock can be OPEN or TRACKED. TRACKED requires a quantity in the same row. quantity = 0 is a real value, not "no change".'],
+      ['available accepts TRUE/FALSE (or 1/0).'],
     ]);
+    instructions['!cols'] = [{ wch: 120 }];
     const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, sheet, 'Products');
     XLSX.utils.book_append_sheet(workbook, instructions, 'Instructions');
+    XLSX.utils.book_append_sheet(workbook, sheet, 'Menu');
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
@@ -130,8 +137,7 @@ export class ProductExcelImportService {
       });
     }
 
-    const sheetRows = this.parseWorkbook(buffer);
-    const dataRows = sheetRows.slice(1);
+    const dataRows = this.parseWorkbook(buffer);
     if (dataRows.length > EXCEL_IMPORT_MAX_ROWS) {
       throw new BadRequestException({
         message: 'Maximum 500 rows allowed.',
@@ -144,8 +150,7 @@ export class ProductExcelImportService {
     const seenProductIds = new Map<string, number[]>(); // productId -> row numbers seen
 
     for (let i = 0; i < dataRows.length; i++) {
-      const rowNumber = i + 2; // header is row 1, first data row is row 2 — matches how a Vendor sees it in Excel
-      const raw = dataRows[i];
+      const { rowNumber, cells: raw } = dataRows[i]; // the row number as the Vendor sees it in Excel
       const errors: string[] = [];
 
       const productIdCell = this.cellString(raw[0]);
@@ -394,7 +399,7 @@ export class ProductExcelImportService {
     };
   }
 
-  private parseWorkbook(buffer: Buffer): any[][] {
+  private parseWorkbook(buffer: Buffer): Array<{ rowNumber: number; cells: any[] }> {
     let workbook: XLSX.WorkBook;
     try {
       workbook = XLSX.read(buffer, { type: 'buffer' });
@@ -422,15 +427,23 @@ export class ProductExcelImportService {
       });
     }
 
-    const header = (rows[0]).map((h) => (h ? String(h).trim() : ''));
-    const headerMatches =
-      header.length >= EXPECTED_HEADERS.length &&
-      EXPECTED_HEADERS.every((expected, index) => header[index]?.toLowerCase() === expected.toLowerCase());
-    if (!headerMatches) {
+    // Row 1 holds the headers. The current sheet writes "key | Arabic" (full menu template columns, any order) and a row 2 of
+    // English hints; sheets downloaded before 2026-12-09 have the old seven headers. Both are read by column name.
+    const header = (rows[0] ?? []).map((h) => (h === null || h === undefined ? '' : String(h).split('|')[0].trim().toLowerCase()));
+    const index = EXPECTED_HEADERS.map((oldKey) => {
+      const at = header.indexOf(MENU_KEY_FOR[oldKey].toLowerCase());
+      return at >= 0 ? at : header.indexOf(oldKey.toLowerCase());
+    });
+    if (index.some((at) => at < 0)) {
       throw new BadRequestException({ message: 'Invalid Excel header.', details: { code: 'INVALID_HEADER' } });
     }
-
-    return rows;
+    const hintCol = MENU_COLS.find((c) => c.key === 'productId')!;
+    const hasHintRow = rows.length > 1 && rows[1]?.[index[0]] === hintCol.en;
+    const out: Array<{ rowNumber: number; cells: any[] }> = [];
+    for (let i = hasHintRow ? 2 : 1; i < rows.length; i++) {
+      out.push({ rowNumber: i + 1, cells: index.map((at) => rows[i]?.[at] ?? null) });
+    }
+    return out;
   }
 
   private cellString(value: any): string | null {

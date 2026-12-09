@@ -6,6 +6,7 @@ import { useLang } from '../../lib/ui/lang';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { cairoNowLocal, cairoToIso } from '../../lib/ui/cairo-time';
 import { cancelClosure, createClosure, getClosures, type Closure, type ClosureKind, type ClosureScope, type ClosureStatus, type ClosuresView } from '../../lib/api/vendor-operations';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 const STATUS_TONE: Record<ClosureStatus, 'blue' | 'amber' | 'gray' | 'red'> = { ACTIVE: 'red', SCHEDULED: 'amber', ENDED: 'gray', CANCELLED: 'gray' };
 
@@ -15,7 +16,7 @@ const STATUS_TONE: Record<ClosureStatus, 'blue' | 'amber' | 'gray' | 'red'> = { 
  * no holiday calendar and no open-ended closure: a person schedules each one. A manager (or an Admin) schedules and cancels; others can read.
  */
 export function BranchClosures({ scope, branchId, onChanged }: { scope: ClosureScope; branchId: string; onChanged?: () => void }) {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const toast = useToast();
   const [view, setView] = useState<ClosuresView | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +99,7 @@ export function BranchClosures({ scope, branchId, onChanged }: { scope: ClosureS
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-2"><Badge tone={STATUS_TONE[c.status]}>{statusLabel[c.status]}</Badge><span className="font-medium">{kindLabel(c.kind)}</span></p>
                       <p className="mt-0.5 text-xs text-gray-600">{dateTime(c.startsAt)} → {dateTime(c.endsAt)} · <bdi>{c.reason}</bdi></p>
-                      <p className="text-xs text-gray-400">{t('Set by', 'بواسطة')} <bdi>{c.createdBy}</bdi>{c.cancelledAt ? ` · ${t('cancelled by', 'أُلغي بواسطة')} ${c.cancelledBy ?? ''}` : ''}</p>
+                      <p className="text-xs text-gray-400">{t('Set by', 'بواسطة')} <bdi>{hatlyLabel(c.createdBy, locale)}</bdi>{c.cancelledAt ? ` · ${t('cancelled by', 'أُلغي بواسطة')} ${hatlyLabel(c.cancelledBy, locale) ?? ''}` : ''}</p>
                     </div>
                     {view.canManage && (c.status === 'SCHEDULED' || c.status === 'ACTIVE') && <Button size="sm" className="min-h-[36px]" onClick={() => setCancelling(c)}>{t('Cancel', 'إلغاء')}</Button>}
                   </li>

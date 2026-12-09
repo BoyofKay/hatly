@@ -286,4 +286,11 @@ export enum BusinessConfigKey {
    * store's custom request). Not accepted in time = the order is cancelled. Unset = 10 minutes; allowed 2–120.
    */
   PRICE_CONFIRMATION_WINDOW_MINUTES = 'PRICE_CONFIRMATION_WINDOW_MINUTES',
+
+  /**
+   * PD-028 C (owner decision 2026-12-09): the green / amber limits of the Team performance KPIs, plus the minutes an alert may wait
+   * to count as answered on time and the grace before a shift start counts as late. Unset = the suggested defaults in
+   * admin-platform/team/team-kpis.ts. Edited on the Team performance screen (MANAGE_STAFF_SCHEDULES).
+   */
+  STAFF_KPI_TARGETS = 'STAFF_KPI_TARGETS',
 }

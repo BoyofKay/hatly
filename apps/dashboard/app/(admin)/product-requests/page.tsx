@@ -7,6 +7,7 @@ import { useAdminPermission } from '../../../lib/auth/use-admin-permission';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { decideProductChangeRequest, listProductChangeRequests, type ProductChangeRequest } from '../../../lib/api/vendor-products';
 import { describeProductChange } from '../../../lib/products/describe-change';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 const KIND: Record<ProductChangeRequest['kind'], [string, string]> = { NEW_PRODUCT: ['New product', 'منتج جديد'], UPDATE: ['Price / details', 'السعر / التفاصيل'], OPTIONS: ['Options', 'الخيارات'] };
 
@@ -16,7 +17,7 @@ const KIND: Record<ProductChangeRequest['kind'], [string, string]> = { NEW_PRODU
  * stock never come here. Admin's own product edits apply directly.
  */
 export default function ProductRequestsPage() {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const canDecide = useAdminPermission('MANAGE_CATALOG') === true;
   const toast = useToast();
   const [status, setStatus] = useState('PENDING');
@@ -60,8 +61,8 @@ export default function ProductRequestsPage() {
                   <p className="text-xs text-gray-500"><bdi>{r.vendorName}</bdi> · <bdi>{r.branchName}</bdi></p>
                   {describeProductChange(r, t).map((line, i) => <p key={i}>{line}</p>)}
                   {r.kind === 'NEW_PRODUCT' && r.current.description ? <p className="text-xs text-gray-600">{r.current.description}</p> : null}
-                  <p className="text-xs text-gray-500">{t('Asked by', 'بواسطة')} {r.requestedBy} · {dateTime(r.createdAt)}</p>
-                  {r.status !== 'PENDING' && <p className="text-xs text-gray-500">{r.decidedBy ? `${r.decidedBy} · ` : ''}{r.decidedAt ? dateTime(r.decidedAt) : ''}{r.decisionNote ? ` · ${r.decisionNote}` : ''}</p>}
+                  <p className="text-xs text-gray-500">{t('Asked by', 'بواسطة')} {hatlyLabel(r.requestedBy, locale)} · {dateTime(r.createdAt)}</p>
+                  {r.status !== 'PENDING' && <p className="text-xs text-gray-500">{r.decidedBy ? `${hatlyLabel(r.decidedBy, locale)} · ` : ''}{r.decidedAt ? dateTime(r.decidedAt) : ''}{r.decisionNote ? ` · ${r.decisionNote}` : ''}</p>}
                 </div>
               </div>
               {r.status === 'PENDING' && canDecide ? (

@@ -7,6 +7,7 @@ import { LangProvider } from '../../lib/ui/lang';
 import { PermissionProvider } from '../../lib/ui/permissions';
 import { ToastProvider } from '../../components/ui';
 import { AdminShell } from '../../components/shell/AdminShell';
+import { ActivityHeartbeat } from '../../components/team/ActivityHeartbeat';
 
 /**
  * Admin route group — client-side guard redirects to /login if no session exists or the session isn't Admin/Super Admin. This is a UX
@@ -32,6 +33,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     <LangProvider>
       <PermissionProvider>
         <ToastProvider>
+          <ActivityHeartbeat />
           <AdminShell>{children}</AdminShell>
         </ToastProvider>
       </PermissionProvider>

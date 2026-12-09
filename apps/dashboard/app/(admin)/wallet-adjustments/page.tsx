@@ -7,9 +7,10 @@ import { send, useApi } from '../../../lib/ui/api';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 export default function WalletAdjustmentsPage() {
-  const { t, money, dateTime } = useLang();
+  const { locale, t, money, dateTime } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
   const [status, setStatus] = useState('PENDING');
@@ -34,7 +35,7 @@ export default function WalletAdjustmentsPage() {
           { key: 'c', header: t('Customer', 'العميل'), cell: (r) => <Link className="text-hatly-orangeDark hover:underline" href={`/customers/${r.customerId}`}><bdi>{r.customerName}</bdi></Link> },
           { key: 'a', header: t('Amount', 'المبلغ'), align: 'end', cell: (r) => <span className={r.amountMinor < 0 ? 'text-red-700' : 'text-green-700'}>{money(r.amountMinor)}</span> },
           { key: 'why', header: t('Reason', 'السبب'), cell: (r) => <span>{r.reasonCode.replace(/_/g, ' ')}{r.note ? <span className="text-gray-500"> · <bdi>{r.note}</bdi></span> : null}</span> },
-          { key: 'by', header: t('Requested by', 'طلبها'), cell: (r) => <bdi>{r.requestedByName}</bdi> },
+          { key: 'by', header: t('Requested by', 'طلبها'), cell: (r) => <bdi>{hatlyLabel(r.requestedByName, locale)}</bdi> },
           { key: 's', header: t('Status', 'الحالة'), cell: (r) => <StatusPill status={r.status} /> },
           { key: 'act', header: '', align: 'end', cell: (r) => r.status === 'PENDING' && can('WALLET_ADJUST_APPROVE') ? <span className="flex justify-end gap-2"><Button size="sm" variant="primary" onClick={() => { setError(null); setTarget({ id: r.id, kind: 'approve' }); }}>{t('Approve', 'موافقة')}</Button><Button size="sm" onClick={() => { setError(null); setTarget({ id: r.id, kind: 'reject' }); }}>{t('Reject', 'رفض')}</Button></span> : null },
         ]} />

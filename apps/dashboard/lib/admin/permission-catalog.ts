@@ -136,6 +136,9 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       p('MANAGE_STAFF_ACCOUNTS', ['Staff accounts', 'حسابات الموظفين'], ['Create staff below your level and give them permissions you hold.', 'إنشاء موظفين بمستوى أقل منك ومنحهم صلاحيات تملكها.']),
       p('DELETE_RECORDS', ['Delete records', 'حذف السجلات'], ['Delete stores, products, banners and similar records (on top of the edit permission).', 'حذف المتاجر والمنتجات واللافتات ونحوها (إضافة إلى صلاحية التعديل).']),
+      p('VIEW_OWN_PERFORMANCE', ['My performance', 'أدائي'], ['See your own hours against your shift schedule, response to alerts and actions.', 'رؤية ساعاتك مقارنة بجدول ورديتك، واستجابتك للتنبيهات، وإجراءاتك.']),
+      p('VIEW_TEAM_PERFORMANCE', ['Team performance', 'أداء الفريق'], ['See who is online and on shift, and the performance of staff below your level and of drivers.', 'رؤية من متصل ومن في ورديته، وأداء الموظفين الأقل منك مستوى والسائقين.']),
+      p('MANAGE_STAFF_SCHEDULES', ['Staff schedules and targets', 'جداول الورديات والأهداف'], ['Set the weekly shift schedule of staff below your level, and the performance targets.', 'تحديد جدول الورديات الأسبوعي للموظفين الأقل منك مستوى، وأهداف الأداء.']),
     ],
   },
 ];

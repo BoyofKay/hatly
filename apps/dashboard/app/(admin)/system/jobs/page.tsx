@@ -8,9 +8,10 @@ import { apiErrorMessage } from '../../../../lib/api/errors';
 import { useLang } from '../../../../lib/ui/lang';
 import { commonStatusLabel } from '../../../../lib/admin/labels';
 import { usePermissions } from '../../../../lib/ui/permissions';
+import { hatlyLabel } from '../../../../lib/staff/hatly-label';
 
 export default function JobsPage() {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
   const [status, setStatus] = useState('');
@@ -28,7 +29,7 @@ export default function JobsPage() {
           { key: 'p', header: t('Progress', 'التقدم'), align: 'end', cell: (r: any) => `${r.progress}%` },
           { key: 'a', header: t('Attempts', 'المحاولات'), align: 'end', cell: (r: any) => r.attempts },
           { key: 'e', header: t('Error', 'الخطأ'), cell: (r: any) => r.errorCode ?? '' },
-          { key: 'by', header: t('Requested by', 'طلبها'), cell: (r: any) => <bdi>{r.requestedBy}</bdi> },
+          { key: 'by', header: t('Requested by', 'طلبها'), cell: (r: any) => <bdi>{hatlyLabel(r.requestedBy, locale)}</bdi> },
           { key: 'at', header: t('Created', 'أُنشئت'), cell: (r: any) => dateTime(r.createdAt) },
           { key: 'x', header: '', align: 'end', cell: (r: any) => (r.status === 'FAILED' && can('MANAGE_SYSTEM_JOBS') ? <Button size="sm" onClick={() => retry(r.id)}>{t('Retry', 'إعادة')}</Button> : null) },
         ]} />

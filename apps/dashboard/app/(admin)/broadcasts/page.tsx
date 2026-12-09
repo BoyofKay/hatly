@@ -7,9 +7,10 @@ import { useApi } from '../../../lib/ui/api';
 import { BroadcastForm } from '../../../components/marketing/BroadcastForm';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 export default function BroadcastsPage() {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const { can } = usePermissions();
   const [status, setStatus] = useState('');
   const { page, setPage, limit } = usePaging(status);
@@ -28,7 +29,7 @@ export default function BroadcastsPage() {
           { key: 'c', header: t('Channels', 'القنوات'), cell: (r: any) => r.channels.join(' + ') },
           { key: 's', header: t('Status', 'الحالة'), cell: (r: any) => <StatusPill status={r.status} /> },
           { key: 'w', header: t('Scheduled', 'مجدولة'), cell: (r: any) => (r.scheduledAt ? dateTime(r.scheduledAt) : '—') },
-          { key: 'by', header: t('Created by', 'أنشأها'), cell: (r: any) => <bdi>{r.createdByName}</bdi> },
+          { key: 'by', header: t('Created by', 'أنشأها'), cell: (r: any) => <bdi>{hatlyLabel(r.createdByName, locale)}</bdi> },
         ]} />
         {list.meta && <Pagination page={page} limit={limit} total={list.meta.total} onPage={setPage} />}
       </Card>

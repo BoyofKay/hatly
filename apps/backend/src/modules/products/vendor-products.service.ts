@@ -61,13 +61,12 @@ export class VendorProductsService {
 
   async getImportTemplate(userId: string, vendorBranchId: string): Promise<Buffer> {
     await this.vendorStaffAuthorizationService.assertOwnsBranch(userId, vendorBranchId);
-    const products = await this.productsService.adminListProducts(vendorBranchId);
-    return this.productExcelImportService.generateTemplate(products);
+    return this.productExcelImportService.generateTemplate(vendorBranchId);
   }
 
   async getEmptyImportTemplate(userId: string, vendorBranchId: string): Promise<Buffer> {
     await this.vendorStaffAuthorizationService.assertOwnsBranch(userId, vendorBranchId);
-    return this.productExcelImportService.generateTemplate([]);
+    return this.productExcelImportService.generateTemplate(null);
   }
 
   async validateImport(userId: string, buffer: Buffer): Promise<ExcelImportValidationSummary> {
