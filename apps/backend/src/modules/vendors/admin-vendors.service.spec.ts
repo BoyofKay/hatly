@@ -102,6 +102,28 @@ describe('AdminVendorsService.createVendorBranch', () => {
     expect(branch.vendorId).toBe('v1');
   });
 
+  it('takes the same contact fields as editing: phones, own drivers, preparation time (PD-028 forms review)', async () => {
+    const { service } = buildHarness({ vendors: [{ id: 'v1', name: 'X', isActive: false }] });
+    const branch = await service.createVendorBranch({
+      ...branchDto('v1'),
+      contactPhones: [{ number: '0100 123 4567', whatsapp: true, label: 'Manager' }],
+      hasOwnDrivers: true,
+      preparationTimeMinutes: 25,
+    } as any);
+    expect(branch.contactPhones).toEqual([{ number: '01001234567', whatsapp: true, label: 'Manager' }]);
+    expect(branch.hasOwnDrivers).toBe(true);
+    expect(branch.preparationTimeMinutes).toBe(25);
+    await expect(service.createVendorBranch({ ...branchDto('v1'), contactPhones: [{ number: '12', whatsapp: false }] } as any)).rejects.toThrow(BadRequestException);
+  });
+
+  it('a new branch without those fields has no phones, no own drivers and no preparation estimate', async () => {
+    const { service } = buildHarness({ vendors: [{ id: 'v1', name: 'X', isActive: false }] });
+    const branch = await service.createVendorBranch(branchDto('v1'));
+    expect(branch.contactPhones).toEqual([]);
+    expect(branch.hasOwnDrivers).toBe(false);
+    expect(branch.preparationTimeMinutes).toBeNull();
+  });
+
   it('rejects creation for a nonexistent vendorId', async () => {
     const { service } = buildHarness();
     await expect(service.createVendorBranch(branchDto('missing-vendor'))).rejects.toThrow(BadRequestException);

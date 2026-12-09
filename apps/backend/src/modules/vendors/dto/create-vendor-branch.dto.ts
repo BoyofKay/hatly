@@ -1,4 +1,7 @@
+import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsInt,
   IsLatitude,
@@ -10,7 +13,10 @@ import {
   Max,
   MaxLength,
   Min,
+  ValidateNested,
 } from 'class-validator';
+import { MAX_CONTACT_PHONES } from '../contact-phones';
+import { ContactPhoneDto } from './update-vendor-branch.dto';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 1): Vendor and VendorBranch creation are
@@ -72,4 +78,24 @@ export class CreateVendorBranchDto {
   @Min(0)
   @Max(10000)
   commissionRateBasisPoints?: number;
+
+  /** PD-028 review (2026-12-09): the add form takes the same fields as the edit form. PD-022 B: the store has its own drivers. */
+  @IsOptional()
+  @IsBoolean()
+  hasOwnDrivers?: boolean;
+
+  /** The store's phone numbers (same rules as editing). */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_CONTACT_PHONES)
+  @ValidateNested({ each: true })
+  @Type(() => ContactPhoneDto)
+  contactPhones?: ContactPhoneDto[];
+
+  /** Typical preparation time in minutes (no value = no estimate). */
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(600)
+  preparationTimeMinutes?: number | null;
 }

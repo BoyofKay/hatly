@@ -123,6 +123,15 @@ export class AdminVendorsService {
     }
   }
 
+  /** The same phone rules for adding and editing a branch. */
+  private checkedPhones(input: unknown[]) {
+    const phones = readContactPhones(input);
+    if (phones.length !== input.length) {
+      throw new BadRequestException({ message: 'Each phone number needs 7 to 15 digits.', details: { code: 'INVALID_CONTACT_PHONE' } });
+    }
+    return phones;
+  }
+
   async createVendorBranch(dto: CreateVendorBranchDto): Promise<VendorBranch> {
     const vendor = await this.vendorsRepository.findOne({ where: { id: dto.vendorId } });
     if (!vendor) {
@@ -132,6 +141,7 @@ export class AdminVendorsService {
       });
     }
     await this.assertBranchLocation(dto.latitude, dto.longitude, dto.serviceAreaId);
+    const contactPhones = dto.contactPhones ? this.checkedPhones(dto.contactPhones) : [];
 
     return this.branchesRepository.save(
       this.branchesRepository.create({
@@ -146,6 +156,9 @@ export class AdminVendorsService {
         deliveryEnabled: dto.deliveryEnabled ?? true,
         pickupEnabled: dto.pickupEnabled ?? true,
         commissionRateBasisPoints: dto.commissionRateBasisPoints ?? null,
+        hasOwnDrivers: dto.hasOwnDrivers ?? false,
+        contactPhones,
+        preparationTimeMinutes: dto.preparationTimeMinutes ?? null,
         isActive: false,
         isOpen: false,
       }),
@@ -178,13 +191,7 @@ export class AdminVendorsService {
     if (dto.deliveryEnabled !== undefined) branch.deliveryEnabled = dto.deliveryEnabled;
     if (dto.pickupEnabled !== undefined) branch.pickupEnabled = dto.pickupEnabled;
     if (dto.hasOwnDrivers !== undefined) branch.hasOwnDrivers = dto.hasOwnDrivers;
-    if (dto.contactPhones !== undefined) {
-      const phones = readContactPhones(dto.contactPhones);
-      if (phones.length !== dto.contactPhones.length) {
-        throw new BadRequestException({ message: 'Each phone number needs 7 to 15 digits.', details: { code: 'INVALID_CONTACT_PHONE' } });
-      }
-      branch.contactPhones = phones;
-    }
+    if (dto.contactPhones !== undefined) branch.contactPhones = this.checkedPhones(dto.contactPhones);
     if (dto.preparationTimeMinutes !== undefined) {
       branch.preparationTimeMinutes = dto.preparationTimeMinutes;
     }

@@ -63,6 +63,7 @@ export interface CreateVendorBranchInput {
   commissionRateBasisPoints?: number;
   hasOwnDrivers?: boolean;
   contactPhones?: ContactPhone[];
+  preparationTimeMinutes?: number | null;
 }
 
 export async function listVendors(): Promise<Vendor[]> {
