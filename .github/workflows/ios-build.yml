@@ -16,13 +16,10 @@ on:
         type: choice
         options: [both, qa, production]
         default: both
-<<<<<<< HEAD
       source_ref:
         description: 'Commit to build: the Android Production build to match (customer 1.6.0+43 = 75407f5). Must be on main.'
         type: string
         default: 75407f58bf33d669615b66c41b1009c48fb087b1
-=======
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
       upload_to_testflight:
         description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
         type: boolean
@@ -73,7 +70,6 @@ jobs:
           if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2)"; exit 1; fi
       - uses: actions/checkout@v4
         if: steps.pick.outputs.go == 'yes'
-<<<<<<< HEAD
         with:
           ref: ${{ inputs.source_ref }}
           fetch-depth: 0
@@ -90,8 +86,6 @@ jobs:
           # The QA icon set is newer than the app code: take it from this workflow's commit.
           git checkout "$GITHUB_SHA" -- apps/customer-app/ios/Runner/Assets.xcassets/AppIcon-QA.appiconset
           echo "App code: $SRC ($(git log -1 --format=%s "$SRC"))"
-=======
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
       - uses: subosito/flutter-action@v2
         if: steps.pick.outputs.go == 'yes'
         with:
@@ -124,7 +118,6 @@ jobs:
           xcode-project use-profiles --project ios/Runner.xcodeproj
       - run: flutter pub get
         if: steps.pick.outputs.go == 'yes'
-<<<<<<< HEAD
       - name: In-app map key (iOS key, optional)
         if: steps.pick.outputs.go == 'yes'
         id: maps
@@ -139,19 +132,13 @@ jobs:
           else
             echo "flag=" >> "$GITHUB_OUTPUT"; echo "state=off (no CUSTOMER_IOS_MAPS_API_KEY; GPS + address search instead)" >> "$GITHUB_OUTPUT"
           fi
-=======
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
       - name: Build the signed .ipa
         if: steps.pick.outputs.go == 'yes'
         id: build
         run: |
           V="$(sed -n 's/^version: //p' pubspec.yaml)"
           echo "version=$V" >> "$GITHUB_OUTPUT"
-<<<<<<< HEAD
           DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL ${{ steps.maps.outputs.flag }}"
-=======
-          DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL"
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
           if [ "${{ matrix.variant }}" = qa ]; then DEFINES="$DEFINES --dart-define=HATLY_ENVIRONMENT=qa"; fi
           flutter build ipa --release --export-options-plist="$HOME/export_options.plist" $DEFINES
           IPA="$(ls build/ios/ipa/*.ipa | head -1)"
@@ -191,7 +178,6 @@ jobs:
       - name: Summary
         if: always() && steps.pick.outputs.go == 'yes'
         working-directory: .
-<<<<<<< HEAD
         env:
           SRC: ${{ inputs.source_ref }}
         run: |
@@ -199,12 +185,6 @@ jobs:
             echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
             echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · in-app map: ${{ steps.maps.outputs.state }}"
             echo "App code: $SRC · workflow: $GITHUB_SHA"
-=======
-        run: |
-          {
-            echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
-            echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · source $GITHUB_SHA"
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
             if [ "${{ inputs.upload_to_testflight }}" = true ]; then echo "Uploaded to App Store Connect: appears in TestFlight after Apple's processing."; else echo "Not uploaded: download the .ipa artifact and upload it with Transporter."; fi
             echo "A TestFlight build is not an App Store release (IOS_RELEASE_TRACK.md §1)."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -213,8 +193,4 @@ jobs:
         working-directory: .
         run: |
           keychain delete 2>/dev/null || true
-<<<<<<< HEAD
           rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check" apps/customer-app/ios/Flutter/Local.xcconfig
-=======
-          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check"
->>>>>>> 48378f28b7fbd21ca12f2e254b47c0d39ff6fad2
