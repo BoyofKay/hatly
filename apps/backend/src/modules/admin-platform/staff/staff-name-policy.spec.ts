@@ -78,4 +78,9 @@ describe('staff name policy (PD-028 A)', () => {
     expect(f('team')).toBe('Hatly – TEAM');
     expect(f('ad2')).toBe('Hatly');
   });
+
+  it('a staff viewer whose own account cannot be read sees no staff names (fail closed)', async () => {
+    const f = await staffNameFilter(query, { id: 'ghost', role: 'ADMIN' }, ['team']);
+    expect(f('team', 'Name')).toBe('Hatly');
+  });
 });

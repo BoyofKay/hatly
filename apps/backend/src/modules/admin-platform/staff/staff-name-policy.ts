@@ -62,7 +62,8 @@ export async function staffNameFilter(
     : [];
   const byId = new Map(rows.map((r) => [r.id, r]));
   const v = viewer?.id ? byId.get(viewer.id) : undefined;
-  const viewerRank = viewer ? (v ? staffRank(v.role, v.staff_level) : staffRank(viewer.role, null)) : 0;
+  // The viewer's level comes from the database; if their row cannot be read, only the Super Admin role is trusted (fail closed).
+  const viewerRank = viewer ? (v ? staffRank(v.role, v.staff_level) : viewer.role === 'SUPER_ADMIN' ? STAFF_RANK.SUPER_ADMIN : 0) : 0;
   const viewerCtx = viewer ? { id: viewer.id, rank: viewerRank } : null;
   // `name` omitted = the person's own name from the users table.
   return (actorUserId, name) => {
