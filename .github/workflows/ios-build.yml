@@ -1,11 +1,25 @@
 name: Customer app iOS build
 
-# Owner request 2026-12-07: be ready for the App Store while the Apple account is under review.
-# Manual only. Until the Apple team exists (IOS_RELEASE_TRACK.md P1-P4) this makes an UNSIGNED archive: it proves the customer app
-# builds for iPhone from this commit, and the archive can be signed and uploaded from Xcode on a Mac once the team is set.
-# No signing secrets are used. macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
+# Signed App Store builds of the customer app (owner request 2026-12-09), replacing the unsigned-only build of 2026-12-07.
+#   Hatly     com.hatly.customer     Production API (api.hatly.dev)      — App Store / TestFlight
+#   Hatly QA  com.hatly.customer.qa  QA API (api-sales.hatly.dev), QA icon — TestFlight only, installs beside the real app
+# Manual only (Actions → Customer app iOS build → Run workflow); never on a push. Merging never builds or publishes.
+# Signing: an App Store Connect API key (Admin) and a certificate private key, as repository secrets (owner-approved credentials,
+# docs/launch/IOS_RELEASE_TRACK.md §2 and §3). Codemagic CLI tools fetch or create the distribution certificate and the App Store
+# profile with that key, so no Mac and no .p12 file is needed. The same certificate key is reused every run, so Apple's
+# certificate limit is never hit. macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Which app(s) to build'
+        type: choice
+        options: [both, qa, production]
+        default: both
+      upload_to_testflight:
+        description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -18,40 +32,128 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # one job at a time: both would otherwise race to create the first distribution certificate
+      matrix:
+        variant: [qa, production]
     defaults:
       run:
         working-directory: apps/customer-app
+    env:
+      BUNDLE_ID: ${{ matrix.variant == 'qa' && 'com.hatly.customer.qa' || 'com.hatly.customer' }}
+      APP_NAME: ${{ matrix.variant == 'qa' && 'Hatly QA' || 'Hatly' }}
+      API_BASE_URL: ${{ matrix.variant == 'qa' && 'https://api-sales.hatly.dev/api/v1' || 'https://api.hatly.dev/api/v1' }}
     steps:
+      - name: Selected?
+        id: pick
+        working-directory: .
+        run: |
+          if [ "${{ inputs.variant }}" = both ] || [ "${{ inputs.variant }}" = "${{ matrix.variant }}" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
+      - name: Signing secrets present?
+        if: steps.pick.outputs.go == 'yes'
+        working-directory: .
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          missing=""
+          for n in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
+            [ -n "${!n}" ] || missing="$missing $n"
+          done
+          if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2)"; exit 1; fi
       - uses: actions/checkout@v4
+        if: steps.pick.outputs.go == 'yes'
       - uses: subosito/flutter-action@v2
+        if: steps.pick.outputs.go == 'yes'
         with:
           channel: stable
           flutter-version: 3.47.3
           cache: true
+      - name: Install Codemagic CLI tools (signing helper, pinned)
+        if: steps.pick.outputs.go == 'yes'
+        run: pip3 install --break-system-packages --quiet codemagic-cli-tools==0.73.2 || pip3 install --quiet codemagic-cli-tools==0.73.2
+      - name: QA identity (own bundle id, name and icon)
+        if: steps.pick.outputs.go == 'yes' && matrix.variant == 'qa'
+        run: |
+          P=ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer;/PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer.qa;/' "$P"
+          sed -i '' 's/ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;/ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-QA";/' "$P"
+          plutil -replace CFBundleDisplayName -string "$APP_NAME" ios/Runner/Info.plist
+          [ "$(grep -c 'PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer.qa;' "$P")" = 3 ] || { echo "::error::QA bundle id not applied to all 3 configurations"; exit 1; }
+          [ "$(grep -c 'ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-QA";' "$P")" = 3 ] || { echo "::error::QA icon not applied to all 3 configurations"; exit 1; }
+      - name: Code signing (distribution certificate + App Store profile)
+        if: steps.pick.outputs.go == 'yes'
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          CERTIFICATE_PRIVATE_KEY: ${{ secrets.CERTIFICATE_PRIVATE_KEY }}
+        run: |
+          keychain initialize
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --platform IOS --strict-match-identifier --create
+          keychain add-certificates
+          xcode-project use-profiles --project ios/Runner.xcodeproj
       - run: flutter pub get
-      - name: Build unsigned iOS archive
+        if: steps.pick.outputs.go == 'yes'
+      - name: Build the signed .ipa
+        if: steps.pick.outputs.go == 'yes'
         id: build
         run: |
           V="$(sed -n 's/^version: //p' pubspec.yaml)"
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          flutter build ipa --release --no-codesign --dart-define=API_BASE_URL=https://api.hatly.dev/api/v1
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' -c 'Print :CFBundleVersion' -c 'Print :CFBundleIdentifier' \
-            build/ios/archive/Runner.xcarchive/Products/Applications/Runner.app/Info.plist
-          mkdir -p "$RUNNER_TEMP/out"
-          (cd build/ios/archive && ditto -c -k --keepParent Runner.xcarchive "$RUNNER_TEMP/out/hatly-customer-ios-$V-unsigned.xcarchive.zip")
-          (cd "$RUNNER_TEMP/out" && shasum -a 256 * > SHA256SUMS && cat SHA256SUMS)
+          DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL"
+          if [ "${{ matrix.variant }}" = qa ]; then DEFINES="$DEFINES --dart-define=HATLY_ENVIRONMENT=qa"; fi
+          flutter build ipa --release --export-options-plist="$HOME/export_options.plist" $DEFINES
+          IPA="$(ls build/ios/ipa/*.ipa | head -1)"
+          OUT="$RUNNER_TEMP/out/hatly-customer-${{ matrix.variant }}-ios-$V.ipa"
+          mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/check"
+          cp "$IPA" "$OUT"
+          echo "ipa=$OUT" >> "$GITHUB_OUTPUT"
+          # Check what is actually inside: bundle id, name, version, and an App Store (distribution) signature.
+          unzip -q "$OUT" -d "$RUNNER_TEMP/check"
+          APP="$(ls -d "$RUNNER_TEMP"/check/Payload/*.app)"
+          GOT_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
+          GOT_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")"
+          GOT_V="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")+$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
+          AUTH="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
+          echo "bundle=$GOT_ID name=$GOT_NAME version=$GOT_V signed_by=$AUTH"
+          [ "$GOT_ID" = "$BUNDLE_ID" ] || { echo "::error::bundle id is $GOT_ID, expected $BUNDLE_ID"; exit 1; }
+          [ "$GOT_NAME" = "$APP_NAME" ] || { echo "::error::app name is $GOT_NAME, expected $APP_NAME"; exit 1; }
+          [ "$GOT_V" = "$V" ] || { echo "::error::version is $GOT_V, expected $V"; exit 1; }
+          case "$AUTH" in "Apple Distribution"*|"iPhone Distribution"*) ;; *) echo "::error::not signed for the App Store ($AUTH)"; exit 1;; esac
+          echo "signed_by=$AUTH" >> "$GITHUB_OUTPUT"
+          (cd "$RUNNER_TEMP/out" && shasum -a 256 *.ipa | tee SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: steps.pick.outputs.go == 'yes'
         with:
-          name: customer-ios-${{ steps.build.outputs.version }}-unsigned
+          name: customer-ios-${{ matrix.variant }}-${{ steps.build.outputs.version }}
           path: |
-            ${{ runner.temp }}/out/*.zip
+            ${{ runner.temp }}/out/*.ipa
             ${{ runner.temp }}/out/SHA256SUMS
-          retention-days: 30
+          retention-days: 7
+      - name: Upload to App Store Connect (TestFlight)
+        if: steps.pick.outputs.go == 'yes' && inputs.upload_to_testflight
+        env:
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: app-store-connect publish --path "${{ steps.build.outputs.ipa }}"
       - name: Summary
-        if: always()
+        if: always() && steps.pick.outputs.go == 'yes'
+        working-directory: .
         run: |
           {
-            echo "### Customer app iOS ${{ steps.build.outputs.version }} - ${{ job.status }}"
-            echo "UNSIGNED archive (no Apple team yet). Not uploadable to TestFlight until signed in Xcode with the Hatly Apple team."
-            echo "Source: $GITHUB_SHA"
+            echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
+            echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · source $GITHUB_SHA"
+            if [ "${{ inputs.upload_to_testflight }}" = true ]; then echo "Uploaded to App Store Connect: appears in TestFlight after Apple's processing."; else echo "Not uploaded: download the .ipa artifact and upload it with Transporter."; fi
+            echo "A TestFlight build is not an App Store release (IOS_RELEASE_TRACK.md §1)."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Remove signing material
+        if: always()
+        working-directory: .
+        run: |
+          keychain delete 2>/dev/null || true
+          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check"
