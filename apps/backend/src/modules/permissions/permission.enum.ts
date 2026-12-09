@@ -208,6 +208,15 @@ export enum Permission {
    * needs this IN ADDITION to the permission that manages that record. Supervisors and the operations team deactivate instead.
    */
   DELETE_RECORDS = 'DELETE_RECORDS',
+  /** PD-028 D (2026-12-09): see one's OWN activity, hours against schedule and KPIs on the Team performance screen. */
+  VIEW_OWN_PERFORMANCE = 'VIEW_OWN_PERFORMANCE',
+  /**
+   * PD-028 D: see who is online and the activity and KPIs of staff at LOWER levels (never one's own level or above; the Super Admin
+   * sees everyone), and of drivers.
+   */
+  VIEW_TEAM_PERFORMANCE = 'VIEW_TEAM_PERFORMANCE',
+  /** PD-028 B: set the weekly shift schedule of staff at LOWER levels, and the KPI targets (green / amber limits). */
+  MANAGE_STAFF_SCHEDULES = 'MANAGE_STAFF_SCHEDULES',
 }
 
 /**
