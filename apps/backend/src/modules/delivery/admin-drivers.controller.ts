@@ -1,4 +1,6 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequiresAnyPermission } from '../permissions/decorators/requires-permission.decorator';
@@ -23,6 +25,7 @@ export class AdminDriversController {
     private readonly ds: DataSource,
     private readonly audit: AdminAuditService,
     private readonly shifts: DriverShiftService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   /** R18: a driver's capacity (override or vehicle), current active orders, and every override with its reason, approver and time. */
@@ -32,10 +35,11 @@ export class AdminDriversController {
     const [d] = await this.ds.query(`SELECT id FROM drivers WHERE id = $1`, [id]);
     if (!d) throw new NotFoundException('Driver not found.');
     const history = await this.ds.query(
-      `SELECT h.before_override, h.after_override, h.effective_before, h.effective_after, h.reason, h.created_at, u.full_name AS approved_by
+      `SELECT h.before_override, h.after_override, h.effective_before, h.effective_after, h.reason, h.created_at, u.full_name AS approved_by, h.approved_by_user_id
          FROM driver_capacity_overrides h JOIN users u ON u.id = h.approved_by_user_id WHERE h.driver_id = $1 ORDER BY h.created_at DESC LIMIT 20`,
       [id],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, history, [['approved_by_user_id', 'approved_by']]);
     return {
       data: {
         ...(await driverLoad(this.ds, id)),

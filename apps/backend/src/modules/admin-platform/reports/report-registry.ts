@@ -1,6 +1,7 @@
 import { Permission } from '../../permissions/permission.enum';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, REPORTING_TIMEZONE } from '../common/platform-sql';
 import { ReportDefinition, ReportParam } from './report-types';
+import { staffNameSql } from '../staff/staff-name-policy';
 
 const P = Permission;
 const TZ = REPORTING_TIMEZONE;
@@ -495,11 +496,14 @@ export const REPORTS: ReportDefinition[] = [
       { key: 'targetRef', en: 'Target id', ar: 'معرّف الهدف', type: 'text' },
       { key: 'outcome', en: 'Outcome', ar: 'النتيجة', type: 'enum' },
     ],
-    build: (p) => {
+    build: (p, ctx) => {
       const v: unknown[] = []; const w: string[] = [];
       range(p, 'a.created_at', v, w);
       if (p.action) { v.push(p.action); w.push(`a.action = $${v.length}`); }
-      return { sql: `SELECT ${dt('a.created_at')} AS "createdAt", u.full_name AS actor, a.actor_role AS role, a.action AS action, a.target_type AS "targetType", a.target_id AS "targetRef", a.outcome AS outcome FROM admin_audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id ${clause(w)} ORDER BY a.created_at DESC, a.id`, values: v };
+      // PD-028 A: a staff name only where the person exporting may see it (else empty = "Hatly").
+      v.push(ctx?.viewerId ?? null);
+      const viewer = `LEFT JOIN users vw ON vw.id = $${v.length}::uuid`;
+      return { sql: `SELECT ${dt('a.created_at')} AS "createdAt", ${staffNameSql('u', 'vw')} AS actor, a.actor_role AS role, a.action AS action, a.target_type AS "targetType", a.target_id AS "targetRef", a.outcome AS outcome FROM admin_audit_logs a LEFT JOIN users u ON u.id = a.actor_user_id ${viewer} ${clause(w)} ORDER BY a.created_at DESC, a.id`, values: v };
     },
   },
   {

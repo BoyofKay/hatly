@@ -89,7 +89,9 @@ describe('AdminPermissionCatalogController (M3b, G-08)', () => {
   it('returns the REAL Permission enum values — the single source of truth, never a hardcoded second list', () => {
     const controller = new AdminPermissionCatalogController();
     const result = controller.list();
-    expect(result.data).toEqual(Object.values(Permission));
+    // The real enum minus only the retired permissions (PD-028 review), which can no longer be given.
+    expect(result.data).toEqual(Object.values(Permission).filter((p) => p !== Permission.MANAGE_DRIVER_VENDOR_PREFERENCES && p !== Permission.MANAGE_LOYALTY_CONFIG));
+    expect(result.data).toContain(Permission.MANAGE_HATLY_FUNDED_DISCOUNTS);
     expect(result.data.length).toBeGreaterThan(0);
   });
 

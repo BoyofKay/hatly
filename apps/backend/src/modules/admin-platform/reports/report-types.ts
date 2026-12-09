@@ -41,7 +41,7 @@ export interface ReportDefinition {
   params: ReportParam[];
   columns: ReportColumn[];
   /** SQL producing the FULL ordered row set, columns aliased to `columns[].key`. Values are positional ($1..). Params are pre-validated. */
-  build?: (params: Record<string, string>) => { sql: string; values: unknown[] };
+  build?: (params: Record<string, string>, ctx?: { viewerId?: string | null }) => { sql: string; values: unknown[] };
   /** Alternative for reports that are not a single SELECT (e.g. the executive KPI snapshot). */
   rows?: (params: Record<string, string>, ctx: ReportContext) => Promise<Array<Record<string, unknown>>>;
   /** SUPER_ADMIN only (cannot be granted by permission). */

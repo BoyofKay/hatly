@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Order } from '../entities/order.entity';
 import { OrderItem } from '../entities/order-item.entity';
@@ -64,6 +66,7 @@ export class OrderExceptionsService {
     private readonly audit: AdminAuditService,
     private readonly outbox: NotificationOutboxService,
     private readonly alerts: StaffAlertsService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------------------ vendor / operations: mark
@@ -370,6 +373,7 @@ export class OrderExceptionsService {
          ${from} ${w} ORDER BY (e.priority = 'HIGH') DESC, e.created_at ASC LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
       v,
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['assigned_to_user_id', 'assignee_name']]);
     return {
       items: rows.map((r: any) => ({
         id: r.id, status: r.status, type: r.type, priority: r.priority, summary: r.summary, customerDecision: r.customer_decision, decisionChannel: r.decision_channel,
@@ -412,7 +416,9 @@ export class OrderExceptionsService {
       openedByRole: e.opened_by_role, assignedToUserId: e.assigned_to_user_id, customerDecision: e.customer_decision, decisionChannel: e.decision_channel, decisionNote: e.decision_note,
       decidedAt: iso(e.decided_at), resolution: e.resolution, resolvedAt: iso(e.resolved_at), createdAt: iso(e.created_at)!,
       isolation: e.isolation_code ? { code: e.isolation_code, message: e.isolation_message, at: iso(e.isolated_at) } : null,
-      responsible: e.assigned_to_user_id ? { userId: e.assigned_to_user_id, name: (await this.ds.query(`SELECT full_name FROM users WHERE id = $1`, [e.assigned_to_user_id]))[0]?.full_name ?? null } : null,
+      responsible: e.assigned_to_user_id
+        ? { userId: e.assigned_to_user_id, name: (await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, [{ id: e.assigned_to_user_id, name: (await this.ds.query(`SELECT full_name FROM users WHERE id = $1`, [e.assigned_to_user_id]))[0]?.full_name ?? null }], [['id', 'name']]))[0].name }
+        : null,
       ...this.requiredAction(e),
       items: items.map((i: any) => ({
         orderItemId: i.id,

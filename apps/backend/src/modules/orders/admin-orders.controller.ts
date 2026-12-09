@@ -97,7 +97,7 @@ export class AdminOrdersController {
   @Get(':id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})')
   @RequiresPermission(Permission.VIEW_ORDERS)
   async getOne(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
-    const data = await this.maskCustomer(user, await this.adminOrdersService.getOne(id));
+    const data = await this.maskCustomer(user, await this.adminOrdersService.getOne(id, user));
     return { data };
   }
 
@@ -105,7 +105,7 @@ export class AdminOrdersController {
   @Get('by-number/:orderNumber')
   @RequiresPermission(Permission.VIEW_ORDERS)
   async getOneByOrderNumber(@CurrentUser() user: AuthenticatedUser, @Param('orderNumber') orderNumber: string) {
-    const data = await this.maskCustomer(user, await this.adminOrdersService.getOneByIdOrOrderNumber(orderNumber));
+    const data = await this.maskCustomer(user, await this.adminOrdersService.getOneByIdOrOrderNumber(orderNumber, user));
     return { data };
   }
 

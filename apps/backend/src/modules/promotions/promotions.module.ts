@@ -1,3 +1,4 @@
+import { PermissionsModule } from '../permissions/permissions.module';
 import { Module } from '@nestjs/common';
 import { CartModule } from '../cart/cart.module';
 import { AdminPromotionsController } from './admin-promotions.controller';
@@ -7,7 +8,7 @@ import { PromotionsService } from './promotions.service';
 import { HatlyCreditService } from './hatly-credit.service';
 
 @Module({
-  imports: [CartModule],
+  imports: [CartModule, PermissionsModule],
   controllers: [AdminPromotionsController, CustomerVouchersController],
   providers: [PromotionsService, PromotionAlertsService, HatlyCreditService],
   exports: [PromotionsService, PromotionAlertsService, HatlyCreditService],

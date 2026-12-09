@@ -1,5 +1,7 @@
 import { driverRiskLimits } from '../delivery/driver-financial-risk';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager } from 'typeorm';
 
 export interface DriverAllowanceView {
@@ -29,7 +31,10 @@ const MAX_ALLOWANCE_MINOR = 10_000_000; // 100,000 EGP — a typo guard, not a b
  */
 @Injectable()
 export class DriverAllowanceService {
-  constructor(private readonly ds: DataSource) {}
+  constructor(
+    private readonly ds: DataSource,
+    @Optional() private readonly requestContext?: RequestContextService,
+  ) {}
 
   /** What the driver holds right now (sum of OUT allowances). */
   static async outstandingMinor(m: Pick<EntityManager, 'query'>, driverId: string): Promise<number> {
@@ -48,6 +53,7 @@ export class DriverAllowanceService {
         WHERE a.driver_id = $1 ORDER BY a.handed_at DESC LIMIT $2`,
       [driverId, Math.min(Math.max(limit, 1), 200)],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['handed_by_user_id', 'handed_by'], ['returned_by_user_id', 'returned_by']]);
     return { outstandingMinor: await DriverAllowanceService.outstandingMinor(this.ds, driverId), items: rows.map(this.view) };
   }
 
@@ -126,6 +132,7 @@ export class DriverAllowanceService {
          LEFT JOIN driver_settlement_periods p ON p.id = a.closing_period_id WHERE a.id = $1`,
       [id],
     );
+    if (r) await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, [r], [['handed_by_user_id', 'handed_by'], ['returned_by_user_id', 'returned_by']]);
     return this.view(r);
   }
 

@@ -1,4 +1,6 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { AdminAuditAction, AdminAuditService } from '../audit/admin-audit.service';
@@ -27,6 +29,7 @@ export class StockLedgerService {
     private readonly ds: DataSource,
     private readonly vendorAuth: VendorStaffAuthorizationService,
     private readonly audit: AdminAuditService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   private async branchIds(user: Actor, branchId?: string): Promise<string[]> {
@@ -65,10 +68,12 @@ export class StockLedgerService {
     const [tot] = await this.ds.query(`SELECT count(*)::int AS n ${base} WHERE ${fixed}`, v);
     const rows = await this.ds.query(
       `SELECT m.id, m.occurred_at, m.product_id, p.name, p.name_ar, b.name AS branch_name, m.before_quantity, m.after_quantity, m.delta, m.reason, m.reference_type, m.reference_id, o.order_number,
-              u.full_name AS actor_name, m.actor_role, m.note, m.source_captured
+              u.full_name AS actor_name, m.actor_user_id, m.actor_role, m.note, m.source_captured
          ${base} WHERE ${fixed} ORDER BY m.occurred_at DESC, m.id LIMIT ${limit} OFFSET ${(page - 1) * limit}`,
       v,
     );
+    // PD-028 A: a Hatly staff member's change shows as "Hatly" to the store (and to staff not above them).
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['actor_user_id', 'actor_name']]);
     return {
       items: rows.map((r: any) => ({
         id: r.id, occurredAt: r.occurred_at, productId: r.product_id, productName: r.name, productNameAr: r.name_ar, branchName: r.branch_name,
@@ -86,11 +91,12 @@ export class StockLedgerService {
     const ids = await this.branchIds(user, branchId);
     if (ids.length === 0) return { items: [], canApply: user.role === Role.VENDOR_MANAGER };
     const rows = await this.ds.query(
-      `SELECT s.id, s.status, s.note, s.created_at, s.applied_at, b.name AS branch_name, b.id AS branch_id, u.full_name AS created_by,
+      `SELECT s.id, s.status, s.note, s.created_at, s.applied_at, b.name AS branch_name, b.id AS branch_id, u.full_name AS created_by, s.created_by_user_id,
               (SELECT count(*)::int FROM stocktake_lines l WHERE l.stocktake_id = s.id) AS lines, (SELECT count(*)::int FROM stocktake_lines l WHERE l.stocktake_id = s.id AND l.counted_quantity IS NOT NULL) AS counted
          FROM stocktakes s JOIN vendor_branches b ON b.id = s.vendor_branch_id JOIN users u ON u.id = s.created_by_user_id WHERE s.vendor_branch_id = ANY($1) ORDER BY s.created_at DESC LIMIT 50`,
       [ids],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['created_by_user_id', 'created_by']]);
     return { items: rows.map((s: any) => ({ id: s.id, status: s.status, note: s.note, createdAt: s.created_at, appliedAt: s.applied_at, branchId: s.branch_id, branchName: s.branch_name, createdBy: s.created_by, lines: s.lines, counted: s.counted })), canApply: user.role === Role.VENDOR_MANAGER };
   }
 
@@ -105,10 +111,11 @@ export class StockLedgerService {
   async getStocktake(user: Actor, id: string) {
     const s = await this.loadStocktake(user, id);
     const lines = await this.ds.query(
-      `SELECT l.product_id, p.name, p.name_ar, p.pricing_unit, l.expected_quantity, l.counted_quantity, l.counted_at, cu.full_name AS counted_by, p.quantity AS current_quantity
+      `SELECT l.product_id, p.name, p.name_ar, p.pricing_unit, l.expected_quantity, l.counted_quantity, l.counted_at, cu.full_name AS counted_by, l.counted_by_user_id, p.quantity AS current_quantity
          FROM stocktake_lines l JOIN products p ON p.id = l.product_id LEFT JOIN users cu ON cu.id = l.counted_by_user_id WHERE l.stocktake_id = $1 ORDER BY p.name`,
       [id],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, lines, [['counted_by_user_id', 'counted_by']]);
     const items = lines.map((l: any) => {
       const counted = num(l.counted_quantity);
       return {

@@ -29,6 +29,8 @@ import { ServiceArea, listServiceAreas } from '../../../../lib/api/admin-service
 import { LabeledSelect } from '../../../../components/ui';
 import { parseLatLng } from '../../../../lib/admin/lat-lng';
 import { Badge, Button, Card, Column, ConfirmDialog, DataTable, ErrorState, KpiCard, LabeledInput, Modal, Skeleton, useToast } from '../../../../components/ui';
+import { BranchContactFields, cleanPhones } from '../../../../components/vendors/BranchContactFields';
+import type { ContactPhone } from '../../../../lib/api/admin-vendors';
 
 const LOGO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const LOGO_MAX_BYTES = 5 * 1024 * 1024;
@@ -64,6 +66,12 @@ export default function VendorDetailPage() {
 
   const [branchOpen, setBranchOpen] = useState(false);
   const [branchName, setBranchName] = useState('');
+  // PD-028 forms review: the add form takes the same fields as the branch page.
+  const [branchPhones, setBranchPhones] = useState<ContactPhone[]>([]);
+  const [branchOwnDrivers, setBranchOwnDrivers] = useState(false);
+  const [branchDelivery, setBranchDelivery] = useState(true);
+  const [branchPickup, setBranchPickup] = useState(true);
+  const [branchPrep, setBranchPrep] = useState('');
   const [branchAddress, setBranchAddress] = useState('');
   const [branchLat, setBranchLat] = useState('');
   const [branchLng, setBranchLng] = useState('');
@@ -207,11 +215,13 @@ export default function VendorDetailPage() {
     if (!branchCommission.trim() || !(percent >= 0 && percent <= 100)) return setBranchError(t('Enter Hatly’s commission as a percentage (0–100). Without it, orders record no commission.', 'أدخل عمولة هاتلي كنسبة مئوية (0–100). بدونها لا تُسجَّل عمولة على الطلبات.'));
     if (!branchNameAr.trim()) return setBranchError(t('Enter the branch name in Arabic too.', 'أدخل اسم الفرع بالعربي أيضًا.'));
     if (!branchAreaId) return setBranchError(t('Choose the service area (customers only see stores in their area).', 'اختر منطقة الخدمة (العملاء يرون متاجر منطقتهم فقط).'));
+    const prep = branchPrep.trim() ? Number(branchPrep) : null;
+    if (prep !== null && !(Number.isInteger(prep) && prep >= 1 && prep <= 600)) return setBranchError(t('Preparation time is whole minutes, 1 to 600.', 'وقت التحضير بالدقائق، من 1 إلى 600.'));
     setIsCreatingBranch(true);
     setBranchError(null);
     try {
-      const created = await createVendorBranch({ vendorId: id, name: branchName, nameAr: branchNameAr.trim(), address: branchAddress, latitude, longitude, serviceAreaId: branchAreaId, commissionRateBasisPoints: Math.round(percent * 100) });
-      setBranchName(''); setBranchNameAr(''); setBranchAddress(''); setBranchLat(''); setBranchLng(''); setBranchCommission(''); setMapsLink('');
+      const created = await createVendorBranch({ vendorId: id, name: branchName, nameAr: branchNameAr.trim(), address: branchAddress, latitude, longitude, serviceAreaId: branchAreaId, commissionRateBasisPoints: Math.round(percent * 100), contactPhones: cleanPhones(branchPhones), hasOwnDrivers: branchOwnDrivers, deliveryEnabled: branchDelivery, pickupEnabled: branchPickup, preparationTimeMinutes: prep });
+      setBranchName(''); setBranchNameAr(''); setBranchAddress(''); setBranchLat(''); setBranchLng(''); setBranchCommission(''); setMapsLink(''); setBranchPhones([]); setBranchOwnDrivers(false); setBranchDelivery(true); setBranchPickup(true); setBranchPrep('');
       setBranchOpen(false);
       toast.push('success', t('Branch created. Finish its go-live checklist.', 'تم إنشاء الفرع. أكمل قائمة الجاهزية.'));
       router.push(`/branches/${created.id}`);
@@ -347,6 +357,12 @@ export default function VendorDetailPage() {
             areaId={branchAreaId || null}
           />
           <LabeledInput label={t('Hatly commission (%)', 'عمولة هاتلي (%)')} required dir="ltr" inputMode="decimal" placeholder="15" value={branchCommission} onChange={(e) => setBranchCommission(e.target.value)} />
+          <LabeledInput label={t('Preparation time (minutes, optional)', 'وقت التحضير (بالدقائق، اختياري)')} dir="ltr" inputMode="numeric" placeholder="20" value={branchPrep} onChange={(e) => setBranchPrep(e.target.value)} />
+          <div className="flex flex-wrap gap-4 text-sm">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={branchDelivery} onChange={(e) => setBranchDelivery(e.target.checked)} />{t('Delivery enabled', 'التوصيل مفعّل')}</label>
+            <label className="flex items-center gap-2"><input type="checkbox" checked={branchPickup} onChange={(e) => setBranchPickup(e.target.checked)} />{t('Pickup enabled', 'الاستلام من الفرع مفعّل')}</label>
+          </div>
+          <BranchContactFields phones={branchPhones} onPhones={setBranchPhones} hasOwnDrivers={branchOwnDrivers} onHasOwnDrivers={setBranchOwnDrivers} />
           <p className="text-xs text-gray-500">{t('The new branch starts inactive and closed. Next, its page shows a go-live checklist: section, menu, staff, hours, then activate and open.', 'يبدأ الفرع غير مفعّل ومغلقًا. ستعرض صفحته قائمة الجاهزية: القسم والمنيو والموظفون والمواعيد ثم التفعيل والفتح.')}</p>
           {branchError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{branchError}</p>}
         </form>

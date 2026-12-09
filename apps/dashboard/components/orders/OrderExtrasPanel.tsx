@@ -6,6 +6,7 @@ import { send, useApi } from '../../lib/ui/api';
 import { apiErrorCode, apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 const REASONS: Array<[string, string, string]> = [
   ['CUSTOMER_REQUEST', 'Customer request', 'طلب العميل'], ['VENDOR_UNAVAILABLE', 'Vendor unavailable', 'المورد غير متاح'], ['OUT_OF_STOCK', 'Out of stock', 'نفاد المخزون'],
@@ -72,7 +73,7 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
                 <span className="w-36 shrink-0 text-xs tabular-nums text-gray-500">{dateTime(e.at)}</span>
                 <Badge tone={e.kind === 'NOTE' ? 'amber' : e.kind === 'FINANCIAL' ? 'blue' : e.kind === 'SEGMENT' ? 'orange' : 'gray'}>{e.kind}</Badge>
                 <span className="min-w-0 flex-[1_1_12rem] [overflow-wrap:anywhere]"><span className="font-medium">{String(e.title).replace(/_/g, ' ')}</span>{e.detail ? <span className="text-gray-500"> · <bdi>{e.detail}</bdi></span> : null}{e.amountMinor !== null && e.amountMinor !== undefined ? <span className="text-gray-700"> · {money(e.amountMinor)}</span> : null}{e.onBehalfOfVendor ? <span className="ms-1"><Badge tone="amber">{t('on behalf of vendor', 'نيابةً عن المورد')}</Badge></span> : null}</span>
-                {(e.actorName || e.actorRole) && <span className="text-xs text-gray-400"><bdi>{e.actorName ?? e.actorRole}</bdi></span>}
+                {(e.actorName || e.actorRole) && <span className="text-xs text-gray-400"><bdi>{hatlyLabel(e.actorName, locale) ?? e.actorRole}</bdi></span>}
               </li>
             ))}
           </ol>
@@ -83,7 +84,7 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end"><div className="flex-1"><LabeledTextarea label={t('Add a note', 'إضافة ملاحظة')} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} /></div><Button variant="primary" loading={noteBusy} disabled={!note.trim()} onClick={addNote}>{t('Add', 'إضافة')}</Button></div>
         )}
         <Async state={notes} empty={notes.data && notes.data.length === 0} emptyTitle={t('No notes yet', 'لا توجد ملاحظات بعد')} rows={2}>
-          <ul className="space-y-2">{(notes.data ?? []).map((n) => <li key={n.id} className="rounded-lg bg-amber-50 px-3 py-2 text-sm"><p className="whitespace-pre-wrap"><bdi>{n.body}</bdi></p><p className="mt-1 text-xs text-gray-500"><bdi>{n.authorName}</bdi> · {dateTime(n.createdAt)}</p></li>)}</ul>
+          <ul className="space-y-2">{(notes.data ?? []).map((n) => <li key={n.id} className="rounded-lg bg-amber-50 px-3 py-2 text-sm"><p className="whitespace-pre-wrap"><bdi>{n.body}</bdi></p><p className="mt-1 text-xs text-gray-500"><bdi>{hatlyLabel(n.authorName, locale)}</bdi> · {dateTime(n.createdAt)}</p></li>)}</ul>
         </Async>
       </Card>
       <Modal open={cancelOpen} title={t('Cancel this order?', 'إلغاء هذا الطلب؟')} onClose={() => !busy && setCancelOpen(false)} footer={<><Button onClick={() => setCancelOpen(false)} disabled={busy}>{t('Keep the order', 'إبقاء الطلب')}</Button><Button variant="danger" loading={busy} onClick={cancel}>{t('Cancel order', 'إلغاء الطلب')}</Button></>}>

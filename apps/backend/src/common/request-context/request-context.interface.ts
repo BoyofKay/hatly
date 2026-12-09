@@ -14,4 +14,6 @@ export interface RequestContext {
   deviceHash?: string | null;
   /** The caller's network address (as seen behind the proxy), for promo-code guessing limits. */
   clientIp?: string | null;
+  /** PD-028 A: the signed-in caller (id + role only), set once authenticated — decides which staff names a response may show. */
+  viewer?: { id: string; role: string } | null;
 }

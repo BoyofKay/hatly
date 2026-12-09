@@ -1,4 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Put, Query } from '@nestjs/common';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { PermissionsService } from '../permissions/permissions.service';
+import { OfferFundedBy } from './offer-mechanism.enum';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
@@ -25,11 +28,25 @@ import { UpdateOfferRulesDto } from './dto/update-offer-rules.dto';
 @ApiTags('admin-offers')
 @Controller('admin/offers')
 export class AdminOffersController {
-  constructor(private readonly adminOffersService: AdminOffersService) {}
+  constructor(
+    private readonly adminOffersService: AdminOffersService,
+    private readonly permissions: PermissionsService,
+  ) {}
+
+  /** PD-028 E: an offer Hatly pays for (fully or shared) also needs MANAGE_HATLY_FUNDED_DISCOUNTS. */
+  private async mustFund(user: AuthenticatedUser, ...fundedBy: Array<OfferFundedBy | null | undefined>): Promise<void> {
+    if (fundedBy.every((f) => (f ?? OfferFundedBy.STORE) === OfferFundedBy.STORE)) return;
+    if (await this.permissions.actorHolds(user, Permission.MANAGE_HATLY_FUNDED_DISCOUNTS)) return;
+    throw new ForbiddenException({
+      message: 'Discounts paid by Hatly (or shared) need the "Hatly-paid discounts" permission.',
+      details: { code: 'HATLY_FUNDED_DISCOUNT_PERMISSION', permission: Permission.MANAGE_HATLY_FUNDED_DISCOUNTS },
+    });
+  }
 
   @Post()
   @RequiresPermission(Permission.MANAGE_OFFERS)
-  async create(@Body() dto: CreateOfferDto) {
+  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateOfferDto) {
+    await this.mustFund(user, dto.fundedBy);
     const offer = await this.adminOffersService.create(dto);
     return { data: offer };
   }
@@ -51,13 +68,16 @@ export class AdminOffersController {
   /** Edit the offer itself (discount, targets, coupon, dates, limits) — owner decision 2026-12-02. */
   @Put(':id/rules')
   @RequiresPermission(Permission.MANAGE_OFFERS)
-  async updateRules(@Param('id') id: string, @Body() dto: UpdateOfferRulesDto) {
+  async updateRules(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string, @Body() dto: UpdateOfferRulesDto) {
+    const current = await this.adminOffersService.getOne(id);
+    await this.mustFund(user, current.fundedBy, dto.fundedBy ?? current.fundedBy);
     return { data: await this.adminOffersService.updateRules(id, dto) };
   }
 
   @Patch(':id/activate')
   @RequiresPermission(Permission.MANAGE_OFFERS)
-  async activate(@Param('id') id: string) {
+  async activate(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string) {
+    await this.mustFund(user, (await this.adminOffersService.getOne(id)).fundedBy);
     const offer = await this.adminOffersService.activate(id);
     return { data: offer };
   }

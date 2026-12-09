@@ -5,6 +5,7 @@ import { Badge, Button, Card, Column, ConfirmDialog, DataTable, DateRange, Empty
 import { useLang } from '../../../lib/ui/lang';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { getVendorOverview, type VendorBranchSummary } from '../../../lib/api/vendor-business';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 import {
   applyStocktake, cancelStocktake, getMovements, getStocktake, listStocktakes, setStocktakeCount, startStocktake,
   type MovementReason, type StockMovement, type StocktakeDetail, type StocktakeSummaryRow,
@@ -62,7 +63,7 @@ function Movements({ branches }: { branches: VendorBranchSummary[] }) {
     { key: 'reason', header: t('Why', 'السبب'), cell: (m) => <span><Badge tone={m.reason === 'UNATTRIBUTED' ? 'amber' : m.delta < 0 ? 'orange' : 'blue'}>{reasonLabel(m.reason)}</Badge>{m.reference?.orderNumber && <span className="ms-2 font-mono text-xs text-gray-600" dir="ltr">{m.reference.orderNumber}</span>}</span> },
     { key: 'qty', header: t('Before → after', 'قبل ← بعد'), align: 'end', cell: (m) => <span dir="ltr" className="tabular-nums text-gray-600">{m.beforeQuantity === null ? '—' : num(m.beforeQuantity)} → {m.afterQuantity === null ? '—' : num(m.afterQuantity)}</span> },
     { key: 'delta', header: t('Change', 'التغيير'), align: 'end', cell: (m) => <span dir="ltr" className={`font-semibold tabular-nums ${m.delta < 0 ? 'text-red-700' : 'text-green-700'}`}>{m.delta > 0 ? '+' : ''}{num(m.delta)}</span> },
-    { key: 'by', header: t('By', 'بواسطة'), cell: (m) => (m.actorName ? <bdi>{m.actorName}</bdi> : m.sourceCaptured ? <span className="text-gray-500">{m.reason === 'ORDER_PLACED' ? t('Customer order', 'طلب عميل') : t('System', 'النظام')}</span> : <span className="text-amber-700">{t('Not recorded', 'غير مسجَّل')}</span>) },
+    { key: 'by', header: t('By', 'بواسطة'), cell: (m) => (m.actorName ? <bdi>{hatlyLabel(m.actorName, locale)}</bdi> : m.sourceCaptured ? <span className="text-gray-500">{m.reason === 'ORDER_PLACED' ? t('Customer order', 'طلب عميل') : t('System', 'النظام')}</span> : <span className="text-amber-700">{t('Not recorded', 'غير مسجَّل')}</span>) },
   ];
   return (
     <div className="space-y-3">
@@ -79,7 +80,7 @@ function Movements({ branches }: { branches: VendorBranchSummary[] }) {
             <div className="space-y-1">
               <div className="flex items-start justify-between gap-2"><bdi className="font-medium">{locale === 'ar' && m.productNameAr ? m.productNameAr : m.productName}</bdi><span dir="ltr" className={`shrink-0 font-semibold tabular-nums ${m.delta < 0 ? 'text-red-700' : 'text-green-700'}`}>{m.delta > 0 ? '+' : ''}{num(m.delta)}</span></div>
               <p className="flex flex-wrap items-center gap-1.5 text-xs"><Badge tone={m.reason === 'UNATTRIBUTED' ? 'amber' : m.delta < 0 ? 'orange' : 'blue'}>{reasonLabel(m.reason)}</Badge>{m.reference?.orderNumber && <span className="font-mono text-gray-600" dir="ltr">{m.reference.orderNumber}</span>}</p>
-              <p className="text-xs text-gray-500"><span dir="ltr">{m.beforeQuantity === null ? '—' : num(m.beforeQuantity)} → {m.afterQuantity === null ? '—' : num(m.afterQuantity)}</span> · {dateTime(m.occurredAt)} · {m.actorName ?? (m.sourceCaptured ? t('System', 'النظام') : t('Not recorded', 'غير مسجَّل'))}</p>
+              <p className="text-xs text-gray-500"><span dir="ltr">{m.beforeQuantity === null ? '—' : num(m.beforeQuantity)} → {m.afterQuantity === null ? '—' : num(m.afterQuantity)}</span> · {dateTime(m.occurredAt)} · {hatlyLabel(m.actorName, locale) ?? (m.sourceCaptured ? t('System', 'النظام') : t('Not recorded', 'غير مسجَّل'))}</p>
             </div>
           )} />
         {data && data.items.length > 0 && <Pagination page={page} limit={limit} total={data.total} onPage={setPage} />}
