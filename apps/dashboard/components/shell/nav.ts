@@ -54,6 +54,8 @@ export const NAV: NavGroup[] = [
       { href: '/stores-now', en: 'Stores now', ar: 'المتاجر الآن', perms: P.orders },
       { href: '/order-management', en: 'Orders', ar: 'الطلبات', perms: P.orders },
       { href: '/exceptions', en: 'Exceptions', ar: 'الاستثناءات', perms: P.orders },
+      // PD-028 D: who is online and on shift, hours against schedule, response and KPIs (own, or lower levels with the team permission).
+      { href: '/staff-performance', en: 'Team performance', ar: 'أداء الفريق', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
       { href: '/failed-deliveries', en: 'Failed Deliveries', ar: 'التوصيلات الفاشلة', perms: ['MANAGE_ORDER_ISSUES'] },
       { href: '/manual-transfer', en: 'Manual Transfer', ar: 'التحويل اليدوي', perms: ['VERIFY_MANUAL_PAYMENTS'] },
       { href: '/refunds', en: 'Refunds', ar: 'المستردات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },

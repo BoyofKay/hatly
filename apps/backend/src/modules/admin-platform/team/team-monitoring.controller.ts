@@ -66,12 +66,13 @@ export class TeamMonitoringController {
     @CurrentUser() user: AuthenticatedUser,
     @Query('userId', new ParseUUIDPipe({ optional: true })) userId?: string,
     @Query('orderId', new ParseUUIDPipe({ optional: true })) orderId?: string,
+    @Query('orderNumber') orderNumber?: string,
     @Query('from') from?: string,
     @Query('to') to?: string,
     @Query('before') before?: string,
     @Query('limit') limit?: string,
   ) {
-    return { data: await this.team.activity(user, { userId, orderId, from, to, before, limit: limit ? Number(limit) : undefined }) };
+    return { data: await this.team.activity(user, { userId, orderId, orderNumber, from, to, before, limit: limit ? Number(limit) : undefined }) };
   }
 
   @Get('schedules/:userId')

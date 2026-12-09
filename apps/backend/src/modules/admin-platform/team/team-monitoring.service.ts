@@ -314,9 +314,14 @@ export class TeamMonitoringService {
   // ================================================================== activity
 
   /** Who did what, when, on which order — one person's actions, or everything Hatly staff and drivers did on one order. */
-  async activity(viewer: Viewer, q: { userId?: string; orderId?: string; from?: string; to?: string; before?: string; limit?: number }) {
+  async activity(viewer: Viewer, q: { userId?: string; orderId?: string; orderNumber?: string; from?: string; to?: string; before?: string; limit?: number }) {
     const limit = Math.min(Math.max(Number(q.limit) || 100, 1), 200);
     const before = q.before ? new Date(q.before) : null;
+    if (!q.orderId && q.orderNumber?.trim()) {
+      // The order number customers and staff see (HT-100234); an unknown number simply matches nothing.
+      const [o] = await this.ds.query(`SELECT id FROM orders WHERE order_number = $1`, [q.orderNumber.trim().toUpperCase().slice(0, 20)]);
+      q = { ...q, orderId: o?.id ?? '00000000-0000-0000-0000-000000000000' };
+    }
     if (before && Number.isNaN(before.getTime())) throw new BadRequestException({ message: 'Invalid cursor.', details: { code: 'INVALID_CURSOR' } });
     let actors: string[];
     if (q.userId) {
