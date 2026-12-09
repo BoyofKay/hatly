@@ -6,6 +6,7 @@ import { Badge, Button, ErrorState, FilterChips, useToast } from '../../componen
 import { send, useApi } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 interface Alert {
   id: string; kind: 'SHARED_DEVICE' | 'CODE_GUESSING' | 'BUDGET_BURN' | 'USE_THEN_CANCEL'; customerId: string | null; customerName: string | null;
@@ -19,7 +20,7 @@ interface Alert {
  * Alerts never block anyone by themselves; staff decide (verify / remove verification / block / pause the promotion) and close the alert.
  */
 export function PromoAlerts() {
-  const { t, dateTime, money } = useLang();
+  const { locale, t, dateTime, money } = useLang();
   const toast = useToast();
   const [status, setStatus] = useState<'OPEN' | 'DISMISSED' | 'ACTIONED'>('OPEN');
   const list = useApi<Alert[]>('/admin/promotions/alerts', { status }, { refreshInterval: 60_000 });
@@ -80,7 +81,7 @@ export function PromoAlerts() {
                 {a.promotionId && <Link href={a.promotionKind === 'VOUCHER' ? '/vouchers' : '/promotions'} className="text-sm font-medium text-hatly-orangeDark hover:underline"><bdi>{a.promotionName}</bdi></Link>}
               </div>
               <p className="mt-1 text-sm text-gray-700">{t(den, dar)}</p>
-              {a.status !== 'OPEN' && <p className="mt-1 text-xs text-gray-500">{a.resolvedByName} · {dateTime(a.resolvedAt)}{a.note ? ` — ${a.note}` : ''}</p>}
+              {a.status !== 'OPEN' && <p className="mt-1 text-xs text-gray-500">{hatlyLabel(a.resolvedByName, locale)} · {dateTime(a.resolvedAt)}{a.note ? ` — ${a.note}` : ''}</p>}
               {a.status === 'OPEN' && (
                 <div className="mt-2 flex flex-wrap gap-2">
                   <Button size="sm" variant="primary" disabled={busy === a.id} onClick={() => resolve(a, 'ACTIONED')}>{t('Done — I acted on it', 'تم — اتخذت إجراءً')}</Button>

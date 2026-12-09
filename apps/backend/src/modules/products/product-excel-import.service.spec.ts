@@ -292,4 +292,34 @@ describe('ProductExcelImportService.apply', () => {
     expect(products.get('p1').inventoryMode).toBe(InventoryMode.OPEN);
     expect(products.get('p1').quantity).toBeNull();
   });
+
+  describe('store sheet uses the full menu template columns (owner decision 2026-12-09, option B)', () => {
+    it('downloads the same columns and order as the full menu template, rows in menu order', async () => {
+      const { MENU_COLS } = await import('./menu-import.service');
+      const rows = [{ id: 'p1', name: 'Burger', name_ar: 'برجر', description: null, description_ar: null, price_minor: 9500, pricing_unit: 'PIECE',
+        inventory_mode: 'OPEN', quantity: null, is_available: true, category: 'Main', category_ar: 'رئيسي', cat_pos: '1', pos: '1' }];
+      const dataSource = { query: jest.fn(async () => rows) };
+      const service = new ProductExcelImportService({} as any, dataSource as any);
+      const wb = XLSX.read(await service.generateTemplate('b1'), { type: 'buffer' });
+      const sheet = XLSX.utils.sheet_to_json<any[]>(wb.Sheets.Menu, { header: 1, defval: null });
+      expect(sheet[0].map((h: string) => h.split('|')[0].trim())).toEqual(MENU_COLS.map((c) => c.key));
+      expect(sheet[2].slice(0, 7)).toEqual(['p1', 'Main', 'رئيسي', 1, 1, 'Burger', 'برجر']);
+    });
+
+    it('reads a downloaded sheet back (hint row skipped, reference columns ignored, real Excel row numbers)', async () => {
+      const { service, products, alwaysAuthorized } = buildHarness({ products: [product()] });
+      const { MENU_COLS } = await import('./menu-import.service');
+      const head = MENU_COLS.map((c) => `${c.key} | ${c.ar}`);
+      const hint = MENU_COLS.map((c) => c.en);
+      const row = MENU_COLS.map((c) => ({ productId: 'p1', category: 'Changed', order: 9, price: 20, available: 'FALSE' } as Record<string, unknown>)[c.key] ?? '');
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Instructions']]), 'Instructions');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([head, hint, row]), 'Menu');
+      const summary = await service.validate(XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer, alwaysAuthorized);
+      expect(summary.summary.rows[0].rowNumber).toBe(3);
+      expect(summary.summary.rows[0].changedFields.sort()).toEqual(['isAvailable', 'price'].sort());
+      expect(products.get('p1').isAvailable).toBe(true); // validate never writes
+    });
+  });
 });
+

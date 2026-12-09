@@ -5,6 +5,7 @@ import { Badge, Button, Card, PageHeader, Tabs, useToast } from '../../../compon
 import { useLang } from '../../../lib/ui/lang';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { decideBranchRequest, describeRequest, listBranchRequests, type BranchChangeRequest } from '../../../lib/api/branch-change-requests';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 /**
  * R8/R44 (decision register 2026-11-07): stores ask Hatly to pause or reopen, change weekly hours, or schedule / end a temporary closure.
@@ -12,7 +13,7 @@ import { decideBranchRequest, describeRequest, listBranchRequests, type BranchCh
  * changes directly on the Branches page.
  */
 export default function BranchRequestsPage() {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const toast = useToast();
   const [status, setStatus] = useState('PENDING');
   const [rows, setRows] = useState<BranchChangeRequest[] | null>(null);
@@ -48,8 +49,8 @@ export default function BranchRequestsPage() {
               <div className="min-w-0">
                 <p className="font-medium"><bdi>{r.vendorName}</bdi> · <bdi>{r.branchName}</bdi></p>
                 <p>{describeRequest(r, t, (iso) => dateTime(iso))}</p>
-                <p className="text-xs text-gray-500">{t('Asked by', 'بواسطة')} {r.requestedBy} · {dateTime(r.createdAt)}{r.reason ? ` · ${r.reason}` : ''}</p>
-                {r.status !== 'PENDING' && <p className="text-xs text-gray-500">{r.decidedBy ? `${r.decidedBy} · ` : ''}{r.decidedAt ? dateTime(r.decidedAt) : ''}{r.decisionNote ? ` · ${r.decisionNote}` : ''}</p>}
+                <p className="text-xs text-gray-500">{t('Asked by', 'بواسطة')} {hatlyLabel(r.requestedBy, locale)} · {dateTime(r.createdAt)}{r.reason ? ` · ${r.reason}` : ''}</p>
+                {r.status !== 'PENDING' && <p className="text-xs text-gray-500">{r.decidedBy ? `${hatlyLabel(r.decidedBy, locale)} · ` : ''}{r.decidedAt ? dateTime(r.decidedAt) : ''}{r.decisionNote ? ` · ${r.decisionNote}` : ''}</p>}
               </div>
               {r.status === 'PENDING' ? (
                 <div className="flex flex-wrap items-center gap-2">

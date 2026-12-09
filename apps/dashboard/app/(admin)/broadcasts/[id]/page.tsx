@@ -9,10 +9,11 @@ import { apiErrorCode, apiErrorMessage } from '../../../../lib/api/errors';
 import { useLang } from '../../../../lib/ui/lang';
 import { usePermissions } from '../../../../lib/ui/permissions';
 import { BroadcastForm } from '../../../../components/marketing/BroadcastForm';
+import { hatlyLabel } from '../../../../lib/staff/hatly-label';
 
 export default function BroadcastDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { t, num, dateTime } = useLang();
+  const { locale, t, num, dateTime } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
   const b = useApi<any>(`/admin/broadcasts/${id}`, undefined, { refreshInterval: 15000 });
@@ -53,7 +54,7 @@ export default function BroadcastDetailPage() {
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:max-w-xl">
               <dt className="text-gray-500">{t('Opens', 'يفتح')}</dt><dd>{d.deepLink ?? '—'}</dd>
               <dt className="text-gray-500">{t('Scheduled', 'مجدولة')}</dt><dd>{d.scheduledAt ? dateTime(d.scheduledAt) : t('Immediately after approval', 'فور الموافقة')}</dd>
-              <dt className="text-gray-500">{t('Created by', 'أنشأها')}</dt><dd><bdi>{d.createdByName}</bdi> · {dateTime(d.createdAt)}</dd>
+              <dt className="text-gray-500">{t('Created by', 'أنشأها')}</dt><dd><bdi>{hatlyLabel(d.createdByName, locale)}</bdi> · {dateTime(d.createdAt)}</dd>
               {d.approvedAt && <><dt className="text-gray-500">{t('Approved', 'اعتُمدت')}</dt><dd>{dateTime(d.approvedAt)}</dd></>}
             </dl>
             {d.stats.recipients > 0 && (

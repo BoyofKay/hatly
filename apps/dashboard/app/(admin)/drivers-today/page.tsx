@@ -10,6 +10,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { parseEgpToMinor } from '../../../lib/money';
 import { CourierBreakdown, CourierNet, UnresolvedList } from '../../../components/settlement/CourierMoney';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 /**
  * Stage 3 of the Admin simplification (2026-11-13): "Drivers today" — the office's view of every courier: today's work, what the next closing
@@ -300,7 +301,7 @@ function ClosePanel({ courier, onDone }: { courier: any; onDone: () => void }) {
  * he cannot end his shift while any is out. Returned here ("Returned"), or by the courier closing together with the orders' money.
  */
 function AllowancePanel({ courier, onChange }: { courier: any; onChange: () => void }) {
-  const { t, money, dateTime } = useLang();
+  const { locale, t, money, dateTime } = useLang();
   const toast = useToast();
   const list = useApi<any>(`/admin/drivers/${courier.id}/allowances`, undefined, { keepPreviousData: false });
   const [amount, setAmount] = useState('');
@@ -347,7 +348,7 @@ function AllowancePanel({ courier, onChange }: { courier: any; onChange: () => v
               <span className={`rounded-full px-2 py-0.5 text-xs ${a.status === 'OUT' ? 'bg-amber-100 text-amber-900' : a.status === 'RETURNED' ? 'bg-green-100 text-green-900' : 'bg-gray-100 text-gray-600'}`}>{t(...statusLabel[a.status])}</span>
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              {t('Handed', 'سُلّمت')} {dateTime(a.handedAt)}{a.handedBy ? <> · <bdi>{a.handedBy}</bdi></> : null}{a.note ? <> · <bdi>{a.note}</bdi></> : null}
+              {t('Handed', 'سُلّمت')} {dateTime(a.handedAt)}{a.handedBy ? <> · <bdi>{hatlyLabel(a.handedBy, locale)}</bdi></> : null}{a.note ? <> · <bdi>{a.note}</bdi></> : null}
               {a.returnedAt && <> · {t('returned', 'رُدّت')} {dateTime(a.returnedAt)}{a.closingReference ? <> ({t('closing', 'تقفيل')} <bdi className="font-mono">{a.closingReference}</bdi>)</> : null}</>}
               {a.cancelReason && <> · {t('cancelled:', 'أُلغيت:')} <bdi>{a.cancelReason}</bdi></>}
             </p>

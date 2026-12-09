@@ -32,8 +32,8 @@ const MAX_OPTION_ROWS = 3000;
 const MAX_PHOTOS = 400;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
-interface Col { key: string; en: string; ar: string; width: number }
-const MENU_COLS: Col[] = [
+export interface Col { key: string; en: string; ar: string; width: number }
+export const MENU_COLS: Col[] = [
   { key: 'productId', en: 'leave empty for a new product', ar: 'اتركه فارغًا للمنتج الجديد', width: 38 },
   { key: 'category', en: 'category', ar: 'القسم', width: 20 },
   { key: 'categoryAr', en: 'category (Arabic)', ar: 'القسم بالعربي', width: 20 },
@@ -151,6 +151,34 @@ export function sameOptionGroup(
 }
 
 const ROLLBACK = Symbol('menu-import-rollback');
+/** The branch's menu in the order customers see it (same order as the admin page): categories, then products inside each one.
+ *  Shared by the full menu template and the store's stock/price sheet so both list the same rows in the same order. */
+export async function menuRowsInOrder(ds: { query: (sql: string, params?: unknown[]) => Promise<any> }, branchId: string): Promise<Array<Record<string, any>>> {
+  return ds.query(
+    `SELECT p.id, p.name, p.name_ar, p.description, p.description_ar, p.price_minor, p.pricing_unit, p.inventory_mode, p.quantity, p.is_available,
+            c.name AS category, c.name_ar AS category_ar,
+            cr.pos AS cat_pos,
+            row_number() OVER (PARTITION BY c.id ORDER BY p.sort_order, p.created_at DESC, p.id) AS pos
+       FROM products p JOIN product_categories c ON c.id = p.category_id
+       -- positions count EVERY category of the branch (empty ones too), exactly as the import and the admin page do
+       JOIN (SELECT id, row_number() OVER (ORDER BY sort_order, created_at DESC, id) AS pos
+               FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL) cr ON cr.id = c.id
+      WHERE p.vendor_branch_id = $1 AND p.deleted_at IS NULL
+      ORDER BY cat_pos, pos`,
+    [branchId],
+  );
+}
+
+/** One menu row (from menuRowsInOrder) as template cell values keyed by MENU_COLS key. */
+export function menuRowValues(p: Record<string, any>): Record<string, unknown> {
+  return {
+    productId: p.id, category: p.category, categoryAr: p.category_ar, categoryOrder: Number(p.cat_pos), order: Number(p.pos),
+    name: p.name, nameAr: p.name_ar, description: p.description, descriptionAr: p.description_ar, price: Number(p.price_minor) / 100,
+    unit: p.pricing_unit, stock: p.inventory_mode, quantity: p.quantity === null ? '' : p.pricing_unit === 'WEIGHT' ? Number(p.quantity) / 1000 : p.quantity,
+    available: p.is_available ? 'TRUE' : 'FALSE',
+  };
+}
+
 const lc = (s: string) => s.trim().toLocaleLowerCase();
 
 @Injectable()
@@ -167,29 +195,10 @@ export class MenuImportService {
   async template(branchId: string): Promise<Buffer> {
     await this.requireBranch(branchId);
     // The menu in the order customers see it (same order as the admin page): categories, then products inside each one.
-    const rows: Array<Record<string, any>> = await this.ds.query(
-      `SELECT p.id, p.name, p.name_ar, p.description, p.description_ar, p.price_minor, p.pricing_unit, p.inventory_mode, p.quantity, p.is_available,
-              c.name AS category, c.name_ar AS category_ar,
-              cr.pos AS cat_pos,
-              row_number() OVER (PARTITION BY c.id ORDER BY p.sort_order, p.created_at DESC, p.id) AS pos
-         FROM products p JOIN product_categories c ON c.id = p.category_id
-         -- positions count EVERY category of the branch (empty ones too), exactly as the import and the admin page do
-         JOIN (SELECT id, row_number() OVER (ORDER BY sort_order, created_at DESC, id) AS pos
-                 FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL) cr ON cr.id = c.id
-        WHERE p.vendor_branch_id = $1 AND p.deleted_at IS NULL
-        ORDER BY cat_pos, pos`,
-      [branchId],
-    );
+    const rows = await menuRowsInOrder(this.ds, branchId);
     const row = (v: Record<string, unknown>) => MENU_COLS.map((c) => v[c.key] ?? '');
     const menu: any[][] = [MENU_COLS.map((c) => `${c.key} | ${c.ar}`), MENU_COLS.map((c) => c.en)];
-    for (const p of rows) {
-      menu.push(row({
-        productId: p.id, category: p.category, categoryAr: p.category_ar, categoryOrder: Number(p.cat_pos), order: Number(p.pos),
-        name: p.name, nameAr: p.name_ar, description: p.description, descriptionAr: p.description_ar, price: Number(p.price_minor) / 100,
-        unit: p.pricing_unit, stock: p.inventory_mode, quantity: p.quantity === null ? '' : p.pricing_unit === 'WEIGHT' ? Number(p.quantity) / 1000 : p.quantity,
-        available: p.is_available ? 'TRUE' : 'FALSE',
-      }));
-    }
+    for (const p of rows) menu.push(row(menuRowValues(p)));
     if (rows.length === 0) {
       // A new store: two example rows the admin overwrites (they are real rows — delete them if not wanted).
       menu.push(row({ category: 'Burgers', categoryAr: 'برجر', categoryOrder: 1, order: 1, name: 'Classic Burger', nameAr: 'برجر كلاسيك', description: 'Beef patty, cheese, lettuce', descriptionAr: 'لحم بقري وجبنة وخس', price: 95, unit: 'PIECE', stock: 'OPEN', available: 'TRUE', image: 'classic-burger.jpg' }));

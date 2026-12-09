@@ -12,12 +12,13 @@ import { usePermissions } from '../../../../../lib/ui/permissions';
 import { ExportButton } from '../../../../../components/reports/ExportButton';
 import { FINANCIAL_EVENT_TYPE, label } from '../../../../../lib/admin/labels';
 import { CourierBreakdown, useCourierLineColumns } from '../../../../../components/settlement/CourierMoney';
+import { hatlyLabel } from '../../../../../lib/staff/hatly-label';
 
 /** The Cairo calendar day of an instant (report ranges are Cairo dates). */
 const cairoDay = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) : undefined);
 
 export default function SettlementStatementPage() {
-  const { t, money, date, dateTime } = useLang();
+  const { locale, t, money, date, dateTime } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
   const { party, id } = useParams<{ party: string; id: string }>();
@@ -85,7 +86,7 @@ export default function SettlementStatementPage() {
                 { key: 'on', header: t('Paid on', 'تاريخ الدفع'), cell: (x: any) => date(x.paidOn) },
                 { key: 'dir', header: t('Direction', 'الاتجاه'), cell: (x: any) => x.direction },
                 { key: 'm', header: t('Method / reference', 'الطريقة / المرجع'), cell: (x: any) => <bdi>{x.method}{x.reference ? ` · ${x.reference}` : ''}</bdi> },
-                { key: 'by', header: t('Recorded by', 'سجّلها'), cell: (x: any) => <bdi>{x.recordedBy}</bdi> },
+                { key: 'by', header: t('Recorded by', 'سجّلها'), cell: (x: any) => <bdi>{hatlyLabel(x.recordedBy, locale)}</bdi> },
                 { key: 'amt', header: t('Amount', 'المبلغ'), align: 'end', cell: (x: any) => <span className={x.status === 'VOIDED' ? 'line-through text-gray-400' : ''}>{money(x.amountMinor)}</span> },
                 { key: 'st', header: t('Status', 'الحالة'), cell: (x: any) => <span className="flex flex-wrap items-center gap-1"><StatusPill status={x.status} />{x.overpaymentAuthorised && <StatusPill status="OVERPAID" label={t('Authorised overpayment', 'زيادة مصرّح بها')} />}</span> },
                 { key: 'v', header: '', align: 'end', cell: (x: any) => x.status === 'RECORDED' && canPay ? <Button size="sm" onClick={() => setVoidId(x.id)}>{t('Void', 'إلغاء')}</Button> : x.voidReason ? <span className="text-xs text-gray-400" title={x.voidReason}><bdi>{x.voidReason}</bdi></span> : null },

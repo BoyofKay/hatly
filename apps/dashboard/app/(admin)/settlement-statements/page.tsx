@@ -8,6 +8,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { ExportButton } from '../../../components/reports/ExportButton';
 import { CourierBreakdown, CourierNet, useCourierLineColumns } from '../../../components/settlement/CourierMoney';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 /**
  * Statements by period — every closing of one courier (or store branch) made in the chosen dates, with its orders, what was settled and
@@ -37,12 +38,12 @@ export default function SettlementStatementsPage() {
 }
 
 function PeriodsTable({ rows, party }: { rows: any[]; party: 'driver' | 'vendor' }) {
-  const { t, money, dateTime } = useLang();
+  const { locale, t, money, dateTime } = useLang();
   return (
     <DataTable rows={rows} rowKey={(r: any) => r.id} emptyTitle={t('No closings in these dates', 'لا توجد تقفيلات في هذه التواريخ')} emptyHint=" " columns={[
       { key: 'ref', header: t('Reference', 'المرجع'), cell: (r: any) => <Link className="font-mono text-hatly-orangeDark hover:underline" href={`/settlements/${party}/${r.id}`}><bdi>{r.reference}</bdi></Link> },
       { key: 'per', header: t('Period', 'الفترة'), cell: (r: any) => <span className="text-xs">{dateTime(r.periodStart)} → {dateTime(r.periodEnd)}</span> },
-      { key: 'by', header: t('Closed by', 'أقفلها'), cell: (r: any) => <bdi>{r.closedBy ?? '—'}</bdi> },
+      { key: 'by', header: t('Closed by', 'أقفلها'), cell: (r: any) => <bdi>{hatlyLabel(r.closedBy, locale) ?? '—'}</bdi> },
       { key: 'n', header: t('Orders', 'الطلبات'), align: 'end', cell: (r: any) => (r.methodVersion === 2 ? r.orders : <Badge>{t('earlier method', 'طريقة سابقة')}</Badge>) },
       ...(party === 'driver'
         ? [{ key: 'net', header: t('Net', 'الصافي'), align: 'end' as const, cell: (r: any) => <CourierNet minor={r.netToCourierMinor} /> }]

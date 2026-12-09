@@ -121,7 +121,7 @@ function Stocktakes({ branches }: { branches: VendorBranchSummary[] }) {
           <ul className="divide-y divide-gray-100">
             {list.items.map((s) => (
               <li key={s.id}><button onClick={() => setOpenId(s.id)} className="flex min-h-[56px] w-full flex-wrap items-center justify-between gap-2 px-4 py-2 text-start hover:bg-gray-50">
-                <span><Badge tone={s.status === 'OPEN' ? 'amber' : s.status === 'APPLIED' ? 'green' : 'gray'}>{statusLabel[s.status]}</Badge> <bdi className="ms-1 font-medium">{s.branchName}</bdi><span className="block text-xs text-gray-500">{dateTime(s.createdAt)} · <bdi>{s.createdBy}</bdi>{s.note ? ` · ${s.note}` : ''}</span></span>
+                <span><Badge tone={s.status === 'OPEN' ? 'amber' : s.status === 'APPLIED' ? 'green' : 'gray'}>{statusLabel[s.status]}</Badge> <bdi className="ms-1 font-medium">{s.branchName}</bdi><span className="block text-xs text-gray-500">{dateTime(s.createdAt)} · <bdi>{hatlyLabel(s.createdBy, locale)}</bdi>{s.note ? ` · ${s.note}` : ''}</span></span>
                 <span className="text-xs tabular-nums text-gray-600">{t(`${num(s.counted)} of ${num(s.lines)} counted`, `تم عدّ ${num(s.counted)} من ${num(s.lines)}`)}</span>
               </button></li>
             ))}

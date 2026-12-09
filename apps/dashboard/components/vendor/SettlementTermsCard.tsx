@@ -7,13 +7,14 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { useAdminPermission } from '../../lib/auth/use-admin-permission';
 import { getBusinessConfigValue } from '../../lib/api/admin-business-config';
 import { getSettlementTerms, setSettlementTerms, type SettlementTerms } from '../../lib/api/vendor-operations';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 /**
  * The vendor's contractual settlement frequency (weekly or monthly), agreed per vendor and set here — when absent the platform-wide frequency is used at closing. Reading needs the vendor-financial-reports permission and changing it the settlement permission; the server enforces
  * both and every change is audited. It only labels settlement periods closed from now on; it never changes an amount or a closed period.
  */
 export function SettlementTermsCard({ vendorId }: { vendorId: string }) {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const toast = useToast();
   const canSet = useAdminPermission('CLOSE_VENDOR_SETTLEMENTS');
   const [generalFrequency, setGeneralFrequency] = useState<string | null | undefined>(undefined);
@@ -47,7 +48,7 @@ export function SettlementTermsCard({ vendorId }: { vendorId: string }) {
         ) : !terms ? <p className="text-sm text-gray-500">{t('Loading…', 'جارٍ التحميل…')}</p> : (
           <div className="space-y-3">
             <p className="text-sm">{t('Frequency', 'الدورة')}: <Badge tone={terms.frequency ? 'green' : 'amber'}>{terms.frequency ? label(terms.frequency) : generalFrequency ? `${t('Inherited', 'موروثة')} — ${label(generalFrequency)}` : generalFrequency === null ? t('Default not configured', 'الدورة الافتراضية غير محددة') : t('Uses general settings', 'تستخدم الإعدادات العامة')}</Badge></p>
-            {terms.updatedAt && <p className="text-xs text-gray-500">{t('Last set', 'آخر تعديل')} {dateTime(terms.updatedAt)}{terms.updatedBy ? ` · ${terms.updatedBy}` : ''}</p>}
+            {terms.updatedAt && <p className="text-xs text-gray-500">{t('Last set', 'آخر تعديل')} {dateTime(terms.updatedAt)}{terms.updatedBy ? ` · ${hatlyLabel(terms.updatedBy, locale)}` : ''}</p>}
             {canSet === true ? (
               <div className="flex flex-wrap items-end gap-2">
                 <div className="min-w-[12rem] flex-1"><LabeledSelect label={t('Contractual frequency', 'الدورة المتفق عليها')} value={value} onChange={(e) => setValue(e.target.value)}><option value="">{t('Use general settings', 'استخدام الإعدادات العامة')}</option><option value="WEEKLY">{t('Weekly', 'أسبوعيًا')}</option><option value="MONTHLY">{t('Monthly', 'شهريًا')}</option></LabeledSelect></div>
