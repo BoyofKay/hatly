@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { PermissionsService } from '../permissions/permissions.service';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
@@ -13,6 +14,7 @@ export class AdminPromotionsController {
   constructor(
     private readonly promotions: PromotionsService,
     private readonly alerts: PromotionAlertsService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   /** Campaign board: every promotion's uses, spend against budget, orders kept / cancelled, codes given / used. */
@@ -47,26 +49,30 @@ export class AdminPromotionsController {
   }
 
   @Post()
-  @RequiresPermission(Permission.MANAGE_OFFERS)
+  @RequiresPermission(Permission.MANAGE_OFFERS, Permission.MANAGE_HATLY_FUNDED_DISCOUNTS) // PD-028 E: Hatly pays
   async create(@CurrentUser() user: AuthenticatedUser, @Body() body: PromotionInput) {
     return { data: await this.promotions.create(body, user.id) };
   }
 
   @Put(':id')
-  @RequiresPermission(Permission.MANAGE_OFFERS)
+  @RequiresPermission(Permission.MANAGE_OFFERS, Permission.MANAGE_HATLY_FUNDED_DISCOUNTS) // PD-028 E: Hatly pays
   async update(@Param('id', ParseUUIDPipe) id: string, @Body() body: PromotionInput) {
     return { data: await this.promotions.update(id, body) };
   }
 
   @Patch(':id/active')
   @RequiresPermission(Permission.MANAGE_OFFERS)
-  async setActive(@Param('id', ParseUUIDPipe) id: string, @Body() body: { active: boolean }) {
+  async setActive(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: { active: boolean }) {
+    // PD-028 E: switching a Hatly deal ON spends Hatly's money; switching it off needs only MANAGE_OFFERS.
+    if (body?.active === true && !(await this.permissionsService.actorHolds(user, Permission.MANAGE_HATLY_FUNDED_DISCOUNTS))) {
+      throw new ForbiddenException({ message: 'Switching on a Hatly deal needs the "Hatly-paid discounts" permission.', details: { code: 'HATLY_FUNDED_DISCOUNT_PERMISSION' } });
+    }
     return { data: await this.promotions.setActive(id, body?.active === true) };
   }
 
   // ---- unique voucher codes (owner decisions 2026-12-04) ----
   @Post(':id/batches')
-  @RequiresPermission(Permission.MANAGE_OFFERS)
+  @RequiresPermission(Permission.MANAGE_OFFERS, Permission.MANAGE_HATLY_FUNDED_DISCOUNTS) // PD-028 E: Hatly pays
   async createBatch(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: { label?: string; quantity?: number; prefix?: string; customerId?: string | null }) {
     return { data: await this.promotions.createBatch(id, body ?? {}, user.id) };
   }
