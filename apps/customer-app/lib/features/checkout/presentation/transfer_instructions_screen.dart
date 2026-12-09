@@ -357,15 +357,17 @@ class _TransferInstructionsScreenState
 }
 
 /// The transfer apps (PD-006) and how to open each one: the installed app itself on Android (its launcher entry), else its store page.
-/// On iPhone: the app's own App Store page (owner 2026-12-09; it shows "Open" when the app is installed), else an App Store search.
+/// On iPhone (owner 2026-12-09): the installed app itself through its link address ([iosScheme], e.g. `appname://`), else the app's
+/// own App Store page, else an App Store search. A scheme is added only once it is confirmed on an iPhone (Safari opens the app).
 class _TransferApp {
   const _TransferApp(this.code, this.storeQuery, this.color,
-      {this.androidId, this.iosAppStoreId});
+      {this.androidId, this.iosAppStoreId, this.iosScheme});
   final String code;
   final String storeQuery;
   final Color color;
   final String? androidId;
   final String? iosAppStoreId;
+  final String? iosScheme;
 
   Uri get storeUri {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
@@ -413,6 +415,14 @@ Future<void> _openApp(_TransferApp app) async {
         return;
       }
     } catch (_) {/* fall back to the store page */}
+  }
+  if (defaultTargetPlatform == TargetPlatform.iOS && app.iosScheme != null) {
+    try {
+      if (await launchUrl(Uri.parse('${app.iosScheme}://'),
+          mode: LaunchMode.externalNonBrowserApplication)) {
+        return;
+      }
+    } catch (_) {/* not installed: fall back to the store page */}
   }
   await launchUrl(app.storeUri, mode: LaunchMode.externalApplication);
 }

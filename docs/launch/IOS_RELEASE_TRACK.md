@@ -51,7 +51,7 @@ for the transfer apps (owner 2026-12-09). Same version number, screens, rules, A
 | "Select a location on the map" (OpenStreetMap, full screen) | On | On, no key needed |
 | Small Google map in the address picker | Not shown (owner, 2026-12-09: replaced by OpenStreetMap) | Not shown. The workflow can turn it on with secret `CUSTOMER_IOS_MAPS_API_KEY`; not wanted now |
 | Push notifications (Firebase) | On | On when secret `GOOGLE_SERVICE_INFO_PLIST` is set and steps A3 + C are done |
-| Transfer-app buttons at checkout | Open the installed app, else its Play page | Open the app's App Store page, which shows "Open" when it is installed (one extra tap): InstaPay `id1592108795`, Ana Vodafone `id437564823`, Orange Egypt `id942568333`, My Etisalat `id558287646` (links from the owner, 2026-12-09). WE Pay: App Store search (no link yet). Note: Android opens e& money for e& cash, iPhone opens My Etisalat |
+| Transfer-app buttons at checkout | Open the installed app, else its Play page | Owner 2026-12-09: must open the installed app itself. The app tries each wallet's iPhone link address (`iosScheme`), then its App Store page (InstaPay `id1592108795`, Ana Vodafone `id437564823`, Orange Egypt `id942568333`, My Etisalat `id558287646`; WE Pay: search). **No link address is filled in yet**: Apple does not publish them, so each must be confirmed on an iPhone (type `name://` in Safari: it offers to open the app). Until then the App Store page opens |
 | Voucher QR | Scanned inside the app (PD-022 C) | Same. The old `https://…/v/CODE` app link is retired, so no iPhone universal link is needed |
 
 ### Step by step
