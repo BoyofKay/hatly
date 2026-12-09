@@ -53,18 +53,6 @@ def main() -> None:
             '    <foreground android:drawable="@mipmap/ic_launcher_qa_foreground" />\n'
             '</adaptive-icon>\n')
         print(app, 'QA icons written')
-    # iOS (customer app; signed iOS builds 2026-12-09): an AppIcon-QA set beside AppIcon. The QA build selects it
-    # (.github/workflows/ios-build.yml). iOS rounds the corners itself and needs opaque PNGs (purple() returns RGB).
-    import json, shutil
-    src = ROOT / 'apps/customer-app/ios/Runner/Assets.xcassets/AppIcon.appiconset'
-    dst = src.with_name('AppIcon-QA.appiconset')
-    dst.mkdir(exist_ok=True)
-    shutil.copy(src / 'Contents.json', dst / 'Contents.json')
-    for img in json.loads((src / 'Contents.json').read_text())['images']:
-        name = img.get('filename')
-        if name:
-            strip(purple(Image.open(src / name)), 0.62, 0.82, 0.12, 0.88).save(dst / name, optimize=True)
-    print('customer iOS QA icons written')
 
 
 if __name__ == '__main__':

@@ -36,56 +36,78 @@ checked against Apple or GitHub today.
 
 Until P1–P4 exist, the per-release steps below stop at step 3, an unsigned build that proves the code compiles for iPhone.
 
-## 2a. Signed builds on GitHub (owner decision 2026-12-09) — overrides the "option A" default in §3
+## 2a. Signed builds on GitHub (owner decisions 2026-12-09) — overrides the "option A" default in §3
 
-The owner chose option C (GitHub macOS runner while the repository is temporarily public), customer app only, signed with **another
-person's approved Apple Developer account** (the account holder). Driver iOS stays out of scope.
+Option C (GitHub macOS runner while the repository is temporarily public), **customer app only**, one app: **Hatly**
+(`com.hatly.customer`, Production API). Signed with **another person's approved Apple Developer account** (the account holder).
+**No iOS QA app** (owner, 2026-12-09: no iPhone to test it on). Driver iOS out of scope.
 
-| App | Bundle id | API | Where it goes |
-|---|---|---|---|
-| Hatly | `com.hatly.customer` | `api.hatly.dev` | TestFlight, then the App Store on the owner's decision |
-| Hatly QA | `com.hatly.customer.qa` | `api-sales.hatly.dev` (QA) | TestFlight only, never the public App Store; purple "QA" icon, installs beside the real app |
+**Same as Android Production:** the workflow builds the app code of the latest Android Production build (input `source_ref`,
+default `75407f5…` = customer 1.6.0+43, run 47921913692; change it when a newer Android Production build is accepted), with the iOS
+project settings from the workflow's own commit. Same version, screens, rules, API and permissions (with Arabic texts).
 
-**What the account holder does once (in their Apple account):**
-1. App Store Connect → Apps → **+ New App** twice: "Hatly" with bundle id `com.hatly.customer` and "Hatly QA" with
-   `com.hatly.customer.qa` (if the bundle id is not in the list yet, register it first under developer.apple.com → Identifiers, no
-   capabilities needed). The app record cannot be created by the API.
-2. App Store Connect → Users and Access → Integrations → **Team Keys → +**, access **Admin** (needed to create the distribution
-   certificate). Download the `.p8` file once, and note the **Key ID** and the **Issuer ID**.
+| Feature | Android Production | iOS build |
+|---|---|---|
+| "Select a location on the map" (OpenStreetMap, full screen) | On | On, no key needed |
+| Small Google map in the address picker | On (Android-only key) | On when secret `CUSTOMER_IOS_MAPS_API_KEY` is set (step D) |
+| Push notifications (Firebase) | On | On when secret `GOOGLE_SERVICE_INFO_PLIST` is set and steps A3 + C are done |
+| Transfer-app buttons at checkout (InstaPay, Vodafone Cash, …) | Open the installed app, else its Play page | Open an App Store search for the app (it shows "Open" when installed); never the app directly. Opening it directly needs each app's iOS link scheme and an iPhone to test |
+| Voucher QR | Scanned inside the app (PD-022 C) | Same. The old `https://…/v/CODE` app link is retired, so no iPhone universal link is needed |
 
-**What the owner does once (GitHub → Settings → Secrets and variables → Actions → New repository secret):**
+### Step by step
+
+**A. Account holder (Apple account), once**
+1. developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → **+** → App IDs → App → description "Hatly", Bundle
+   ID *Explicit* `com.hatly.customer`, tick **Push Notifications** → Register. (If it already exists: open it, tick Push
+   Notifications, Save.)
+2. App Store Connect → Apps → **+ New App**: iOS, name "Hatly" (or the store name), primary language Arabic or English, bundle id
+   `com.hatly.customer`, SKU `hatly-customer`, Full Access.
+3. developer.apple.com → Keys → **+** → name "Hatly push", tick **Apple Push Notifications service (APNs)** → Continue → Register
+   → **Download** the `.p8` (only once). Note its **Key ID** and the account's **Team ID** (top right / Membership).
+4. App Store Connect → Users and Access → Integrations → App Store Connect API → **Team Keys → +**, name "Hatly GitHub",
+   access **Admin** → Download the `.p8` (only once). Note the **Key ID** and the **Issuer ID** shown above the list.
+5. Send the owner, privately (not by e-mail in plain text if avoidable): both `.p8` files, both Key IDs, the Issuer ID, the Team ID.
+
+**B. Owner, certificate key, once:** in a terminal run `ssh-keygen -t rsa -b 2048 -m PEM -f hatly_ios_cert_key -q -N ""`; keep the
+file `hatly_ios_cert_key` as an offline backup.
+
+**C. Owner, Firebase (the same project as Android push), once**
+1. console.firebase.google.com → the Hatly project → Project settings → **Add app → iOS**: bundle id `com.hatly.customer`,
+   nickname "Hatly iOS" → Register → **Download GoogleService-Info.plist** → skip the remaining steps (the build does them).
+2. Project settings → **Cloud Messaging** → Apple app configuration → APNs Authentication Key → **Upload**: the push `.p8` from
+   A3, its Key ID, the Team ID.
+
+**D. Owner, Google Maps key for iOS (optional; the Maps SDK for iOS map loads are free)**
+1. console.cloud.google.com → the project of the Android key → APIs & Services → Library → enable **Maps SDK for iOS**.
+2. Credentials → **Create credentials → API key** → Edit: name "Hatly iOS maps", Application restrictions **iOS apps** →
+   add `com.hatly.customer`; API restrictions → **Maps SDK for iOS** only → Save. Copy the key.
+
+**E. Owner, GitHub secrets** (repo → Settings → Secrets and variables → Actions → New repository secret). Never in chat.
 
 | Secret | Value |
 |---|---|
-| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from step 2 |
-| `APP_STORE_CONNECT_KEY_IDENTIFIER` | Key ID from step 2 |
-| `APP_STORE_CONNECT_PRIVATE_KEY` | the whole text of the `.p8` file, including the BEGIN/END lines |
-| `CERTIFICATE_PRIVATE_KEY` | a new private key made once with `ssh-keygen -t rsa -b 2048 -m PEM -f hatly_ios_cert_key -q -N ""` (Mac, Windows or Linux terminal): the whole text of the file `hatly_ios_cert_key` (not the `.pub`). Keep the file offline as a backup. |
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID (A4) |
+| `APP_STORE_CONNECT_KEY_IDENTIFIER` | Key ID of the API key (A4) |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | the whole text of the API key `.p8` (A4), BEGIN/END lines included |
+| `CERTIFICATE_PRIVATE_KEY` | the whole text of `hatly_ios_cert_key` (B), not the `.pub` |
+| `GOOGLE_SERVICE_INFO_PLIST` | the whole text of `GoogleService-Info.plist` (C1) — turns push on |
+| `CUSTOMER_IOS_MAPS_API_KEY` | the key from D2 — turns the Google map on |
 
-These are credentials (AGENTS.md): they are never committed or pasted in chat. The workflow uses the API key to create or reuse the
-Apple Distribution certificate (made from `CERTIFICATE_PRIVATE_KEY`, so the same certificate is reused every run) and the App Store
-profiles, so no Mac and no `.p12` file is needed.
+**F. Before going public (exposure audit 2026-12-09):** the `ops-log` branch (Production operations logs) and the 34 "Production
+ops" run logs must be removed first (copy kept privately); old APK/AAB downloads and pre-releases become public unless deleted.
+Then the owner makes the repository public (Settings → General → Danger Zone → Change visibility).
 
-**Each build:** exposure audit → owner makes the repo public → Actions → **Customer app iOS build** → Run workflow on `main`
-(`variant`: both / qa / production; `upload_to_testflight` on to send it to App Store Connect directly, off to get only the signed
-`.ipa` as a 7-day download to upload with Transporter) → all jobs finished → owner makes the repo private again. The workflow
-checks that each `.ipa` has the right bundle id, name and version and an Apple Distribution signature, or it fails.
+**G. Build:** Actions → **Customer app iOS build** → Run workflow on `main` (keep the default commit; TestFlight upload on).
+About 20–30 minutes. The run fails unless the `.ipa` has the right bundle id, name, version, an Apple Distribution signature and,
+when push is on, the push entitlement. Then the owner makes the repository **private again**, right after the run ends.
 
-**Same as Android Production (checked 2026-12-09 against customer 1.6.0+43, commit `75407f5`, run 47921913692):** the workflow
-builds the app code of that commit (input `source_ref`, default `75407f5…`; change it when a newer Android Production build is
-accepted), so both iOS apps carry version 1.6.0 (43) and the same screens and rules. #57 (app version shown on screen) is on `main`
-but not in that Android build, so it is not in iOS either. Same API, same permissions (location, camera, photos, microphone, with
-Arabic texts).
-
-| Android Production has | iOS today | To close the gap |
-|---|---|---|
-| In-app map (Android key) | Off: GPS + address search; the Android key is restricted to Android | Owner: a Google Maps key restricted to iOS bundle ids `com.hatly.customer` and `com.hatly.customer.qa`, as secret `CUSTOMER_IOS_MAPS_API_KEY`; the workflow then turns the map on |
-| Push notifications (Firebase) | Off; the app starts normally without them (the Firebase start-up is caught) | P6: Firebase iOS app + `GoogleService-Info.plist`, APNs key from the account holder, push capability. Deferred |
-| Voucher links `https://…/v/…` open the app | They open in Safari | Associated Domains on the bundle id + `apple-app-site-association` on the web server. Not started |
+**H. App Store:** the build appears in App Store Connect → TestFlight after Apple's processing. Submitting it for App Store review
+(screenshots, privacy answers, reviewer demo account: readiness audit §6–§7) is a separate owner decision. Nobody has tested this
+build on an iPhone: Apple's reviewers will be the first, so a tester with an iPhone (TestFlight) is strongly recommended first.
 
 **Risks the owner accepted by using another person's account:** the App Store shows that person's name as the seller; they can see,
-change or remove the apps and revoke the key at any time; moving the apps to Hatly's own account later uses Apple's app transfer (both
-accounts must be in good standing; the bundle ids move with the apps). Revoke the Team Key when it is no longer needed.
+change or remove the app and revoke the keys at any time; moving the app to Hatly's own account later uses Apple's app transfer (both
+accounts in good standing; the bundle id moves with the app). Revoke the Team Key when it is no longer needed.
 
 ## 3. Where the iOS build runs (cost policy, AGENTS.md)
 

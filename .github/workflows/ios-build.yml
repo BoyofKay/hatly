@@ -1,21 +1,17 @@
 name: Customer app iOS build
 
-# Signed App Store builds of the customer app (owner request 2026-12-09), replacing the unsigned-only build of 2026-12-07.
-#   Hatly     com.hatly.customer     Production API (api.hatly.dev)      — App Store / TestFlight
-#   Hatly QA  com.hatly.customer.qa  QA API (api-sales.hatly.dev), QA icon — TestFlight only, installs beside the real app
-# Manual only (Actions → Customer app iOS build → Run workflow); never on a push. Merging never builds or publishes.
-# Signing: an App Store Connect API key (Admin) and a certificate private key, as repository secrets (owner-approved credentials,
-# docs/launch/IOS_RELEASE_TRACK.md §2 and §3). Codemagic CLI tools fetch or create the distribution certificate and the App Store
-# profile with that key, so no Mac and no .p12 file is needed. The same certificate key is reused every run, so Apple's
-# certificate limit is never hit. macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
+# Signed App Store build of the customer app "Hatly" (com.hatly.customer, Production API) — owner requests 2026-12-09.
+# No iOS QA app (owner decision 2026-12-09: no iPhone to test it on). Manual only (Actions → Customer app iOS build → Run workflow);
+# never on a push. Merging never builds or publishes. Steps for the owner: docs/launch/IOS_RELEASE_TRACK.md §2a.
+# - Same app code as the latest Android Production build: input source_ref (a commit already on main). The iOS project settings
+#   (apps/customer-app/ios) come from this workflow's commit.
+# - Signing: an App Store Connect API key (Admin) + a certificate private key (secrets). Codemagic CLI tools fetch or create the
+#   distribution certificate and App Store profile, so no Mac and no .p12 file; the same certificate is reused every run.
+# - Push notifications on when GOOGLE_SERVICE_INFO_PLIST is set; in-app Google map on when CUSTOMER_IOS_MAPS_API_KEY is set.
+# macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
 on:
   workflow_dispatch:
     inputs:
-      variant:
-        description: 'Which app(s) to build'
-        type: choice
-        options: [both, qa, production]
-        default: both
       source_ref:
         description: 'Commit to build: the Android Production build to match (customer 1.6.0+43 = 75407f5). Must be on main.'
         type: string
@@ -23,7 +19,7 @@ on:
       upload_to_testflight:
         description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
         type: boolean
-        default: false
+        default: true
 
 permissions:
   contents: read
@@ -36,26 +32,15 @@ jobs:
   build:
     runs-on: macos-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 1 # one job at a time: both would otherwise race to create the first distribution certificate
-      matrix:
-        variant: [qa, production]
     defaults:
       run:
         working-directory: apps/customer-app
     env:
-      BUNDLE_ID: ${{ matrix.variant == 'qa' && 'com.hatly.customer.qa' || 'com.hatly.customer' }}
-      APP_NAME: ${{ matrix.variant == 'qa' && 'Hatly QA' || 'Hatly' }}
-      API_BASE_URL: ${{ matrix.variant == 'qa' && 'https://api-sales.hatly.dev/api/v1' || 'https://api.hatly.dev/api/v1' }}
+      BUNDLE_ID: com.hatly.customer
+      APP_NAME: Hatly
+      API_BASE_URL: https://api.hatly.dev/api/v1
     steps:
-      - name: Selected?
-        id: pick
-        working-directory: .
-        run: |
-          if [ "${{ inputs.variant }}" = both ] || [ "${{ inputs.variant }}" = "${{ matrix.variant }}" ]; then echo "go=yes" >> "$GITHUB_OUTPUT"; else echo "go=no" >> "$GITHUB_OUTPUT"; fi
       - name: Signing secrets present?
-        if: steps.pick.outputs.go == 'yes'
         working-directory: .
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -67,45 +52,58 @@ jobs:
           for n in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
             [ -n "${!n}" ] || missing="$missing $n"
           done
-          if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2)"; exit 1; fi
+          if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2a)"; exit 1; fi
       - uses: actions/checkout@v4
-        if: steps.pick.outputs.go == 'yes'
         with:
           ref: ${{ inputs.source_ref }}
           fetch-depth: 0
       - name: Same code as the Android Production build
-        if: steps.pick.outputs.go == 'yes'
         working-directory: .
         env:
           SRC: ${{ inputs.source_ref }}
         run: |
-          # iOS follows the tested Android release from the same commit (IOS_RELEASE_TRACK.md §1). The build steps come from this
-          # workflow's own commit; the app code comes from SRC, which must be a full commit already merged into main.
+          # iOS follows the tested Android release from the same commit (IOS_RELEASE_TRACK.md §1): the app code comes from SRC, which
+          # must be a full commit already merged into main; the native iOS project comes from this workflow's commit.
           [[ "$SRC" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_ref must be a full 40-character commit id"; exit 1; }
           git merge-base --is-ancestor "$SRC" origin/main || { echo "::error::$SRC is not on main"; exit 1; }
-          # The QA icon set is newer than the app code: take it from this workflow's commit.
-          git checkout "$GITHUB_SHA" -- apps/customer-app/ios/Runner/Assets.xcassets/AppIcon-QA.appiconset
+          git checkout "$GITHUB_SHA" -- apps/customer-app/ios
           echo "App code: $SRC ($(git log -1 --format=%s "$SRC"))"
       - uses: subosito/flutter-action@v2
-        if: steps.pick.outputs.go == 'yes'
         with:
           channel: stable
           flutter-version: 3.47.3
           cache: true
       - name: Install Codemagic CLI tools (signing helper, pinned)
-        if: steps.pick.outputs.go == 'yes'
         run: pip3 install --break-system-packages --quiet codemagic-cli-tools==0.73.2 || pip3 install --quiet codemagic-cli-tools==0.73.2
-      - name: QA identity (own bundle id, name and icon)
-        if: steps.pick.outputs.go == 'yes' && matrix.variant == 'qa'
+      - name: Push notifications (Firebase, optional)
+        id: push
+        env:
+          GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
-          P=ios/Runner.xcodeproj/project.pbxproj
-          sed -i '' 's/PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer;/PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer.qa;/' "$P"
-          sed -i '' 's/ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;/ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-QA";/' "$P"
-          plutil -replace CFBundleDisplayName -string "$APP_NAME" ios/Runner/Info.plist
-          [ "$(grep -c 'PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer.qa;' "$P")" = 3 ] || { echo "::error::QA bundle id not applied to all 3 configurations"; exit 1; }
-          [ "$(grep -c 'ASSETCATALOG_COMPILER_APPICON_NAME = "AppIcon-QA";' "$P")" = 3 ] || { echo "::error::QA icon not applied to all 3 configurations"; exit 1; }
+          # Android Production has push on (google-services.json). On iOS it needs: the Firebase iOS app's GoogleService-Info.plist
+          # (secret), the Push Notifications capability on com.hatly.customer, and the APNs key uploaded to Firebase (§2a).
+          if [ -z "$GSI" ]; then echo "state=off (no GOOGLE_SERVICE_INFO_PLIST)" >> "$GITHUB_OUTPUT"; exit 0; fi
+          printf '%s' "$GSI" > ios/Runner/GoogleService-Info.plist
+          GOT="$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/Runner/GoogleService-Info.plist)"
+          [ "$GOT" = "$BUNDLE_ID" ] || { echo "::error::GoogleService-Info.plist is for $GOT, expected $BUNDLE_ID"; exit 1; }
+          cat > ios/Runner/Runner.entitlements <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>aps-environment</key><string>production</string></dict></plist>
+          EOF
+          plutil -lint ios/Runner/Runner.entitlements
+          plutil -replace UIBackgroundModes -json '["remote-notification"]' ios/Runner/Info.plist
+          gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document --user-install
+          ruby -e '
+            require "xcodeproj"
+            p = Xcodeproj::Project.open("ios/Runner.xcodeproj")
+            t = p.targets.find { |x| x.name == "Runner" }
+            ref = p.main_group["Runner"].new_reference("GoogleService-Info.plist")
+            t.resources_build_phase.add_file_reference(ref)
+            t.build_configurations.each { |c| c.build_settings["CODE_SIGN_ENTITLEMENTS"] = "Runner/Runner.entitlements" }
+            p.save'
+          echo "state=on" >> "$GITHUB_OUTPUT"
       - name: Code signing (distribution certificate + App Store profile)
-        if: steps.pick.outputs.go == 'yes'
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -117,73 +115,74 @@ jobs:
           keychain add-certificates
           xcode-project use-profiles --project ios/Runner.xcodeproj
       - run: flutter pub get
-        if: steps.pick.outputs.go == 'yes'
-      - name: In-app map key (iOS key, optional)
-        if: steps.pick.outputs.go == 'yes'
+      - name: In-app Google map (iOS key, optional)
         id: maps
         env:
           IOS_MAPS_KEY: ${{ secrets.CUSTOMER_IOS_MAPS_API_KEY }}
         run: |
-          # Android Production has the in-app map on (CUSTOMER_MAPS_API_KEY, restricted to the Android app, so it does not work on
-          # iOS). The iOS map needs its own Google key restricted to com.hatly.customer and com.hatly.customer.qa (IOS_RELEASE_TRACK.md P5).
+          # The full-screen "select a location on the map" (OpenStreetMap) needs no key and is always on. The small Google map in
+          # the address picker is on in Android Production; on iOS it needs a Google key restricted to com.hatly.customer (§2a).
           if [ -n "$IOS_MAPS_KEY" ]; then
             printf 'GOOGLE_MAPS_API_KEY = %s\n' "$IOS_MAPS_KEY" > ios/Flutter/Local.xcconfig
             echo "flag=--dart-define=HATLY_MAPS_ENABLED=true" >> "$GITHUB_OUTPUT"; echo "state=on" >> "$GITHUB_OUTPUT"
           else
-            echo "flag=" >> "$GITHUB_OUTPUT"; echo "state=off (no CUSTOMER_IOS_MAPS_API_KEY; GPS + address search instead)" >> "$GITHUB_OUTPUT"
+            echo "flag=" >> "$GITHUB_OUTPUT"; echo "state=off (no CUSTOMER_IOS_MAPS_API_KEY)" >> "$GITHUB_OUTPUT"
           fi
       - name: Build the signed .ipa
-        if: steps.pick.outputs.go == 'yes'
         id: build
+        env:
+          PUSH: ${{ steps.push.outputs.state }}
         run: |
           V="$(sed -n 's/^version: //p' pubspec.yaml)"
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL ${{ steps.maps.outputs.flag }}"
-          if [ "${{ matrix.variant }}" = qa ]; then DEFINES="$DEFINES --dart-define=HATLY_ENVIRONMENT=qa"; fi
-          flutter build ipa --release --export-options-plist="$HOME/export_options.plist" $DEFINES
+          flutter build ipa --release --export-options-plist="$HOME/export_options.plist" \
+            --dart-define=API_BASE_URL="$API_BASE_URL" ${{ steps.maps.outputs.flag }}
           IPA="$(ls build/ios/ipa/*.ipa | head -1)"
-          OUT="$RUNNER_TEMP/out/hatly-customer-${{ matrix.variant }}-ios-$V.ipa"
+          OUT="$RUNNER_TEMP/out/hatly-customer-ios-$V.ipa"
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/check"
           cp "$IPA" "$OUT"
           echo "ipa=$OUT" >> "$GITHUB_OUTPUT"
-          # Check what is actually inside: bundle id, name, version, and an App Store (distribution) signature.
+          # Check what is actually inside: bundle id, name, version, an App Store (distribution) signature, and push when on.
           unzip -q "$OUT" -d "$RUNNER_TEMP/check"
           APP="$(ls -d "$RUNNER_TEMP"/check/Payload/*.app)"
           GOT_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")"
           GOT_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP/Info.plist")"
           GOT_V="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")+$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$APP/Info.plist")"
           AUTH="$(codesign -dvv "$APP" 2>&1 | sed -n 's/^Authority=//p' | head -1)"
-          echo "bundle=$GOT_ID name=$GOT_NAME version=$GOT_V signed_by=$AUTH"
+          APS="$(codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -extract aps-environment raw -o - - 2>/dev/null || echo none)"
+          echo "bundle=$GOT_ID name=$GOT_NAME version=$GOT_V signed_by=$AUTH aps-environment=$APS"
           [ "$GOT_ID" = "$BUNDLE_ID" ] || { echo "::error::bundle id is $GOT_ID, expected $BUNDLE_ID"; exit 1; }
           [ "$GOT_NAME" = "$APP_NAME" ] || { echo "::error::app name is $GOT_NAME, expected $APP_NAME"; exit 1; }
           [ "$GOT_V" = "$V" ] || { echo "::error::version is $GOT_V, expected $V"; exit 1; }
           case "$AUTH" in "Apple Distribution"*|"iPhone Distribution"*) ;; *) echo "::error::not signed for the App Store ($AUTH)"; exit 1;; esac
+          if [ "$PUSH" = on ] && [ "$APS" != production ]; then echo "::error::push is on but the app is not signed for push (aps-environment=$APS): tick Push Notifications on $BUNDLE_ID"; exit 1; fi
+          [ -f "$APP/GoogleService-Info.plist" ] || [ "$PUSH" != on ] || { echo "::error::GoogleService-Info.plist missing from the app"; exit 1; }
           echo "signed_by=$AUTH" >> "$GITHUB_OUTPUT"
           (cd "$RUNNER_TEMP/out" && shasum -a 256 *.ipa | tee SHA256SUMS)
       - uses: actions/upload-artifact@v4
-        if: steps.pick.outputs.go == 'yes'
         with:
-          name: customer-ios-${{ matrix.variant }}-${{ steps.build.outputs.version }}
+          name: customer-ios-${{ steps.build.outputs.version }}
           path: |
             ${{ runner.temp }}/out/*.ipa
             ${{ runner.temp }}/out/SHA256SUMS
           retention-days: 7
       - name: Upload to App Store Connect (TestFlight)
-        if: steps.pick.outputs.go == 'yes' && inputs.upload_to_testflight
+        if: inputs.upload_to_testflight
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
           APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: app-store-connect publish --path "${{ steps.build.outputs.ipa }}"
+          IPA: ${{ steps.build.outputs.ipa }}
+        run: app-store-connect publish --path "$IPA"
       - name: Summary
-        if: always() && steps.pick.outputs.go == 'yes'
+        if: always()
         working-directory: .
         env:
           SRC: ${{ inputs.source_ref }}
         run: |
           {
             echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
-            echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · in-app map: ${{ steps.maps.outputs.state }}"
+            echo "Signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · push: ${{ steps.push.outputs.state }} · in-app Google map: ${{ steps.maps.outputs.state }}"
             echo "App code: $SRC · workflow: $GITHUB_SHA"
             if [ "${{ inputs.upload_to_testflight }}" = true ]; then echo "Uploaded to App Store Connect: appears in TestFlight after Apple's processing."; else echo "Not uploaded: download the .ipa artifact and upload it with Transporter."; fi
             echo "A TestFlight build is not an App Store release (IOS_RELEASE_TRACK.md §1)."
@@ -193,4 +192,5 @@ jobs:
         working-directory: .
         run: |
           keychain delete 2>/dev/null || true
-          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check" apps/customer-app/ios/Flutter/Local.xcconfig
+          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check" \
+            apps/customer-app/ios/Flutter/Local.xcconfig apps/customer-app/ios/Runner/GoogleService-Info.plist
