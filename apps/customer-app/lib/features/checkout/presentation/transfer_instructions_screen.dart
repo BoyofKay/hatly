@@ -357,17 +357,22 @@ class _TransferInstructionsScreenState
 }
 
 /// The transfer apps (PD-006) and how to open each one: the installed app itself on Android (its launcher entry), else its store page.
+/// On iPhone: the app's own App Store page (owner 2026-12-09; it shows "Open" when the app is installed), else an App Store search.
 class _TransferApp {
-  const _TransferApp(this.code, this.storeQuery, this.color, {this.androidId});
+  const _TransferApp(this.code, this.storeQuery, this.color,
+      {this.androidId, this.iosAppStoreId});
   final String code;
   final String storeQuery;
   final Color color;
   final String? androidId;
+  final String? iosAppStoreId;
 
   Uri get storeUri {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return Uri.parse(
-          'https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
+      return iosAppStoreId != null
+          ? Uri.parse('https://apps.apple.com/eg/app/id$iosAppStoreId')
+          : Uri.parse(
+              'https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
     }
     return androidId != null
         ? Uri.parse('https://play.google.com/store/apps/details?id=$androidId')
@@ -378,15 +383,15 @@ class _TransferApp {
 
 const _transferApps = [
   _TransferApp('INSTAPAY', 'InstaPay Egypt', Color(0xFF4B2C82),
-      androidId: 'com.egyptianbanks.instapay'),
+      androidId: 'com.egyptianbanks.instapay', iosAppStoreId: '1592108795'),
   _TransferApp('VODAFONE_CASH', 'Ana Vodafone', Color(0xFFE60000),
-      androidId: 'com.emeint.android.myservices'),
+      androidId: 'com.emeint.android.myservices', iosAppStoreId: '437564823'),
   _TransferApp('ORANGE_CASH', 'Orange Cash', Color(0xFFFF7900),
-      androidId: 'com.orange.mobinilandme'),
+      androidId: 'com.orange.mobinilandme', iosAppStoreId: '942568333'),
   _TransferApp('WE_PAY', 'WE Pay', Color(0xFF5C2D91),
       androidId: 'com.TE.WEWallet'),
   _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651),
-      androidId: 'com.etisalat.flous'),
+      androidId: 'com.etisalat.flous', iosAppStoreId: '558287646'),
 ];
 
 _TransferApp _appFor(String code) =>

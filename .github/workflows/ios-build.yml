@@ -3,8 +3,8 @@ name: Customer app iOS build
 # Signed App Store build of the customer app "Hatly" (com.hatly.customer, Production API) — owner requests 2026-12-09.
 # No iOS QA app (owner decision 2026-12-09: no iPhone to test it on). Manual only (Actions → Customer app iOS build → Run workflow);
 # never on a push. Merging never builds or publishes. Steps for the owner: docs/launch/IOS_RELEASE_TRACK.md §2a.
-# - Same app code as the latest Android Production build: input source_ref (a commit already on main). The iOS project settings
-#   (apps/customer-app/ios) come from this workflow's commit.
+# - App code: main (first build 2026-12-09 = Android Production customer 1.6.0+43 + #57 version label + iPhone App Store links for
+#   the transfer apps), or an older commit on main via source_ref. The iOS project settings come from this workflow's commit.
 # - Signing: an App Store Connect API key (Admin) + a certificate private key (secrets). Codemagic CLI tools fetch or create the
 #   distribution certificate and App Store profile, so no Mac and no .p12 file; the same certificate is reused every run.
 # - Push notifications on when GOOGLE_SERVICE_INFO_PLIST is set; in-app Google map on when CUSTOMER_IOS_MAPS_API_KEY is set.
@@ -13,9 +13,9 @@ on:
   workflow_dispatch:
     inputs:
       source_ref:
-        description: 'Commit to build: the Android Production build to match (customer 1.6.0+43 = 75407f5). Must be on main.'
+        description: 'Optional: an older commit on main to build (full id). Empty = this run (main).'
         type: string
-        default: 75407f58bf33d669615b66c41b1009c48fb087b1
+        default: ''
       upload_to_testflight:
         description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
         type: boolean
@@ -55,12 +55,12 @@ jobs:
           if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2a)"; exit 1; fi
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ inputs.source_ref || github.sha }}
           fetch-depth: 0
       - name: Same code as the Android Production build
         working-directory: .
         env:
-          SRC: ${{ inputs.source_ref }}
+          SRC: ${{ inputs.source_ref || github.sha }}
         run: |
           # iOS follows the tested Android release from the same commit (IOS_RELEASE_TRACK.md §1): the app code comes from SRC, which
           # must be a full commit already merged into main; the native iOS project comes from this workflow's commit.
@@ -178,7 +178,7 @@ jobs:
         if: always()
         working-directory: .
         env:
-          SRC: ${{ inputs.source_ref }}
+          SRC: ${{ inputs.source_ref || github.sha }}
         run: |
           {
             echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
