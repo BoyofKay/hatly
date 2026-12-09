@@ -1,4 +1,6 @@
-import { ConflictException, ForbiddenException, Injectable } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { Role } from '../../common/enums/role.enum';
 import { AdminAuditAction, AdminAuditService } from '../audit/admin-audit.service';
@@ -20,16 +22,18 @@ export class BranchClosuresService {
     private readonly ds: DataSource,
     private readonly vendorAuth: VendorStaffAuthorizationService,
     private readonly audit: AdminAuditService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   async list(branchId: string) {
     const rows = await this.ds.query(
-      `SELECT c.id, c.kind, c.starts_at, c.ends_at, c.reason, c.created_at, c.cancelled_at, u.full_name AS created_by, cu.full_name AS cancelled_by,
+      `SELECT c.id, c.kind, c.starts_at, c.ends_at, c.reason, c.created_at, c.cancelled_at, u.full_name AS created_by, cu.full_name AS cancelled_by, c.created_by_user_id, c.cancelled_by_user_id,
               CASE WHEN c.cancelled_at IS NOT NULL THEN 'CANCELLED' WHEN c.ends_at <= now() THEN 'ENDED' WHEN c.starts_at <= now() THEN 'ACTIVE' ELSE 'SCHEDULED' END AS status
          FROM vendor_branch_closures c JOIN users u ON u.id = c.created_by_user_id LEFT JOIN users cu ON cu.id = c.cancelled_by_user_id
         WHERE c.vendor_branch_id = $1 AND c.ends_at > now() - interval '120 days' ORDER BY c.starts_at DESC LIMIT 100`,
       [branchId],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['created_by_user_id', 'created_by'], ['cancelled_by_user_id', 'cancelled_by']]);
     return rows.map((c: any) => ({ id: c.id, kind: c.kind, startsAt: c.starts_at, endsAt: c.ends_at, reason: c.reason, status: c.status, createdBy: c.created_by, createdAt: c.created_at, cancelledAt: c.cancelled_at, cancelledBy: c.cancelled_by }));
   }
 

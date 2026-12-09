@@ -103,6 +103,8 @@ export interface AdminOrderDetail {
   deliveryAddress?: DeliveryAddressView | null;
   cancellationReason: string | null;
   cancelledByRole: string | null;
+  /** PD-028 A: "Hatly – <name>" or "Hatly" when Hatly staff cancelled. */
+  cancelledByName?: string | null;
   failureReason: string | null;
   failedAt: string | null;
   createdAt: string;
@@ -111,7 +113,7 @@ export interface AdminOrderDetail {
   /** Null for a released order (back to READY_FOR_PICKUP): only the driver actually on (or who finished) the order. */
   driver: { id: string; fullName: string; phone: string } | null;
   /** Control Tower milestone: status history, oldest first. */
-  timeline?: Array<{ status: string; at: string; actorRole: string | null }>;
+  timeline?: Array<{ status: string; at: string; actorRole: string | null; actorName?: string | null }>;
   /** Control Tower milestone: dispatch facts of the delivery (null before any assignment). */
   delivery?: {
     assignedAt: string | null;

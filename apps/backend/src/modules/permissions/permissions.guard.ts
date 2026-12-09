@@ -1,4 +1,5 @@
-import { CanActivate, ExecutionContext, ForbiddenException, Injectable } from '@nestjs/common';
+import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
 import { Reflector } from '@nestjs/core';
 import { ANY_PERMISSIONS_KEY, REQUIRED_PERMISSIONS_KEY } from './decorators/requires-permission.decorator';
 import { PermissionsService } from './permissions.service';
@@ -31,9 +32,15 @@ export class PermissionsGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly permissionsService: PermissionsService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    // PD-028 A: remember who is asking (runs after the JWT guard on every route) so staff names are shown only "downwards".
+    const caller = context.switchToHttp().getRequest()?.user;
+    const ctx = this.requestContext?.get();
+    if (ctx && caller?.id && caller?.role) ctx.viewer = { id: caller.id, role: caller.role };
+
     const requiredPermissions = this.reflector.getAllAndOverride<Permission[]>(REQUIRED_PERMISSIONS_KEY, [
       context.getHandler(),
       context.getClass(),

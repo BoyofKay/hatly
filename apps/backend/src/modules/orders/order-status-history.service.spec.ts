@@ -13,3 +13,19 @@ describe('OrderStatusHistoryService', () => {
     expect(insert).toHaveBeenLastCalledWith({ orderId: 'o1', fromStatus: 'PENDING', toStatus: 'CONFIRMED', actorRole: null, actorUserId: null });
   });
 });
+
+describe('loadOrderTimeline actor ids (PD-028 A)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { loadOrderTimeline } = require('./order-status-history.service');
+  const repo = { find: async () => [{ toStatus: 'CANCELLED', createdAt: new Date('2026-12-09T10:00:00Z'), actorRole: 'ADMIN', actorUserId: 'staff-1' }] };
+
+  it('the customer view never carries who did it', async () => {
+    const [e] = await loadOrderTimeline(repo, 'o1');
+    expect(e).toEqual({ status: 'CANCELLED', at: new Date('2026-12-09T10:00:00Z'), actorRole: 'ADMIN' });
+  });
+
+  it('the admin view carries the actor id (the name is decided later per viewer)', async () => {
+    const [e] = await loadOrderTimeline(repo, 'o1', { withActors: true });
+    expect(e.actorUserId).toBe('staff-1');
+  });
+});

@@ -1,5 +1,7 @@
 import { DriverAllowanceService } from './driver-allowance.service';
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager } from 'typeorm';
 import { createHash } from 'crypto';
 import { courierOrderLine, courierTotals, CourierOrderLine, UnresolvedReason } from './courier-settlement-math';
@@ -75,6 +77,7 @@ export class SettlementClosingService {
   constructor(
     private readonly ds: DataSource,
     private readonly businessConfig: BusinessConfigService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   // ================================================================================================================================ courier
@@ -537,6 +540,7 @@ export class SettlementClosingService {
         ORDER BY p.closed_at`,
       [driverId, r.from, r.to],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, periods, [['closed_by_user_id', 'closed_by_name']]);
     const ids = periods.map((p) => p.id);
     const lines: any[] = ids.length
       ? await this.ds.query(`SELECT l.*, o.order_number FROM driver_settlement_period_orders l JOIN orders o ON o.id = l.order_id WHERE l.period_id = ANY($1) ORDER BY l.delivered_at, o.order_number`, [ids])
@@ -600,6 +604,7 @@ export class SettlementClosingService {
         ORDER BY p.closed_at`,
       [branchId, r.from, r.to],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, periods, [['closed_by_user_id', 'closed_by_name']]);
     const ids = periods.map((p) => p.id);
     const lines: any[] = ids.length
       ? await this.ds.query(`SELECT l.*, o.order_number FROM vendor_settlement_period_lines l JOIN orders o ON o.id = l.order_id WHERE l.period_id = ANY($1) ORDER BY l.handed_over_at, o.order_number`, [ids])

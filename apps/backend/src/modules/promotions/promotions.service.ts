@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import Redis from 'ioredis';
 import { randomInt } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
@@ -627,7 +628,7 @@ export class PromotionsService {
   /** Every code of a promotion (newest first) with what happened to it — the list and the spreadsheet in Admin. */
   async promotionCodes(promotionId: string) {
     const r = await this.ds.query(
-      `SELECT c.id, c.code, c.assigned_at, c.redeemed_at, c.disabled_at, c.shown_at, c.expires_at, u.full_name, s.full_name AS shown_by,
+      `SELECT c.id, c.code, c.assigned_at, c.redeemed_at, c.disabled_at, c.shown_at, c.expires_at, u.full_name, s.full_name AS shown_by, c.shown_by_user_id,
               (c.shown_at IS NOT NULL AND c.shown_at <= now() - make_interval(mins => $2::int)) AS timed_out,
               p.benefit = 'CREDIT' AS is_credit, p.discount_value, cs.spent_minor, cs.last_spent_at
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
@@ -639,6 +640,7 @@ export class PromotionsService {
         WHERE c.promotion_id = $1 ORDER BY c.created_at DESC LIMIT 2000`,
       [promotionId, SHOWN_QR_MINUTES],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, r, [['shown_by_user_id', 'shown_by']]);
     return r.map((c: any) => {
       // PD-024: a Hatly credit code is never marked redeemed; it is "used" once part of its credit was spent (and stays spent).
       const spent = c.is_credit ? Math.max(0, num(c.spent_minor ?? 0)) : null;

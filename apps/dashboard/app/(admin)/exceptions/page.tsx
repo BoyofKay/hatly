@@ -11,6 +11,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { fetchAdminChanges } from '../../../lib/api/changes';
 import { useChangeFeed } from '../../../lib/changes/use-change-feed';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 const TABS = ['ACTIVE', 'ISOLATED', 'AWAITING_CUSTOMER', 'AWAITING_OPERATIONS', 'ESCALATED', 'RESOLVED'] as const;
 
@@ -62,7 +63,7 @@ export default function ExceptionsPage() {
 }
 
 function ExceptionsQueue() {
-  const { t, num, money, dateTime } = useLang();
+  const { t, num, money, dateTime, locale } = useLang();
   const { can } = usePermissions();
   const [tab, setTab] = useState<string>('ACTIVE');
   const [q, setQ] = useState('');
@@ -118,7 +119,7 @@ function ExceptionsQueue() {
           { key: 'v', header: t('Vendor', 'المورد'), cell: (r: any) => <bdi>{r.vendor ?? '—'}</bdi> },
           { key: 'i', header: t('Items', 'المنتجات'), align: 'end', cell: (r: any) => num(r.itemCount) },
           { key: 's', header: t('Status', 'الحالة'), cell: (r: any) => <span className="flex flex-wrap items-center gap-1"><StatusPill status={r.status} />{r.priority === 'HIGH' && <Badge tone="red">{t('High', 'عالية')}</Badge>}{r.isolation && <Badge tone="amber" title={ISOLATION[r.isolation.code] ? t(...ISOLATION[r.isolation.code]) : r.isolation.code}>{t('Nothing changed — needs a person', 'لم يتغيّر شيء — تحتاج إلى شخص')}</Badge>}</span> },
-          { key: 'who', header: t('Responsible', 'المسؤول'), cell: (r: any) => (r.responsible ? <bdi>{r.responsible.name ?? '—'}</bdi> : <span className="text-red-700">{t('Nobody yet', 'لا أحد بعد')}</span>) },
+          { key: 'who', header: t('Responsible', 'المسؤول'), cell: (r: any) => (r.responsible ? <bdi>{hatlyLabel(r.responsible.name, locale) ?? '—'}</bdi> : <span className="text-red-700">{t('Nobody yet', 'لا أحد بعد')}</span>) },
           { key: 'next', header: t('Next step', 'الخطوة التالية'), cell: (r: any) => (r.requiredAction ? <span className="text-xs text-gray-700">{t(...(REQUIRED[r.requiredAction] ?? REQUIRED.REVIEW))}</span> : '—') },
           { key: 'd', header: t('Customer decision', 'قرار العميل'), cell: (r: any) => (r.customerDecision ? (r.customerDecision === 'CONTINUE_WITHOUT' ? t('Continue without', 'الاستمرار بدونها') : t('Cancel order', 'إلغاء الطلب')) : '—') },
           { key: 'a', header: '', align: 'end', cell: (r: any) => <Button size="sm" onClick={() => setOpenId(r.id)}>{t('Open', 'فتح')}</Button> },
@@ -175,7 +176,7 @@ function CasePanel({ id, canCancel, canAct, onClose, onChanged, money, dateTime 
               </div>
             )}
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div><span className="text-xs text-gray-500">{t('Responsible', 'المسؤول')}</span><p data-testid="case-responsible" className="font-medium">{d.responsible ? <bdi>{d.responsible.name ?? '—'}</bdi> : <span className="text-red-700">{t('Nobody yet — assign it', 'لا أحد بعد — عيّنها')}</span>}</p></div>
+              <div><span className="text-xs text-gray-500">{t('Responsible', 'المسؤول')}</span><p data-testid="case-responsible" className="font-medium">{d.responsible ? <bdi>{hatlyLabel(d.responsible.name, locale) ?? '—'}</bdi> : <span className="text-red-700">{t('Nobody yet — assign it', 'لا أحد بعد — عيّنها')}</span>}</p></div>
               <div><span className="text-xs text-gray-500">{t('Next step', 'الخطوة التالية')}</span><p data-testid="case-next-step" className="font-medium">{d.requiredAction ? t(...(REQUIRED[d.requiredAction] ?? REQUIRED.REVIEW)) : t('Closed', 'مغلقة')}</p></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">

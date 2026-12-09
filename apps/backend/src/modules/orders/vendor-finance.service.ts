@@ -1,5 +1,7 @@
 import { vendorVisibleOrderSql } from './vendor-order-visibility';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { AdminAuditAction, AdminAuditService } from '../audit/admin-audit.service';
 import { VendorStaffAuthorizationService } from '../vendors/vendor-staff-authorization.service';
@@ -31,6 +33,7 @@ export class VendorFinanceService {
     private readonly vendorAuth: VendorStaffAuthorizationService,
     private readonly audit: AdminAuditService,
     private readonly businessConfig: BusinessConfigService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   async statement(user: Actor, q: { from?: string; to?: string; branchId?: string }) {
@@ -156,7 +159,8 @@ export class VendorFinanceService {
     if (!UUID_RE.test(vendorId ?? '')) throw notFound('Vendor not found.');
     const [v] = await this.ds.query(`SELECT id, name FROM vendors WHERE id = $1 AND deleted_at IS NULL`, [vendorId]);
     if (!v) throw notFound('Vendor not found.');
-    const [t] = await this.ds.query(`SELECT t.frequency, t.updated_at, u.full_name AS updated_by FROM vendor_settlement_terms t JOIN users u ON u.id = t.updated_by_user_id WHERE t.vendor_id = $1`, [vendorId]);
+    const [t] = await this.ds.query(`SELECT t.frequency, t.updated_at, t.updated_by_user_id, u.full_name AS updated_by FROM vendor_settlement_terms t JOIN users u ON u.id = t.updated_by_user_id WHERE t.vendor_id = $1`, [vendorId]);
+    if (t) await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, [t], [['updated_by_user_id', 'updated_by']]);
     return { vendorId, vendorName: v.name, frequency: t?.frequency ?? null, updatedAt: t?.updated_at ?? null, updatedBy: t?.updated_by ?? null };
   }
 

@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { Order } from '../../orders/entities/order.entity';
 import { OrderVendorSegment } from '../../orders/entities/order-vendor-segment.entity';
@@ -22,6 +24,7 @@ export class AdminOrderExtrasService {
   constructor(
     private readonly ds: DataSource,
     private readonly stateMachine: OrderStateMachineService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   /**
@@ -105,6 +108,7 @@ export class AdminOrderExtrasService {
       `SELECT n.id, n.body, n.created_at, n.author_user_id, u.full_name FROM order_notes n JOIN users u ON u.id = n.author_user_id WHERE n.order_id = $1 ORDER BY n.created_at DESC, n.id DESC`,
       [orderId],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['author_user_id', 'full_name']]);
     return rows.map((r: any) => ({ id: r.id, body: r.body, createdAt: new Date(r.created_at).toISOString(), authorId: r.author_user_id, authorName: r.full_name }));
   }
 
@@ -127,30 +131,31 @@ export class AdminOrderExtrasService {
     if (!order) throw new NotFoundException('Order not found.');
     const rows = await this.ds.query(
       `SELECT * FROM (
-         SELECT e.created_at AS at, 'STATUS' AS kind, e.to_status AS title, e.from_status AS detail, e.actor_role, u.full_name AS actor_name, NULL::bigint AS amount, false AS on_behalf, e.id::text AS ref
+         SELECT e.created_at AS at, 'STATUS' AS kind, e.to_status AS title, e.from_status AS detail, e.actor_role, u.full_name AS actor_name, e.actor_user_id AS actor_id, NULL::bigint AS amount, false AS on_behalf, e.id::text AS ref
            FROM order_status_events e LEFT JOIN users u ON u.id = e.actor_user_id WHERE e.order_id = $1
          UNION ALL
-         SELECT g.created_at, 'SEGMENT', g.to_status, coalesce(g.reason, g.from_status), g.actor_role, u.full_name, NULL, g.on_behalf_of_vendor, g.id::text
+         SELECT g.created_at, 'SEGMENT', g.to_status, coalesce(g.reason, g.from_status), g.actor_role, u.full_name, g.actor_user_id, NULL, g.on_behalf_of_vendor, g.id::text
            FROM order_vendor_segment_events g LEFT JOIN users u ON u.id = g.actor_user_id WHERE g.order_id = $1
          UNION ALL
-         SELECT f.created_at, 'FINANCIAL', f.type, f.reason, NULL, NULL, ${includeFinancial ? 'f.amount_minor' : 'NULL::bigint'}, false, f.id::text FROM financial_events f WHERE f.order_id = $1
+         SELECT f.created_at, 'FINANCIAL', f.type, f.reason, NULL, NULL, NULL::uuid, ${includeFinancial ? 'f.amount_minor' : 'NULL::bigint'}, false, f.id::text FROM financial_events f WHERE f.order_id = $1
          UNION ALL
-         SELECT d.created_at, 'DISPATCH', d.outcome, d.detail, NULL, NULL, NULL, false, d.id::text FROM dispatch_attempts d WHERE d.order_id = $1
+         SELECT d.created_at, 'DISPATCH', d.outcome, d.detail, NULL, NULL, NULL::uuid, NULL, false, d.id::text FROM dispatch_attempts d WHERE d.order_id = $1
          UNION ALL
-         SELECT p.claimed_at, 'PAYMENT', 'CUSTOMER_CLAIMED_TRANSFER', p.method, NULL, NULL, ${includeFinancial ? 'p.amount_minor' : 'NULL::bigint'}, false, p.id::text FROM payments p WHERE p.order_id = $1 AND p.claimed_at IS NOT NULL
+         SELECT p.claimed_at, 'PAYMENT', 'CUSTOMER_CLAIMED_TRANSFER', p.method, NULL, NULL, NULL::uuid, ${includeFinancial ? 'p.amount_minor' : 'NULL::bigint'}, false, p.id::text FROM payments p WHERE p.order_id = $1 AND p.claimed_at IS NOT NULL
          UNION ALL
-         SELECT p.verified_at, 'PAYMENT', p.status, p.rejection_reason, NULL, v.full_name, ${includeFinancial ? 'p.amount_minor' : 'NULL::bigint'}, false, p.id::text || ':v'
+         SELECT p.verified_at, 'PAYMENT', p.status, p.rejection_reason, NULL, v.full_name, p.verified_by_user_id, ${includeFinancial ? 'p.amount_minor' : 'NULL::bigint'}, false, p.id::text || ':v'
            FROM payments p LEFT JOIN users v ON v.id = p.verified_by_user_id WHERE p.order_id = $1 AND p.verified_at IS NOT NULL
          UNION ALL
-         SELECT rp.created_at, 'REFUND_SENT', 'REFUND_MARKED_SENT', rp.note, NULL, s.full_name, NULL, false, rp.id::text
+         SELECT rp.created_at, 'REFUND_SENT', 'REFUND_MARKED_SENT', rp.note, NULL, s.full_name, rp.sent_by_user_id, NULL, false, rp.id::text
            FROM refund_payouts rp JOIN financial_events fe ON fe.id = rp.financial_event_id LEFT JOIN users s ON s.id = rp.sent_by_user_id WHERE fe.order_id = $1
          UNION ALL
-         SELECT x.created_at, 'EXCEPTION', x.action, x.note, x.actor_role, a.full_name, NULL, false, x.id::text FROM order_exception_events x JOIN order_exceptions ex ON ex.id = x.exception_id LEFT JOIN users a ON a.id = x.actor_user_id WHERE ex.order_id = $1
+         SELECT x.created_at, 'EXCEPTION', x.action, x.note, x.actor_role, a.full_name, x.actor_user_id, NULL, false, x.id::text FROM order_exception_events x JOIN order_exceptions ex ON ex.id = x.exception_id LEFT JOIN users a ON a.id = x.actor_user_id WHERE ex.order_id = $1
          UNION ALL
-         SELECT n.created_at, 'NOTE', 'NOTE', n.body, NULL, a.full_name, NULL, false, n.id::text FROM order_notes n JOIN users a ON a.id = n.author_user_id WHERE n.order_id = $1
+         SELECT n.created_at, 'NOTE', 'NOTE', n.body, NULL, a.full_name, n.author_user_id, NULL, false, n.id::text FROM order_notes n JOIN users a ON a.id = n.author_user_id WHERE n.order_id = $1
        ) t WHERE t.at IS NOT NULL ORDER BY t.at, t.ref`,
       [orderId],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['actor_id', 'actor_name']]);
     return rows.map((r: any) => ({ at: new Date(r.at).toISOString(), kind: r.kind, title: r.title, detail: r.detail, actorRole: r.actor_role, actorName: r.actor_name, amountMinor: r.amount === null ? null : num(r.amount), onBehalfOfVendor: r.on_behalf, ref: r.ref }));
   }
 }

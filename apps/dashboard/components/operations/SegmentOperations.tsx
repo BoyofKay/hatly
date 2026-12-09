@@ -8,6 +8,7 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { useAdminPermission } from '../../lib/auth/use-admin-permission';
 import { useI18n } from '../../lib/i18n/i18n';
 import { MessageKey } from '../../lib/i18n/messages';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 type Segment = AdminOrderDetail['segments'][number];
 
@@ -161,7 +162,7 @@ export function SegmentOperations({ segment, onChanged, orderStatus }: { segment
 }
 
 function SegmentHistory({ entries, fmt }: { entries: AdminSegmentHistoryEntry[]; fmt: (iso: string) => string }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   return (
     <div className="mt-2">
       <p className="text-xs font-medium uppercase text-gray-500">{t('opSegHistory')}</p>
@@ -176,7 +177,7 @@ function SegmentHistory({ entries, fmt }: { entries: AdminSegmentHistoryEntry[];
                 {e.toStatus.replace(/_/g, ' ')}
               </span>{' '}
               — {fmt(e.at)} ·{' '}
-              {e.actorRole === 'SYSTEM' ? t('opSegBySystem') : t('opSegByRole', { name: e.actorName ?? e.actorRole })}
+              {e.actorRole === 'SYSTEM' ? t('opSegBySystem') : t('opSegByRole', { name: hatlyLabel(e.actorName, locale) ?? e.actorRole })}
               {e.onBehalfOfVendor && <span className="ms-1 rounded bg-amber-100 px-1 text-amber-900">{t('opSegOnBehalf')}</span>}
               {e.reason && (
                 <span className="ms-1 text-gray-600">

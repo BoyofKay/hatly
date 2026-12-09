@@ -8,6 +8,7 @@ import { OpsAlert } from '../../lib/api/ops-alerts';
 import { OPS_ACTION, OPS_CATEGORY, OPS_RESOLUTION, age, alertActionWords, alertOpenWords, announceOpenOrder, driverOfflineDetail } from '../../lib/alerts/words';
 import { AcceptForStore, useOpsAlarm } from './OpsAlarm';
 import { groupAlertsByOrder } from '../../lib/alerts/group';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 /**
  * Top of the Notification Center: every open Operations alert (urgent first), with its state — waiting, seen by whom, or (in "Recent")
@@ -48,7 +49,7 @@ export function OpsAlertsPanel() {
             const state = a.resolvedAt
               ? { tone: 'bg-gray-100 text-gray-700', text: `${t('Solved', 'حُلّ')}: ${t(...(OPS_RESOLUTION[a.resolution ?? ''] ?? ['—', '—']))}` }
               : a.acknowledgedAt
-                ? { tone: 'bg-blue-50 text-blue-800', text: `${t('Seen by', 'اطّلع عليه')} ${a.acknowledgedBy?.name ?? '—'} · ${t('still open', 'ما زال مفتوحًا')}` }
+                ? { tone: 'bg-blue-50 text-blue-800', text: `${t('Seen by', 'اطّلع عليه')} ${hatlyLabel(a.acknowledgedBy?.name, locale) ?? '—'} · ${t('still open', 'ما زال مفتوحًا')}` }
                 : { tone: a.priority === 'CRITICAL' ? 'bg-red-50 text-red-800' : 'bg-amber-50 text-amber-800', text: t('Waiting for someone', 'بانتظار من يتابع') };
             return (
               <li key={a.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5" data-testid={`ops-alert-row-${a.id}`}>
