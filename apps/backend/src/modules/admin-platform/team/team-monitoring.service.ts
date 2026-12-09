@@ -219,7 +219,7 @@ export class TeamMonitoringService {
     const actions: Array<{ actor: string; actions: number; orders: number }> = await this.ds.query(
       `WITH a AS (
          SELECT actor_user_id AS actor, NULL::uuid AS order_id FROM admin_audit_logs
-          WHERE actor_user_id = ANY($1::uuid[]) AND created_at >= $2 AND created_at < $3 AND action <> 'auth.login'
+          WHERE actor_user_id = ANY($1::uuid[]) AND created_at >= $2 AND created_at < $3 AND action NOT LIKE 'auth.%'
          UNION ALL
          SELECT actor_user_id, order_id FROM order_status_events WHERE actor_user_id = ANY($1::uuid[]) AND created_at >= $2 AND created_at < $3)
        SELECT actor, count(*)::int AS actions, count(DISTINCT order_id)::int AS orders FROM a GROUP BY actor`,
