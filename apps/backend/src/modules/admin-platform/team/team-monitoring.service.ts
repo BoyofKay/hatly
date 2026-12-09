@@ -15,6 +15,7 @@ const MAX_DAYS = 31;
 const TZ = 'Africa/Cairo';
 
 interface Viewer { id: string; role: string }
+export interface ShiftType { id: string; name: string; nameAr: string; start: string; end: string; people: number }
 interface StaffRow { id: string; name: string; role: string; level: string | null; rank: number }
 
 /**
@@ -375,39 +376,129 @@ export class TeamMonitoringService {
 
   // ================================================================== schedules and targets
 
-  async getSchedule(viewer: Viewer, userId: string): Promise<ScheduleSlot[]> {
-    const kind = await this.assertCanSee(viewer, userId);
-    if (kind !== 'STAFF') throw new NotFoundException({ message: 'Person not found.', details: { code: 'PERSON_NOT_FOUND' } });
-    return this.readSchedule(userId);
-  }
+  // ------------------------------------------------------------------ named shifts (owner feedback 2026-12-09)
 
-  private async readSchedule(userId: string): Promise<ScheduleSlot[]> {
-    const rows: Array<{ weekday: number; s: string; e: string }> = await this.ds.query(
-      `SELECT weekday, to_char(start_time, 'HH24:MI') AS s, to_char(end_time, 'HH24:MI') AS e FROM staff_schedules WHERE user_id = $1 ORDER BY weekday, start_time`,
-      [userId],
-    );
-    return rows.map((r) => ({ weekday: Number(r.weekday), start: r.s, end: r.e }));
-  }
-
-  /** Replaces the whole weekly schedule of a staff member BELOW the editor's level (the Super Admin may set anyone's, their own too). */
-  async setSchedule(viewer: Viewer, userId: string, slots: ScheduleSlot[]): Promise<ScheduleSlot[]> {
+  private async requireSchedules(viewer: Viewer): Promise<{ rank: number }> {
     const s = await this.scope(viewer);
     if (!s.schedules) throw new ForbiddenException({ message: 'You do not have access to staff schedules.', details: { code: 'SCHEDULES_ACCESS_REQUIRED' } });
+    return { rank: s.rank };
+  }
+
+  async listShiftTypes(viewer: Viewer): Promise<ShiftType[]> {
+    await this.requireSchedules(viewer);
+    return this.readShiftTypes();
+  }
+
+  private async readShiftTypes(): Promise<ShiftType[]> {
+    const rows: Array<Record<string, any>> = await this.ds.query(
+      `SELECT t.id, t.name, t.name_ar, to_char(t.start_time, 'HH24:MI') AS s, to_char(t.end_time, 'HH24:MI') AS e,
+              (SELECT count(DISTINCT user_id)::int FROM staff_schedules sc WHERE sc.shift_type_id = t.id) AS people
+         FROM staff_shift_types t ORDER BY t.sort_order, t.start_time, t.name`,
+    );
+    return rows.map((r) => ({ id: r.id, name: r.name, nameAr: r.name_ar, start: r.s, end: r.e, people: r.people }));
+  }
+
+  async saveShiftType(viewer: Viewer, id: string | null, input: { name: string; nameAr: string; start: string; end: string }): Promise<ShiftType[]> {
+    await this.requireSchedules(viewer);
+    const name = (input.name ?? '').trim();
+    const nameAr = (input.nameAr ?? '').trim();
+    if (!name || !nameAr || name.length > 60 || nameAr.length > 60) throw new BadRequestException({ message: 'Give the shift an English and an Arabic name (up to 60 letters).', details: { code: 'INVALID_SHIFT' } });
+    const problem = scheduleProblem([{ weekday: 0, start: input.start, end: input.end }]);
+    if (problem) throw new BadRequestException({ message: problem, details: { code: 'INVALID_SHIFT' } });
+    await this.ds.transaction(async (m) => {
+      const dup = await m.query(`SELECT 1 FROM staff_shift_types WHERE lower(name) = lower($1) AND ($2::uuid IS NULL OR id <> $2)`, [name, id]);
+      if (dup.length) throw new BadRequestException({ message: 'A shift with this name already exists.', details: { code: 'SHIFT_NAME_TAKEN' } });
+      if (!id) {
+        await m.query(`INSERT INTO staff_shift_types (name, name_ar, start_time, end_time, updated_by_user_id) VALUES ($1, $2, $3, $4, $5)`, [name, nameAr, input.start, input.end, viewer.id]);
+        return;
+      }
+      const done = await m.query(`UPDATE staff_shift_types SET name = $2, name_ar = $3, start_time = $4, end_time = $5, updated_by_user_id = $6, updated_at = now() WHERE id = $1 RETURNING id`, [id, name, nameAr, input.start, input.end, viewer.id]);
+      if (!done.length) throw new NotFoundException({ message: 'Shift not found.', details: { code: 'SHIFT_NOT_FOUND' } });
+      // Every day that uses this shift follows the new times.
+      await m.query(`UPDATE staff_schedules SET start_time = $2, end_time = $3, updated_by_user_id = $4, updated_at = now() WHERE shift_type_id = $1`, [id, input.start, input.end, viewer.id]);
+      // A new time can make an overnight shift run into the next day's shift for someone: refuse rather than save overlapping days.
+      const people: Array<{ user_id: string }> = await m.query(`SELECT DISTINCT user_id FROM staff_schedules WHERE shift_type_id = $1`, [id]);
+      for (const p of people) {
+        const days: Array<{ weekday: number; s: string; e: string }> = await m.query(`SELECT weekday, to_char(start_time, 'HH24:MI') AS s, to_char(end_time, 'HH24:MI') AS e FROM staff_schedules WHERE user_id = $1`, [p.user_id]);
+        if (scheduleProblem(days.map((d) => ({ weekday: Number(d.weekday), start: d.s, end: d.e })))) {
+          throw new BadRequestException({ message: 'With these times this shift would overlap another shift of someone who uses it. Change their week first.', details: { code: 'SHIFT_WOULD_OVERLAP' } });
+        }
+      }
+    });
+    return this.readShiftTypes();
+  }
+
+  async deleteShiftType(viewer: Viewer, id: string): Promise<ShiftType[]> {
+    await this.requireSchedules(viewer);
+    const used = await this.ds.query(`SELECT 1 FROM staff_schedules WHERE shift_type_id = $1 LIMIT 1`, [id]);
+    if (used.length) throw new BadRequestException({ message: 'This shift is assigned to people. Take it off their weeks first.', details: { code: 'SHIFT_IN_USE' } });
+    try {
+      await this.ds.query(`DELETE FROM staff_shift_types WHERE id = $1`, [id]);
+    } catch (e: any) {
+      // Assigned by someone else in the meantime (the link refuses the delete).
+      if (e?.code === '23503') throw new BadRequestException({ message: 'This shift is assigned to people. Take it off their weeks first.', details: { code: 'SHIFT_IN_USE' } });
+      throw e;
+    }
+    return this.readShiftTypes();
+  }
+
+  /** The week of every staff member this person may schedule (lower levels; the Super Admin: everyone). Read-only view; edits go through setWeek. */
+  async scheduleGrid(viewer: Viewer) {
+    const { rank } = await this.requireSchedules(viewer);
+    const rows: Array<{ id: string; full_name: string; role: string; staff_level: string | null; is_active: boolean }> = await this.ds.query(
+      `SELECT id, full_name, role::text AS role, staff_level, is_active FROM users WHERE role IN ('ADMIN','SUPER_ADMIN') AND deleted_at IS NULL ORDER BY full_name`,
+    );
+    const people = rows
+      .map((r) => ({ id: r.id, name: r.full_name, level: r.role === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : r.staff_level ?? 'ADMIN', rank: staffRank(r.role, r.staff_level), active: r.is_active }))
+      .filter((p) => viewer.role === 'SUPER_ADMIN' || p.rank < rank)
+      .sort((a, b) => Number(b.active) - Number(a.active) || b.rank - a.rank || a.name.localeCompare(b.name));
+    const days: Array<{ user_id: string; weekday: number; shift_type_id: string | null; s: string; e: string }> = people.length
+      ? await this.ds.query(
+          `SELECT user_id, weekday, shift_type_id, to_char(start_time, 'HH24:MI') AS s, to_char(end_time, 'HH24:MI') AS e FROM staff_schedules WHERE user_id = ANY($1::uuid[]) ORDER BY weekday, start_time`,
+          [people.map((p) => p.id)],
+        )
+      : [];
+    return {
+      shiftTypes: await this.readShiftTypes(),
+      people: people.map((p) => ({
+        id: p.id, name: p.name, level: p.level, active: p.active,
+        week: days.filter((d) => d.user_id === p.id).map((d) => ({ weekday: Number(d.weekday), shiftTypeId: d.shift_type_id, start: d.s, end: d.e })),
+      })),
+    };
+  }
+
+  /** Replaces a person's week: at most one named shift per day (no entry = day off). Staff BELOW the editor's level only (Super Admin: anyone). */
+  async setWeek(viewer: Viewer, userId: string, days: Array<{ weekday: number; shiftTypeId: string }>) {
+    const { rank } = await this.requireSchedules(viewer);
     const [target] = await this.ds.query(`SELECT role::text AS role, staff_level FROM users WHERE id = $1 AND deleted_at IS NULL`, [userId]);
     const targetRank = target ? staffRank(target.role, target.staff_level) : 0;
     if (!targetRank) throw new NotFoundException({ message: 'Staff member not found.', details: { code: 'PERSON_NOT_FOUND' } });
-    if (viewer.role !== 'SUPER_ADMIN' && targetRank >= s.rank) {
+    if (viewer.role !== 'SUPER_ADMIN' && targetRank >= rank) {
       throw new ForbiddenException({ message: 'You can set schedules only for staff below your level.', details: { code: 'STAFF_LEVEL_TOO_HIGH' } });
     }
+    if (!Array.isArray(days) || new Set(days.map((d) => d.weekday)).size !== days.length) {
+      throw new BadRequestException({ message: 'Choose at most one shift per day.', details: { code: 'INVALID_SCHEDULE' } });
+    }
+    const types = new Map((await this.readShiftTypes()).map((t) => [t.id, t]));
+    const slots: ScheduleSlot[] = [];
+    for (const d of days) {
+      const t = types.get(d.shiftTypeId);
+      if (!t) throw new BadRequestException({ message: 'Unknown shift.', details: { code: 'SHIFT_NOT_FOUND' } });
+      slots.push({ weekday: d.weekday, start: t.start, end: t.end });
+    }
     const problem = scheduleProblem(slots);
-    if (problem) throw new BadRequestException({ message: problem, details: { code: 'INVALID_SCHEDULE' } });
+    if (problem) throw new BadRequestException({ message: problem === 'Two shifts overlap.' ? 'Two days overlap: an overnight shift runs into the next day\'s shift.' : problem, details: { code: 'INVALID_SCHEDULE' } });
     await this.ds.transaction(async (m) => {
       await m.query(`DELETE FROM staff_schedules WHERE user_id = $1`, [userId]);
-      for (const x of slots) {
-        await m.query(`INSERT INTO staff_schedules (user_id, weekday, start_time, end_time, updated_by_user_id) VALUES ($1, $2, $3, $4, $5)`, [userId, x.weekday, x.start, x.end, viewer.id]);
+      for (const d of days) {
+        const t = types.get(d.shiftTypeId)!;
+        await m.query(
+          `INSERT INTO staff_schedules (user_id, weekday, start_time, end_time, shift_type_id, updated_by_user_id) VALUES ($1, $2, $3, $4, $5, $6)`,
+          [userId, d.weekday, t.start, t.end, t.id, viewer.id],
+        );
       }
     });
-    return this.readSchedule(userId);
+    return (await this.scheduleGrid(viewer)).people.find((p) => p.id === userId) ?? null;
   }
 
   async getTargets(viewer: Viewer): Promise<KpiTargets> {
