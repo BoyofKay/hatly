@@ -1,5 +1,7 @@
 import { PromotionsService } from '../../promotions/promotions.service';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { WalletService } from '../../wallet/wallet.service';
 import { WalletTransactionType } from '../../wallet/wallet-transaction-type.enum';
@@ -24,6 +26,7 @@ export class AdminCustomersExtService {
     private readonly wallet: WalletService,
     private readonly refreshTokens: RefreshTokenStore,
     private readonly promotions: PromotionsService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   private async customer(id: string) {
@@ -108,7 +111,8 @@ export class AdminCustomersExtService {
 
   async notes(id: string) {
     await this.customer(id);
-    const rows = await this.ds.query(`SELECT n.id, n.body, n.created_at, u.full_name FROM customer_notes n JOIN users u ON u.id = n.author_user_id WHERE n.customer_user_id = $1 ORDER BY n.created_at DESC`, [id]);
+    const rows = await this.ds.query(`SELECT n.id, n.body, n.created_at, n.author_user_id, u.full_name FROM customer_notes n JOIN users u ON u.id = n.author_user_id WHERE n.customer_user_id = $1 ORDER BY n.created_at DESC`, [id]);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['author_user_id', 'full_name']]);
     return rows.map((r: any) => ({ id: r.id, body: r.body, createdAt: new Date(r.created_at).toISOString(), authorName: r.full_name }));
   }
 
@@ -264,6 +268,7 @@ export class AdminCustomersExtService {
         WHERE ${where} ORDER BY a.created_at DESC LIMIT ${limit} OFFSET ${offset}`,
       params,
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['requested_by_user_id', 'requested_by_name'], ['decided_by_user_id', 'decided_by_name']]);
     return { items: rows.map((r: any) => ({ ...this.adjView(r), customerName: r.customer_name, requestedByName: r.requested_by_name, decidedByName: r.decided_by_name })), page, limit, total };
   }
 

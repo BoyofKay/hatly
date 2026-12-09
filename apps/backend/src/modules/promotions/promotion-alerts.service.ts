@@ -1,4 +1,6 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager } from 'typeorm';
 
 export type PromotionAlertKind = 'SHARED_DEVICE' | 'CODE_GUESSING' | 'BUDGET_BURN' | 'USE_THEN_CANCEL';
@@ -20,7 +22,10 @@ export interface PromotionAlertInput {
 export class PromotionAlertsService {
   private readonly logger = new Logger(PromotionAlertsService.name);
 
-  constructor(private readonly ds: DataSource) {}
+  constructor(
+    private readonly ds: DataSource,
+    @Optional() private readonly requestContext?: RequestContextService,
+  ) {}
 
   async raise(manager: EntityManager | null, a: PromotionAlertInput): Promise<void> {
     const run = (m: EntityManager) =>
@@ -48,6 +53,7 @@ export class PromotionAlertsService {
         WHERE a.status = $1 ORDER BY a.last_seen_at DESC LIMIT 300`,
       [s],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, r, [['resolved_by_user_id', 'resolved_by_name']]);
     return r.map((x: any) => ({
       id: x.id, kind: x.kind, customerId: x.customer_id, customerName: x.customer_name, promotionId: x.promotion_id, promotionName: x.promotion_name, promotionKind: x.promotion_kind ?? null,
       details: x.details ?? {}, occurrences: x.occurrences, firstSeenAt: x.first_seen_at, lastSeenAt: x.last_seen_at, status: x.status,

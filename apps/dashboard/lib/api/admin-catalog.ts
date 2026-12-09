@@ -49,6 +49,9 @@ export interface CreateProductInput {
   imageUrl?: string;
   priceMinor: number;
   pricingUnit: PricingUnit;
+  inventoryMode?: 'OPEN' | 'TRACKED';
+  /** TRACKED only: pieces, or grams for a weighed product. */
+  quantity?: number;
 }
 
 /**

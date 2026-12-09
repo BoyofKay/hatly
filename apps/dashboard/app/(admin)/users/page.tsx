@@ -20,6 +20,8 @@ import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { Badge, Button, Card, ConfirmDialog, EmptyState, ErrorState, inputCls, KpiCard, LabeledInput, LabeledSelect, Modal, PageHeader, Skeleton, useToast } from '../../../components/ui';
+import { permissionInfo } from '../../../lib/admin/permission-catalog';
+import { PermissionPicker } from '../../../components/admin/PermissionPicker';
 
 type Editor =
   | { kind: 'create' }
@@ -146,7 +148,7 @@ export default function StaffPage() {
               </p>
               {u.level !== 'SUPER_ADMIN' && u.permissions.length > 0 && (
                 <div className="mt-1.5 flex max-h-20 flex-wrap gap-1 overflow-y-auto">
-                  {u.permissions.map((p) => <span key={p} dir="ltr" className="rounded bg-gray-100 px-1.5 py-0.5 font-mono text-[10px] text-gray-600">{p}</span>)}
+                  {u.permissions.map((p) => <span key={p} title={p} className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] text-gray-700">{t(...permissionInfo(p).name)}</span>)}
                 </div>
               )}
               {u.manageable && (
@@ -269,7 +271,6 @@ function PermissionsEditor({ meta, user, onClose, onDone }: { meta: StaffListMet
   const [error, setError] = useState<string | null>(null);
   const notMine = user.permissions.filter((p) => !meta.grantable.includes(p));
   const preset = meta.presets.find((p) => p.key === (user.level === 'ADMIN' ? 'ADMIN_GENERAL' : user.level));
-  const toggle = (p: string) => setSelected((prev) => { const n = new Set(prev); if (n.has(p)) n.delete(p); else n.add(p); return n; });
 
   async function save() {
     setBusy(true);
@@ -296,15 +297,8 @@ function PermissionsEditor({ meta, user, onClose, onDone }: { meta: StaffListMet
           <Button size="sm" onClick={() => setSelected(new Set())}>{t('Clear all', 'إزالة الكل')}</Button>
         </div>
       )}
-      <div className="grid max-h-[55vh] grid-cols-1 gap-1 overflow-y-auto sm:grid-cols-2">
-        {meta.grantable.map((p) => (
-          <label key={p} className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-gray-50">
-            <input type="checkbox" checked={selected.has(p)} onChange={() => toggle(p)} />
-            <span dir="ltr" className="font-mono text-xs text-gray-700">{p}</span>
-          </label>
-        ))}
-      </div>
-      {notMine.length > 0 && <p className="text-xs text-gray-500">{t(`Kept as is (given by someone above you): ${notMine.join(', ')}`, `تبقى كما هي (منحها من هو أعلى منك): ${notMine.join(', ')}`)}</p>}
+      <PermissionPicker codes={meta.grantable} selected={selected} onChange={setSelected} />
+      {notMine.length > 0 && <p className="text-xs text-gray-500">{t(`Kept as is (given by someone above you): ${notMine.map((c) => permissionInfo(c).name[0]).join(', ')}`, `تبقى كما هي (منحها من هو أعلى منك): ${notMine.map((c) => permissionInfo(c).name[1]).join('، ')}`)}</p>}
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
     </Modal>
   );

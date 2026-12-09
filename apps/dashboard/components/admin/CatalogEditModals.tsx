@@ -1,30 +1,35 @@
 'use client';
 
 import { useState } from 'react';
-import { Product, ProductCategory, updateCategory, updateProduct } from '../../lib/api/admin-catalog';
+import { createProduct, Product, ProductCategory, updateCategory, updateProduct } from '../../lib/api/admin-catalog';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { Button, LabeledInput, LabeledSelect, LabeledTextarea, Modal, useToast } from '../ui';
 import { ProductImages } from './ProductImages';
 import { gramsToKg, minorToEgpInput, parseEgpToMinor, parseKgToGrams } from '../../lib/money';
 
-/** Full product edit for admins (replaces the old name-only prompt): names, descriptions, category, price and stock mode. */
-export function ProductEditModal({ product, categories, onClose, onSaved, onPhotosChanged }: { product: Product; categories: ProductCategory[]; onClose: () => void; onSaved: () => void | Promise<void>; onPhotosChanged?: () => void }) {
+/**
+ * The ONE product form for admins, for adding and for editing (PD-028 forms review): names, descriptions, category, unit, price,
+ * stock and photos. Adding (`product` null, `branchId` set) creates the product and then stays open on it, so photos can be added
+ * at once — a photo needs the product to exist.
+ */
+export function ProductEditModal({ product: initial, branchId, categories, onClose, onSaved, onPhotosChanged }: { product: Product | null; branchId?: string; categories: ProductCategory[]; onClose: () => void; onSaved: () => void | Promise<void>; onPhotosChanged?: () => void }) {
   const { t } = useLang();
   const toast = useToast();
-  const [name, setName] = useState(product.name);
-  const [nameAr, setNameAr] = useState(product.nameAr ?? '');
-  const [description, setDescription] = useState(product.description ?? '');
-  const [descriptionAr, setDescriptionAr] = useState(product.descriptionAr ?? '');
-  const [categoryId, setCategoryId] = useState(product.categoryId);
-  const [price, setPrice] = useState(minorToEgpInput(product.priceMinor));
-  const [inventoryMode, setInventoryMode] = useState(product.inventoryMode);
+  const [product, setProduct] = useState<Product | null>(initial);
+  const [name, setName] = useState(initial?.name ?? '');
+  const [nameAr, setNameAr] = useState(initial?.nameAr ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [descriptionAr, setDescriptionAr] = useState(initial?.descriptionAr ?? '');
+  const [categoryId, setCategoryId] = useState(initial?.categoryId ?? categories[0]?.id ?? '');
+  const [price, setPrice] = useState(initial ? minorToEgpInput(initial.priceMinor) : '');
+  const [inventoryMode, setInventoryMode] = useState<'OPEN' | 'TRACKED'>(initial?.inventoryMode ?? 'OPEN');
   // Owner decision 2026-12-02: the unit (piece / per kg) can be changed here; the price and the counted stock are then re-entered.
-  const [pricingUnit, setPricingUnit] = useState<'PIECE' | 'WEIGHT'>(product.pricingUnit);
-  const unitChanged = pricingUnit !== product.pricingUnit;
+  const [pricingUnit, setPricingUnit] = useState<'PIECE' | 'WEIGHT'>(initial?.pricingUnit ?? 'PIECE');
+  const unitChanged = !!product && pricingUnit !== product.pricingUnit;
   const isWeight = pricingUnit === 'WEIGHT';
   // Weighed products are counted in kg on screen (1.5 kg) and stored in grams; pieces stay whole numbers.
-  const [quantity, setQuantity] = useState(product.quantity === null ? '' : isWeight ? gramsToKg(product.quantity) : String(product.quantity));
+  const [quantity, setQuantity] = useState(initial?.quantity == null ? '' : isWeight ? gramsToKg(initial.quantity) : String(initial.quantity));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,12 +38,31 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
   const priceOk = parsedPrice.ok;
   const quantityValue = isWeight ? parseKgToGrams(quantity) : /^\d+$/.test(quantity) ? Number(quantity) : null;
   const qtyOk = inventoryMode === 'OPEN' || quantityValue !== null;
-  const ok = name.trim().length > 0 && priceOk && qtyOk;
+  const ok = name.trim().length > 0 && priceOk && qtyOk && (product !== null || (nameAr.trim().length > 0 && !!categoryId));
 
   async function save() {
     setBusy(true);
     setError(null);
     try {
+      if (!product) {
+        if (!branchId) throw new Error('branchId is required to add a product');
+        const created = await createProduct({
+          vendorBranchId: branchId,
+          categoryId,
+          name: name.trim(),
+          nameAr: nameAr.trim(),
+          description: description.trim() || undefined,
+          descriptionAr: descriptionAr.trim() || undefined,
+          priceMinor,
+          pricingUnit,
+          inventoryMode,
+          ...(inventoryMode === 'TRACKED' && quantityValue !== null ? { quantity: quantityValue } : {}),
+        });
+        toast.push('success', t('Product added. You can add its photos now.', 'تمت إضافة المنتج. يمكنك إضافة صوره الآن.'));
+        setProduct(created);
+        await onSaved();
+        return;
+      }
       await updateProduct(product.id, {
         name: name.trim(),
         nameAr: nameAr.trim(),
@@ -52,21 +76,22 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
       } as any);
       toast.push('success', t('Product saved.', 'تم حفظ المنتج.'));
       await onSaved();
+      onClose();
     } catch (err) {
-      setError(apiErrorMessage(err, t('Could not save the product.', 'تعذّر حفظ المنتج.')));
+      setError(apiErrorMessage(err, product ? t('Could not save the product.', 'تعذّر حفظ المنتج.') : t('Could not add the product.', 'تعذّرت إضافة المنتج.')));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal wide open title={t('Edit product', 'تعديل المنتج')} onClose={() => !busy && onClose()} footer={<>
-      <Button onClick={onClose} disabled={busy}>{t('Cancel', 'إلغاء')}</Button>
-      <Button variant="primary" loading={busy} disabled={!ok} onClick={() => void save()}>{t('Save', 'حفظ')}</Button>
+    <Modal wide open title={product ? t('Edit product', 'تعديل المنتج') : t('Add product', 'إضافة منتج')} onClose={() => !busy && onClose()} footer={<>
+      <Button onClick={onClose} disabled={busy}>{product && !initial ? t('Done', 'تم') : t('Cancel', 'إلغاء')}</Button>
+      <Button variant="primary" loading={busy} disabled={!ok} onClick={() => void save()} data-testid="product-form-save">{product ? t('Save', 'حفظ') : t('Add product', 'إضافة المنتج')}</Button>
     </>}>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} value={name} onChange={(e) => setName(e.target.value)} />
-        <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} required value={name} onChange={(e) => setName(e.target.value)} data-testid="product-form-name" />
+        <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} required={!product} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} data-testid="product-form-name-ar" />
         <LabeledTextarea label={t('Description (English)', 'الوصف (إنجليزي)')} rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
         <LabeledTextarea label={t('Description (Arabic)', 'الوصف (عربي)')} dir="rtl" rows={2} value={descriptionAr} onChange={(e) => setDescriptionAr(e.target.value)} />
         <LabeledSelect label={t('Category', 'القسم')} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
@@ -102,6 +127,7 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
           />
         )}
       </div>
+      {!product && categories.length === 0 && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">{t('Create a category first.', 'أنشئ قسمًا أولًا.')}</p>}
       {unitChanged && (
         <p data-testid="product-unit-change-note" className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800">
           {t(
@@ -113,7 +139,7 @@ export function ProductEditModal({ product, categories, onClose, onSaved, onPhot
       <div className="mt-4 border-t border-gray-100 pt-4">
         <h3 className="mb-2 text-sm font-semibold text-gray-800">{t('Photos', 'الصور')}</h3>
         {/* Photos save immediately (they do not wait for the Save button above). */}
-        <ProductImages productId={product.id} onChanged={() => onPhotosChanged?.()} />
+        {product ? <ProductImages productId={product.id} onChanged={() => onPhotosChanged?.()} /> : <p className="text-xs text-gray-500">{t('Add the product first; its photos can be added right after, in this window.', 'أضف المنتج أولًا؛ يمكن إضافة صوره بعدها مباشرة في هذه النافذة.')}</p>}
       </div>
       {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
     </Modal>

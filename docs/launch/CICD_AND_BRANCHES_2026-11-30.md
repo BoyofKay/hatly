@@ -12,7 +12,7 @@ here deploys or publishes anything.
 | `customer-app-build.yml` | push to `app-build`; builds AAB + APK; debug-signed fallback | **manual only** (Run workflow on `main`); fails unless signed with the upload key (`play_bundle`, default on); `.aab` only when upload-signed; certificate SHA-256 in the summary + `ops-log` |
 | `driver-app-build.yml` | push to `driver-app-build`; debug-signed fallback | **manual only**; fails unless signed with the upload key (`require_upload_key`, default on) |
 | `hatly-qa-apks.yml` | push to a dated feature branch + manual; same package id as production | manual only, app = customer / driver / both; QA identity (`.qa` package, "… QA" name, purple QA icon), QA API, package id verified inside the APK, upload key required by default, plain APK download |
-| `production-ops.yml` | push of `ops/REQUEST` to `ops-request`; `production` environment | unchanged entry; new read-only `inspect`, `edge-move/rollback`, `rehearsal`, `qa-refresh`; reset uses the reviewed script + keep list |
+| `production-ops.yml` | push of `ops/REQUEST` to `ops-request`; `production` environment | unchanged entry; new read-only `inspect`, `edge-move/rollback`, `rehearsal`, `qa-refresh` (replaces QA data with Production, only on owner request), `qa-update` (default after each iteration: QA data kept, owner decision 2026-12-09); reset uses the reviewed script + keep list |
 
 Measured cost driver (2026-11-29): while private, the Actions budget blocks every run, including production operations — every build or
 operation needs a public window or an Actions budget (owner decision). Before this change a typical iteration commit ran CI twice

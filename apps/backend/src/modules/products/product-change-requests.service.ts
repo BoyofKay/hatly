@@ -1,4 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager } from 'typeorm';
 import { AdminAuditAction, AdminAuditService } from '../audit/admin-audit.service';
 import { StaffAlertsService } from '../notifications/staff-alerts.service';
@@ -71,6 +73,7 @@ export class ProductChangeRequestsService {
     private readonly vendorAuth: VendorStaffAuthorizationService,
     private readonly audit: AdminAuditService,
     @Optional() private readonly staffAlerts?: StaffAlertsService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------------------------- submitting (vendor)
@@ -286,7 +289,7 @@ export class ProductChangeRequestsService {
          JOIN users ru ON ru.id = r.requested_by_user_id LEFT JOIN users du ON du.id = r.decided_by_user_id
         WHERE ${where} ORDER BY r.created_at DESC LIMIT ${Number(limit)}`,
       params,
-    );
+    ).then((rows: any[]) => hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['requested_by_user_id', 'requested_by'], ['decided_by_user_id', 'decided_by']]));
   }
 
   private view(r: any) {

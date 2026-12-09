@@ -1,3 +1,4 @@
+import { PermissionsModule } from '../permissions/permissions.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Offer } from './entities/offer.entity';
@@ -23,6 +24,7 @@ import { FinanceModule } from '../finance/finance.module';
   imports: [
     TypeOrmModule.forFeature([Offer, OfferProduct, OfferCategory, OfferConsumption, Product, ProductCategory]),
     FinanceModule,
+    PermissionsModule,
   ],
   controllers: [AdminOffersController],
   providers: [OfferConsumptionService, AdminOffersService],

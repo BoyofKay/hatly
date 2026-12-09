@@ -5,6 +5,7 @@ import { AuditLogItem, listAuditLogs } from '../../../lib/api/admin-audit-log';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { Badge, Button, Card, EmptyState, ErrorState, inputCls, LabeledInput, LabeledSelect, PageHeader, Pagination, Skeleton } from '../../../components/ui';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 /**
  * Audit log — read-only view of the append-only admin audit trail: who did what, to which object, from which address. There is deliberately no edit or
@@ -49,7 +50,7 @@ function toIso(local: string): string | undefined {
 }
 
 export default function AuditLogPage() {
-  const { t, dateTime } = useLang();
+  const { t, dateTime, locale } = useLang();
   const [action, setAction] = useState('');
   const [outcome, setOutcome] = useState<'' | 'SUCCESS' | 'FAILURE'>('');
   const [actorUserId, setActorUserId] = useState('');
@@ -151,7 +152,7 @@ export default function AuditLogPage() {
                   <Fragment key={row.id}>
                     <tr className="border-b border-gray-100 hover:bg-gray-50" data-testid="audit-row">
                       <td className="whitespace-nowrap px-3 py-2 text-gray-600">{dateTime(row.createdAt)}</td>
-                      <td className="px-3 py-2">{row.actorName ?? <span className="text-gray-400">{t('unknown', 'غير معروف')}</span>}{row.actorRole && <span className="ms-1 text-xs text-gray-500">({row.actorRole})</span>}</td>
+                      <td className="px-3 py-2">{hatlyLabel(row.actorName, locale) ?? <span className="text-gray-400">{t('unknown', 'غير معروف')}</span>}{row.actorRole && <span className="ms-1 text-xs text-gray-500">({row.actorRole})</span>}</td>
                       <td className="px-3 py-2 font-mono text-xs" dir="ltr">{row.action}</td>
                       <td className="px-3 py-2 text-xs">{row.targetType ?? '—'}{row.targetRef ? ` · ${row.targetRef}` : ''}</td>
                       <td className="px-3 py-2">{outcomeBadge(row.outcome)}</td>
@@ -171,7 +172,7 @@ export default function AuditLogPage() {
                   <span className="break-all font-mono text-xs font-semibold" dir="ltr">{row.action}</span>
                   {outcomeBadge(row.outcome)}
                 </div>
-                <p className="text-xs text-gray-500">{dateTime(row.createdAt)} · {row.actorName ?? t('unknown', 'غير معروف')}{row.actorRole && ` (${row.actorRole})`}</p>
+                <p className="text-xs text-gray-500">{dateTime(row.createdAt)} · {hatlyLabel(row.actorName, locale) ?? t('unknown', 'غير معروف')}{row.actorRole && ` (${row.actorRole})`}</p>
                 {(row.targetType || row.targetRef) && <p className="break-words text-xs text-gray-600">{row.targetType ?? '—'}{row.targetRef ? ` · ${row.targetRef}` : ''}</p>}
                 <button onClick={() => setExpanded(expanded === row.id ? null : row.id)} className="min-h-[36px] text-xs font-medium text-hatly-orangeDark" aria-expanded={expanded === row.id}>{expanded === row.id ? t('Hide', 'إخفاء') : t('Details', 'التفاصيل')}</button>
                 {expanded === row.id && <div className="rounded-lg bg-gray-50 p-2">{detailGrid(row)}</div>}

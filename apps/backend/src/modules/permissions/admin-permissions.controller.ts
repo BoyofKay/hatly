@@ -9,7 +9,7 @@ import { Role } from '../../common/enums/role.enum';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { PermissionsService } from './permissions.service';
 import { GrantPermissionDto } from './dto/grant-permission.dto';
-import { Permission } from './permission.enum';
+import { GRANTABLE_PERMISSIONS, Permission } from './permission.enum';
 import { UsersService } from '../users/users.service';
 import { ExplicitlyAudited } from '../audit/admin-mutation-audit.interceptor';
 
@@ -123,7 +123,7 @@ export class AdminUsersController {
 export class AdminPermissionCatalogController {
   @Get()
   list() {
-    return { data: Object.values(Permission) };
+    return { data: GRANTABLE_PERMISSIONS };
   }
 }
 

@@ -19,6 +19,7 @@ import {
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { OfferTools } from '../../../components/marketing/OfferTools';
 import { useLang } from '../../../lib/ui/lang';
+import { usePermissions } from '../../../lib/ui/permissions';
 
 /**
  * Admin Offers Management UI. Reuses the existing Admin catalog/branch
@@ -31,6 +32,8 @@ import { useLang } from '../../../lib/ui/lang';
  */
 export default function AdminOffersPage() {
   const { t: tl, money } = useLang();
+  // PD-028 E: Hatly-paid and shared offers need their own permission.
+  const canFundByHatly = usePermissions().can('MANAGE_HATLY_FUNDED_DISCOUNTS');
   const [offerFilter, setOfferFilter] = useState<'ALL' | 'LIVE' | 'SCHEDULED' | 'ENDED' | 'INACTIVE'>('ALL');
   const [branches, setBranches] = useState<VendorBranch[] | null>(null);
   const [selectedBranchId, setSelectedBranchId] = useState('');
@@ -300,9 +303,10 @@ export default function AdminOffersPage() {
                 <label className="block text-sm font-medium">{tl('Who pays the discount?', 'من يتحمّل الخصم؟')}</label>
                 <select value={fundedBy} onChange={(e) => setFundedBy(e.target.value as OfferFundedBy)} className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30">
                   <option value="STORE">{tl('The store — the driver pays the store the reduced amount', 'المتجر — المندوب يدفع للمتجر المبلغ بعد الخصم')}</option>
-                  <option value="HATLY">{tl('Hatly — the store is paid the full amount', 'هاتلي — المتجر يأخذ المبلغ كاملًا')}</option>
-                  <option value="SHARED">{tl('Shared — the store is paid in full and pays its share at settlement', 'مشترك — المتجر يأخذ المبلغ كاملًا ويدفع نصيبه في التسوية')}</option>
+                  <option value="HATLY" disabled={!canFundByHatly}>{tl('Hatly — the store is paid the full amount', 'هاتلي — المتجر يأخذ المبلغ كاملًا')}</option>
+                  <option value="SHARED" disabled={!canFundByHatly}>{tl('Shared — the store is paid in full and pays its share at settlement', 'مشترك — المتجر يأخذ المبلغ كاملًا ويدفع نصيبه في التسوية')}</option>
                 </select>
+                {!canFundByHatly && <p className="mt-1 text-xs text-gray-500">{tl('Hatly-paid and shared discounts need the "Hatly-paid discounts" permission.', 'الخصومات على حساب هاتلي أو المشتركة تحتاج صلاحية "خصومات على حساب هاتلي".')}</p>}
                 {fundedBy === 'SHARED' && (
                   <label className="mt-2 block text-sm">
                     {tl("Store's share of the discount (%)", 'نصيب المتجر من الخصم (%)')}

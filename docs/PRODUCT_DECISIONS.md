@@ -835,6 +835,17 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 
 **G. Special requests in the admin order page.** Items with choices, extras, removals or a note, and custom (off-menu) requests, get a light red card and red text, so Operations notice them.
 
+### PD-028 — Owner decisions of 2026-12-09: staff names on actions, staff schedules and performance, Hatly-paid discounts, QA data kept (APPROVED)
+- **A. Who did it (corrected by the owner the same day):** every staff action keeps recording the exact person. The name is shown only inside the admin panel and only "downwards": the Super Admin sees every staff member's name; a supervisor sees the names of staff at LOWER levels. Anyone else — staff of the same or a higher level, drivers, stores and customers — sees "Hatly" only.
+  - *How it shows (2026-12-09):* "Hatly – <name>" where the name may be seen, otherwise "Hatly" (Arabic screens: "هاتلي"). A person always sees their own name. Applied everywhere a staff name appeared: order page and history, notes, alerts, exceptions, wallet, settlements, marketing, reports, audit log (screen and export), store stock history and change requests. Names of store staff, drivers and customers are unchanged by this rule.
+- **B. Staff time:** working hours come from activity (signed in and using the admin panel), compared against a **pre-defined shift schedule per staff member, set by an admin**.
+- **C. KPI targets:** no history yet — Claude proposes default green/amber/red targets; the owner edits them later in settings.
+- **D. Who sees performance:** by permission. A staff member with the "own performance" right sees only themselves; seeing staff of lower levels needs a separate permission (levels as in the staff hierarchy: a person never sees their own level or above, except the Super Admin).
+- **E. Hatly-paid discounts:** creating or changing a discount that Hatly pays for (fully or shared) needs its own permission, separate from "manage offers".
+  - *How it works (2026-12-09):* the permission "Hatly-paid discounts" (`MANAGE_HATLY_FUNDED_DISCOUNTS`) is needed, on top of "Store offers", to create, edit or switch on a Hatly deal (promotion, code, voucher batch) or a store offer paid by Hatly or shared — including moving such an offer back to the store. Store-paid offers, viewing, showing the next voucher QR and switching any discount **off** need only "Store offers". On release everyone who already had "Store offers" also gets it (nobody loses access); the owner removes it where it should not be. The "Admin (general)" recommended set leaves it with the Super Admin; the "Marketing" set includes it.
+  - *Permissions review (2026-12-09):* the permission screens show plain bilingual names and descriptions in 9 groups instead of codes. Two permissions that guard nothing are no longer offered: "driver–store preferences" (never used) and "loyalty settings" (no such screen yet; it returns when one is built). Existing grants of them do nothing and are left in place.
+- **F. QA data is kept:** after each iteration QA gets the new app version on its own data (`ACTION=qa-update`); replacing QA data with a copy of Production (`ACTION=qa-refresh`) only when the owner asks.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

@@ -1,5 +1,7 @@
 import { COURIER_MONEY_COLUMNS } from '../../finance/settlement-closing.service';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams, REPORTING_TIMEZONE, returned } from '../common/platform-sql';
 import { clampLimit, decodeCursor, encodeCursor } from '../common/cursor';
@@ -30,7 +32,10 @@ const STATUS_SQL = (due: string, settled: string) => `CASE
  */
 @Injectable()
 export class AdminFinanceService {
-  constructor(private readonly ds: DataSource) {}
+  constructor(
+    private readonly ds: DataSource,
+    @Optional() private readonly requestContext?: RequestContextService,
+  ) {}
 
   // ---------------------------------------------------------------- ledger
 
@@ -443,6 +448,7 @@ export class AdminFinanceService {
       `SELECT x.*, u.full_name AS recorded_by_name FROM settlement_payments x LEFT JOIN users u ON u.id = x.recorded_by_user_id WHERE x.${s.fk} = $1 ORDER BY x.created_at`,
       [id],
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, payments, [['recorded_by_user_id', 'recorded_by_name']]);
     let lines: Array<Record<string, unknown>> = [];
     let exceptions: string[] = [];
     if (period.methodVersion === 2) {

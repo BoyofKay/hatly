@@ -5,6 +5,7 @@ import { Async, Badge, Button, Card, ConfirmDialog, LabeledInput, LabeledSelect,
 import { send, useApi } from '../../../../lib/ui/api';
 import { apiErrorMessage } from '../../../../lib/api/errors';
 import { useLang } from '../../../../lib/ui/lang';
+import { PermissionNames, PermissionPicker } from '../../../../components/admin/PermissionPicker';
 
 export default function TemplatesPage() {
   const { t, locale } = useLang();
@@ -42,7 +43,7 @@ export default function TemplatesPage() {
             <Card key={tp.id} title={locale === 'ar' ? tp.nameAr : tp.nameEn} actions={tp.isSystem ? <Badge>{t('Built-in', 'مضمّن')}</Badge> : undefined}>
               <p className="text-xs text-gray-500">{locale === 'ar' ? tp.descriptionAr ?? tp.descriptionEn : tp.descriptionEn}</p>
               <p className="mt-2 text-xs"><strong>{tp.permissions.length}</strong> {t('permissions', 'صلاحية')}</p>
-              <details className="mt-1 text-xs text-gray-600"><summary className="cursor-pointer">{t('Show permissions', 'عرض الصلاحيات')}</summary><p className="mt-1 break-words leading-relaxed" dir="ltr">{tp.permissions.join(', ')}</p></details>
+              <details className="mt-1 text-xs text-gray-600"><summary className="cursor-pointer">{t('Show permissions', 'عرض الصلاحيات')}</summary><div className="mt-1"><PermissionNames codes={tp.permissions} /></div></details>
               <div className="mt-3 flex flex-wrap gap-2">
                 <Button size="sm" variant="primary" onClick={() => { setError(null); setApplyTo(tp); }}>{t('Apply to an admin…', 'تطبيق على مسؤول…')}</Button>
                 {!tp.isSystem && <><Button size="sm" onClick={() => { setError(null); setEditor({ id: tp.id, key: tp.key, nameEn: tp.nameEn, nameAr: tp.nameAr, permissions: tp.permissions }); }}>{t('Edit', 'تعديل')}</Button><Button size="sm" variant="danger" onClick={() => { setError(null); setDel(tp); }}>{t('Delete', 'حذف')}</Button></>}
@@ -61,9 +62,7 @@ export default function TemplatesPage() {
               <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} dir="rtl" value={editor.nameAr} onChange={(e) => setEditor({ ...editor, nameAr: e.target.value })} />
             </div>
             <Async state={catalog} rows={2}>
-              <div className="grid max-h-72 grid-cols-1 gap-x-4 overflow-y-auto rounded-lg border border-gray-200 p-2 text-xs sm:grid-cols-2" dir="ltr">
-                {(catalog.data ?? []).map((p) => <label key={p} className="flex items-center gap-2 py-0.5"><input type="checkbox" checked={editor.permissions.includes(p)} onChange={() => setEditor({ ...editor, permissions: editor.permissions.includes(p) ? editor.permissions.filter((x) => x !== p) : [...editor.permissions, p] })} /> {p}</label>)}
-              </div>
+              <PermissionPicker codes={catalog.data ?? []} selected={new Set(editor.permissions)} onChange={(next) => setEditor({ ...editor, permissions: [...next] })} />
             </Async>
             <p className="text-xs text-gray-500">{editor.permissions.length} {t('selected', 'محددة')}</p>
             {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

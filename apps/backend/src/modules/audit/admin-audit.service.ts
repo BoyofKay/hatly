@@ -1,4 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { User } from '../users/entities/user.entity';
@@ -118,7 +120,10 @@ const MAX_VALUE_LENGTH = 200;
 export class AdminAuditService {
   private readonly logger = new Logger(AdminAuditService.name);
 
-  constructor(@InjectRepository(AdminAuditLog) private readonly repo: Repository<AdminAuditLog>) {}
+  constructor(
+    @InjectRepository(AdminAuditLog) private readonly repo: Repository<AdminAuditLog>,
+    @Optional() private readonly requestContext?: RequestContextService,
+  ) {}
 
   async record(entry: AuditEntry, manager?: EntityManager): Promise<void> {
     try {
@@ -178,11 +183,14 @@ export class AdminAuditService {
     if (query.to) qb.andWhere('a.created_at <= :to', { to: query.to });
 
     const [total, raw] = await Promise.all([qb.getCount(), qb.getRawAndEntities()]);
+    // PD-028 A: a staff member's name only for a viewer above them (or themselves / the Super Admin); otherwise "Hatly".
+    const named = raw.entities.map((row, index) => ({ actor_user_id: row.actorUserId, actor_name: (raw.raw[index]?.actor_name as string | null | undefined) ?? null }));
+    await hideStaffNames((sql: string, params?: unknown[]) => this.repo.query(sql, params), this.requestContext, named, [['actor_user_id', 'actor_name']]);
     const data = raw.entities.map((row, index) => ({
       id: row.id,
       createdAt: row.createdAt.toISOString(),
       actorUserId: row.actorUserId,
-      actorName: (raw.raw[index]?.actor_name as string | null | undefined) ?? null,
+      actorName: named[index].actor_name,
       actorRole: row.actorRole,
       action: row.action,
       targetType: row.targetType,

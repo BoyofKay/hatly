@@ -21,7 +21,6 @@ import {
   activateCategory,
   activateProduct,
   createCategory,
-  createProduct,
   deactivateCategory,
   deactivateProduct,
   listCategories,
@@ -41,13 +40,14 @@ import { BranchClosures } from '../../../../components/vendor/BranchClosures';
 import { BranchHoursEditor } from '../../../../components/vendor/BranchHoursEditor';
 import { DeleteRecordButton } from '../../../../components/admin/DeleteRecordButton';
 import { MenuImportPanel } from '../../../../components/admin/MenuImportPanel';
-import { basisPointsToPercent, parseEgpToMinor, parsePercentToBasisPoints } from '../../../../lib/money';
+import { basisPointsToPercent, parsePercentToBasisPoints } from '../../../../lib/money';
 import { BranchReadinessCard } from '../../../../components/admin/BranchReadinessCard';
 import { CategoryEditModal, ProductEditModal } from '../../../../components/admin/CatalogEditModals';
 import { useRouter } from 'next/navigation';
 import { useLang } from '../../../../lib/ui/lang';
 import { BulkItemPhotos } from '../../../../components/admin/BulkItemPhotos';
 import { BranchSubcategories } from '../../../../components/admin/BranchSubcategories';
+import { BranchContactFields, cleanPhones } from '../../../../components/vendors/BranchContactFields';
 
 /**
  * Real Branch detail/edit/activate + Sector assignment (reuses the
@@ -74,7 +74,6 @@ export default function BranchDetailPage() {
   const [name, setName] = useState('');
   const [nameAr, setNameAr] = useState('');
   const [categoryNameAr, setCategoryNameAr] = useState('');
-  const [productNameAr, setProductNameAr] = useState('');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [commission, setCommission] = useState('');
@@ -93,11 +92,6 @@ export default function BranchDetailPage() {
 
   const [optionsOpenId, setOptionsOpenId] = useState<string | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
-  const [productName, setProductName] = useState('');
-  const [productCategoryId, setProductCategoryId] = useState('');
-  const [productPrice, setProductPrice] = useState('');
-  const [productPricingUnit, setProductPricingUnit] = useState<'PIECE' | 'WEIGHT'>('PIECE');
-  const [productError, setProductError] = useState<string | null>(null);
 
   // Menu import (MenuImportPanel).
   const [showImport, setShowImport] = useState(false);
@@ -129,7 +123,6 @@ export default function BranchDetailPage() {
       setServiceAreas(sa);
       setCategories(c);
       setProducts(p);
-      if (!productCategoryId && c.length > 0) setProductCategoryId(c[0].id);
     } catch (err: any) {
       setError(apiErrorMessage(err, t("Failed to load branch.", "تعذّر تحميل الفرع.")));
     }
@@ -163,7 +156,7 @@ export default function BranchDetailPage() {
         deliveryEnabled,
         pickupEnabled,
         hasOwnDrivers,
-        contactPhones: phones.filter((p) => p.number.trim()).map((p) => ({ number: p.number.trim(), whatsapp: p.whatsapp, label: p.label?.trim() || null })),
+        contactPhones: cleanPhones(phones),
         commissionRateBasisPoints: commissionBp,
       });
       setBranch(updated);
@@ -287,43 +280,6 @@ export default function BranchDetailPage() {
     setEditingCategory(category);
   }
 
-  async function handleCreateProduct(e: React.FormEvent) {
-    e.preventDefault();
-    setProductError(null);
-    const parsedPrice = parseEgpToMinor(productPrice);
-    if (!parsedPrice.ok) {
-      setProductError(t("Enter the price in EGP, e.g. 95 or 12.50.", "أدخل السعر بالجنيه المصري، مثل 95 أو 12.50."));
-      return;
-    }
-    const priceMinor = parsedPrice.minor;
-    if (!productNameAr.trim()) {
-      setProductError(t("Enter the Arabic name too — the app is Arabic and English.", "أدخل الاسم بالعربية أيضًا — التطبيق باللغتين العربية والإنجليزية."));
-      return;
-    }
-    if (!productCategoryId) {
-      setProductError(t("Create a category first.", "أنشئ قسمًا أولًا."));
-      return;
-    }
-    try {
-      await createProduct({
-        vendorBranchId: id,
-        categoryId: productCategoryId,
-        name: productName.trim(),
-        nameAr: productNameAr.trim(),
-        priceMinor,
-        pricingUnit: productPricingUnit,
-      });
-      setProductName('');
-      setProductNameAr('');
-      setProductPrice('');
-      setProductPricingUnit('PIECE');
-      setShowProductForm(false);
-      await refresh();
-    } catch (err: any) {
-      setProductError(apiErrorMessage(err, t("Failed to create product.", "تعذّر إنشاء المنتج.")));
-    }
-  }
-
   async function handleToggleProduct(product: Product) {
     try {
       product.isAvailable ? await deactivateProduct(product.id) : await activateProduct(product.id);
@@ -441,42 +397,7 @@ export default function BranchDetailPage() {
               {t("Pickup enabled", "الاستلام من الفرع مفعّل")}
             </label>
           </div>
-          <div className="text-sm" data-testid="branch-phones">
-            <p className="font-medium">{t("Store phone numbers", "أرقام تليفون المتجر")}</p>
-            <p className="mt-0.5 text-xs text-gray-500">
-              {t("Operations see these on every order of this store, to call it or send the order on WhatsApp.", "يراها فريق العمليات في كل طلب من هذا المتجر للاتصال به أو إرسال الطلب على واتساب.")}
-            </p>
-            <div className="mt-2 space-y-2">
-              {phones.map((p, i) => (
-                <div key={i} className="flex flex-wrap items-center gap-2">
-                  <input dir="ltr" inputMode="tel" placeholder="01xxxxxxxxx" value={p.number} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, number: e.target.value } : x)))} className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" data-testid={`branch-phone-${i}`} />
-                  <input placeholder={t("Label (e.g. Manager)", "وصف (مثلًا المدير)")} value={p.label ?? ''} maxLength={40} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" />
-                  <label className="flex items-center gap-1.5">
-                    <input type="checkbox" checked={p.whatsapp} onChange={(e) => setPhones(phones.map((x, j) => (j === i ? { ...x, whatsapp: e.target.checked } : x)))} data-testid={`branch-phone-wa-${i}`} />
-                    {t("Has WhatsApp", "عليه واتساب")}
-                  </label>
-                  <button type="button" onClick={() => setPhones(phones.filter((_, j) => j !== i))} className="text-xs text-red-600 hover:underline">{t("Remove", "حذف")}</button>
-                </div>
-              ))}
-              {phones.length < 5 && (
-                <button type="button" onClick={() => setPhones([...phones, { number: '', whatsapp: true, label: null }])} className="text-xs font-medium text-hatly-orange hover:underline" data-testid="branch-phone-add">
-                  + {t("Add a phone number", "إضافة رقم")}
-                </button>
-              )}
-            </div>
-          </div>
-          <div className="text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={hasOwnDrivers} onChange={(e) => setHasOwnDrivers(e.target.checked)} data-testid="branch-own-drivers" />
-              {t("This store has its own delivery drivers", "هذا المتجر لديه مناديب توصيل خاصين به")}
-            </label>
-            <p className="mt-1 text-xs text-gray-500">
-              {t(
-                "Not ready yet: nothing changes for now — Hatly drivers still deliver this store's orders. Later it will allow store offers on the delivery fee.",
-                "غير جاهزة بعد: لا يتغير شيء الآن — مناديب هاتلي يوصّلون طلبات هذا المتجر. لاحقًا ستسمح بعروض المتجر على رسوم التوصيل.",
-              )}
-            </p>
-          </div>
+          <BranchContactFields phones={phones} onPhones={setPhones} hasOwnDrivers={hasOwnDrivers} onHasOwnDrivers={setHasOwnDrivers} />
           {actionError && <p className="text-sm text-red-600">{actionError}</p>}
           <button
             type="submit"
@@ -625,8 +546,8 @@ export default function BranchDetailPage() {
             <button onClick={() => setShowPhotos((v) => !v)} data-testid="branch-bulk-photos" className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium bg-white text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
               {showPhotos ? t("Close photos", "إغلاق الصور") : t("Add many photos", "إضافة صور متعددة")}
             </button>
-            <button onClick={() => setShowProductForm((v) => !v)} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
-              {showProductForm ? t("Cancel", "إلغاء") : t("New Product", "منتج جديد")}
+            <button onClick={() => setShowProductForm(true)} data-testid="branch-new-product" className="rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
+              {t("New Product", "منتج جديد")}
             </button>
           </div>
         </div>
@@ -634,77 +555,6 @@ export default function BranchDetailPage() {
         {showImport && <MenuImportPanel branchId={branch.id} branchName={branch.name} onImported={refresh} />}
         {showPhotos && <div className="mt-3 rounded-lg border border-gray-200 p-3"><BulkItemPhotos branchId={branch.id} /></div>}
 
-        {showProductForm && (
-          <form onSubmit={handleCreateProduct} className="mt-3 space-y-3 rounded border p-3">
-            <div>
-              <label className="block text-sm font-medium">{t("Name (English)", "الاسم بالإنجليزية")}</label>
-              <input
-                required
-                value={productName}
-                onChange={(e) => setProductName(e.target.value)}
-                className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium">{t("Name (Arabic) — الاسم بالعربي", "الاسم بالعربية")}</label>
-              <input
-                required
-                dir="rtl"
-                value={productNameAr}
-                onChange={(e) => setProductNameAr(e.target.value)}
-                className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium">{t("Category", "القسم")}</label>
-              <select
-                required
-                value={productCategoryId}
-                onChange={(e) => setProductCategoryId(e.target.value)}
-                className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-              >
-                <option value="">{t("Select a category...", "اختر قسمًا...")}</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-sm font-medium">{productPricingUnit === 'WEIGHT' ? t("Price per kg (EGP)", "السعر لكل كجم (ج.م)") : t("Price (EGP)", "السعر (ج.م)")}</label>
-                <input
-                  required
-                  inputMode="decimal"
-                  dir="ltr"
-                  value={productPrice}
-                  onChange={(e) => setProductPrice(e.target.value)}
-                  placeholder={t("e.g. 95 or 12.50", "مثل 95 أو 12.50")}
-                  className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium">{t("Pricing unit", "وحدة التسعير")}</label>
-                <select
-                  value={productPricingUnit}
-                  onChange={(e) => setProductPricingUnit(e.target.value as 'PIECE' | 'WEIGHT')}
-                  className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-                >
-                  <option value="PIECE">{t("Piece", "قطعة")}</option>
-                  <option value="WEIGHT">{t("Weight (per kg)", "وزن (لكل كجم)")}</option>
-                </select>
-              </div>
-            </div>
-            <p className="text-xs text-gray-500">
-              {t("Pricing unit cannot be changed after creation. For weighted products, price is per kilogram.", "لا يمكن تغيير وحدة التسعير بعد الإنشاء. سعر المنتجات بالوزن هو لكل كيلوجرام.")}
-            </p>
-            {productError && <p className="text-sm text-red-600">{productError}</p>}
-            <button type="submit" className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
-              Create Product
-            </button>
-          </form>
-        )}
         <ul className="mt-4 divide-y rounded border">
           {products.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">{t("No products yet.", "لا توجد منتجات بعد.")}</li>}
           {[...categories.map((c) => ({ id: c.id, label: c.nameAr ? `${c.name} · ${c.nameAr}` : c.name })), { id: '', label: t('Other', 'أخرى') }].map((group) => {
@@ -770,6 +620,7 @@ export default function BranchDetailPage() {
           })}
         </ul>
       </div>
+      {showProductForm && <ProductEditModal product={null} branchId={branch.id} categories={categories ?? []} onClose={() => setShowProductForm(false)} onSaved={refresh} onPhotosChanged={() => void refresh()} />}
       {editingProduct && <ProductEditModal product={editingProduct} categories={categories ?? []} onClose={() => setEditingProduct(null)} onSaved={async () => { setEditingProduct(null); await refresh(); }} onPhotosChanged={() => void refresh()} />}
       {editingCategory && <CategoryEditModal category={editingCategory} onClose={() => setEditingCategory(null)} onSaved={async () => { setEditingCategory(null); await refresh(); }} />}
     </div>

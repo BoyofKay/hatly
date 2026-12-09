@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../staff/staff-name-policy';
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { promises as fs } from 'fs';
@@ -22,6 +24,8 @@ export interface Access {
   canExport: boolean;
   money: boolean;
   pii: boolean;
+  /** Who is asking — exports show staff names by PD-028 A. */
+  viewerId?: string | null;
 }
 
 const XLSX_MAX_ROWS = 100_000;
@@ -50,6 +54,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly permissions: PermissionsService,
     private readonly executive: ExecutiveService,
     private readonly config: ConfigService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   // ------------------------------------------------------------- worker lifecycle (DB-backed job table, SKIP LOCKED)
@@ -78,7 +83,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
     const canExport = canView && (isSuper || (await this.permissions.actorHolds(actor, def.exportPermission)));
     const money = canView && (await this.permissions.actorHolds(actor, def.moneyPermission));
     const pii = canView && (await this.permissions.actorHolds(actor, Permission.VIEW_CUSTOMER_PII));
-    return { canView, canExport, money, pii };
+    return { canView, canExport, money, pii, viewerId: actor.id };
   }
 
   private def(id: string): ReportDefinition {
@@ -150,7 +155,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   async count(def: ReportDefinition, params: Record<string, string>, access: Access): Promise<number> {
     if (!def.build) return (await this.s01Rows(params, access)).length;
-    const { sql, values } = def.build(params);
+    const { sql, values } = def.build(params, { viewerId: access.viewerId });
     const [r] = await this.ds.query(`SELECT count(*)::bigint AS n FROM (${sql}) c`, values);
     return num(r.n);
   }
@@ -168,7 +173,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
       const rows = this.applyColumnRules(await this.s01Rows(params, access), def, access);
       return { reportId: def.id, columns: cols, rows, rowCount: rows.length, totals: null, page: 1, limit: rows.length, generatedAt: new Date().toISOString(), timezone: REPORTING_TIMEZONE };
     }
-    const { sql, values } = def.build(params);
+    const { sql, values } = def.build(params, { viewerId: access.viewerId });
     const timeout = Number(process.env.REPORT_STATEMENT_TIMEOUT_MS ?? 30000);
     const qr = this.ds.createQueryRunner();
     try {
@@ -264,11 +269,13 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
     const w = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM report_exports e ${w}`, params);
     const rows = await this.ds.query(`SELECT e.*, u.full_name AS requested_by_name FROM report_exports e JOIN users u ON u.id = e.requested_by_user_id ${w} ORDER BY e.created_at DESC LIMIT ${limit} OFFSET ${offset}`, params);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['requested_by_user_id', 'requested_by_name']]);
     return { items: rows.map((r: any) => this.exportView(r)), page: Math.floor(offset / limit) + 1, limit, total };
   }
 
   private async ownExport(actor: Actor, id: string) {
     const [row] = await this.ds.query(`SELECT e.*, u.full_name AS requested_by_name FROM report_exports e JOIN users u ON u.id = e.requested_by_user_id WHERE e.id = $1`, [id]);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, row ? [row] : [], [['requested_by_user_id', 'requested_by_name']]);
     if (!row) throw new NotFoundException('Export not found.');
     const holdsAll = actor.role === Role.SUPER_ADMIN || (await this.permissions.actorHolds(actor, Permission.AUDIT_EXPORT));
     if (row.requested_by_user_id !== actor.id && !holdsAll) throw new NotFoundException('Export not found.'); // another admin's export: indistinguishable from absent
@@ -399,7 +406,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
             yield self.applyColumnRules(await self.s01Rows(params, access), def, access);
             return;
           }
-          const { sql, values } = def.build(params);
+          const { sql, values } = def.build(params, { viewerId: access.viewerId });
           for (let offset = 0; ; offset += BATCH) {
             const qr = self.ds.createQueryRunner();
             try {
@@ -417,7 +424,7 @@ export class ReportsService implements OnApplicationBootstrap, OnModuleDestroy {
       };
       const totalCols = cols.filter((c) => c.total === 'sum');
       if (def.build && totalCols.length > 0) {
-        const { sql, values } = def.build(params);
+        const { sql, values } = def.build(params, { viewerId: access.viewerId });
         const [t] = await this.ds.query(`SELECT ${totalCols.map((c) => `coalesce(sum("${c.key}"), 0)::numeric AS "${c.key}"`).join(', ')} FROM (${sql}) r`, values);
         input.totals = Object.fromEntries(totalCols.map((c) => [c.key, num(t[c.key])]));
       }

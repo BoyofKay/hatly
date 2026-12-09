@@ -4,7 +4,7 @@ import * as bcrypt from 'bcrypt';
 import { DataSource, In, Repository } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum';
 import { RefreshTokenStore } from '../../auth/refresh-token.store';
-import { Permission } from '../../permissions/permission.enum';
+import { GRANTABLE_PERMISSIONS, Permission } from '../../permissions/permission.enum';
 import { PermissionsService } from '../../permissions/permissions.service';
 import { User } from '../../users/entities/user.entity';
 import { assertStrongStaffPassword } from './staff-password-policy';
@@ -40,7 +40,7 @@ export interface StaffAccountView {
   manageable: boolean;
 }
 
-const ALL_PERMISSIONS = new Set<string>(Object.values(Permission));
+const ALL_PERMISSIONS = new Set<string>(GRANTABLE_PERMISSIONS);
 
 /**
  * Hatly staff accounts and their hierarchy: SUPER_ADMIN > ADMIN > OPS_SUPERVISOR > OPS_TEAM.
@@ -88,7 +88,7 @@ export class StaffAccountsService {
 
   /** What the caller's "add / edit staff" form may offer: the permissions they may give and the level presets. */
   async formOptions(actor: StaffActor): Promise<{ grantable: string[]; presets: Array<{ key: string; nameEn: string; nameAr: string; descriptionEn: string; descriptionAr: string; permissions: string[] }> }> {
-    const grantable = actor.role === Role.SUPER_ADMIN ? [...ALL_PERMISSIONS] : await this.permissions.listPermissions(actor.id);
+    const grantable = actor.role === Role.SUPER_ADMIN ? [...ALL_PERMISSIONS] : (await this.permissions.listPermissions(actor.id)).filter((p) => ALL_PERMISSIONS.has(p));
     const rows = await this.ds.query(
       `SELECT key, name_en, name_ar, description_en, description_ar, permissions FROM permission_templates WHERE key = ANY($1) ORDER BY array_position($1, key)`,
       [['OPS_TEAM', 'OPS_SUPERVISOR', 'ADMIN_GENERAL']],

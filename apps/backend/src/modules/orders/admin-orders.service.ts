@@ -28,6 +28,7 @@ import { DeliveryAddressSnapshot } from './entities/order.entity';
 import { OrderStatusEvent } from './entities/order-status-event.entity';
 import { DispatchAlert } from '../delivery/entities/dispatch-alert.entity';
 import { loadOrderTimeline, OrderTimelineEntry } from './order-status-history.service';
+import { NameViewer, staffNameFilter } from '../admin-platform/staff/staff-name-policy';
 
 // M3b (Launch-Readiness Gap Audit, G-04). Same contract as
 // CustomerOrdersService.listForCustomer / WalletService.
@@ -265,6 +266,8 @@ export interface AdminOrderDetailView {
   deliveryAddress: DeliveryAddressSnapshot | null;
   cancellationReason: string | null;
   cancelledByRole: string | null;
+  /** PD-028 A: the staff member's name when this viewer may see it (else null → "Hatly"). */
+  cancelledByName: string | null;
   failureReason: string | null;
   failedAt: Date | null;
   createdAt: Date;
@@ -316,17 +319,17 @@ export class AdminOrdersService {
    * customer and looks it up exactly as given, with no separate lookup path: this resolves it to the SAME `id` `getOne` already
    * uses, once, before the rest of the assembly below runs unchanged.
    */
-  async getOneByIdOrOrderNumber(idOrOrderNumber: string): Promise<AdminOrderDetailView> {
+  async getOneByIdOrOrderNumber(idOrOrderNumber: string, viewer?: NameViewer | null): Promise<AdminOrderDetailView> {
     if (isOrderNumber(idOrOrderNumber)) {
       const order = await this.dataSource.getRepository(Order).findOne({ where: { orderNumber: idOrOrderNumber } });
       if (!order) {
         throw new NotFoundException('Order not found.');
       }
-      return this.getOne(order.id);
+      return this.getOne(order.id, viewer);
     }
     // Neither an order number nor a UUID: unknown (it used to reach PostgreSQL as a uuid cast and answer 500).
     if (!isUUID(idOrOrderNumber)) throw new NotFoundException('Order not found.');
-    return this.getOne(idOrOrderNumber);
+    return this.getOne(idOrOrderNumber, viewer);
   }
 
   /** Operations write (or clear, with an empty text) the note the driver sees on this order. */
@@ -337,7 +340,8 @@ export class AdminOrdersService {
     return { operationsNoteForDriver: clean };
   }
 
-  async getOne(orderId: string): Promise<AdminOrderDetailView> {
+  /** `viewer`: who is looking — staff names follow PD-028 A (shown only downwards); without a viewer every staff name is hidden. */
+  async getOne(orderId: string, viewer?: NameViewer | null): Promise<AdminOrderDetailView> {
     const order = await this.dataSource.getRepository(Order).findOne({ where: { id: orderId } });
     if (!order) {
       throw new NotFoundException('Order not found.');
@@ -379,13 +383,23 @@ export class AdminOrdersService {
       for (const r of rows) storeContacts.set(r.id, { vendorNameAr: r.vendor_name_ar, branchNameAr: r.branch_name_ar, phones: readContactPhones(r.contact_phones) });
     }
     const [timeline, dispatchAlerts, segmentHistory, refundSummary, attemptRows, hatlyFundedDiscount] = await Promise.all([
-      loadOrderTimeline(this.dataSource.getRepository(OrderStatusEvent), orderId),
+      loadOrderTimeline(this.dataSource.getRepository(OrderStatusEvent), orderId, { withActors: true }),
       this.dataSource.getRepository(DispatchAlert).find({ where: { orderId }, order: { createdAt: 'DESC' } }),
       loadSegmentHistory(query, orderId, 'FULL'),
       loadRefundSummary(query, orderId),
       query('SELECT outcome, driver_id, detail, created_at FROM dispatch_attempts WHERE order_id = $1 ORDER BY created_at DESC LIMIT 20', [orderId]),
       loadHatlyFundedDiscountSummary(query, orderId),
     ]);
+
+    // PD-028 A: "Hatly – <name>" only where this viewer may see the name; otherwise just "Hatly".
+    const segmentEntries = [...segmentHistory.values()].flat();
+    const nameOf = await staffNameFilter(query, viewer, [...timeline.map((e) => e.actorUserId), ...segmentEntries.map((e) => e.actorUserId)]);
+    // Only Hatly staff steps get a name ("Hatly – <name>" / "Hatly"); a customer's or driver's step keeps its role label, so the
+    // customer's name never appears here for staff without customer-data access.
+    const STAFF_ACTOR_ROLES = ['ADMIN', 'SUPER_ADMIN', 'OPERATIONS'];
+    for (const e of timeline) e.actorName = e.actorUserId && STAFF_ACTOR_ROLES.includes(e.actorRole ?? '') ? nameOf(e.actorUserId) : null;
+    for (const e of segmentEntries) if (e.actorUserId) e.actorName = nameOf(e.actorUserId, e.actorName ?? null);
+    const cancelledEvent = [...timeline].reverse().find((e) => e.status === 'CANCELLED');
 
     let driver: AdminOrderDriverView | null = null;
     if (driverOnRecord && delivery?.driverId) {
@@ -428,6 +442,7 @@ export class AdminOrdersService {
       deliveryAddress: order.deliveryAddressSnapshot ?? null,
       cancellationReason: order.cancellationReason ?? null,
       cancelledByRole: order.cancelledByRole ?? null,
+      cancelledByName: cancelledEvent?.actorName ?? null,
       failureReason: order.failureReason ?? null,
       failedAt: order.failedAt ?? null,
       createdAt: (order as any).createdAt,

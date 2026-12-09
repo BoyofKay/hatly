@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../../common/request-context/request-context.service';
+import { hideStaffNames } from '../staff/staff-name-policy';
 import { DataSource } from 'typeorm';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams, REPORTING_TIMEZONE, returned } from '../common/platform-sql';
 import { HomeSectionsCache } from '../../home-products/home-sections.cache';
@@ -52,6 +54,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   constructor(
     private readonly ds: DataSource,
     private readonly homeCache: HomeSectionsCache,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -134,12 +137,14 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     if (q.status) { params.push(q.status); w = 'WHERE b.status = $1'; }
     const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM notification_broadcasts b ${w}`, params);
     const rows = await this.ds.query(`SELECT b.*, a.name AS audience_name, u.full_name AS created_by_name FROM notification_broadcasts b JOIN audiences a ON a.id = b.audience_id JOIN users u ON u.id = b.created_by_user_id ${w} ORDER BY b.created_at DESC LIMIT ${limit} OFFSET ${offset}`, params);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['created_by_user_id', 'created_by_name']]);
     return { items: rows.map((r: any) => this.bView(r)), page, limit, total };
   }
 
   async getBroadcast(id: string) {
     assertUuid(id, 'id');
     const [r] = await this.ds.query(`SELECT b.*, a.name AS audience_name, u.full_name AS created_by_name FROM notification_broadcasts b JOIN audiences a ON a.id = b.audience_id JOIN users u ON u.id = b.created_by_user_id WHERE b.id = $1`, [id]);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, r ? [r] : [], [['created_by_user_id', 'created_by_name']]);
     if (!r) throw new NotFoundException('Broadcast not found.');
     const [stats] = await this.ds.query(
       `SELECT count(*)::int AS recipients, count(*) FILTER (WHERE status = 'SENT')::int AS sent, count(*) FILTER (WHERE status = 'FAILED')::int AS failed, count(*) FILTER (WHERE status = 'PENDING' OR status = 'SENDING')::int AS pending,
@@ -402,12 +407,14 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     if (q.status) { params.push(q.status); w = 'WHERE c.status = $1'; }
     const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM campaigns c ${w}`, params);
     const rows = await this.ds.query(`SELECT c.*, u.full_name AS created_by_name FROM campaigns c JOIN users u ON u.id = c.created_by_user_id ${w} ORDER BY c.created_at DESC LIMIT ${limit} OFFSET ${offset}`, params);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['created_by_user_id', 'created_by_name']]);
     return { items: rows.map((r: any) => this.cView(r)), page, limit, total };
   }
 
   async getCampaign(id: string) {
     assertUuid(id, 'id');
     const [r] = await this.ds.query(`SELECT c.*, u.full_name AS created_by_name FROM campaigns c JOIN users u ON u.id = c.created_by_user_id WHERE c.id = $1`, [id]);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, r ? [r] : [], [['created_by_user_id', 'created_by_name']]);
     if (!r) throw new NotFoundException('Campaign not found.');
     const items = await this.ds.query(
       `SELECT i.item_type, i.item_id, i.sort_order,
@@ -416,6 +423,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       [id],
     );
     const events = await this.ds.query(`SELECT e.*, u.full_name FROM campaign_events e LEFT JOIN users u ON u.id = e.actor_user_id WHERE e.campaign_id = $1 ORDER BY e.created_at, e.id`, [id]);
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, events, [['actor_user_id', 'full_name']]);
     return { ...this.cView(r), items: items.map((i: any) => ({ type: i.item_type, id: i.item_id, label: i.label, sortOrder: i.sort_order })), timeline: events.map((e: any) => ({ from: e.from_status, to: e.to_status, actor: e.full_name, note: e.note, at: new Date(e.created_at).toISOString() })) };
   }
 

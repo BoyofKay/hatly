@@ -9,6 +9,7 @@
 #   remote-ops.sh edge-move | edge-rollback        (ports 80/443 to the standalone hatly-edge project; automatic switch-back)
 #   remote-ops.sh rehearsal "<cutoff>" <KEEP>   (cleanup rehearsal on a disposable restore in the STAGING database server; production only read)
 #   remote-ops.sh qa-refresh <release-id>          (QA = former Sales staging: rebuild from this source + isolated copy of Production)
+#   remote-ops.sh qa-update <release-id>           (QA: new app version only — QA's own data is KEPT; owner decision 2026-12-09)
 #   remote-ops.sh menus "<words>"                (read-only: stores, and the full menus of stores whose name has one of the words)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
@@ -578,7 +579,9 @@ SQL
     $SUDO docker exec "$SPG" sh -c "dropdb -U \"\$POSTGRES_USER\" $RDB" && echo "dropped $RDB"
     rm -f "$SQL"
     ;;
-  qa-refresh)
+  qa-refresh|qa-update)
+    # Owner decision 2026-12-09: QA data is kept for testing and monitoring. `qa-update` (the default after each iteration) only rebuilds the
+    # apps from this source and runs migrations on QA's own data; `qa-refresh` (only when the owner asks) also replaces it with Production.
     # Launch brief §2 / §3.2 (owner decision 2026-11-30: QA = the former Sales staging). Rebuilds QA from the pinned source of this request and
     # loads a fresh copy of Production into it, isolated: no SMS / push keys, push registrations and pending messages deleted, real store
     # and staff accounts masked. Production is only READ (a fresh verified backup + its uploads). The Sales data is snapshotted first.
@@ -594,13 +597,16 @@ SQL
     $SUDO sed -n 's/^DATABASE_URL=//p' "$ENVF" | grep -q '@postgres:' || { echo "ABORT: QA DATABASE_URL does not point at the QA database service"; exit 3; }
     echo "QA database target: the private QA postgres service; NODE_ENV=$nenv"
     [ -s "$S/incoming/$REL.tar.gz" ] || { echo "ABORT: source bundle not uploaded"; exit 3; }
-    step "1. snapshot the current Sales data (kept in $S/backups)"
+    step "1. snapshot the current QA data (kept in $S/backups)"
     ts="$(date -u +%Y%m%dT%H%M%SZ)"; mkdir -p "$S/backups"
     $SUDO docker exec "$QPG" sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' < /dev/null > "$S/backups/sales-$ts.dump"
     [ -s "$S/backups/sales-$ts.dump" ] || { echo "ABORT: empty Sales dump"; exit 3; }
     HELPER="hatly-prod-backend:$(current)"
     $SUDO docker run --rm -v hatly-staging_uploads:/u:ro --entrypoint tar "$HELPER" czf - -C /u . > "$S/backups/sales-uploads-$ts.tar.gz"
     ls -l "$S/backups/sales-$ts.dump" "$S/backups/sales-uploads-$ts.tar.gz" | awk '{print $5, $9}'
+    # Keep the 5 newest QA snapshots (each update takes one; ~50 MB with pictures).
+    ls -1t "$S"/backups/sales-[0-9]*.dump 2>/dev/null | tail -n +6 | xargs -r rm -f
+    ls -1t "$S"/backups/sales-uploads-*.tar.gz 2>/dev/null | tail -n +6 | xargs -r rm -f
     step "2. QA source $REL (verify + extract)"
     cd "$S"; mkdir -p releases
     echo "$(cut -d' ' -f1 "incoming/$REL.tar.gz.sha256")  incoming/$REL.tar.gz" | sha256sum -c -
@@ -611,6 +617,7 @@ SQL
     qdc build backend dashboard 2>&1 | tail -4
     step "4. stop the QA apps (the database and Redis stay up)"
     qdc stop backend dashboard
+    if [ "$action" = qa-refresh ]; then
     step "5. fresh verified Production backup (Production is only read) restored into QA"
     "$PD/current/deploy/production/prod.sh" backup
     dump="$(ls -1t "$PD"/backups/hatly-prod-*.dump | head -1)"; echo "source: $(basename "$dump")"
@@ -622,6 +629,9 @@ SQL
     $SUDO docker run --rm -v hatly-prod_uploads:/from:ro -v hatly-staging_uploads:/to --entrypoint sh "$HELPER" -c 'find /to -mindepth 1 -delete && cp -a /from/. /to/ && echo "files in QA uploads: $(find /to -type f | wc -l)"'
     step "8. fresh QA queues and sessions"
     $SUDO docker exec "$QRD" sh -c 'redis-cli -a "$REDIS_PASSWORD" --no-auth-warning FLUSHALL'
+    else
+    step "5-8. QA data KEPT (qa-update): no Production copy, uploads, queues and sign-ins untouched"
+    fi
     step "9. migrations (guarded to the QA database) and start"
     (cd "$Q" && $SUDO env STAGING_ENV_FILE="$ENVF" STAGING_RELEASE="$REL" ./staging.sh plan | tail -3)
     (cd "$Q" && $SUDO env STAGING_ENV_FILE="$ENVF" STAGING_RELEASE="$REL" ./staging.sh migrate | tail -3)
@@ -630,7 +640,7 @@ SQL
     for i in $(seq 1 24); do sleep 5; h="$(curl -s -m 8 https://api-sales.hatly.dev/api/v1/health || true)"; case "$h" in *'"environment":"qa"'*) break;; esac; done
     echo "QA api: $h"
     printf 'QA dashboard %s · Production api %s · Production admin %s\n' "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://sales.hatly.dev/)" "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://api.hatly.dev/api/v1/health/ready)" "$(curl -s -o /dev/null -w '%{http_code}' -m 10 https://admin.hatly.dev/)"
-    case "$h" in *"\"release\":\"$REL\""*) echo "PASS: QA runs $REL with a fresh, isolated copy of Production";; *) echo "FAIL: QA is not answering as $REL"; exit 1;; esac
+    case "$h" in *"\"release\":\"$REL\""*) [ "$action" = qa-refresh ] && echo "PASS: QA runs $REL with a fresh, isolated copy of Production" || echo "PASS: QA runs $REL on its own kept data";; *) echo "FAIL: QA is not answering as $REL"; exit 1;; esac
     rm -f "incoming/$REL.tar.gz" "incoming/$REL.tar.gz.sha256"
     ;;
   *) echo "unknown action $action"; exit 2;;

@@ -60,6 +60,12 @@ export enum Permission {
    */
   MANAGE_OFFERS = 'MANAGE_OFFERS',
   /**
+   * PD-028 E (owner decision 2026-12-09): discounts Hatly pays (fully or partly) are spending decisions, separate from running store
+   * offers. Needed — on top of MANAGE_OFFERS — to create, edit or switch on a Hatly deal (promotion, code, voucher batch) or a store
+   * offer paid by Hatly or shared. Store-paid offers, viewing, and switching a discount off need only MANAGE_OFFERS.
+   */
+  MANAGE_HATLY_FUNDED_DISCOUNTS = 'MANAGE_HATLY_FUNDED_DISCOUNTS',
+  /**
    * Home promotional banners (2026-10-28). Admin-only content on the customer Home carousel; Vendors/Vendor Staff never manage
    * them. Nothing existing fits: MANAGE_OFFERS prices and activates discounts, this publishes marketing images — a person who
    * runs offers is not automatically someone who should control what every customer sees first. SUPER_ADMIN bypasses as usual.
@@ -203,3 +209,15 @@ export enum Permission {
    */
   DELETE_RECORDS = 'DELETE_RECORDS',
 }
+
+/**
+ * Permissions that guard nothing any more and are no longer offered when giving permissions (PD-028 permissions review). Kept in
+ * the enum so existing grants still load; giving them is refused.
+ *  - MANAGE_DRIVER_VENDOR_PREFERENCES: no screen or route ever used it.
+ *  - MANAGE_LOYALTY_CONFIG: there is no loyalty settings screen yet; it returns when one is built.
+ */
+export const RETIRED_PERMISSIONS: ReadonlySet<Permission> = new Set([Permission.MANAGE_DRIVER_VENDOR_PREFERENCES, Permission.MANAGE_LOYALTY_CONFIG]);
+
+/** Every permission that can be given today. */
+export const GRANTABLE_PERMISSIONS: Permission[] = Object.values(Permission).filter((p) => !RETIRED_PERMISSIONS.has(p));
+

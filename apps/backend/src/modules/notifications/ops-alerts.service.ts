@@ -1,4 +1,6 @@
-import { Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import { RequestContextService } from '../../common/request-context/request-context.service';
+import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import { DataSource, EntityManager } from 'typeorm';
 import { driverCashExposure, driverRiskLimits } from '../delivery/driver-financial-risk';
 import { Permission } from '../permissions/permission.enum';
@@ -69,6 +71,7 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly ds: DataSource,
     private readonly staffAlerts: StaffAlertsService,
     private readonly push: AdminPushService,
+    @Optional() private readonly requestContext?: RequestContextService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -326,6 +329,7 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
         ORDER BY (a.resolved_at IS NULL) DESC, a.opened_at DESC, a.id
         LIMIT ${recent ? 200 : 300}`,
     );
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, rows, [['acknowledged_by_user_id', 'acknowledged_by_name']]);
     const items = rows.map(toView);
     // For open "new order" / "store has not accepted" alerts: the store parts still waiting for acceptance, so Operations can accept on the
     // store's behalf straight from the alert (the same PATCH admin/orders/segments/:id/status the order page uses — no new rule).
@@ -376,6 +380,7 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
     );
     const [row] = await this.ds.query(`SELECT a.*, u.full_name AS acknowledged_by_name FROM ops_alerts a LEFT JOIN users u ON u.id = a.acknowledged_by_user_id WHERE a.id = $1`, [id]);
     if (!row) throw notFound();
+    await hideStaffNames((sql: string, params?: unknown[]) => this.ds.query(sql, params), this.requestContext, [row], [['acknowledged_by_user_id', 'acknowledged_by_name']]);
     return toView(row);
   }
 
