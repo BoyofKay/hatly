@@ -71,6 +71,18 @@ profiles, so no Mac and no `.p12` file is needed.
 `.ipa` as a 7-day download to upload with Transporter) → all jobs finished → owner makes the repo private again. The workflow
 checks that each `.ipa` has the right bundle id, name and version and an Apple Distribution signature, or it fails.
 
+**Same as Android Production (checked 2026-12-09 against customer 1.6.0+43, commit `75407f5`, run 47921913692):** the workflow
+builds the app code of that commit (input `source_ref`, default `75407f5…`; change it when a newer Android Production build is
+accepted), so both iOS apps carry version 1.6.0 (43) and the same screens and rules. #57 (app version shown on screen) is on `main`
+but not in that Android build, so it is not in iOS either. Same API, same permissions (location, camera, photos, microphone, with
+Arabic texts).
+
+| Android Production has | iOS today | To close the gap |
+|---|---|---|
+| In-app map (Android key) | Off: GPS + address search; the Android key is restricted to Android | Owner: a Google Maps key restricted to iOS bundle ids `com.hatly.customer` and `com.hatly.customer.qa`, as secret `CUSTOMER_IOS_MAPS_API_KEY`; the workflow then turns the map on |
+| Push notifications (Firebase) | Off; the app starts normally without them (the Firebase start-up is caught) | P6: Firebase iOS app + `GoogleService-Info.plist`, APNs key from the account holder, push capability. Deferred |
+| Voucher links `https://…/v/…` open the app | They open in Safari | Associated Domains on the bundle id + `apple-app-site-association` on the web server. Not started |
+
 **Risks the owner accepted by using another person's account:** the App Store shows that person's name as the seller; they can see,
 change or remove the apps and revoke the key at any time; moving the apps to Hatly's own account later uses Apple's app transfer (both
 accounts must be in good standing; the bundle ids move with the apps). Revoke the Team Key when it is no longer needed.

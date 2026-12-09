@@ -16,6 +16,10 @@ on:
         type: choice
         options: [both, qa, production]
         default: both
+      source_ref:
+        description: 'Commit to build: the Android Production build to match (customer 1.6.0+43 = 75407f5). Must be on main.'
+        type: string
+        default: 75407f58bf33d669615b66c41b1009c48fb087b1
       upload_to_testflight:
         description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
         type: boolean
@@ -66,6 +70,22 @@ jobs:
           if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2)"; exit 1; fi
       - uses: actions/checkout@v4
         if: steps.pick.outputs.go == 'yes'
+        with:
+          ref: ${{ inputs.source_ref }}
+          fetch-depth: 0
+      - name: Same code as the Android Production build
+        if: steps.pick.outputs.go == 'yes'
+        working-directory: .
+        env:
+          SRC: ${{ inputs.source_ref }}
+        run: |
+          # iOS follows the tested Android release from the same commit (IOS_RELEASE_TRACK.md §1). The build steps come from this
+          # workflow's own commit; the app code comes from SRC, which must be a full commit already merged into main.
+          [[ "$SRC" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_ref must be a full 40-character commit id"; exit 1; }
+          git merge-base --is-ancestor "$SRC" origin/main || { echo "::error::$SRC is not on main"; exit 1; }
+          # The QA icon set is newer than the app code: take it from this workflow's commit.
+          git checkout "$GITHUB_SHA" -- apps/customer-app/ios/Runner/Assets.xcassets/AppIcon-QA.appiconset
+          echo "App code: $SRC ($(git log -1 --format=%s "$SRC"))"
       - uses: subosito/flutter-action@v2
         if: steps.pick.outputs.go == 'yes'
         with:
@@ -98,13 +118,27 @@ jobs:
           xcode-project use-profiles --project ios/Runner.xcodeproj
       - run: flutter pub get
         if: steps.pick.outputs.go == 'yes'
+      - name: In-app map key (iOS key, optional)
+        if: steps.pick.outputs.go == 'yes'
+        id: maps
+        env:
+          IOS_MAPS_KEY: ${{ secrets.CUSTOMER_IOS_MAPS_API_KEY }}
+        run: |
+          # Android Production has the in-app map on (CUSTOMER_MAPS_API_KEY, restricted to the Android app, so it does not work on
+          # iOS). The iOS map needs its own Google key restricted to com.hatly.customer and com.hatly.customer.qa (IOS_RELEASE_TRACK.md P5).
+          if [ -n "$IOS_MAPS_KEY" ]; then
+            printf 'GOOGLE_MAPS_API_KEY = %s\n' "$IOS_MAPS_KEY" > ios/Flutter/Local.xcconfig
+            echo "flag=--dart-define=HATLY_MAPS_ENABLED=true" >> "$GITHUB_OUTPUT"; echo "state=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "flag=" >> "$GITHUB_OUTPUT"; echo "state=off (no CUSTOMER_IOS_MAPS_API_KEY; GPS + address search instead)" >> "$GITHUB_OUTPUT"
+          fi
       - name: Build the signed .ipa
         if: steps.pick.outputs.go == 'yes'
         id: build
         run: |
           V="$(sed -n 's/^version: //p' pubspec.yaml)"
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL"
+          DEFINES="--dart-define=API_BASE_URL=$API_BASE_URL ${{ steps.maps.outputs.flag }}"
           if [ "${{ matrix.variant }}" = qa ]; then DEFINES="$DEFINES --dart-define=HATLY_ENVIRONMENT=qa"; fi
           flutter build ipa --release --export-options-plist="$HOME/export_options.plist" $DEFINES
           IPA="$(ls build/ios/ipa/*.ipa | head -1)"
@@ -144,10 +178,13 @@ jobs:
       - name: Summary
         if: always() && steps.pick.outputs.go == 'yes'
         working-directory: .
+        env:
+          SRC: ${{ inputs.source_ref }}
         run: |
           {
             echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
-            echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · source $GITHUB_SHA"
+            echo "API: $API_BASE_URL · signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · in-app map: ${{ steps.maps.outputs.state }}"
+            echo "App code: $SRC · workflow: $GITHUB_SHA"
             if [ "${{ inputs.upload_to_testflight }}" = true ]; then echo "Uploaded to App Store Connect: appears in TestFlight after Apple's processing."; else echo "Not uploaded: download the .ipa artifact and upload it with Transporter."; fi
             echo "A TestFlight build is not an App Store release (IOS_RELEASE_TRACK.md §1)."
           } >> "$GITHUB_STEP_SUMMARY"
@@ -156,4 +193,4 @@ jobs:
         working-directory: .
         run: |
           keychain delete 2>/dev/null || true
-          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check"
+          rm -rf "$HOME/Library/MobileDevice/Certificates" "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/export_options.plist" "$RUNNER_TEMP/check" apps/customer-app/ios/Flutter/Local.xcconfig
