@@ -48,14 +48,27 @@ describe('Team performance access (PD-028 D)', () => {
 
   it('schedules can be set only for lower levels', async () => {
     const { svc } = build({ adm: ['MANAGE_STAFF_SCHEDULES'] });
-    await expect(svc.setSchedule({ id: 'adm', role: 'ADMIN' }, 'adm', [])).rejects.toMatchObject({ status: 403 });
-    await expect(svc.setSchedule({ id: 'adm', role: 'ADMIN' }, 'sup', [])).rejects.toMatchObject({ status: 403 });
-    await expect(svc.setSchedule({ id: 'adm', role: 'ADMIN' }, 'sv1', [{ weekday: 1, start: '09:00', end: '08:00' }, { weekday: 1, start: '10:00', end: '11:00' }])).rejects.toMatchObject({ status: 400 });
+    await expect(svc.setWeek({ id: 'adm', role: 'ADMIN' }, 'adm', [])).rejects.toMatchObject({ status: 403 });
+    await expect(svc.setWeek({ id: 'adm', role: 'ADMIN' }, 'sup', [])).rejects.toMatchObject({ status: 403 });
+    await expect(svc.setWeek({ id: 'adm', role: 'ADMIN' }, 'sv1', [{ weekday: 1, shiftTypeId: 'x' }, { weekday: 1, shiftTypeId: 'y' }])).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('the schedule view lists only lower levels (Super Admin: everyone)', async () => {
+    const { svc } = build({ sv1: ['MANAGE_STAFF_SCHEDULES'] });
+    expect((await svc.scheduleGrid({ id: 'sv1', role: 'ADMIN' })).people.map((p) => p.id)).toEqual(['tm1']);
+    expect((await svc.scheduleGrid({ id: 'sup', role: 'SUPER_ADMIN' })).people).toHaveLength(USERS.length);
+  });
+
+  it('a shift with an unknown shift id is refused', async () => {
+    const { svc } = build({ adm: ['MANAGE_STAFF_SCHEDULES'] });
+    await expect(svc.setWeek({ id: 'adm', role: 'ADMIN' }, 'tm1', [{ weekday: 2, shiftTypeId: 'nope' }])).rejects.toMatchObject({ status: 400 });
   });
 
   it('schedules need the schedules permission', async () => {
     const { svc } = build({ adm: ['VIEW_TEAM_PERFORMANCE'] });
-    await expect(svc.setSchedule({ id: 'adm', role: 'ADMIN' }, 'tm1', [])).rejects.toMatchObject({ status: 403 });
+    await expect(svc.setWeek({ id: 'adm', role: 'ADMIN' }, 'tm1', [])).rejects.toMatchObject({ status: 403 });
+    await expect(svc.saveShiftType({ id: 'adm', role: 'ADMIN' }, null, { name: 'Morning', nameAr: 'صباحي', start: '09:00', end: '17:00' })).rejects.toMatchObject({ status: 403 });
+    await expect(svc.scheduleGrid({ id: 'adm', role: 'ADMIN' })).rejects.toMatchObject({ status: 403 });
   });
 
   it('driver KPIs need team performance', async () => {

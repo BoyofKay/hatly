@@ -54,8 +54,6 @@ export const NAV: NavGroup[] = [
       { href: '/stores-now', en: 'Stores now', ar: 'المتاجر الآن', perms: P.orders },
       { href: '/order-management', en: 'Orders', ar: 'الطلبات', perms: P.orders },
       { href: '/exceptions', en: 'Exceptions', ar: 'الاستثناءات', perms: P.orders },
-      // PD-028 D: who is online and on shift, hours against schedule, response and KPIs (own, or lower levels with the team permission).
-      { href: '/staff-performance', en: 'Team performance', ar: 'أداء الفريق', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
       { href: '/failed-deliveries', en: 'Failed Deliveries', ar: 'التوصيلات الفاشلة', perms: ['MANAGE_ORDER_ISSUES'] },
       { href: '/manual-transfer', en: 'Manual Transfer', ar: 'التحويل اليدوي', perms: ['VERIFY_MANUAL_PAYMENTS'] },
       { href: '/refunds', en: 'Refunds', ar: 'المستردات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
@@ -83,6 +81,16 @@ export const NAV: NavGroup[] = [
       { href: '/reviews', en: 'Reviews', ar: 'التقييمات', perms: ['MODERATE_REVIEWS'] },
       { href: '/wallet-adjustments', en: 'Wallet adjustments', ar: 'تعديلات المحفظة', perms: P.fin },
       { href: '/account-deletion-requests', en: 'Deletion requests', ar: 'طلبات الحذف', perms: [] },
+    ],
+  },
+  {
+    // PD-028 D: its own module (owner 2026-12-09). Own performance, or lower levels and drivers with the team permission.
+    id: 'team', en: 'Team performance', ar: 'أداء الفريق', icon: 'gauge', match: ['/staff-performance'],
+    items: [
+      { href: '/team-performance', en: 'Now', ar: 'الآن', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/staff', en: 'Staff', ar: 'الموظفون', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/drivers', en: 'Drivers', ar: 'السائقون', perms: ['VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/activity', en: 'Who did what', ar: 'من فعل ماذا', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
     ],
   },
   {
@@ -152,6 +160,8 @@ export const NAV: NavGroup[] = [
       // Owner request 2026-11-22: people who sign in — staff and drivers — under one "Users" tab.
       { href: '/users', en: 'Staff & permissions', ar: 'الموظفون والصلاحيات', perms: ['MANAGE_STAFF_ACCOUNTS'], sub: USERS },
       { href: '/drivers', en: 'Drivers', ar: 'السائقون', perms: ['MANAGE_DRIVERS'], sub: USERS },
+      { href: '/staff-schedules', en: 'Shift schedules', ar: 'جداول الورديات', perms: ['MANAGE_STAFF_SCHEDULES'], sub: USERS },
+      { href: '/staff-targets', en: 'Performance targets', ar: 'أهداف الأداء', perms: ['MANAGE_STAFF_SCHEDULES'], sub: USERS },
       // Owner decision 2026-11-23: "Forgot password?" requests from every app — answered here by someone above the person.
       { href: '/password-requests', en: 'Password requests', ar: 'طلبات كلمة المرور', perms: ['MANAGE_CUSTOMERS', 'MANAGE_DRIVERS', 'CHANGE_DRIVER_ONLINE_STATUS', 'MANAGE_VENDOR_STAFF', 'MANAGE_STAFF_ACCOUNTS'], sub: USERS },
       // Owner request 2026-11-22: the critical setup lives in Settings.

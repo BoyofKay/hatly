@@ -45,7 +45,7 @@ describe('E2E — admin audit log viewer', () => {
     expect(res.body.meta).toEqual({ page: 1, limit: 25, total: expect.any(Number) });
     expect(res.body.meta.total).toBeGreaterThanOrEqual(3);
     const rows = res.body.data as any[];
-    expect(rows[0]).toEqual(expect.objectContaining({ actorUserId: viewer.id, actorName: 'Audit Viewer Ops', actorRole: 'ADMIN', action: 'admin.mutation' }));
+    expect(rows[0]).toEqual(expect.objectContaining({ actorUserId: viewer.id, actorName: 'Hatly – Audit Viewer Ops', actorRole: 'ADMIN', action: 'admin.mutation' }));
     expect(rows.filter((r) => r.outcome === 'SUCCESS').length).toBeGreaterThanOrEqual(3); // the three fee changes
     expect(rows[0].outcome).toBe('FAILURE'); // the most recent action was the handler-refused driver verification
     const times = rows.map((r) => Date.parse(r.createdAt));
