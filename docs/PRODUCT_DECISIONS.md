@@ -836,7 +836,7 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 **G. Special requests in the admin order page.** Items with choices, extras, removals or a note, and custom (off-menu) requests, get a light red card and red text, so Operations notice them.
 
 ### PD-028 — Owner decisions of 2026-12-09: staff names on actions, staff schedules and performance, Hatly-paid discounts, QA data kept (APPROVED)
-- **A. Who did it:** every action by Hatly staff shows "Hatly – [staff name]" in the admin panel, the driver app and the store portal. Customers keep seeing "Hatly" only. (Owner answer "absolutely yes" to drivers and stores seeing the name; customers not included — to confirm if meant otherwise.)
+- **A. Who did it (corrected by the owner the same day):** every staff action keeps recording the exact person. The name is shown only inside the admin panel and only "downwards": the Super Admin sees every staff member's name; a supervisor sees the names of staff at LOWER levels. Anyone else — staff of the same or a higher level, drivers, stores and customers — sees "Hatly" only.
 - **B. Staff time:** working hours come from activity (signed in and using the admin panel), compared against a **pre-defined shift schedule per staff member, set by an admin**.
 - **C. KPI targets:** no history yet — Claude proposes default green/amber/red targets; the owner edits them later in settings.
 - **D. Who sees performance:** by permission. A staff member with the "own performance" right sees only themselves; seeing staff of lower levels needs a separate permission (levels as in the staff hierarchy: a person never sees their own level or above, except the Super Admin).
