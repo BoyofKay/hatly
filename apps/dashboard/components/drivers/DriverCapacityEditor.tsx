@@ -6,6 +6,7 @@ import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { getDriverCapacity, setDriverCapacity, type DriverCapacity } from '../../lib/api/admin-dispatch';
+import { hatlyLabel } from '../../lib/staff/hatly-label';
 
 /**
  * R18 (decision register 2026-11-06): how many active orders a driver may carry at once — their vehicle type's capacity unless an Admin
@@ -13,7 +14,7 @@ import { getDriverCapacity, setDriverCapacity, type DriverCapacity } from '../..
  * approved it, when, and the before/after. Lowering it never takes an order away — the driver simply gets no new one until under it.
  */
 export function DriverCapacityEditor({ driverId, reloadKey = 0 }: { driverId: string; reloadKey?: number }) {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const { can } = usePermissions();
   const [data, setData] = useState<DriverCapacity | null>(null);
   const [value, setValue] = useState('');
@@ -58,7 +59,7 @@ export function DriverCapacityEditor({ driverId, reloadKey = 0 }: { driverId: st
           {data.override !== null ? t('(override for this driver)', '(استثناء لهذا السائق)') : data.vehicleCapacity !== null ? t('(vehicle type)', '(نوع المركبة)') : t('(no vehicle type: 1)', '(بلا نوع مركبة: 1)')}
         </span>
       </p>
-      {last && <p className="text-xs text-gray-500" data-testid="driver-capacity-last">{t(`Last change: ${last.effectiveBefore} → ${last.effectiveAfter} by ${last.approvedBy}, ${dateTime(last.at)} — ${last.reason}`, `آخر تغيير: ${last.effectiveBefore} ← ${last.effectiveAfter} بواسطة ${last.approvedBy}، ${dateTime(last.at)} — ${last.reason}`)}</p>}
+      {last && <p className="text-xs text-gray-500" data-testid="driver-capacity-last">{t(`Last change: ${last.effectiveBefore} → ${last.effectiveAfter} by ${hatlyLabel(last.approvedBy, locale)}, ${dateTime(last.at)} — ${last.reason}`, `آخر تغيير: ${last.effectiveBefore} ← ${last.effectiveAfter} بواسطة ${hatlyLabel(last.approvedBy, locale)}، ${dateTime(last.at)} — ${last.reason}`)}</p>}
       {can('OVERRIDE_DISPATCH') && !open && (
         <button type="button" className="mt-1 text-xs text-hatly-orange underline" data-testid="driver-capacity-edit" onClick={() => { setOpen(true); setValue(data.override === null ? '' : String(data.override)); setMessage(null); }}>
           {t('Override capacity', 'تعديل السعة استثنائيًا')}

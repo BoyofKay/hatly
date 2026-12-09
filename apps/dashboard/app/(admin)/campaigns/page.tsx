@@ -8,9 +8,10 @@ import { send, useApi } from '../../../lib/ui/api';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
+import { hatlyLabel } from '../../../lib/staff/hatly-label';
 
 export default function CampaignsPage() {
-  const { t, dateTime } = useLang();
+  const { locale, t, dateTime } = useLang();
   const { can } = usePermissions();
   const router = useRouter();
   const toast = useToast();
@@ -41,7 +42,7 @@ export default function CampaignsPage() {
           { key: 's', header: t('Status', 'الحالة'), cell: (r: any) => <StatusPill status={r.status} /> },
           { key: 'a', header: t('Starts', 'تبدأ'), cell: (r: any) => dateTime(r.startsAt) },
           { key: 'e', header: t('Ends', 'تنتهي'), cell: (r: any) => dateTime(r.endsAt) },
-          { key: 'by', header: t('Created by', 'أنشأها'), cell: (r: any) => <bdi>{r.createdByName}</bdi> },
+          { key: 'by', header: t('Created by', 'أنشأها'), cell: (r: any) => <bdi>{hatlyLabel(r.createdByName, locale)}</bdi> },
         ]} />
         {list.meta && <Pagination page={page} limit={limit} total={list.meta.total} onPage={setPage} />}
       </Card>
