@@ -1,7 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsInt, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsInt, IsString, IsUUID, Matches, MaxLength, Max, Min, ValidateNested } from 'class-validator';
 import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { Roles } from '../../../common/decorators/roles.decorator';
 import { Role } from '../../../common/enums/role.enum';
@@ -9,14 +9,20 @@ import { RolesGuard } from '../../../common/guards/roles.guard';
 import { ExplicitlyAudited } from '../../audit/admin-mutation-audit.interceptor';
 import { TeamMonitoringService } from './team-monitoring.service';
 
-class ScheduleSlotDto {
-  @IsInt() @Min(0) @Max(6) weekday: number;
+class ShiftTypeDto {
+  @IsString() @MaxLength(60) name: string;
+  @IsString() @MaxLength(60) nameAr: string;
   @IsString() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) start: string;
   @IsString() @Matches(/^([01]\d|2[0-3]):[0-5]\d$/) end: string;
 }
 
-class ScheduleDto {
-  @IsArray() @ArrayMaxSize(28) @ValidateNested({ each: true }) @Type(() => ScheduleSlotDto) slots: ScheduleSlotDto[];
+class WeekDayDto {
+  @IsInt() @Min(0) @Max(6) weekday: number;
+  @IsUUID() shiftTypeId: string;
+}
+
+class WeekDto {
+  @IsArray() @ArrayMaxSize(7) @ValidateNested({ each: true }) @Type(() => WeekDayDto) days: WeekDayDto[];
 }
 
 /**
@@ -75,14 +81,36 @@ export class TeamMonitoringController {
     return { data: await this.team.activity(user, { userId, orderId, orderNumber, from, to, before, limit: limit ? Number(limit) : undefined }) };
   }
 
-  @Get('schedules/:userId')
-  async schedule(@CurrentUser() user: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string) {
-    return { data: await this.team.getSchedule(user, userId) };
+  @Get('shift-types')
+  async shiftTypes(@CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.team.listShiftTypes(user) };
   }
 
+  @Post('shift-types')
+  async addShiftType(@CurrentUser() user: AuthenticatedUser, @Body() body: ShiftTypeDto) {
+    return { data: await this.team.saveShiftType(user, null, body) };
+  }
+
+  @Patch('shift-types/:id')
+  async editShiftType(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() body: ShiftTypeDto) {
+    return { data: await this.team.saveShiftType(user, id, body) };
+  }
+
+  @Delete('shift-types/:id')
+  async deleteShiftType(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.team.deleteShiftType(user, id) };
+  }
+
+  /** Read-only weekly view of everyone this person may schedule. */
+  @Get('schedules')
+  async schedules(@CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.team.scheduleGrid(user) };
+  }
+
+  /** Assign shifts: one named shift per day (days left out are days off). */
   @Put('schedules/:userId')
-  async setSchedule(@CurrentUser() user: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string, @Body() body: ScheduleDto) {
-    return { data: await this.team.setSchedule(user, userId, body.slots) };
+  async setWeek(@CurrentUser() user: AuthenticatedUser, @Param('userId', ParseUUIDPipe) userId: string, @Body() body: WeekDto) {
+    return { data: await this.team.setWeek(user, userId, body.days) };
   }
 
   @Get('targets')
