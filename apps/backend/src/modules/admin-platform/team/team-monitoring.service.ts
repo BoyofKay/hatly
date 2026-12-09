@@ -406,6 +406,7 @@ export class TeamMonitoringService {
     const problem = scheduleProblem([{ weekday: 0, start: input.start, end: input.end }]);
     if (problem) throw new BadRequestException({ message: problem, details: { code: 'INVALID_SHIFT' } });
     await this.ds.transaction(async (m) => {
+      await m.query(`LOCK TABLE staff_shift_types IN SHARE ROW EXCLUSIVE MODE`);
       const dup = await m.query(`SELECT 1 FROM staff_shift_types WHERE lower(name) = lower($1) AND ($2::uuid IS NULL OR id <> $2)`, [name, id]);
       if (dup.length) throw new BadRequestException({ message: 'A shift with this name already exists.', details: { code: 'SHIFT_NAME_TAKEN' } });
       if (!id) {
@@ -503,7 +504,7 @@ export class TeamMonitoringService {
 
   async getTargets(viewer: Viewer): Promise<KpiTargets> {
     const s = await this.scope(viewer);
-    if (!s.own) throw new ForbiddenException({ message: 'You do not have access to performance.', details: { code: 'PERFORMANCE_ACCESS_REQUIRED' } });
+    if (!s.own && !s.schedules) throw new ForbiddenException({ message: 'You do not have access to performance.', details: { code: 'PERFORMANCE_ACCESS_REQUIRED' } });
     return this.targets();
   }
 
