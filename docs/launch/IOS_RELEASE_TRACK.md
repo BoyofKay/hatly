@@ -36,6 +36,45 @@ checked against Apple or GitHub today.
 
 Until P1–P4 exist, the per-release steps below stop at step 3, an unsigned build that proves the code compiles for iPhone.
 
+## 2a. Signed builds on GitHub (owner decision 2026-12-09) — overrides the "option A" default in §3
+
+The owner chose option C (GitHub macOS runner while the repository is temporarily public), customer app only, signed with **another
+person's approved Apple Developer account** (the account holder). Driver iOS stays out of scope.
+
+| App | Bundle id | API | Where it goes |
+|---|---|---|---|
+| Hatly | `com.hatly.customer` | `api.hatly.dev` | TestFlight, then the App Store on the owner's decision |
+| Hatly QA | `com.hatly.customer.qa` | `api-sales.hatly.dev` (QA) | TestFlight only, never the public App Store; purple "QA" icon, installs beside the real app |
+
+**What the account holder does once (in their Apple account):**
+1. App Store Connect → Apps → **+ New App** twice: "Hatly" with bundle id `com.hatly.customer` and "Hatly QA" with
+   `com.hatly.customer.qa` (if the bundle id is not in the list yet, register it first under developer.apple.com → Identifiers, no
+   capabilities needed). The app record cannot be created by the API.
+2. App Store Connect → Users and Access → Integrations → **Team Keys → +**, access **Admin** (needed to create the distribution
+   certificate). Download the `.p8` file once, and note the **Key ID** and the **Issuer ID**.
+
+**What the owner does once (GitHub → Settings → Secrets and variables → Actions → New repository secret):**
+
+| Secret | Value |
+|---|---|
+| `APP_STORE_CONNECT_ISSUER_ID` | Issuer ID from step 2 |
+| `APP_STORE_CONNECT_KEY_IDENTIFIER` | Key ID from step 2 |
+| `APP_STORE_CONNECT_PRIVATE_KEY` | the whole text of the `.p8` file, including the BEGIN/END lines |
+| `CERTIFICATE_PRIVATE_KEY` | a new private key made once with `ssh-keygen -t rsa -b 2048 -m PEM -f hatly_ios_cert_key -q -N ""` (Mac, Windows or Linux terminal): the whole text of the file `hatly_ios_cert_key` (not the `.pub`). Keep the file offline as a backup. |
+
+These are credentials (AGENTS.md): they are never committed or pasted in chat. The workflow uses the API key to create or reuse the
+Apple Distribution certificate (made from `CERTIFICATE_PRIVATE_KEY`, so the same certificate is reused every run) and the App Store
+profiles, so no Mac and no `.p12` file is needed.
+
+**Each build:** exposure audit → owner makes the repo public → Actions → **Customer app iOS build** → Run workflow on `main`
+(`variant`: both / qa / production; `upload_to_testflight` on to send it to App Store Connect directly, off to get only the signed
+`.ipa` as a 7-day download to upload with Transporter) → all jobs finished → owner makes the repo private again. The workflow
+checks that each `.ipa` has the right bundle id, name and version and an Apple Distribution signature, or it fails.
+
+**Risks the owner accepted by using another person's account:** the App Store shows that person's name as the seller; they can see,
+change or remove the apps and revoke the key at any time; moving the apps to Hatly's own account later uses Apple's app transfer (both
+accounts must be in good standing; the bundle ids move with the apps). Revoke the Team Key when it is no longer needed.
+
 ## 3. Where the iOS build runs (cost policy, AGENTS.md)
 
 | Option | Cost | Notes |
@@ -44,8 +83,7 @@ Until P1–P4 exist, the per-release steps below stop at step 3, an unsigned bui
 | B. GitHub-hosted macOS runner, repo private | Billed: private-repo macOS minutes cost more than Linux minutes **[Unverified: check GitHub's current billing page before use]** | Needs signing material as repository secrets (distribution certificate, App Store Connect API key). That is a **credential change**, so it needs explicit owner approval. |
 | C. GitHub macOS runner while the repo is temporarily public | Standard runners are generally free for public repos | Same secrets as B. Under AGENTS.md the owner switches visibility; an agent never does. A security review of source and history comes first, and the owner switches it back once the run is terminal. Only trusted refs. |
 
-**Default: option A.** There is no iOS workflow in `.github/workflows` today **[Repo]**. Adding one (options B or C) is a separate change that
-needs the owner's approval for the signing secrets.
+**Default: option A.** OVERRIDDEN 2026-12-09 for the customer app by §2a (option C, signed on GitHub). Option A stays the fallback.
 
 ## 4. Per-release checklist (each tested Android release)
 
