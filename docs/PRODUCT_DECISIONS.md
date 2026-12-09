@@ -835,6 +835,14 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 
 **G. Special requests in the admin order page.** Items with choices, extras, removals or a note, and custom (off-menu) requests, get a light red card and red text, so Operations notice them.
 
+### PD-028 — Owner decisions of 2026-12-09: staff names on actions, staff schedules and performance, Hatly-paid discounts, QA data kept (APPROVED)
+- **A. Who did it:** every action by Hatly staff shows "Hatly – [staff name]" in the admin panel, the driver app and the store portal. Customers keep seeing "Hatly" only. (Owner answer "absolutely yes" to drivers and stores seeing the name; customers not included — to confirm if meant otherwise.)
+- **B. Staff time:** working hours come from activity (signed in and using the admin panel), compared against a **pre-defined shift schedule per staff member, set by an admin**.
+- **C. KPI targets:** no history yet — Claude proposes default green/amber/red targets; the owner edits them later in settings.
+- **D. Who sees performance:** by permission. A staff member with the "own performance" right sees only themselves; seeing staff of lower levels needs a separate permission (levels as in the staff hierarchy: a person never sees their own level or above, except the Super Admin).
+- **E. Hatly-paid discounts:** creating or changing a discount that Hatly pays for (fully or shared) needs its own permission, separate from "manage offers".
+- **F. QA data is kept:** after each iteration QA gets the new app version on its own data (`ACTION=qa-update`); replacing QA data with a copy of Production (`ACTION=qa-refresh`) only when the owner asks.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;
