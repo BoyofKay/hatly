@@ -52,6 +52,31 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-09 15:00 UTC — HANDOFF (account switch): staff accountability (PD-028) on QA, NOT on Production, by Claude
+**State of `main`:** `4344598` (PR #66). Everything below is merged and on QA (`qa-update`, QA data kept). **Production is still release `20261208T113632Z-3d64129140de` (ca0f362)** — nothing from 2026-12-09 is live yet.
+
+**Merged on 2026-12-09 (owner decisions PD-028 A–G, `docs/PRODUCT_DECISIONS.md`):**
+- PR #62 (1b42373) — QA keeps its own data: `ACTION=qa-update` (new version on QA's data); `qa-refresh` (copy of Production) only when the owner asks.
+- PR #63 (cd9383d) — staff names by level ("Hatly – Name" only for viewers above; otherwise "Hatly"), permission for Hatly-paid discounts, add/edit forms completed. Migration `1700012600000-HatlyFundedDiscountsPermission`.
+- PR #64 (5ddb52e) — Team performance (presence heartbeat, sessions, staff + driver KPIs with green/amber targets, who did what), store Excel sheet = menu template columns (PD-028 G option B), Arabic "هاتلي" labels. Migration `1700012700000-StaffMonitoring` (+ default grants of VIEW_OWN / VIEW_TEAM_PERFORMANCE / MANAGE_STAFF_SCHEDULES).
+- PR #65 (8cb1ee9) — owner feedback: **Team performance is its own sidebar group after Customers** (Now / Staff / Drivers / Who did what; `/staff-performance` redirects to `/team-performance`). **Settings › Users › Shift schedules and Performance targets.** Named shifts (EN/AR name, start, end; overnight allowed); weekly schedule view-only (people × days); "Assign shifts" = one shift or Off per day (quick fill every day / Sun–Thu); editing a shift's times moves everyone on it (refused if days would overlap); a shift in use cannot be deleted. Migration `1700012800000-StaffShiftTypes` (existing schedule rows linked to auto-created shifts).
+- PR #66 (4344598) — readable audit log: plain wording per entry; a change to one record lists **before → after** (personal/payment details only "changed", secrets never); store accounts' store-panel changes recorded as `vendor.mutation`. Replaces the earlier "field names only" rule (noted in PD-028).
+- QA runs: qa-update 48303187681, 48315072849, **48325889751** (4344598; StaffShiftTypes applied; health 200).
+- Tests: backend unit (team 19, audit 5) + full CI green on each PR; E2E `94-admin-mutation-audit` and `100-admin-audit-log-viewer` 12/12 locally (two stale expectations fixed); dashboard tsc + 91 unit; screens checked EN / AR / phone.
+
+**Pending Production migrations (apply only on the owner's release go):** `1700012600000-HatlyFundedDiscountsPermission`, `1700012700000-StaffMonitoring`, `1700012800000-StaffShiftTypes` (all additive).
+
+**Remaining work, in order:**
+1. **One shared add/edit form** (last item of the PD-028 follow-up). Already shared: products, vehicle types, shifts. Still separate (Edit opens the generic `SimpleEditModal` with fewer fields than Add): stores `app/(admin)/vendors/page.tsx`, sectors `app/(admin)/sectors/page.tsx`, store staff `app/(admin)/vendor-staff/page.tsx`, service areas `app/(admin)/service-areas/page.tsx` (inline edit), product categories (inline add in `app/(admin)/branches/[id]/page.tsx` vs `CategoryEditModal`). Make each one form component used for both add and edit (same fields, same order), check the PATCH DTOs accept every field, EN/AR/phone screenshots, one PR, `qa-update`.
+2. **Owner UAT on QA** of PD-028: Settings › Users › Shift schedules (add a shift, assign it), Team performance pages, audit log before → after, store Excel sheet. Record pass/fail against `4344598`.
+3. **Approval tag** `approved-YYYY-MM-DD` on the accepted SHA (the session proxy refused tag pushes before — owner may add it).
+4. **Production release** only on the owner's go: `ops/REQUEST` `ACTION=deploy` from `main` (backup + drill, the 3 migrations above), then health, smoke, record here.
+5. Older open items: Google Maps key still off; UAT fix rounds (tasks 38, 40, 42 in the old list); credit-voucher open questions (PD-024).
+
+**Owner actions outstanding:** return the repository to **private**; upload customer AAB **1.6.0+43** to Play (then Admin → Settings → latest customer build = 43); set up **off-site backups**; UAT + approval as above.
+
+**How to work (new account):** read AGENTS.md + CLAUDE.md, then this §12 (newest first) and PD-028. Branch `iteration/YYYY-MM-DD-topic` from `main`; PRs via `gh api repos/BoyofKay/hatly/pulls` (GraphQL blocked in the cloud session), merge with `gh api -X PUT .../pulls/N/merge -f merge_method=squash`. QA update: `git checkout -B ops-request origin/ops-request`, merge `origin/main`, write `ops/REQUEST` (`ACTION=qa-update`), push; the run log lands on branch `ops-log`. Local checks: Postgres `hatly_dev` (URL in `apps/backend/.env`, never print it), `npm run migration:run`, backend `npx jest`, E2E `npx jest --config test/jest-e2e.json --runInBand <file>`, dashboard `npx tsc --noEmit` + `npm run test:unit`. Before committing, restore `apps/backend/dump.rdb` and `apps/dashboard/tsconfig.tsbuildinfo`.
+
 ### 2026-12-08 11:40 UTC — Production + QA: 3 API copies, lighter Operations board (after load test), by Claude
 - **Load test (local copy, owner request):** kit in `apps/backend/test/perf` (PR #58). One API process = one CPU core was the limit: ~1,000–1,500 active customers (p95 0.3 s at 1,000, 2.6 s at 1,500). DB_POOL_MAX 30 did not help. Same machine, 3 copies + 80 drivers + 10 Ops: 1,500 customers p95 0.27 s, 0 errors, 431 orders placed / 389 delivered per 2 min; limit ~2,000–2,500 on the 4-core test box (server got <2 cores; Postgres + load generator shared it). Production host has 6 vCPU. Maps were off in the test.
 - **Shipped (owner go-ahead 2026-12-08):** PR #58 (02cb9bc) — `BACKEND_WORKERS` Node cluster in one container (Production 3, `mem_limit` 2560m; QA 2; default 1); Operations board driver suggestions shared via Redis 10 s; admin board reloads on the change feed + once a minute (was every 10 s). PR #59 (ca0f362) — fix: multi-copy start crashed (`cluster.default` without esModuleInterop), caught by the first QA refresh (run 48048064182 failed, QA backend unhealthy, Production untouched). PR #60 (5420adf) — `ACTION=status` shows API copies + memory.
