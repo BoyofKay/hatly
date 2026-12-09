@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { Badge, Button, Card, DateRange, ErrorState, PageHeader, cairoDate, inputCls } from '../ui';
 import { useApi } from '../../lib/ui/api';
 import { useLang } from '../../lib/ui/lang';
+import { plainAction } from '../../lib/staff/plain-action';
 
 /**
  * PD-028 B, C, D (owner decisions 2026-12-09) — Team performance. Who is online and on shift now; each person's hours on the panel
@@ -240,15 +241,6 @@ const STATUS_WORD: Record<string, [string, string]> = {
   ASSIGNED_TO_DRIVER: ['Assigned to driver', 'أُسند لسائق'], PICKED_UP: ['Picked up', 'تم الاستلام'], ON_THE_WAY: ['On the way', 'في الطريق'],
   DELIVERED: ['Delivered', 'تم التسليم'], CANCELLED: ['Cancelled', 'أُلغي'], FAILED_DELIVERY: ['Delivery failed', 'فشل التوصيل'], COLLECTED: ['Collected', 'تم الاستلام من المتجر'],
 };
-
-/** "PATCH /admin/vendors/:id/branches/:branchId" → "Changed: vendors › branches" — the audit log keeps the exact route. */
-function plainAction(action: string, t: (en: string, ar: string) => string): string {
-  const m = /^(POST|PUT|PATCH|DELETE) (\S+)$/.exec(action ?? '');
-  if (!m) return action;
-  const verb = { POST: t('Did', 'نفّذ'), PUT: t('Changed', 'عدّل'), PATCH: t('Changed', 'عدّل'), DELETE: t('Deleted', 'حذف') }[m[1] as 'POST'];
-  const words = m[2].split('/').filter((x) => x && x !== 'admin' && x !== 'api' && x !== 'v1' && !x.startsWith(':')).map((x) => x.replace(/-/g, ' '));
-  return `${verb}: ${words.join(' › ')}`;
-}
 
 function ActivityTab({ from, to, person, setPerson, staff, drivers }: { from: string; to: string; person: string | null; setPerson: (id: string | null) => void; staff: any[]; drivers: any[] }) {
   const { t, dateTime } = useLang();

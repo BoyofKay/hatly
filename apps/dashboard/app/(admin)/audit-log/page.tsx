@@ -1,7 +1,8 @@
 'use client';
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { AuditLogItem, listAuditLogs } from '../../../lib/api/admin-audit-log';
+import { AuditFieldChange, AuditLogItem, listAuditLogs } from '../../../lib/api/admin-audit-log';
+import { plainAction, plainField } from '../../../lib/staff/plain-action';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
 import { Badge, Button, Card, EmptyState, ErrorState, inputCls, LabeledInput, LabeledSelect, PageHeader, Pagination, Skeleton } from '../../../components/ui';
@@ -11,9 +12,33 @@ import { hatlyLabel } from '../../../lib/staff/hatly-label';
  * Audit log — read-only view of the append-only admin audit trail: who did what, to which object, from which address. There is deliberately no edit or
  * delete control: the table is append-only in the database and the API has no write route. Filter by action, outcome, actor and time; open an entry for
  * its full detail. Phones get one card per entry instead of the wide table.
+ * Step C (2026-12-09): each entry reads in plain words ("Changed: offers"), and a change to one record lists what changed, before → after
+ * (personal and payment details show only that they changed). Store accounts' changes appear as `vendor.mutation`.
  */
+
+const ACTION_WORD: Record<string, [string, string]> = {
+  'auth.dashboard_login': ['Signed in', 'سجّل الدخول'], 'auth.dashboard_login_failed': ['Sign-in failed', 'فشل تسجيل الدخول'], 'auth.dashboard_logout': ['Signed out', 'سجّل الخروج'],
+  'permission.granted': ['Permission given', 'منح صلاحية'], 'permission.revoked': ['Permission removed', 'سحب صلاحية'],
+  'vendor_staff.created': ['Store staff added', 'إضافة موظف متجر'], 'vendor_staff.activated': ['Store staff activated', 'تفعيل موظف متجر'], 'vendor_staff.deactivated': ['Store staff deactivated', 'إيقاف موظف متجر'],
+  'business_config.changed': ['Setting changed', 'تغيير إعداد'], 'staff.password_changed': ['Changed own password', 'غيّر كلمة المرور'],
+};
+
+/** What happened, in plain words; the exact action and route stay in the details. */
+function summary(row: AuditLogItem, t: (en: string, ar: string) => string): string {
+  const route = row.metadata.route;
+  const method = row.metadata.method;
+  if ((row.action === 'admin.mutation' || row.action === 'vendor.mutation') && typeof route === 'string' && typeof method === 'string') return plainAction(`${method} ${route}`, t);
+  const w = ACTION_WORD[row.action];
+  return w ? t(w[0], w[1]) : row.action;
+}
+
+function changesOf(row: AuditLogItem): AuditFieldChange[] {
+  const c = row.metadata.changes;
+  return Array.isArray(c) ? c : [];
+}
 const KNOWN_ACTIONS = [
   'admin.mutation',
+  'vendor.mutation',
   'auth.dashboard_login',
   'auth.dashboard_login_failed',
   'auth.dashboard_logout',
@@ -96,11 +121,29 @@ export default function AuditLogPage() {
       <dt className="text-gray-500">{t('Entry id', 'معرّف السجل')}</dt>
       <dd className="break-all font-mono" dir="ltr">{row.id}</dd>
       {row.actorUserId && (<><dt className="text-gray-500">{t('Actor id', 'معرّف المنفّذ')}</dt><dd className="break-all font-mono" dir="ltr">{row.actorUserId}</dd></>)}
-      {Object.entries(row.metadata).map(([k, v]) => (
-        <Fragment key={k}><dt className="text-gray-500">{k}</dt><dd className="break-words">{String(v)}</dd></Fragment>
+      <dt className="text-gray-500">{t('Action', 'الإجراء')}</dt>
+      <dd className="break-all font-mono" dir="ltr">{row.action}</dd>
+      {Object.entries(row.metadata).filter(([k]) => k !== 'changes').map(([k, v]) => (
+        <Fragment key={k}><dt className="text-gray-500">{k}</dt><dd className="break-words" dir="ltr">{String(v)}</dd></Fragment>
       ))}
     </dl>
   );
+  const changeList = (row: AuditLogItem) => {
+    const c = changesOf(row);
+    if (!c.length) return null;
+    return (
+      <ul className="mt-1 space-y-0.5 text-xs" data-testid="audit-changes">
+        {c.map((x) => (
+          <li key={x.field} className="break-words">
+            <span className="font-medium text-gray-700">{plainField(x.field)}</span>{': '}
+            {x.hidden
+              ? <span className="text-gray-500">{t('changed (value not kept)', 'تغيّر (القيمة غير محفوظة)')}</span>
+              : <><span className="text-red-700 line-through" dir="auto">{x.before ?? t('empty', 'فارغ')}</span> <span aria-hidden>→</span> <span className="text-green-800" dir="auto">{x.after ?? t('empty', 'فارغ')}</span></>}
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
     <div className="max-w-6xl">
@@ -153,7 +196,7 @@ export default function AuditLogPage() {
                     <tr className="border-b border-gray-100 hover:bg-gray-50" data-testid="audit-row">
                       <td className="whitespace-nowrap px-3 py-2 text-gray-600">{dateTime(row.createdAt)}</td>
                       <td className="px-3 py-2">{hatlyLabel(row.actorName, locale) ?? <span className="text-gray-400">{t('unknown', 'غير معروف')}</span>}{row.actorRole && <span className="ms-1 text-xs text-gray-500">({row.actorRole})</span>}</td>
-                      <td className="px-3 py-2 font-mono text-xs" dir="ltr">{row.action}</td>
+                      <td className="px-3 py-2 text-sm"><div>{summary(row, t)}</div>{changeList(row)}</td>
                       <td className="px-3 py-2 text-xs">{row.targetType ?? '—'}{row.targetRef ? ` · ${row.targetRef}` : ''}</td>
                       <td className="px-3 py-2">{outcomeBadge(row.outcome)}</td>
                       <td className="px-3 py-2 text-xs" dir="ltr">{row.ipAddress ?? '—'}</td>
@@ -169,11 +212,12 @@ export default function AuditLogPage() {
             {items.map((row) => (
               <li key={row.id} className="space-y-1.5 px-3 py-3">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="break-all font-mono text-xs font-semibold" dir="ltr">{row.action}</span>
+                  <span className="break-words text-sm font-semibold">{summary(row, t)}</span>
                   {outcomeBadge(row.outcome)}
                 </div>
                 <p className="text-xs text-gray-500">{dateTime(row.createdAt)} · {hatlyLabel(row.actorName, locale) ?? t('unknown', 'غير معروف')}{row.actorRole && ` (${row.actorRole})`}</p>
                 {(row.targetType || row.targetRef) && <p className="break-words text-xs text-gray-600">{row.targetType ?? '—'}{row.targetRef ? ` · ${row.targetRef}` : ''}</p>}
+                {changeList(row)}
                 <button onClick={() => setExpanded(expanded === row.id ? null : row.id)} className="min-h-[36px] text-xs font-medium text-hatly-orangeDark" aria-expanded={expanded === row.id}>{expanded === row.id ? t('Hide', 'إخفاء') : t('Details', 'التفاصيل')}</button>
                 {expanded === row.id && <div className="rounded-lg bg-gray-50 p-2">{detailGrid(row)}</div>}
               </li>
