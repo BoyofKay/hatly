@@ -1,3 +1,3 @@
 ACTION=qa-update
 ARG=""
-NOTE=QA update for 5ddb52e (team performance, store sheet, Arabic labels)
+NOTE=QA update for 4344598 (team performance module, named shifts, readable audit log)
