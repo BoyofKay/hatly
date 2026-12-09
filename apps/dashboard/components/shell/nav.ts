@@ -65,16 +65,6 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
-    // PD-028 D: its own module (owner 2026-12-09). Own performance, or lower levels and drivers with the team permission.
-    id: 'team', en: 'Team performance', ar: 'أداء الفريق', icon: 'gauge', match: ['/staff-performance'],
-    items: [
-      { href: '/team-performance', en: 'Now', ar: 'الآن', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
-      { href: '/team-performance/staff', en: 'Staff', ar: 'الموظفون', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
-      { href: '/team-performance/drivers', en: 'Drivers', ar: 'السائقون', perms: ['VIEW_TEAM_PERFORMANCE'] },
-      { href: '/team-performance/activity', en: 'Who did what', ar: 'من فعل ماذا', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
-    ],
-  },
-  {
     id: 'delivery', en: 'Delivery', ar: 'التوصيل', icon: 'truck',
     items: [
       { href: '/fleet', en: 'Live fleet', ar: 'الأسطول المباشر', perms: P.fleet },
@@ -91,6 +81,16 @@ export const NAV: NavGroup[] = [
       { href: '/reviews', en: 'Reviews', ar: 'التقييمات', perms: ['MODERATE_REVIEWS'] },
       { href: '/wallet-adjustments', en: 'Wallet adjustments', ar: 'تعديلات المحفظة', perms: P.fin },
       { href: '/account-deletion-requests', en: 'Deletion requests', ar: 'طلبات الحذف', perms: [] },
+    ],
+  },
+  {
+    // PD-028 D: its own module (owner 2026-12-09). Own performance, or lower levels and drivers with the team permission.
+    id: 'team', en: 'Team performance', ar: 'أداء الفريق', icon: 'gauge', match: ['/staff-performance'],
+    items: [
+      { href: '/team-performance', en: 'Now', ar: 'الآن', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/staff', en: 'Staff', ar: 'الموظفون', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/drivers', en: 'Drivers', ar: 'السائقون', perms: ['VIEW_TEAM_PERFORMANCE'] },
+      { href: '/team-performance/activity', en: 'Who did what', ar: 'من فعل ماذا', perms: ['VIEW_OWN_PERFORMANCE', 'VIEW_TEAM_PERFORMANCE'] },
     ],
   },
   {
