@@ -41,9 +41,16 @@ export class TeamMonitoringService {
         WHERE user_id = $1 AND ended_at IS NULL AND last_active_at < now() - make_interval(mins => $2)`,
       [userId, IDLE_MINUTES],
     );
+    // A heartbeat still on its way when the person signed out must not reopen a session ("online" for 10 more minutes).
+    const justLeft = await this.ds.query(
+      `SELECT 1 FROM staff_activity_sessions WHERE user_id = $1 AND end_reason = 'LOGOUT' AND ended_at > now() - interval '10 seconds' LIMIT 1`,
+      [userId],
+    );
+    if (justLeft.length) return;
     await this.ds.query(
       `INSERT INTO staff_activity_sessions (user_id) VALUES ($1)
-       ON CONFLICT (user_id) WHERE ended_at IS NULL DO UPDATE SET last_active_at = now()`,
+       ON CONFLICT (user_id) WHERE ended_at IS NULL DO UPDATE SET last_active_at = now()
+         WHERE staff_activity_sessions.last_active_at < now() - interval '30 seconds'`, // extra beats inside 30 s change nothing
       [userId],
     );
   }
@@ -324,6 +331,7 @@ export class TeamMonitoringService {
     }
     if (before && Number.isNaN(before.getTime())) throw new BadRequestException({ message: 'Invalid cursor.', details: { code: 'INVALID_CURSOR' } });
     let actors: string[];
+    let withDrivers = false;
     if (q.userId) {
       await this.assertCanSee(viewer, q.userId);
       actors = [q.userId];
@@ -331,10 +339,7 @@ export class TeamMonitoringService {
       const { staff, team } = await this.visibleStaff(viewer);
       if (q.orderId && !team) throw new ForbiddenException({ message: 'You do not have access to team performance.', details: { code: 'TEAM_PERFORMANCE_ACCESS_REQUIRED' } });
       actors = staff.map((s) => s.id);
-      if (team && q.orderId) {
-        const drivers: Array<{ user_id: string }> = await this.ds.query(`SELECT user_id FROM drivers`);
-        actors = actors.concat(drivers.map((d) => d.user_id));
-      }
+      withDrivers = team && !!q.orderId; // on one order, drivers' steps are listed too (checked in SQL, not as a growing id list)
     }
     const p = await this.period(q.from, q.to);
     const rows: Array<Record<string, any>> = await this.ds.query(
@@ -342,7 +347,7 @@ export class TeamMonitoringService {
          SELECT e.created_at AS at, e.actor_user_id AS actor, 'ORDER_STATUS' AS kind, e.to_status AS action, e.from_status AS detail,
                 e.order_id, o.order_number
            FROM order_status_events e JOIN orders o ON o.id = e.order_id
-          WHERE e.actor_user_id = ANY($1::uuid[]) AND e.created_at >= $2 AND e.created_at < $3 AND ($4::uuid IS NULL OR e.order_id = $4)
+          WHERE (e.actor_user_id = ANY($1::uuid[]) OR ($7::boolean AND EXISTS (SELECT 1 FROM drivers dr WHERE dr.user_id = e.actor_user_id))) AND e.created_at >= $2 AND e.created_at < $3 AND ($4::uuid IS NULL OR e.order_id = $4)
          UNION ALL
          SELECT a.created_at, a.actor_user_id, 'ACTION', CASE WHEN a.metadata ? 'route' THEN COALESCE(a.metadata->>'method', '') || ' ' || (a.metadata->>'route') ELSE a.action END,
                 a.outcome, o.id, o.order_number
@@ -355,7 +360,7 @@ export class TeamMonitoringService {
            FROM ops_alerts al
           WHERE al.acknowledged_by_user_id = ANY($1::uuid[]) AND al.acknowledged_at >= $2 AND al.acknowledged_at < $3 AND ($4::uuid IS NULL OR al.order_id = $4)
        ) x WHERE ($5::timestamptz IS NULL OR x.at < $5) ORDER BY x.at DESC LIMIT $6`,
-      [actors, p.start, p.end, q.orderId ?? null, before, limit],
+      [actors, p.start, p.end, q.orderId ?? null, before, limit, withDrivers],
     );
     const names: Array<{ id: string; full_name: string }> = rows.length
       ? await this.ds.query(`SELECT id, full_name FROM users WHERE id = ANY($1::uuid[])`, [[...new Set(rows.map((r) => r.actor))]])
@@ -373,6 +378,10 @@ export class TeamMonitoringService {
   async getSchedule(viewer: Viewer, userId: string): Promise<ScheduleSlot[]> {
     const kind = await this.assertCanSee(viewer, userId);
     if (kind !== 'STAFF') throw new NotFoundException({ message: 'Person not found.', details: { code: 'PERSON_NOT_FOUND' } });
+    return this.readSchedule(userId);
+  }
+
+  private async readSchedule(userId: string): Promise<ScheduleSlot[]> {
     const rows: Array<{ weekday: number; s: string; e: string }> = await this.ds.query(
       `SELECT weekday, to_char(start_time, 'HH24:MI') AS s, to_char(end_time, 'HH24:MI') AS e FROM staff_schedules WHERE user_id = $1 ORDER BY weekday, start_time`,
       [userId],
@@ -398,7 +407,7 @@ export class TeamMonitoringService {
         await m.query(`INSERT INTO staff_schedules (user_id, weekday, start_time, end_time, updated_by_user_id) VALUES ($1, $2, $3, $4, $5)`, [userId, x.weekday, x.start, x.end, viewer.id]);
       }
     });
-    return this.getSchedule({ id: viewer.id, role: 'SUPER_ADMIN' }, userId);
+    return this.readSchedule(userId);
   }
 
   async getTargets(viewer: Viewer): Promise<KpiTargets> {

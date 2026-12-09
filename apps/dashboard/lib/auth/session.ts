@@ -119,7 +119,7 @@ export function getCurrentUser(): DashboardUser | null {
 export async function logout(): Promise<void> {
   // PD-028 B: signing out of the admin panel ends the staff member's working stretch at once (not 10 minutes later).
   const role = getCurrentUser()?.role;
-  if (role === 'ADMIN' || role === 'SUPER_ADMIN') await apiClient.post('/admin/team/sign-out').catch(() => undefined);
+  if (role === 'ADMIN' || role === 'SUPER_ADMIN') await apiClient.post('/admin/team/sign-out', undefined, { timeout: 3000 }).catch(() => undefined); // never holds up signing out
   try {
     await apiClient.post('/auth/dashboard/logout', undefined, { headers: { 'X-Requested-With': 'hatly-dashboard' }, _skipAuthRetry: true } as never);
   } catch {

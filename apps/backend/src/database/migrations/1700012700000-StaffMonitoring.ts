@@ -27,7 +27,6 @@ export class StaffMonitoring1700012700000 implements MigrationInterface {
       )`);
     await q.query(`CREATE UNIQUE INDEX "uq_staff_sessions_one_open" ON "staff_activity_sessions" ("user_id") WHERE "ended_at" IS NULL`);
     await q.query(`CREATE INDEX "idx_staff_sessions_user_started" ON "staff_activity_sessions" ("user_id", "started_at" DESC)`);
-    await q.query(`CREATE INDEX "idx_staff_sessions_last_active" ON "staff_activity_sessions" ("last_active_at")`);
     await q.query(`
       CREATE TABLE "staff_schedules" (
         "id" uuid PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -41,9 +40,10 @@ export class StaffMonitoring1700012700000 implements MigrationInterface {
         CONSTRAINT "CHK_staff_schedules_not_empty" CHECK ("start_time" <> "end_time")
       )`);
     await q.query(`CREATE UNIQUE INDEX "uq_staff_schedules_slot" ON "staff_schedules" ("user_id", "weekday", "start_time")`);
-    // Event lookups for the activity list and KPIs (per person over a period).
+    // Event lookups for the activity list and KPIs (per person over a period). admin_audit_logs already has (actor_user_id, created_at).
+    // These build on busy tables: give up after 5 s of waiting for a lock instead of stalling the API copies (the deploy then retries).
+    await q.query(`SET LOCAL lock_timeout = '5s'`);
     await q.query(`CREATE INDEX IF NOT EXISTS "idx_order_status_events_actor_created" ON "order_status_events" ("actor_user_id", "created_at") WHERE "actor_user_id" IS NOT NULL`);
-    await q.query(`CREATE INDEX IF NOT EXISTS "idx_admin_audit_logs_actor_created" ON "admin_audit_logs" ("actor_user_id", "created_at") WHERE "actor_user_id" IS NOT NULL`);
     await q.query(`CREATE INDEX IF NOT EXISTS "idx_ops_alerts_ack_by" ON "ops_alerts" ("acknowledged_by_user_id", "acknowledged_at") WHERE "acknowledged_by_user_id" IS NOT NULL`);
     // Default grants (granted_by NULL marks them as made by this migration).
     await q.query(`
@@ -51,7 +51,7 @@ export class StaffMonitoring1700012700000 implements MigrationInterface {
       SELECT u.id, p.permission, NULL
         FROM "users" u
         CROSS JOIN (VALUES ('VIEW_OWN_PERFORMANCE', 1), ('VIEW_TEAM_PERFORMANCE', 2), ('MANAGE_STAFF_SCHEDULES', 3)) AS p(permission, min_rank)
-       WHERE u.role = 'ADMIN' AND u.deleted_at IS NULL
+       WHERE u.role = 'ADMIN' AND u.deleted_at IS NULL AND u.is_active
          AND (CASE COALESCE(u.staff_level, 'ADMIN') WHEN 'ADMIN' THEN 3 WHEN 'OPS_SUPERVISOR' THEN 2 ELSE 1 END) >= p.min_rank
       ON CONFLICT DO NOTHING`);
   }
@@ -59,7 +59,6 @@ export class StaffMonitoring1700012700000 implements MigrationInterface {
   public async down(q: QueryRunner): Promise<void> {
     await q.query(`DELETE FROM "admin_permissions" WHERE "granted_by_user_id" IS NULL AND "permission" IN ('VIEW_OWN_PERFORMANCE','VIEW_TEAM_PERFORMANCE','MANAGE_STAFF_SCHEDULES')`);
     await q.query(`DROP INDEX IF EXISTS "idx_ops_alerts_ack_by"`);
-    await q.query(`DROP INDEX IF EXISTS "idx_admin_audit_logs_actor_created"`);
     await q.query(`DROP INDEX IF EXISTS "idx_order_status_events_actor_created"`);
     await q.query(`DROP TABLE IF EXISTS "staff_schedules"`);
     await q.query(`DROP TABLE IF EXISTS "staff_activity_sessions"`);
