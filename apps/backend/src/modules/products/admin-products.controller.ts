@@ -65,8 +65,7 @@ export class AdminProductsController {
     @Query('vendorBranchId') vendorBranchId: string,
     @Query('prefilled') prefilled?: string,
   ): Promise<StreamableFile> {
-    const products = prefilled === 'false' ? [] : await this.productsService.adminListProducts(vendorBranchId);
-    const buffer = this.productExcelImportService.generateTemplate(products);
+    const buffer = await this.productExcelImportService.generateTemplate(prefilled === 'false' ? null : vendorBranchId);
     return new StreamableFile(buffer);
   }
 
