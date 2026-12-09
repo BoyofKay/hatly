@@ -1,6 +1,6 @@
 /**
  * Security milestone — every privileged (ADMIN / SUPER_ADMIN) mutation is on record in the append-only `admin_audit_logs`
- * (AdminMutationAuditInterceptor), with field NAMES only — never values — and refused attempts recorded as FAILURE.
+ * (AdminMutationAuditInterceptor) with field names, what changed on a single record (before → after; personal details only as "changed", secrets never), and refused attempts as FAILURE. Store accounts' store-panel changes too (vendor.mutation).
  * Real HTTP, real database, real global interceptor chain.
  */
 import { bootWorld, World } from './support/world';
@@ -30,7 +30,7 @@ describe('E2E — admin mutation audit coverage', () => {
     }
   });
 
-  it('a delivery-fee change and a driver verification are recorded: actor, route, target, permission, field NAMES — never the values', async () => {
+  it('a delivery-fee change and a driver verification are recorded: actor, route, target, permission, field names and what changed (before → after)', async () => {
     const admin = await s.admin([Permission.MANAGE_SERVICE_AREAS, Permission.MANAGE_DELIVERY_FEE_MULTIPLIER, Permission.MANAGE_DRIVERS], 'Audited Ops');
     const zone = await s.deliveryZone({ feeMinor: 1500 });
     expectData(await world.api('patch', `/admin/delivery-zones/${zone.id}/delivery-fee`, { token: admin.accessToken, body: { deliveryFeeMinor: 98765 } }));
@@ -42,9 +42,21 @@ describe('E2E — admin mutation audit coverage', () => {
     expect(rows[0]).toMatchObject({ action: 'admin.mutation', target_type: 'delivery-zones', target_id: zone.id, outcome: 'SUCCESS' });
     expect(rows[0].metadata).toMatchObject({ method: 'PATCH', route: '/api/v1/admin/delivery-zones/:id/delivery-fee', status: 200, fields: 'deliveryFeeMinor' });
     expect(rows[0].metadata.permission).toContain('MANAGE_DELIVERY_FEE_MULTIPLIER');
-    expect(JSON.stringify(rows)).not.toContain('98765'); // the new fee itself is never in the audit log
+    // Step C (2026-12-09): a change to one record says what changed, before → after.
+    expect(rows[0].metadata.changes).toEqual(expect.arrayContaining([{ field: 'delivery_fee_minor', before: '1500', after: '98765' }]));
     expect(rows[1]).toMatchObject({ action: 'admin.mutation', target_type: 'drivers', target_id: driver.driverId, outcome: 'SUCCESS' });
-    expect(JSON.stringify(rows[1])).not.toContain('REJECTED');
+    expect(rows[1].metadata.changes).toEqual(expect.arrayContaining([expect.objectContaining({ after: 'REJECTED' })]));
+    expect(JSON.stringify(rows)).not.toMatch(/password|token|national/i); // secrets and personal details are never listed with values
+  });
+
+  it('a store account\'s change in the store panel is on record as vendor.mutation, with what changed', async () => {
+    const area = await s.serviceArea();
+    const vendor = await s.vendor({ name: 'Audited Store', serviceAreaId: area.id, lat: area.lat, lng: area.lng });
+    const product = await s.product(vendor, { name: 'Audited Item', priceMinor: 5000 });
+    expectData(await world.api('patch', `/vendor/products/${product.id}/deactivate`, { token: vendor.manager.accessToken }));
+    const rows = await rowsFor(vendor.manager.id);
+    expect(rows).toEqual([expect.objectContaining({ action: 'vendor.mutation', target_type: 'products', target_id: product.id, outcome: 'SUCCESS' })]);
+    expect(rows[0].metadata.changes).toEqual(expect.arrayContaining([expect.objectContaining({ field: 'is_available', before: 'true', after: 'false' })]));
   });
 
   it('a refused attempt that reaches the handler is recorded as FAILURE with its status', async () => {
@@ -103,6 +115,9 @@ describe('E2E — admin mutation audit coverage', () => {
         'BusinessConfigController.set',
         'HatlyServicePricingController.upsert',
         'StaffMfaAdminController.reset',
+        // PD-028 B: presence pings (once a minute while the panel is used) and the sign-out marker are not actions; sign-in/out are audited by auth.
+        'TeamMonitoringController.heartbeat',
+        'TeamMonitoringController.signOut',
         // Enterprise Admin Panel: each of these writes its OWN structured audit entry (see the controller) instead of the generic one.
         'AdminCustomersExtController.addNote',
         'AdminCustomersExtController.approve',

@@ -1,3 +1,4 @@
+import type { AuditMetaValue } from '../admin-audit.service';
 import { Column, Entity, Index } from 'typeorm';
 import { BaseEntity } from '../../../database/base.entity';
 
@@ -35,7 +36,7 @@ export class AdminAuditLog extends BaseEntity {
   outcome: string;
 
   @Column({ type: 'jsonb', default: () => "'{}'" })
-  metadata: Record<string, string | number | boolean | null>;
+  metadata: Record<string, AuditMetaValue>;
 
   /** Client address as the server saw it (after the configured proxy rules); useful for investigating a sign-in, never used for decisions. */
   @Column({ name: 'ip_address', type: 'varchar', length: 64, nullable: true })

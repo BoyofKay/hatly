@@ -11,7 +11,7 @@ export interface AuditLogItem {
   targetType: string | null;
   targetRef: string | null;
   outcome: 'SUCCESS' | 'FAILURE' | string;
-  metadata: Record<string, string | number | boolean | null>;
+  metadata: Record<string, string | number | boolean | null | AuditFieldChange[]>;
   ipAddress: string | null;
 }
 
@@ -39,3 +39,6 @@ export async function listAuditLogs(params: AuditLogParams): Promise<AuditLogRes
   });
   return { data: res.data.data, meta: res.data.meta };
 }
+
+/** One changed field of a single-record change (values hidden for personal or payment details). */
+export interface AuditFieldChange { field: string; before: string | null; after: string | null; hidden?: boolean }

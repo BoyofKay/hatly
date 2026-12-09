@@ -93,6 +93,8 @@ export const AdminAuditAction = {
   /** A staff member changed their own dashboard password (never the password itself). */
   STAFF_PASSWORD_CHANGED: 'staff.password_changed',
   ADMIN_MUTATION: 'admin.mutation',
+  /** A store account's change in the store panel (`/vendor/*`) — same shape as ADMIN_MUTATION. */
+  VENDOR_MUTATION: 'vendor.mutation',
 } as const;
 export type AdminAuditActionName = (typeof AdminAuditAction)[keyof typeof AdminAuditAction];
 
@@ -106,6 +108,8 @@ export interface AuditEntry {
   metadata?: Record<string, unknown>;
   ipAddress?: string | null;
 }
+
+export type AuditMetaValue = string | number | boolean | null | Array<{ field: string; before: string | null; after: string | null; hidden?: boolean }>;
 
 /** Keys whose VALUE is never recorded, whatever the caller passes (a defence against someone logging a request body by accident). */
 const SECRET_KEY = /pass(word|code)?|secret|token|otp|code|hash|authorization|cookie|key/i;
@@ -144,9 +148,19 @@ export class AdminAuditService {
   }
 
   /** Flat, small, secret-free: scalars only, secret-looking keys dropped, long strings truncated. Exposed for tests. */
-  static sanitize(input: Record<string, unknown>): Record<string, string | number | boolean | null> {
-    const out: Record<string, string | number | boolean | null> = {};
+  static sanitize(input: Record<string, unknown>): Record<string, AuditMetaValue> {
+    const out: Record<string, AuditMetaValue> = {};
     for (const [key, value] of Object.entries(input)) {
+      // Field changes built by audit-change-capture.ts (already filtered there): kept as a short list of small objects.
+      if (key === 'changes' && Array.isArray(value)) {
+        out.changes = value.slice(0, 25).filter((c) => c && typeof c === 'object' && typeof c.field === 'string' && !SECRET_KEY.test(c.field)).map((c) => ({
+          field: String(c.field).slice(0, 60),
+          before: typeof c.before === 'string' ? c.before.slice(0, MAX_VALUE_LENGTH) : null,
+          after: typeof c.after === 'string' ? c.after.slice(0, MAX_VALUE_LENGTH) : null,
+          ...(c.hidden ? { hidden: true } : {}),
+        }));
+        continue;
+      }
       if (SECRET_KEY.test(key)) continue;
       if (value === null || typeof value === 'boolean' || typeof value === 'number') out[key] = value;
       else if (typeof value === 'string') out[key] = value.length > MAX_VALUE_LENGTH ? `${value.slice(0, MAX_VALUE_LENGTH)}…` : value;
@@ -218,6 +232,6 @@ export interface AuditLogView {
   targetType: string | null;
   targetRef: string | null;
   outcome: string;
-  metadata: Record<string, string | number | boolean | null>;
+  metadata: Record<string, AuditMetaValue>;
   ipAddress: string | null;
 }
