@@ -1,4 +1,6 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
+import { WasalyConsentService } from './wasaly/wasaly-consent.service';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -38,14 +40,23 @@ export class OrdersController {
     private readonly driverAuthorizationService: DriverAuthorizationService,
     private readonly proofOfDeliveryService: ProofOfDeliveryService,
     private readonly automaticDispatchService: AutomaticDispatchService,
+    private readonly wasalyConsentService: WasalyConsentService,
   ) {}
 
   @Post()
   @Throttled(RateLimitPolicies.orderCreate)
   @Roles(Role.CUSTOMER)
-  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateOrderDto) {
-    const order = await this.orderCreationService.createOrder(user.id, dto);
+  async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateOrderDto, @Req() req: Request) {
+    // F-17: the request's own IP and user agent go into a Wasaly consent record (never taken from the body).
+    const order = await this.orderCreationService.createOrder(user.id, dto, { ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null });
     return { data: order };
+  }
+
+  /** F-17 (owner 2026-12-10): the current Wasaly conditions the customer must accept (shown by the app; server-controlled wording). */
+  @Get('wasaly-consent')
+  @Roles(Role.CUSTOMER)
+  wasalyConsent() {
+    return { data: this.wasalyConsentService.current() };
   }
 
   /**

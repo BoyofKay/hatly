@@ -268,6 +268,24 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "clearable": true
   },
   {
+    "key": "WASALY_CONSENT_REQUIRED",
+    "label": "Wasaly conditions must be accepted",
+    "labelAr": "اشتراط موافقة العميل على شروط «وصّلي لمكان»",
+    "type": "boolean",
+    "help": "On: a Wasaly request is placed only after the customer accepts the forbidden-items conditions, and the acceptance is recorded. Turn off only in an emergency: Wasaly orders are then placed WITHOUT a consent record. Unset defaults to On.",
+    "helpAr": "عند التفعيل لا يُنشأ طلب «وصّلي لمكان» إلا بعد موافقة العميل على شروط الممنوعات، وتُسجَّل الموافقة. أوقفه في الطوارئ فقط: ستُنشأ الطلبات دون تسجيل موافقة. الافتراضي مفعّل.",
+    "clearable": true
+  },
+  {
+    "key": "WASALY_PICKUP_PHOTO_REQUIRED",
+    "label": "Wasaly pickup photo required",
+    "labelAr": "صورة إلزامية عند استلام «وصّلي لمكان»",
+    "type": "boolean",
+    "help": "On: the driver must take at least one photo of a Wasaly item before marking it picked up. Turn off only in an emergency (a driver whose camera or upload fails). Unset defaults to On. Requires driver app 1.5.0 or later.",
+    "helpAr": "عند التفعيل يجب على المندوب التقاط صورة واحدة على الأقل للغرض قبل تسجيل الاستلام. أوقفه في الطوارئ فقط (تعطل الكاميرا أو الرفع). الافتراضي مفعّل. يتطلب تطبيق المندوب 1.5.0 أو أحدث.",
+    "clearable": true
+  },
+  {
     "key": "EARLY_DISPATCH_ENABLED",
     "label": "Early dispatch",
     "labelAr": "التوزيع المبكر",
@@ -411,7 +429,7 @@ const GROUP_OF: Record<string, SettingsGroup> = {
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
-  AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
+  AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', WASALY_CONSENT_REQUIRED: 'orders', WASALY_PICKUP_PHOTO_REQUIRED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
   DISPATCH_ONE_ZONE_PER_DRIVER: 'dispatch', DISPATCH_ON_THE_WAY_METERS: 'dispatch',
   DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
   DRIVER_CASH_WARNING_MINOR: 'driverMoney', DRIVER_CASH_CAP_MINOR: 'driverMoney', DRIVER_ALLOWANCE_CAP_MINOR: 'driverMoney', EMPLOYEE_LOAN_MAX_OUTSTANDING_MINOR: 'driverMoney', DRIVER_SETTLEMENT_FREQUENCY: 'driverMoney',

@@ -112,6 +112,8 @@ class DeliverySegment {
     required this.items,
     this.payStoreMinor,
     this.pickedUpAt,
+    this.pickupPhotoRequired = false,
+    this.pickupPhotoUrls = const [],
   });
 
   final String id;
@@ -138,8 +140,16 @@ class DeliverySegment {
   /// PD-027: when the driver picked up this store's part; null = not yet.
   final DateTime? pickedUpAt;
 
+  /// F-17 (owner 2026-12-10): a Wasaly item is photographed by the driver before it is marked picked up.
+  final bool pickupPhotoRequired;
+  final List<String> pickupPhotoUrls;
+
   bool get isCancelled => status == 'CANCELLED';
   bool get isPickedUp => pickedUpAt != null;
+
+  /// The photo step is still to do for this part (the server refuses "picked up" without it).
+  bool get needsPickupPhoto =>
+      pickupPhotoRequired && !isPickedUp && !isCancelled && pickupPhotoUrls.isEmpty;
 
   factory DeliverySegment.fromJson(Map<String, dynamic> json) {
     return DeliverySegment(
@@ -170,6 +180,10 @@ class DeliverySegment {
       pickedUpAt: json['pickedUpAt'] != null
           ? DateTime.parse(json['pickedUpAt'] as String)
           : null,
+      pickupPhotoRequired: json['pickupPhotoRequired'] == true,
+      pickupPhotoUrls: (json['pickupPhotoUrls'] as List? ?? const [])
+          .map((e) => e.toString())
+          .toList(),
     );
   }
 }
@@ -451,6 +465,9 @@ class Delivery {
   List<DeliverySegment> get activeSegments =>
       segments.where((s) => !s.isCancelled).toList();
   bool get isMultiStore => activeSegments.length > 1;
+
+  /// F-17: a Wasaly item still needs its pickup photo, so "Picked Up" waits.
+  bool get pickupPhotoMissing => activeSegments.any((s) => s.needsPickupPhoto);
   int get storesLeftToPickUp =>
       activeSegments.where((s) => !s.isPickedUp).length;
 

@@ -15,7 +15,7 @@ import '../../support/test_app.dart';
 /// Owner decisions 2026-12-04: a store with no items listed shows "Tell Hatly what you need from <store>…" with an
 /// "Order with Hatly Service" button and no floating custom-request bubble (a store with items: the bubble only). The
 /// empty-sector card uses the same idea with the sector's name.
-VendorDetails _details({bool allowsCustom = true}) => VendorDetails(
+VendorDetails _details({bool allowsCustom = true, bool isOpen = true}) => VendorDetails(
       vendor: const VendorProfile(
           id: 'v1', name: 'Corner Bakery', nameAr: 'فرن الناصية', category: ''),
       branch: VendorBranchSummary(
@@ -25,7 +25,7 @@ VendorDetails _details({bool allowsCustom = true}) => VendorDetails(
         address: 'x',
         latitude: 30,
         longitude: 31,
-        isOpen: true,
+        isOpen: isOpen,
         openingHours: const {},
         allowsCustomRequests: allowsCustom,
       ),
@@ -40,6 +40,7 @@ Future<void> _pump(WidgetTester tester,
     {Locale locale = const Locale('ar'),
     double width = 390,
     double textScale = 1,
+    bool isOpen = true,
     List<Product> products = const []}) async {
   tester.view.physicalSize = Size(width * 3, 2000 * 3);
   tester.view.devicePixelRatio = 3;
@@ -49,7 +50,7 @@ Future<void> _pump(WidgetTester tester,
     locale: locale,
     textScale: textScale,
     overrides: [
-      vendorDetailsProvider('b1').overrideWith((ref) async => _details()),
+      vendorDetailsProvider('b1').overrideWith((ref) async => _details(isOpen: isOpen)),
       productCategoriesProvider('b1').overrideWith((ref) async => []),
       productListProvider.overrideWith((ref, params) async =>
           // Like the server: "Highest rated" lists only items with 5+ ratings (none here).
@@ -81,6 +82,26 @@ void main() {
       expect(find.text('قول لهاتلي محتاج إيه من فرن الناصية وإحنا نجيبهولك.'),
           findsOneWidget);
       expect(find.text('اطلب بخدمة هاتلي'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a closed store: the card is greyed out and its button does nothing (owner 2026-12-10)',
+        (tester) async {
+      await _pump(tester, locale: const Locale('en'), isOpen: false);
+      expect(find.byKey(const Key('store-no-items-invite')), findsOneWidget);
+      expect(
+          find.text(
+              'This store is closed now. You can order from it when it opens.'),
+          findsOneWidget);
+      final opacity =
+          tester.widget<Opacity>(find.byKey(const Key('store-no-items-dim')));
+      expect(opacity.opacity, lessThan(1));
+      await tester.tap(find.byKey(const Key('store-no-items-hatly-service')),
+          warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(find.byType(VendorDetailsScreen), findsOneWidget,
+          reason: 'no Hatly Service order from a closed store');
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('no overflow on a 320 px phone with 2x text', (tester) async {

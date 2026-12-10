@@ -1,3 +1,4 @@
+import { WASALY_CONSENT, WASALY_CONSENT_CODES } from '../../../src/modules/orders/wasaly/wasaly-consent';
 /**
  * Actor and data factories (Group 8, phase 2). Everything is created through the PUBLIC HTTP API
  * exactly as the real apps/dashboard would, with two documented exceptions that mirror how
@@ -59,10 +60,17 @@ export async function withQuoteToken(
   token: string,
   body: Record<string, unknown>,
 ): Promise<Record<string, unknown>> {
-  const quote = await world.api('post', '/checkout/quote', { token, body });
+  const { wasalyConsent: _consent, ...quoteBody } = body; // the quote never takes the consent
+  const quote = await world.api('post', '/checkout/quote', { token, body: quoteBody });
   const quoteToken = quote.status === 201 ? quote.body.data.quoteToken : undefined;
-  return quoteToken ? { ...body, quoteToken } : body;
+  // F-17: like the current customer app, every order carries the accepted Wasaly conditions (ignored when the cart has no Wasaly
+  // request). A test that checks the refusal passes `wasalyConsent` itself (undefined = send none).
+  const withConsent = 'wasalyConsent' in body ? body : { ...body, wasalyConsent: FULL_WASALY_CONSENT };
+  return quoteToken ? { ...withConsent, quoteToken } : withConsent;
 }
+
+/** F-17: the current Wasaly conditions, all accepted (what the customer app sends). */
+export const FULL_WASALY_CONSENT = { version: WASALY_CONSENT.version, acceptedGroups: WASALY_CONSENT_CODES, appVersion: '1.8.0+45', platform: 'android', locale: 'ar' };
 
 export class Scenario {
   private superAdminActor?: Actor;

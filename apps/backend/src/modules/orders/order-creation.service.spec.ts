@@ -189,6 +189,8 @@ function buildHarness(opts: {
   };
   const businessConfigService = {
     isMultiVendorOrdersEnabled: jest.fn(async () => opts.multiVendorEnabled ?? true),
+    // F-17 consent is covered by e2e 186; these cases test routing and pricing (the switch is off here).
+    isWasalyConsentRequired: jest.fn(async () => false),
     // PD-006 checkout configuration — defaults: all five electronic methods offered, Manual Transfer configured, no ETA range.
     getEnabledElectronicPaymentMethods: jest.fn(async () => ['INSTAPAY', 'VODAFONE_CASH', 'ORANGE_CASH', 'ETISALAT_CASH', 'WE_PAY']),
     getCheckoutQuoteTtlSeconds: jest.fn(async () => 900),

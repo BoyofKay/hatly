@@ -45,7 +45,9 @@ const maskPhone = (phone: string) => `***${phone.slice(-3)}`;
  *    note, the cancellation reason, the customer's notes to the vendor and per item, custom-request descriptions and photo references, and
  *    the Hatly Service pickup/destination coordinates; and the customer's uploaded photos themselves (upload records + stored files).
  *  - KEPT, unlinked from any identity: order, payment, wallet-ledger, loyalty-ledger and refund records (amounts, items, timestamps, order
- *    numbers), rating stars, the Hatly Service place name, and the driver's proof-of-delivery record. See docs/launch/PRIVACY_AND_COMPLIANCE.md
+ *    numbers), rating stars, the Hatly Service place name, and the driver's proof-of-delivery record.
+ *  - KEPT WITH identity (owner 2026-12-10, legal record, PD-030 E): the Wasaly consent record (`wasaly_consents`: name, phone and IP at
+ *    acceptance) and the Wasaly pickup photos. See docs/launch/PRIVACY_AND_COMPLIANCE.md
  *    for the reasons and the open retention decisions.
  *  - REFUSED (409) while it would strand something: an order still in flight, or a non-zero wallet balance. Loyalty points are forfeited.
  * The sign-in is revoked at once (refresh session removed, account deactivated). An access token already issued stays valid until its own

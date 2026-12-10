@@ -58,12 +58,16 @@ export class AttachmentRetentionService implements OnApplicationBootstrap, OnMod
       }
       const proofs: Array<{ photo_url: string | null }> = await m.query(`SELECT photo_url FROM proof_of_deliveries WHERE order_id = ANY($1) AND photo_url IS NOT NULL`, [ids]);
       for (const p of proofs) if (p.photo_url) urls.push(p.photo_url);
+      // F-17: the Wasaly pickup photos follow the same 90-day rule as the proof-of-delivery photo.
+      const pickups: Array<{ photo_url: string | null }> = await m.query(`SELECT photo_url FROM order_pickup_photos WHERE order_id = ANY($1) AND photo_url IS NOT NULL`, [ids]);
+      for (const p of pickups) if (p.photo_url) urls.push(p.photo_url);
       await m.query(
         `UPDATE order_items SET image_urls_snapshot = NULL, voice_note_url_snapshot = NULL
           WHERE order_vendor_segment_id IN (SELECT id FROM order_vendor_segments WHERE order_id = ANY($1))`,
         [ids],
       );
       await m.query(`UPDATE proof_of_deliveries SET photo_url = NULL WHERE order_id = ANY($1)`, [ids]);
+      await m.query(`UPDATE order_pickup_photos SET photo_url = NULL WHERE order_id = ANY($1)`, [ids]);
       await m.query(`UPDATE orders SET attachments_purged_at = now() WHERE id = ANY($1)`, [ids]);
       // A file still referenced elsewhere (e.g. the same upload in a live cart) is kept.
       const unique = [...new Set(urls)];
@@ -74,7 +78,8 @@ export class AttachmentRetentionService implements OnApplicationBootstrap, OnMod
              UNION ALL SELECT i.voice_note_url_snapshot FROM order_items i WHERE i.voice_note_url_snapshot IS NOT NULL
              UNION ALL SELECT jsonb_array_elements_text(c.image_urls) FROM cart_items c JOIN cart_vendor_groups g ON g.id = c.cart_vendor_group_id JOIN carts k ON k.id = g.cart_id WHERE k.status::text = 'ACTIVE' AND c.image_urls IS NOT NULL
              UNION ALL SELECT c.voice_note_url FROM cart_items c JOIN cart_vendor_groups g ON g.id = c.cart_vendor_group_id JOIN carts k ON k.id = g.cart_id WHERE k.status::text = 'ACTIVE' AND c.voice_note_url IS NOT NULL
-             UNION ALL SELECT photo_url FROM proof_of_deliveries WHERE photo_url IS NOT NULL) x WHERE u = ANY($1)`,
+             UNION ALL SELECT photo_url FROM proof_of_deliveries WHERE photo_url IS NOT NULL
+             UNION ALL SELECT photo_url FROM order_pickup_photos WHERE photo_url IS NOT NULL) x WHERE u = ANY($1)`,
           [unique],
         );
         const keep = new Set(stillUsed.map((r) => r.u));

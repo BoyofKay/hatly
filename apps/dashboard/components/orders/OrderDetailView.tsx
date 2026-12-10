@@ -158,6 +158,8 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
 
           <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />
 
+          {detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
+
           {detail.priceConfirmation && (
             <div
               className={`rounded-xl border p-3 text-sm ${detail.priceConfirmation.status === 'ACCEPTED' ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
@@ -203,6 +205,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                       {segment.items.map((item) => (
                         <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
                       ))}
+                      <PickupPhotos urls={detail.pickupPhotos?.[segment.id] ?? []} />
                     </>
                   ) : (
                     <ul className="mt-1 divide-y divide-gray-50">
@@ -330,6 +333,42 @@ function ItemSpecials({ item }: { item: AdminOrderDetail['segments'][number]['it
       {removed.length > 0 && <li>• {tl('Without', 'بدون')}: {removed.map((o) => strip(v(o))).join(lang === 'ar' ? '، ' : ', ')}</li>}
       {item.notes?.trim() && <li>• {tl("Customer's note", 'ملاحظة العميل')}: {item.notes.trim()}</li>}
     </ul>
+  );
+}
+
+/** F-17 (owner 2026-12-10): the driver's photos of a Wasaly item, taken at pickup. */
+function PickupPhotos({ urls }: { urls: string[] }) {
+  const { t: tl } = useLang();
+  if (urls.length === 0) return null;
+  return (
+    <div className="mt-2" data-testid="pickup-photos">
+      <p className="text-xs text-gray-500">{tl('Driver photos at pickup', 'صور المندوب عند الاستلام')}</p>
+      <div className="mt-1 flex flex-wrap gap-2">
+        {urls.map((url) => (
+          <a key={url} href={resolveMediaUrl(url)} target="_blank" rel="noreferrer">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={resolveMediaUrl(url)} alt={tl('Pickup photo', 'صورة الاستلام')} className="h-16 w-16 rounded object-cover" />
+          </a>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** F-17: what the customer accepted before placing the Wasaly request (the full text is kept on the server with the order). */
+function WasalyConsentCard({ consent }: { consent: NonNullable<AdminOrderDetail['wasalyConsent']> }) {
+  const { t: tl, dateTime } = useLang();
+  const device = [consent.platform, consent.locale].filter(Boolean).join(' · ');
+  return (
+    <div className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-900" data-testid="wasaly-consent">
+      <p className="font-medium">
+        {tl(`The customer accepted the Wasaly conditions (${consent.acceptedGroups.length} groups) at ${dateTime(consent.acceptedAt)}.`,
+          `وافق العميل على شروط وصّلي لمكان (عدد البنود: ${consent.acceptedGroups.length}) في ${dateTime(consent.acceptedAt)}.`)}
+      </p>
+      <p className="mt-0.5 text-xs text-green-800">
+        {tl('Version', 'الإصدار')} <span dir="ltr">{consent.version}</span>{consent.appVersion && <> · {tl('App', 'التطبيق')} <span dir="ltr">{consent.appVersion}</span></>}{device && <> · <span dir="ltr">{device}</span></>}
+      </p>
+    </div>
   );
 }
 

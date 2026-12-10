@@ -5989,6 +5989,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الطلب {order}: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.'**
   String notificationTransferActionBody(String order);
+
+  /// No description provided for @wasalyConsentTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قبل توصيل طلبك'**
+  String get wasalyConsentTitle;
+
+  /// No description provided for @wasalyConsentAccept.
+  ///
+  /// In ar, this message translates to:
+  /// **'موافق، أكّد الطلب'**
+  String get wasalyConsentAccept;
+
+  /// No description provided for @wasalyConsentTickAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'علّم على كل البنود علشان تكمل.'**
+  String get wasalyConsentTickAll;
+
+  /// No description provided for @wasalyConsentLoadError.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر تحميل الشروط. حاول مرة أخرى.'**
+  String get wasalyConsentLoadError;
+
+  /// No description provided for @checkoutErrorWasalyConsent.
+  ///
+  /// In ar, this message translates to:
+  /// **'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.'**
+  String get checkoutErrorWasalyConsent;
 }
 
 class _AppLocalizationsDelegate

@@ -1,3 +1,4 @@
+import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { FrozenRoute, readFrozenRoute } from '../orders/frozen-route';
 import { DeliveryAddressSnapshot } from '../orders/entities/order.entity';
@@ -84,6 +85,9 @@ export interface DriverDeliverySegmentView {
   payStoreMinor: number | null;
   /** When the driver marked this store picked up (multi-store orders: one store at a time). Null = not yet. */
   pickedUpAt: Date | null;
+  /** F-17: true for a Wasaly part — the driver must add at least one pickup photo before marking it picked up. */
+  pickupPhotoRequired: boolean;
+  pickupPhotoUrls: string[];
   items: DriverDeliverySegmentItemView[];
 }
 
@@ -237,6 +241,15 @@ export class DriverDeliveriesService {
         : [];
     const branchById = new Map(branches.map((b) => [b.id, b]));
 
+    // F-17: pickup photos of the Wasaly parts (one query for the whole list).
+    const orderIds = deliveries.map((d) => d.order.id);
+    const photoRows: Array<{ seg: string; url: string }> = orderIds.length === 0 ? [] : await this.deliveriesRepository.manager.query(
+      `SELECT order_vendor_segment_id AS seg, photo_url AS url FROM order_pickup_photos WHERE order_id = ANY($1) AND photo_url IS NOT NULL ORDER BY created_at`,
+      [orderIds],
+    );
+    const photosBySegment = new Map<string, string[]>();
+    for (const r of photoRows) photosBySegment.set(r.seg, [...(photosBySegment.get(r.seg) ?? []), r.url]);
+
     // Owner UAT 2026-11-29: the driver sees the customer's address details ON the route end that is one of the customer's addresses —
     // the delivery address (source ADDRESS), or a customer-chosen point that is one of their saved addresses.
     const routes = new Map(deliveries.map((d) => [d.id, readFrozenRoute(d.order.deliveryFeeBreakdownSnapshot)]));
@@ -327,6 +340,9 @@ export class DriverDeliveriesService {
           vendorNoteSnapshot: segment.vendorNoteSnapshot ?? null,
           payStoreMinor: payStore(segment),
           pickedUpAt: segment.pickedUpAt ?? null,
+          // F-17: a Wasaly item is photographed by the driver before "picked up".
+          pickupPhotoRequired: segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.DELIVER_TO_PLACE,
+          pickupPhotoUrls: photosBySegment.get(segment.id) ?? [],
           items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
             id: item.id,
             productId: item.productId ?? null,

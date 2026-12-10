@@ -3436,4 +3436,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String notificationTransferActionBody(String order) {
     return 'Order $order: open it to send the rest, pay in cash, or cancel.';
   }
+
+  @override
+  String get wasalyConsentTitle => 'Before we deliver your item';
+
+  @override
+  String get wasalyConsentAccept => 'I agree, place the order';
+
+  @override
+  String get wasalyConsentTickAll => 'Tick every box to continue.';
+
+  @override
+  String get wasalyConsentLoadError => 'Couldn\'t load the conditions. Try again.';
+
+  @override
+  String get checkoutErrorWasalyConsent => 'The Wasaly conditions were updated. Please read and accept them again.';
 }

@@ -32,6 +32,10 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
       return l10n.checkoutErrorInsufficientInventory;
     case 'OFFER_MECHANISM_CONFLICT':
       return l10n.checkoutErrorOfferConflict;
+    case 'WASALY_CONSENT_OUTDATED':
+    case 'WASALY_CONSENT_INCOMPLETE':
+    case 'WASALY_CONSENT_REQUIRED':
+      return l10n.checkoutErrorWasalyConsent;
     case 'MANUAL_TRANSFER_NOT_CONFIGURED':
       return l10n.checkoutTransferUnavailable;
     case 'WALLET_INSUFFICIENT_BALANCE':

@@ -38,6 +38,7 @@ import { BusinessConfigModule } from '../business-config/business-config.module'
 import { PermissionsModule } from '../permissions/permissions.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UploadsModule } from '../uploads/uploads.module';
+import { WasalyPickupPhotoService } from './wasaly-pickup-photo.service';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { UploadsModule } from '../uploads/uploads.module';
   ],
   controllers: [AdminDriversController, DriverController, AdminDispatchController, AdminDispatchAlertsController, AdminControlTowerController, AdminOperationsBoardController],
   providers: [
+    WasalyPickupPhotoService,
     DriverShiftService,
     DriverOverviewService,
     OperationsBoardService,

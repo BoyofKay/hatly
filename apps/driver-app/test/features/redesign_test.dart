@@ -90,6 +90,11 @@ class _Api implements DriverApi {
   Future<String> uploadProofPhoto(List<int> bytes, String filename) async =>
       'https://x/y.jpg';
   @override
+  Future<int> addPickupPhoto(
+          String deliveryId, String segmentId, String photoUrl) async =>
+      1;
+
+  @override
   Future<void> submitCashRemainder(
       String deliveryId, int cashReceivedMinor) async {}
   @override

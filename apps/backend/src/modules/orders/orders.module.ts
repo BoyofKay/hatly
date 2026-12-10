@@ -35,6 +35,7 @@ import { WalletModule } from '../wallet/wallet.module';
 import { LocationModule } from '../location/location.module';
 import { ServiceAreasModule } from '../service-areas/service-areas.module';
 import { OrderCreationService } from './order-creation.service';
+import { WasalyConsentService } from './wasaly/wasaly-consent.service';
 import { AdHocPurchaseRecordService } from './ad-hoc-purchase-record.service';
 import { OrderItemWeightRecordService } from './order-item-weight-record.service';
 import { VendorWeightRecordService } from './vendor-weight-record.service';
@@ -142,6 +143,7 @@ import { AdminOrdersService } from './admin-orders.service';
     OrderWalletRefundService,
     OrderEtaService,
     OrderCreationService,
+    WasalyConsentService,
     AdHocPurchaseRecordService,
     OrderItemWeightRecordService,
     VendorWeightRecordService,
