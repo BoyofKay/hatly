@@ -85,18 +85,28 @@ export async function fetchSession(): Promise<(DashboardUser & { mfa: DashboardM
   }
 }
 
-let refreshing: Promise<boolean> | null = null;
+/** `ok`: renewed. `expired`: the server refused the session (sign in again). `unavailable`: no answer or a server error — keep the session. */
+export type RefreshOutcome = 'ok' | 'expired' | 'unavailable';
 
-/** Rotates the session cookies. One refresh at a time, whatever number of requests failed together. Resolves false when the session is over. */
-export function refreshSession(): Promise<boolean> {
+let refreshing: Promise<RefreshOutcome> | null = null;
+
+/**
+ * Rotates the session cookies. One refresh at a time in this tab, whatever number of requests failed together (several tabs renewing at
+ * once are covered on the server by the short grace window, PD-032). Only the server's own refusal ends the session: a network problem or a
+ * server restart during an update keeps the staff member signed in (PD-032, owner 2026-12-10).
+ */
+export function refreshSession(): Promise<RefreshOutcome> {
   if (!refreshing) {
     refreshing = apiClient
       .post('/auth/dashboard/refresh', undefined, { headers: { 'X-Requested-With': 'hatly-dashboard' }, _skipAuthRetry: true } as never)
-      .then((res) => {
+      .then((res): RefreshOutcome => {
         remember(res.data.data as SessionResponse);
-        return true;
+        return 'ok';
       })
-      .catch(() => false)
+      .catch((err: { response?: { status?: number } }): RefreshOutcome => {
+        const status = err?.response?.status;
+        return status === 400 || status === 401 || status === 403 ? 'expired' : 'unavailable';
+      })
       .finally(() => {
         refreshing = null;
       });

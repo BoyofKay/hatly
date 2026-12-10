@@ -16,7 +16,7 @@ function buildHarness(seed: { user?: any } = {}) {
     }),
   };
   const otpService = {};
-  const refreshTokenStore = { issue: jest.fn(async () => 'jti-123') };
+  const refreshTokenStore = { issue: jest.fn(async () => 'jti-123'), issueSession: jest.fn(async () => ({ sid: 'sid-123', jti: 'jti-123' })) };
   const jwtService = { sign: jest.fn(() => 'signed-token') };
   const businessConfigService = { isCustomerOtpEnabled: jest.fn(async () => true) };
   const configService = {
@@ -222,7 +222,13 @@ describe('Customer Authentication Modes (master implementation)', () => {
       sendOtp: jest.fn(async () => {}),
       verifyOtp: jest.fn(async () => true),
     };
-    const refreshTokenStore = { issue: jest.fn(async () => 'jti-123'), revoke: jest.fn(async () => undefined) };
+    const refreshTokenStore = {
+      issue: jest.fn(async () => 'jti-123'),
+      // PD-032: customers get one session per device.
+      issueSession: jest.fn(async () => ({ sid: 'sid-123', jti: 'jti-123' })),
+      revoke: jest.fn(async () => undefined),
+      revokeAllExcept: jest.fn(async () => undefined),
+    };
     const jwtService = { sign: jest.fn(() => 'signed-token') };
     const configService = {
       get: jest.fn((key: string) => {
@@ -358,7 +364,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
       }
       expect(otpService.verifyOtp).not.toHaveBeenCalled();
       expect(usersService.createCustomer).not.toHaveBeenCalled();
-      expect(refreshTokenStore.issue).not.toHaveBeenCalled();
+      expect(refreshTokenStore.issueSession).not.toHaveBeenCalled();
     });
 
     it('OTP ON, wrong/expired/used code: 401 and NOTHING is created or stored — and a registered phone gets the very same answer (no enumeration)', async () => {
@@ -371,7 +377,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
         otpService.verifyOtp.mockRejectedValueOnce(new UnauthorizedException('Invalid or expired code.'));
         await expect(service.registerCustomerWithPassword('+201000000046', 'Sara', 'a-secure-password', '000000')).rejects.toThrow('Invalid or expired code.');
         expect(usersService.createCustomer).not.toHaveBeenCalled();
-        expect(refreshTokenStore.issue).not.toHaveBeenCalled();
+        expect(refreshTokenStore.issueSession).not.toHaveBeenCalled();
       }
     });
 
@@ -410,7 +416,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
         expect(usersService.createCustomer).not.toHaveBeenCalled();
         expect(usersService.setPasswordHash).not.toHaveBeenCalled();
         expect(usersService.markPhoneVerified).not.toHaveBeenCalled();
-        expect(refreshTokenStore.issue).not.toHaveBeenCalled();
+        expect(refreshTokenStore.issueSession).not.toHaveBeenCalled();
         expect(usersById.get('x1')).toMatchObject({ fullName: 'Original', passwordHash: user.passwordHash, isPhoneVerified: user.isPhoneVerified });
       });
     }
@@ -426,14 +432,14 @@ describe('Customer Authentication Modes (master implementation)', () => {
       it('the session (jti) is stored first; the account row is written with that same id only afterwards', async () => {
         const { service, usersService, refreshTokenStore } = buildCustomerHarness({ otpEnabled: false });
         await service.registerCustomerWithPassword('+201000000047', 'Sara', 'a-secure-password');
-        const [issuedFor] = refreshTokenStore.issue.mock.calls[0] as unknown as [string];
+        const [issuedFor] = refreshTokenStore.issueSession.mock.calls[0] as unknown as [string];
         expect(usersService.createCustomer).toHaveBeenCalledWith(expect.objectContaining({ id: issuedFor }));
-        expect(refreshTokenStore.issue.mock.invocationCallOrder[0]).toBeLessThan(usersService.createCustomer.mock.invocationCallOrder[0]);
+        expect(refreshTokenStore.issueSession.mock.invocationCallOrder[0]).toBeLessThan(usersService.createCustomer.mock.invocationCallOrder[0]);
       });
 
       it('Redis failing while the session is stored: the error propagates, NO account row is created, and a retry works', async () => {
         const { service, usersService, refreshTokenStore, usersByPhone } = buildCustomerHarness({ otpEnabled: false });
-        refreshTokenStore.issue.mockRejectedValueOnce(new Error('Redis is down'));
+        refreshTokenStore.issueSession.mockRejectedValueOnce(new Error('Redis is down'));
         await expect(service.registerCustomerWithPassword('+201000000048', 'Sara', 'a-secure-password')).rejects.toThrow('Redis is down');
         expect(usersService.createCustomer).not.toHaveBeenCalled();
         expect(usersByPhone.has('+201000000048')).toBe(false);
@@ -445,7 +451,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
         otpService.verifyOtp.mockRejectedValueOnce(new Error('Redis is down'));
         await expect(service.registerCustomerWithPassword('+201000000049', 'Sara', 'a-secure-password', '123456')).rejects.toThrow('Redis is down');
         expect(usersService.createCustomer).not.toHaveBeenCalled();
-        expect(refreshTokenStore.issue).not.toHaveBeenCalled();
+        expect(refreshTokenStore.issueSession).not.toHaveBeenCalled();
       });
     });
   });
@@ -696,20 +702,45 @@ describe('AuthService refresh/session security (M5 Batch 1 algorithm pin + Batch
   const REFRESH_SECRET = 'r-secret-r-secret-r-secret-r-secret-0001';
   const ACCESS_SECRET = 'a-secret-a-secret-a-secret-a-secret-0002';
 
-  /** An in-memory model of RefreshTokenStore with the SAME rotate() contract as the Redis/Lua implementation. */
+  /** An in-memory model of RefreshTokenStore with the SAME rotate() contract as the Redis/Lua implementation (PD-032: per-device
+   * sessions keyed by user + sid, and a grace window in which the token just rotated away is answered with the current one). */
   class FakeStore {
     current = new Map<string, string>();
     used = new Map<string, string[]>();
+    prev = new Map<string, string>();
+    sessions = new Map<string, Set<string>>();
     counter = 0;
-    issue = jest.fn(async (id: string) => { const jti = `jti-${++this.counter}`; this.current.set(id, jti); return jti; });
-    revoke = jest.fn(async (id: string) => { this.current.delete(id); });
-    rotate = jest.fn(async (id: string, presented: string, _ttl: number, next: string | null) => {
-      if (this.current.get(id) === presented) {
-        this.used.set(id, [presented, ...(this.used.get(id) ?? [])].slice(0, 10));
-        if (next) this.current.set(id, next); else this.current.delete(id);
+    graceOpen = true; // test switch: "has the grace window expired?"
+    key = (id: string, sid: string | null) => (sid ? `${id}:${sid}` : id);
+    issue = jest.fn(async (id: string) => { const jti = `jti-${++this.counter}`; this.current.set(id, jti); this.prev.delete(id); return jti; });
+    issueSession = jest.fn(async (id: string) => {
+      const sid = `sid-${++this.counter}`; const jti = `jti-${++this.counter}`;
+      this.current.set(this.key(id, sid), jti);
+      this.sessions.set(id, new Set([...(this.sessions.get(id) ?? []), sid]));
+      return { sid, jti };
+    });
+    revokeSession = jest.fn(async (id: string, sid: string | null) => {
+      const k = this.key(id, sid); this.current.delete(k); this.prev.delete(k); if (sid) this.sessions.get(id)?.delete(sid);
+    });
+    revokeAllExcept = jest.fn(async (id: string, keep: string | null) => {
+      for (const sid of [...(this.sessions.get(id) ?? [])]) if (sid !== keep) await this.revokeSession(id, sid);
+      if (keep) await this.revokeSession(id, null);
+    });
+    revoke = jest.fn(async (id: string) => {
+      for (const sid of [...(this.sessions.get(id) ?? [])]) await this.revokeSession(id, sid);
+      this.current.delete(id); this.prev.delete(id);
+    });
+    rotate = jest.fn(async (id: string, presented: string, _ttl: number, next: string | null, sid: string | null = null, grace = 0) => {
+      const k = this.key(id, sid);
+      const cur = this.current.get(k);
+      if (cur !== undefined && cur === presented) {
+        this.used.set(k, [presented, ...(this.used.get(k) ?? [])].slice(0, 10));
+        if (next) this.current.set(k, next); else this.current.delete(k);
+        if (grace > 0 && next) this.prev.set(k, `${presented}|${next}`); else this.prev.delete(k);
         return { status: 'ROTATED' as const };
       }
-      if ((this.used.get(id) ?? []).includes(presented)) { this.current.delete(id); return { status: 'REUSED' as const }; }
+      if (this.graceOpen && cur !== undefined && this.prev.get(k) === `${presented}|${cur}`) return { status: 'GRACE' as const, currentJti: cur };
+      if ((this.used.get(k) ?? []).includes(presented)) { this.current.delete(k); this.prev.delete(k); return { status: 'REUSED' as const }; }
       return { status: 'INVALID' as const };
     });
   }
@@ -748,10 +779,11 @@ describe('AuthService refresh/session security (M5 Batch 1 algorithm pin + Batch
     const h = realTokenHarness();
     const first = await login(h);
     const second = await h.service.refresh(first.refreshToken); // legitimate rotation
+    h.store.graceOpen = false; // PD-032: the replay arrives after the one-minute grace window
     const warn = jest.spyOn((h.service as any).logger, 'warn').mockImplementation(() => undefined);
 
     await expect(h.service.refresh(first.refreshToken)).rejects.toThrow('Invalid or expired refresh token.'); // replay
-    expect(h.store.current.has('u1')).toBe(false); // session revoked
+    expect(h.store.current.size).toBe(0); // session revoked
     await expect(h.service.refresh(second.refreshToken)).rejects.toThrow(UnauthorizedException); // legitimate holder must sign in again
 
     // The reuse is logged with the user id only — never the token, its jti or any claim.
@@ -762,12 +794,77 @@ describe('AuthService refresh/session security (M5 Batch 1 algorithm pin + Batch
   });
 
   it('a token that was never rotated away (forged, expired session, replaced by a newer login) is merely INVALID: nothing is revoked', async () => {
-    const h = realTokenHarness();
+    const h = realTokenHarness({ role: Role.ADMIN }); // staff keep ONE session: a newer login replaces the stored jti
     const old = await login(h);
-    const newer = await login(h); // a second device logs in and replaces the stored jti
+    const newer = await login(h);
     await expect(h.service.refresh(old.refreshToken)).rejects.toThrow(UnauthorizedException);
     expect(h.store.current.has('u1')).toBe(true); // the newer device's session is untouched
     await expect(h.service.refresh(newer.refreshToken)).resolves.toBeDefined();
+  });
+
+  describe('PD-032: customers stay signed in on every device, without weakening theft detection', () => {
+    const sidOf = (t: string) => (jwt.decode(t) as any).sid as string | undefined;
+
+    it('each customer login is its own device session: signing in on a second phone does NOT sign the first one out', async () => {
+      const h = realTokenHarness();
+      const phoneA = await login(h);
+      const phoneB = await login(h);
+      expect(sidOf(phoneA.refreshToken)).toBeTruthy();
+      expect(sidOf(phoneA.refreshToken)).not.toBe(sidOf(phoneB.refreshToken));
+      expect(sidOf(phoneA.accessToken)).toBe(sidOf(phoneA.refreshToken)); // the access token names its device too
+      await expect(h.service.refresh(phoneA.refreshToken)).resolves.toBeDefined();
+      await expect(h.service.refresh(phoneB.refreshToken)).resolves.toBeDefined();
+    });
+
+    it('a customer refresh token lasts 180 days (sliding: every refresh starts a new 180 days); staff keep the shorter configured life', async () => {
+      const h = realTokenHarness();
+      const t = jwt.decode((await login(h)).refreshToken) as any;
+      expect(t.exp - t.iat).toBe(180 * 24 * 3600);
+      const next = jwt.decode((await h.service.refresh((await login(h)).refreshToken)).refreshToken) as any;
+      expect(next.exp - next.iat).toBe(180 * 24 * 3600);
+      expect(h.store.rotate.mock.calls[0][2]).toBe(180 * 24 * 3600);
+      const staff = realTokenHarness({ role: Role.ADMIN });
+      const s = jwt.decode((await login(staff)).refreshToken) as any;
+      expect(s.exp - s.iat).toBe(30 * 24 * 3600);
+      expect(s.sid).toBeUndefined();
+    });
+
+    it('GRACE: the token just rotated away (its reply was lost on a weak connection) is answered with the SAME current session, not treated as theft', async () => {
+      const h = realTokenHarness();
+      const first = await login(h);
+      const second = await h.service.refresh(first.refreshToken); // the app never received this reply
+      const retried = await h.service.refresh(first.refreshToken); // the app retries with the token it still holds
+      expect((jwt.decode(retried.refreshToken) as any).jti).toBe((jwt.decode(second.refreshToken) as any).jti);
+      expect(sidOf(retried.refreshToken)).toBe(sidOf(first.refreshToken));
+      expect(h.store.revoke).not.toHaveBeenCalled();
+      await expect(h.service.refresh(retried.refreshToken)).resolves.toBeDefined(); // the chain carries on
+    });
+
+    it('theft on one phone ends only that phone\'s session; the customer\'s other phones stay signed in', async () => {
+      const h = realTokenHarness();
+      const phoneA = await login(h);
+      const phoneB = await login(h);
+      await h.service.refresh(phoneA.refreshToken);
+      h.store.graceOpen = false;
+      jest.spyOn((h.service as any).logger, 'warn').mockImplementation(() => undefined);
+      await expect(h.service.refresh(phoneA.refreshToken)).rejects.toThrow(UnauthorizedException); // replay on phone A
+      await expect(h.service.refresh(phoneB.refreshToken)).resolves.toBeDefined();
+    });
+
+    it('"Log out" ends this device only; "Sign out of all devices" ends every device and invalidates access tokens at once', async () => {
+      const h = realTokenHarness();
+      const usersService = h.usersService as any;
+      usersService.bumpSessionVersion = jest.fn(async () => undefined);
+      const phoneA = await login(h);
+      const phoneB = await login(h);
+      await h.service.logout('u1', sidOf(phoneA.refreshToken));
+      await expect(h.service.refresh(phoneA.refreshToken)).rejects.toThrow(UnauthorizedException);
+      const b2 = await h.service.refresh(phoneB.refreshToken);
+      await h.service.logoutEverywhere('u1');
+      expect(usersService.bumpSessionVersion).toHaveBeenCalledWith('u1'); // every outstanding access token fails the sv check
+      await expect(h.service.refresh(b2.refreshToken)).rejects.toThrow(UnauthorizedException);
+      expect(h.store.current.size).toBe(0);
+    });
   });
 
   it('an unrelated user\'s session is untouched by someone else\'s reuse detection', async () => {
@@ -778,6 +875,7 @@ describe('AuthService refresh/session security (M5 Batch 1 algorithm pin + Batch
     const aTokens = await login(a);
     const bTokens = await (b.service as any).issueTokens(b.user);
     await a.service.refresh(aTokens.refreshToken);
+    a.store.graceOpen = false;
     await expect(a.service.refresh(aTokens.refreshToken)).rejects.toThrow(UnauthorizedException); // A's reuse
     await expect(b.service.refresh(bTokens.refreshToken)).resolves.toBeDefined(); // B unaffected
   });

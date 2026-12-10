@@ -73,6 +73,13 @@ class AuthRepository {
     await _tokenStorage.clear();
   }
 
+  /// PD-032: signs out every device. Unlike [logout] this must reach the server (it is the point of the action), so a failure is
+  /// thrown and the session here is kept; on success the local tokens are cleared.
+  Future<void> logoutAllDevices() async {
+    await _authApi.logoutAllDevices();
+    await _tokenStorage.clear();
+  }
+
   Future<bool> hasPersistedSession() async {
     final token = await _tokenStorage.accessToken;
     return token != null;

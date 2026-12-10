@@ -132,8 +132,19 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   async logout(@CurrentUser() user: AuthenticatedUser) {
-    await this.authService.logout(user.id);
+    await this.authService.logout(user.id, user.sid);
     return { message: 'Logged out.' };
+  }
+
+  /** PD-032 (owner 2026-12-10): the customer's own "Sign out of all devices" — every device, this one included, signs in again. */
+  @UseGuards(RolesGuard)
+  @Roles(Role.CUSTOMER)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @Post('customer/logout-all')
+  @HttpCode(HttpStatus.OK)
+  async customerLogoutAll(@CurrentUser() user: AuthenticatedUser) {
+    await this.authService.logoutEverywhere(user.id);
+    return { message: 'Signed out of all devices.' };
   }
 
   // ==========================================================
@@ -198,7 +209,7 @@ export class AuthController {
   @Patch('customer/password')
   @HttpCode(HttpStatus.OK)
   async customerPasswordSetup(@CurrentUser() user: AuthenticatedUser, @Body() dto: CustomerPasswordSetupDto) {
-    await this.authService.setCustomerPassword(user.id, dto.password, dto.currentPassword);
+    await this.authService.setCustomerPassword(user.id, dto.password, dto.currentPassword, user.sid);
     return { message: 'Password updated.' };
   }
 

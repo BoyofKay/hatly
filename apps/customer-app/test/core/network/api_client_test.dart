@@ -45,6 +45,15 @@ class FakeAdapter implements HttpClientAdapter {
   final protectedCalls =
       <String?>[]; // the Authorization header each protected call actually carried
   bool refreshSucceeds = true;
+
+  /// PD-032: when set, /auth/refresh answers with this status (e.g. 502 while the server restarts) instead of 200/401.
+  int? refreshStatus;
+
+  /// PD-032: when true, /auth/refresh never reaches the server (no signal).
+  bool refreshUnreachable = false;
+
+  /// PD-032: when set, the protected resource answers the RETRY (new token) with this status instead of 200.
+  int? retryStatus;
   String nextAccessToken = 'access-2';
   String nextRefreshToken = 'refresh-2';
 
@@ -62,6 +71,14 @@ class FakeAdapter implements HttpClientAdapter {
       final sentRefreshToken = (options.data as Map)['refreshToken'] as String?;
       refreshCalls.add(sentRefreshToken);
       if (refreshGate != null) await refreshGate!.future;
+      if (refreshUnreachable) {
+        throw DioException.connectionError(
+            requestOptions: options, reason: 'no signal');
+      }
+      if (refreshStatus != null) {
+        return ResponseBody.fromString(
+            '{"error":{"code":"UNAVAILABLE"}}', refreshStatus!);
+      }
       if (!refreshSucceeds) {
         return ResponseBody.fromString(
             '{"error":{"code":"UNAUTHORIZED"}}', 401);
@@ -79,6 +96,12 @@ class FakeAdapter implements HttpClientAdapter {
     // NEW access token that only exists after a successful refresh.
     final auth = options.headers['Authorization'] as String?;
     protectedCalls.add(auth);
+    if (!protectedAlwaysRejects &&
+        retryStatus != null &&
+        auth == 'Bearer $nextAccessToken') {
+      return ResponseBody.fromString(
+          '{"error":{"code":"SOMETHING"}}', retryStatus!);
+    }
     if (!protectedAlwaysRejects && auth == 'Bearer $nextAccessToken') {
       return ResponseBody.fromString('{"data":{"ok":true}}', 200, headers: {
         Headers.contentTypeHeader: [Headers.jsonContentType]
@@ -183,6 +206,48 @@ void main() {
       expect(tokenStorage.clearCalls, 1);
       expect(sessionExpiredCalls, 1);
       expect(results, everyElement(anyOf(401, -1)));
+    });
+
+    test(
+        'PD-032: a renewal that cannot reach the server (no signal) keeps the customer signed in and reports a connection error',
+        () async {
+      adapter.refreshUnreachable = true;
+      DioException? thrown;
+      try {
+        await hit('/orders');
+      } on DioException catch (e) {
+        thrown = e;
+      }
+      expect(thrown?.type, DioExceptionType.connectionError);
+      expect(tokenStorage.clearCalls, 0);
+      expect(sessionExpiredCalls, 0);
+      expect(tokenStorage.refresh, 'refresh-1');
+    });
+
+    test(
+        'PD-032: a server error during renewal (e.g. a restart during an update) keeps the customer signed in',
+        () async {
+      adapter.refreshStatus = 502;
+      final status =
+          await hit('/orders').then((r) => r.statusCode).catchError((_) => -1);
+      expect(status, -1);
+      expect(tokenStorage.clearCalls, 0);
+      expect(sessionExpiredCalls, 0);
+    });
+
+    test(
+        'PD-032: after a successful renewal, a retry that fails for another reason (not 401) does not sign the customer out',
+        () async {
+      adapter.retryStatus = 500;
+      DioException? thrown;
+      try {
+        await hit('/orders');
+      } on DioException catch (e) {
+        thrown = e;
+      }
+      expect(thrown?.response?.statusCode, 500);
+      expect(tokenStorage.clearCalls, 0);
+      expect(sessionExpiredCalls, 0);
     });
 
     test(

@@ -14,6 +14,8 @@ export interface JwtPayload {
   sv?: number;
   /** Signed in with a temporary password set by Hatly staff (see AuthService.issueTokens). */
   pwc?: boolean;
+  /** PD-032: the per-device customer session this token belongs to (absent: the account's single session). */
+  sid?: string;
 }
 
 /**
@@ -66,6 +68,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         throw new ForbiddenException({ message: 'Choose a new password first.', details: { code: 'PASSWORD_CHANGE_REQUIRED' } });
       }
     }
-    return { id: payload.sub, role: payload.role, phone: payload.phone };
+    return { id: payload.sub, role: payload.role, phone: payload.phone, ...(payload.sid ? { sid: payload.sid } : {}) };
   }
 }
