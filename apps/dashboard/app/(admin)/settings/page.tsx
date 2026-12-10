@@ -48,6 +48,8 @@ interface ConfigFieldDef {
   helpAr: string;
   /** The setting may be cleared (its absence has a defined meaning, e.g. a default or "off"). */
   clearable?: boolean;
+  /** A boolean with only ON and OFF (no "Unset"): a value never saved is shown as this default. Owner 2026-12-10. */
+  booleanDefault?: boolean;
 }
 
 const CONFIG_FIELDS: ConfigFieldDef[] = [
@@ -272,27 +274,27 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "label": "Hatly (Buy from a place) open",
     "labelAr": "خدمة «هاتلي من مكان» متاحة",
     "type": "boolean",
-    "help": "Off: customers see Hatly (Buy from a place) greyed out (on the home page, in every sector and on a closed or empty store's card) and cannot order it; Wasaly and store orders are not affected. Orders already placed continue normally. Unset defaults to On.",
-    "helpAr": "عند الإيقاف تظهر خدمة «هاتلي من مكان» للعملاء باللون الرمادي (في الصفحة الرئيسية وفي كل قسم وفي بطاقة المتجر المغلق أو الذي لا يحتوي على منتجات) ولا يمكن طلبها؛ ولا يتأثر «وصّلي لمكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد. الافتراضي مفعّل.",
-    "clearable": true
+    "help": "Off: customers see Hatly (Buy from a place) greyed out (on the home page, in every sector and on a closed or empty store's card) and cannot order it; Wasaly and store orders are not affected. Orders already placed continue normally.",
+    "helpAr": "عند الإيقاف تظهر خدمة «هاتلي من مكان» للعملاء باللون الرمادي (في الصفحة الرئيسية وفي كل قسم وفي بطاقة المتجر المغلق أو الذي لا يحتوي على منتجات) ولا يمكن طلبها؛ ولا يتأثر «وصّلي لمكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد.",
+    "booleanDefault": true
   },
   {
     "key": "WASALY_SERVICE_ENABLED",
     "label": "Wasaly (Deliver to a place) open",
     "labelAr": "خدمة «وصّلي لمكان» متاحة",
     "type": "boolean",
-    "help": "Off: customers see Wasaly greyed out and cannot order it; Hatly Service and store orders are not affected. Orders already placed continue normally. Unset defaults to On.",
-    "helpAr": "عند الإيقاف تظهر خدمة «وصّلي لمكان» للعملاء باللون الرمادي ولا يمكن طلبها؛ ولا تتأثر «هاتلي من مكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد. الافتراضي مفعّل.",
-    "clearable": true
+    "help": "Off: customers see Wasaly greyed out and cannot order it; Hatly Service and store orders are not affected. Orders already placed continue normally.",
+    "helpAr": "عند الإيقاف تظهر خدمة «وصّلي لمكان» للعملاء باللون الرمادي ولا يمكن طلبها؛ ولا تتأثر «هاتلي من مكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد.",
+    "booleanDefault": true
   },
   {
     "key": "STORE_CUSTOM_REQUESTS_ENABLED",
     "label": "Store custom requests open (the Hatly Service bubble)",
     "labelAr": "الطلبات المخصصة من المتاجر متاحة (فقاعة هاتلي)",
     "type": "boolean",
-    "help": "Off: the Hatly bubble on every store's page is greyed out and customers cannot add a custom item to a store; ordering from store menus is not affected. A sector's own custom-request setting still applies when this is on. Unset defaults to On.",
-    "helpAr": "عند الإيقاف تظهر فقاعة «خدمة هاتلي» في صفحة كل متجر باللون الرمادي ولا يمكن للعميل إضافة طلب مخصص لمتجر؛ ولا يتأثر الطلب من قوائم المتاجر. عند التفعيل يظل إعداد الطلبات المخصصة لكل قسم ساريًا. الافتراضي مفعّل.",
-    "clearable": true
+    "help": "Off: the Hatly bubble on every store's page is greyed out and customers cannot add a custom item to a store; ordering from store menus is not affected. A sector's own custom-request setting still applies when this is on.",
+    "helpAr": "عند الإيقاف تظهر فقاعة «خدمة هاتلي» في صفحة كل متجر باللون الرمادي ولا يمكن للعميل إضافة طلب مخصص لمتجر؛ ولا يتأثر الطلب من قوائم المتاجر. عند التفعيل يظل إعداد الطلبات المخصصة لكل قسم ساريًا.",
+    "booleanDefault": true
   },
   {
     "key": "WASALY_CONSENT_REQUIRED",
@@ -478,7 +480,7 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
     setError(null);
     try {
       const raw = await getBusinessConfigValue<unknown>(field.key);
-      if (!edited.current) setValue(raw === null || raw === undefined ? '' : field.type === 'money' ? minorToEgpInput(Number(raw)) : field.type === 'km' ? String(Number(raw) / 1000) : String(raw));
+      if (!edited.current) setValue(raw === null || raw === undefined ? (field.booleanDefault === undefined ? '' : String(field.booleanDefault)) : field.type === 'money' ? minorToEgpInput(Number(raw)) : field.type === 'km' ? String(Number(raw) / 1000) : String(raw));
     } catch (err: any) {
       setError(apiErrorMessage(err, t('Failed to load.', 'تعذّر التحميل.')));
     } finally {
@@ -571,7 +573,7 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
             onChange={(e) => { edited.current = true; setValue(e.target.value); setSaved(false); }}
             className="min-h-[40px] rounded-lg border px-2 py-1 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
           >
-            <option value="">{t('Unset', 'غير محدد')}</option>
+            {field.booleanDefault === undefined && <option value="">{t('Unset', 'غير محدد')}</option>}
             <option value="true">{t('ON', 'مفعّل')}</option>
             <option value="false">{t('OFF', 'متوقف')}</option>
           </select>
