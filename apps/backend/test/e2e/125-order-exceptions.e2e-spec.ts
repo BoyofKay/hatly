@@ -364,6 +364,22 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
   });
 
   describe('cases the approved rules do not resolve are isolated, never guessed', () => {
+    it('an order that would become empty: the customer\'s cancel is carried out at once, with the refund (owner decision 2026-12-11)', async () => {
+      const { c, order } = await place([[pA, 1]], 'WALLET', 100000);
+      const before = await orderRow(order.id);
+      const seg = await segmentOf(order.id, v1);
+      const ex = expectData<any>(await mark(v1, seg, [await itemIdOf(order.id, pA.id)]), 201);
+      expect(ex.continueWithoutPossible).toBe(false);
+
+      const r = expectData<any>(await respond(c, order.id, ex.id, 'CANCEL_ORDER'), 201);
+      expect(r).toMatchObject({ executed: true, cancelled: true });
+      expect(r.exception).toMatchObject({ status: 'RESOLVED', resolution: 'ORDER_CANCELLED', customerDecision: 'CANCEL_ORDER' });
+      expect((await orderRow(order.id)).status).toBe('CANCELLED');
+      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg]))[0].status).toBe('CANCELLED');
+      const back = (await refunds(c)).reduce((t: number, x: any) => t + num(x.amount_delta_minor), 0);
+      expect(back).toBe(num(before.total_minor)); // what the wallet paid is returned, as for any cancellation
+    });
+
     it('an order that would become empty: "continue" is not offered and is refused up front (owner QA 2026-12-11); nothing changes, Operations records a documented decision and the existing cancellation runs', async () => {
       const { c, order } = await place([[pA, 1]], 'WALLET', 100000);
       const before = await orderRow(order.id);
