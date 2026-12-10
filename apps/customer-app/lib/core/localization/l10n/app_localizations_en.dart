@@ -3353,4 +3353,42 @@ class AppLocalizationsEn extends AppLocalizations {
   String appVersionLabel(String version) {
     return 'Version $version';
   }
+
+  @override
+  String get voucherHistoryTitle => 'Voucher history';
+
+  @override
+  String get voucherHistoryEmpty => 'No vouchers yet.';
+
+  @override
+  String get voucherStatusUsed => 'Used';
+
+  @override
+  String get voucherStatusPartlyUsed => 'Partially used';
+
+  @override
+  String get voucherStatusExpired => 'Expired';
+
+  @override
+  String get voucherStatusAvailable => 'Available';
+
+  @override
+  String voucherHistoryUsedOn(String order) {
+    return 'Used on order $order';
+  }
+
+  @override
+  String voucherHistoryCreditUsed(String used, String total) {
+    return '$used of $total used';
+  }
+
+  @override
+  String voucherHistoryValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String voucherHistoryExpiredOn(String date) {
+    return 'Expired on $date';
+  }
 }

@@ -3319,4 +3319,42 @@ class AppLocalizationsAr extends AppLocalizations {
   String appVersionLabel(String version) {
     return 'الإصدار $version';
   }
+
+  @override
+  String get voucherHistoryTitle => 'سجل القسائم';
+
+  @override
+  String get voucherHistoryEmpty => 'لا توجد قسائم بعد.';
+
+  @override
+  String get voucherStatusUsed => 'مستخدمة';
+
+  @override
+  String get voucherStatusPartlyUsed => 'مستخدمة جزئيًا';
+
+  @override
+  String get voucherStatusExpired => 'منتهية';
+
+  @override
+  String get voucherStatusAvailable => 'متاحة';
+
+  @override
+  String voucherHistoryUsedOn(String order) {
+    return 'استُخدمت في الطلب $order';
+  }
+
+  @override
+  String voucherHistoryCreditUsed(String used, String total) {
+    return 'استُخدم $used من $total';
+  }
+
+  @override
+  String voucherHistoryValidUntil(String date) {
+    return 'صالحة حتى $date';
+  }
+
+  @override
+  String voucherHistoryExpiredOn(String date) {
+    return 'انتهت في $date';
+  }
 }

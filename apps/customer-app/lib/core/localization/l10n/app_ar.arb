@@ -1567,5 +1567,19 @@
   "cartBuyXGetYApplied": "العرض اتطبق: {offer}",
   "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}},
   "appVersionLabel": "الإصدار {version}",
-  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}}
+  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}},
+  "voucherHistoryTitle": "سجل القسائم",
+  "voucherHistoryEmpty": "لا توجد قسائم بعد.",
+  "voucherStatusUsed": "مستخدمة",
+  "voucherStatusPartlyUsed": "مستخدمة جزئيًا",
+  "voucherStatusExpired": "منتهية",
+  "voucherStatusAvailable": "متاحة",
+  "voucherHistoryUsedOn": "استُخدمت في الطلب {order}",
+  "@voucherHistoryUsedOn": {"placeholders": {"order": {"type": "String"}}},
+  "voucherHistoryCreditUsed": "استُخدم {used} من {total}",
+  "@voucherHistoryCreditUsed": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "voucherHistoryValidUntil": "صالحة حتى {date}",
+  "@voucherHistoryValidUntil": {"placeholders": {"date": {"type": "String"}}},
+  "voucherHistoryExpiredOn": "انتهت في {date}",
+  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}}
 }

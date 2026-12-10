@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/providers.dart';
 import '../../cart/data/cart_providers.dart';
 import '../domain/deal.dart';
+import '../domain/voucher_history.dart';
 
 /// Customer deals and vouchers (owner decisions 2026-12-04). Failures surface as ApiException (with the server's error code).
 class PromotionsApi {
@@ -17,6 +18,16 @@ class PromotionsApi {
   Future<List<Voucher>> vouchers() => _ref.read(apiClientProvider).request(
       (dio) => dio.get('/customer/vouchers'),
       (d) => _list(d, Voucher.fromJson));
+
+  /// Voucher history (owner 2026-12-10): newest first, 10 per page; pass the previous page's `nextCursor` for the next 10.
+  Future<VoucherHistoryPage> voucherHistory({String? cursor}) =>
+      _ref.read(apiClientProvider).request(
+          (dio) => dio.get('/customer/vouchers/history',
+              queryParameters: {if (cursor != null) 'cursor': cursor}),
+          (d) => VoucherHistoryPage(
+              items: _list(d, VoucherHistoryItem.fromJson),
+              nextCursor:
+                  ((d as Map?)?['meta'] as Map?)?['nextCursor'] as String?));
 
   Future<void> claim(String code) => _ref.read(apiClientProvider).request(
       (dio) =>

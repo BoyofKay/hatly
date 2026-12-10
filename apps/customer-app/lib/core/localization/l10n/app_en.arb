@@ -1553,5 +1553,19 @@
   "cartBuyXGetYApplied": "Offer applied: {offer}",
   "@cartBuyXGetYApplied": {"placeholders": {"offer": {"type": "String"}}},
   "appVersionLabel": "Version {version}",
-  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}}
+  "@appVersionLabel": {"placeholders": {"version": {"type": "String"}}},
+  "voucherHistoryTitle": "Voucher history",
+  "voucherHistoryEmpty": "No vouchers yet.",
+  "voucherStatusUsed": "Used",
+  "voucherStatusPartlyUsed": "Partially used",
+  "voucherStatusExpired": "Expired",
+  "voucherStatusAvailable": "Available",
+  "voucherHistoryUsedOn": "Used on order {order}",
+  "@voucherHistoryUsedOn": {"placeholders": {"order": {"type": "String"}}},
+  "voucherHistoryCreditUsed": "{used} of {total} used",
+  "@voucherHistoryCreditUsed": {"placeholders": {"used": {"type": "String"}, "total": {"type": "String"}}},
+  "voucherHistoryValidUntil": "Valid until {date}",
+  "@voucherHistoryValidUntil": {"placeholders": {"date": {"type": "String"}}},
+  "voucherHistoryExpiredOn": "Expired on {date}",
+  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}}
 }

@@ -5851,6 +5851,66 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الإصدار {version}'**
   String appVersionLabel(String version);
+
+  /// No description provided for @voucherHistoryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل القسائم'**
+  String get voucherHistoryTitle;
+
+  /// No description provided for @voucherHistoryEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قسائم بعد.'**
+  String get voucherHistoryEmpty;
+
+  /// No description provided for @voucherStatusUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستخدمة'**
+  String get voucherStatusUsed;
+
+  /// No description provided for @voucherStatusPartlyUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستخدمة جزئيًا'**
+  String get voucherStatusPartlyUsed;
+
+  /// No description provided for @voucherStatusExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'منتهية'**
+  String get voucherStatusExpired;
+
+  /// No description provided for @voucherStatusAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاحة'**
+  String get voucherStatusAvailable;
+
+  /// No description provided for @voucherHistoryUsedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'استُخدمت في الطلب {order}'**
+  String voucherHistoryUsedOn(String order);
+
+  /// No description provided for @voucherHistoryCreditUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استُخدم {used} من {total}'**
+  String voucherHistoryCreditUsed(String used, String total);
+
+  /// No description provided for @voucherHistoryValidUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'صالحة حتى {date}'**
+  String voucherHistoryValidUntil(String date);
+
+  /// No description provided for @voucherHistoryExpiredOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت في {date}'**
+  String voucherHistoryExpiredOn(String date);
 }
 
 class _AppLocalizationsDelegate
