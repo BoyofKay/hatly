@@ -354,6 +354,11 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
       expect((await world.ds.query('SELECT count(*)::int AS n FROM order_items WHERE removed_at IS NOT NULL AND removal_exception_id = $1', [ex.id]))[0].n).toBe(0);
       expect((await refunds(c)).length).toBe(0);
 
+      // Staff cannot record "continue" for the customer either (owner QA 2026-12-11).
+      const staffRefused = await decide(supervisor, ex.id, { decision: 'CONTINUE_WITHOUT', channel: 'PHONE', note: 'customer wants to continue without the items' });
+      expect(staffRefused.status).toBe(409);
+      expect(staffRefused.body.error.details).toMatchObject({ code: 'CONTINUE_NOT_POSSIBLE' });
+
       // Operations must reach the customer and document what they decided; an ordinary Ops user cannot cancel an order.
       expect((await decide(ops, ex.id, { decision: 'CANCEL_ORDER', channel: 'PHONE', note: 'customer chose to cancel the order' })).status).toBe(403);
       expect((await decide(supervisor, ex.id, { decision: 'CANCEL_ORDER', channel: 'APP', note: 'customer chose to cancel the order' })).status).toBe(400); // APP is not a way Operations reached the customer

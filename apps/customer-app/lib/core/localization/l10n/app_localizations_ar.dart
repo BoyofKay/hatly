@@ -3449,7 +3449,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get logoutAllDevicesFailed => 'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.';
 
   @override
-  String get itemUnavailableNothingLeft => 'لا يمكن تجهيز ما تبقى من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه، وإذا كنت قد دفعت فسيُرد إليك المبلغ.';
+  String get itemUnavailableNothingLeft => 'بدون هذه المنتجات لن يتبقى شيء لتجهيزه من هذا المتجر، لذلك لا يمكن إكمال الطلب. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
 
   @override
   String get checkoutCreditNeedsVerification => 'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.';

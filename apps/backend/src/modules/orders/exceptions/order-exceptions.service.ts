@@ -213,6 +213,9 @@ export class OrderExceptionsService {
       if (!order || !ex) throw err(404, 'NOT_FOUND', 'Case not found.');
       if (ex.type !== 'ITEM_UNAVAILABLE') throw err(409, 'NOT_A_DECISION_CASE', 'This kind of case has no customer decision to record.');
       if (CLOSED_EXCEPTION_STATUSES.includes(ex.status)) throw err(409, 'EXCEPTION_CLOSED', 'This case is closed.');
+      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutPossible((sql, p) => m.query(sql, p), ex))) {
+        throw err(409, 'CONTINUE_NOT_POSSIBLE', 'Nothing would be left of this order without these items, so it can only be cancelled.');
+      }
 
       if (ex.customer_decision) {
         // The customer already answered in the app: Operations may only execute THAT answer — never replace it.
