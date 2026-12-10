@@ -259,19 +259,24 @@ describe('E2E — short or missing Manual Transfer (F-06) and acceptance gate (F
     const recorded = async () => (await q("SELECT amount_minor FROM financial_events WHERE payment_id = $1 AND type = 'MANUAL_TRANSFER_REFUND_RECORDED' ORDER BY created_at", [payment.id])).map((r: any) => num(r.amount_minor));
 
     expectData(await refundWith(500, '11111111-1111-4111-8111-111111111111'), 201);
+    expectData(await refundWith(500, '11111111-1111-4111-8111-111111111111'), 201); // the first form sent twice
+    expect(await recorded()).toEqual([500]);
     expectData(await refundWith(300, '22222222-2222-4222-8222-222222222222'), 201);
     expect(await recorded()).toEqual([500, 300]);
     // The same form sent again (double click, retry): nothing new.
     expectData(await refundWith(300, '22222222-2222-4222-8222-222222222222'), 201);
     expect(await recorded()).toEqual([500, 300]);
-    // An older page without an id is told a refund already exists, instead of "recorded" with nothing saved.
-    const old = await refundWith(200);
+    // An older page without an id: its first refund is recorded as before; a second one is told a refund already exists, instead of
+    // "recorded" with nothing saved.
+    expectData(await refundWith(200), 201);
+    expect(await recorded()).toEqual([500, 300, 200]);
+    const old = await refundWith(100);
     expect(old.status).toBe(409);
     expect(JSON.stringify(old.body)).toContain('REFUND_ALREADY_RECORDED');
     // Still never more than was paid (F-15).
     expect((await refundWith(num(payment.amount_minor), '33333333-3333-4333-8333-333333333333')).status).toBe(400);
     expect((await refundWith(100, 'not-a-uuid')).status).toBe(400);
-    expect(await recorded()).toEqual([500, 300]);
+    expect(await recorded()).toEqual([500, 300, 200]);
   });
 
   it('another customer cannot act on the order', async () => {

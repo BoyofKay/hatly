@@ -57,8 +57,7 @@ export class ManualTransferRefundService {
   /**
    * F-42 (owner 2026-12-10): a refund Operations record by hand on the Manual Transfer page. Before this, it always used the one
    * whole-payment key, so after any earlier refund of the same transfer (for example the cancellation refund) the new one was silently
-   * taken for a replay: "Refund recorded" was shown and nothing was saved. Now: the first refund of a transfer keeps the whole-payment
-   * key (unchanged); a later one gets its own key from the page's `requestId` (one per form, so a double click or a retry records it
+   * taken for a replay: "Refund recorded" was shown and nothing was saved. Now each refund from the page has its own key from the page's `requestId` (one per form, so a double click or a retry records it
    * once), still capped by F-15 (never more than paid minus already refunded). Without a `requestId` (an older page) a later refund is
    * refused out loud instead of being skipped. The payment row is locked so two people cannot both pass the cap.
    */
@@ -68,17 +67,15 @@ export class ManualTransferRefundService {
       if (!locked) throw new NotFoundException('Payment not found.');
       const wholeKey = `manual-transfer-refund:${params.paymentId}`;
       const events = m.getRepository(FinancialEvent);
-      let idempotencyKey = wholeKey;
-      if (params.requestId && (await events.findOne({ where: { idempotencyKey: `${wholeKey}:admin:${params.requestId}` } }))) {
-        idempotencyKey = `${wholeKey}:admin:${params.requestId}`; // a retry of this same form: recorded once
-      } else if (await events.findOne({ where: { idempotencyKey: wholeKey } })) {
-        if (!params.requestId) {
-          throw new ConflictException({
-            message: 'A refund was already recorded for this transfer. Reload the page and record the additional refund again.',
-            details: { code: 'REFUND_ALREADY_RECORDED', refundedMinor: await this.getRefundedAmountMinor(locked.id, m) },
-          });
-        }
-        idempotencyKey = `${wholeKey}:admin:${params.requestId}`;
+      // A form id: its own key, always — a retry of the same form is a replay, and an admin refund never takes the whole-payment key
+      // that the failed-delivery resolution reads as "its" refund (the cancellation refund is net of every earlier refund anyway).
+      // No form id (an older page): the whole-payment key as before, and a later refund is refused out loud, never skipped.
+      const idempotencyKey = params.requestId ? `${wholeKey}:admin:${params.requestId}` : wholeKey;
+      if (!params.requestId && (await events.findOne({ where: { idempotencyKey: wholeKey } }))) {
+        throw new ConflictException({
+          message: 'A refund was already recorded for this transfer. Reload the page and record the additional refund again.',
+          details: { code: 'REFUND_ALREADY_RECORDED', refundedMinor: await this.getRefundedAmountMinor(locked.id, m) },
+        });
       }
       await this.recordRefund({ paymentId: params.paymentId, amountMinor: params.amountMinor, reason: params.reason, actorUserId: params.actorUserId, idempotencyKey }, m);
     });
