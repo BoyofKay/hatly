@@ -228,6 +228,12 @@ export class CartService {
     return this.buildView(fullCart);
   }
 
+  /** Owner 2026-12-10: Hatly Service ("buy from a place") and Wasaly ("deliver to a place") can each be switched off in Settings. */
+  private async assertAdHocServiceOpen(type: AdHocServiceType | null | undefined, manager: EntityManager): Promise<void> {
+    if (!this.businessConfigService || !type) return;
+    await this.businessConfigService.assertServiceOpen(type === AdHocServiceType.DELIVER_TO_PLACE ? 'wasaly' : 'hatlyService', manager);
+  }
+
   /**
    * Adds an AD_HOC_SERVICE ("Hatly Service") item — either to an
    * existing ad-hoc group already in this cart, or creating a new one
@@ -236,12 +242,6 @@ export class CartService {
    * customer-owned Hatly upload (see uploads module) — an arbitrary
    * external URL is rejected, never silently accepted.
    */
-  /** Owner 2026-12-10: Hatly Service ("buy from a place") and Wasaly ("deliver to a place") can each be switched off in Settings. */
-  private async assertAdHocServiceOpen(type: AdHocServiceType | null | undefined, manager: EntityManager): Promise<void> {
-    if (!this.businessConfigService || !type) return;
-    await this.businessConfigService.assertServiceOpen(type === AdHocServiceType.DELIVER_TO_PLACE ? 'wasaly' : 'hatlyService', manager);
-  }
-
   async addAdHocItem(customerId: string, dto: AddAdHocCartItemDto): Promise<CartView> {
     const fullCart = await this.dataSource.transaction(async (manager) => {
       const cart = await this.getOrCreateActiveCartLocked(manager, customerId);
