@@ -328,6 +328,11 @@ export class AdminRecordsService {
       [id],
     );
     if (!row) throw new NotFoundException('Vendor staff member not found.');
+    if (input.phone) {
+      // Checked before any write so a refused phone leaves the branch and role as they were.
+      const [taken] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 AND account_kind = (SELECT account_kind FROM users WHERE id = $2) LIMIT 1`, [input.phone, row.user_id]);
+      if (taken) blocked('Another account of this type already uses this phone number.', 'PHONE_IN_USE');
+    }
     if (input.vendorBranchId && input.vendorBranchId !== row.vendor_branch_id) {
       // Only within the same store: a branch of another store would hand this person that store's orders and money.
       const [target] = await this.ds.query(`SELECT vendor_id FROM vendor_branches WHERE id = $1 AND deleted_at IS NULL`, [input.vendorBranchId]);
