@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:hatly_customer/core/network/api_exception.dart';
 import 'package:hatly_customer/features/cart/data/cart_providers.dart';
 import 'package:hatly_customer/features/checkout/data/checkout_controller.dart';
@@ -63,6 +64,14 @@ bool _acceptEnabled(WidgetTester tester) =>
     null;
 
 void main() {
+  // The installed app's version (no platform plugin in widget tests).
+  setUp(() => PackageInfo.setMockInitialValues(
+      appName: 'Hatly',
+      packageName: 'com.hatly.customer',
+      version: '1.8.0',
+      buildNumber: '45',
+      buildSignature: '',
+      installerStore: null));
   _Harness wasaly() => _Harness()
     ..cartApi.cart = wasallyCart()
     ..checkout.respond = (_) => wasallyQuoteJson();
@@ -95,6 +104,7 @@ void main() {
     expect(sent['version'], 'wasaly-consent-v1');
     expect(sent['acceptedGroups'], ['MONEY_VALUABLES', 'RESPONSIBILITY']);
     expect(sent['locale'], 'ar');
+    expect(sent['appVersion'], '1.8.0+45');
     expect(sent['platform'], isNotNull);
     expect(h.visited, ['/checkout/success/order-1']);
   });
