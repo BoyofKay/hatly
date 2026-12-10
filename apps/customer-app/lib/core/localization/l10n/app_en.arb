@@ -1583,5 +1583,10 @@
   "orderPaidByTransfer": "Paid by transfer",
   "notificationTransferActionTitle": "Your transfer needs your action",
   "notificationTransferActionBody": "Order {order}: open it to send the rest, pay in cash, or cancel.",
-  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}}
+  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}},
+  "wasalyConsentTitle": "Before we deliver your item",
+  "wasalyConsentAccept": "I agree, place the order",
+  "wasalyConsentTickAll": "Tick every box to continue.",
+  "wasalyConsentLoadError": "Couldn't load the conditions. Try again.",
+  "checkoutErrorWasalyConsent": "The Wasaly conditions were updated. Please read and accept them again."
 }

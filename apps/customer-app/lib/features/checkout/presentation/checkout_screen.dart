@@ -16,7 +16,9 @@ import '../../cart/data/cart_providers.dart';
 import '../../cart/domain/cart.dart';
 import '../data/checkout_controller.dart';
 import '../domain/checkout_quote.dart';
+import '../domain/wasaly_consent.dart';
 import 'checkout_error_messages.dart';
+import 'widgets/wasaly_consent_sheet.dart';
 import 'widgets/checkout_address_section.dart';
 import 'widgets/checkout_coupon_section.dart';
 import 'widgets/checkout_delivery_section.dart';
@@ -61,8 +63,16 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
   Future<void> _submit() async {
     setState(() => _submitError = null);
-    final outcome =
-        await ref.read(checkoutControllerProvider.notifier).placeOrder();
+    // F-17: a Wasaly request is placed only after the customer accepts the current conditions (every group ticked).
+    WasalyConsentAcceptance? consent;
+    final cart = ref.read(cartControllerProvider).valueOrNull;
+    if (cart != null && cartHasWasaly(cart)) {
+      consent = await showWasalyConsentSheet(context);
+      if (consent == null || !mounted) return; // closed without agreeing: nothing is placed
+    }
+    final outcome = await ref
+        .read(checkoutControllerProvider.notifier)
+        .placeOrder(wasalyConsent: consent);
     if (!mounted) return;
     final order = outcome.order;
     if (order != null) {

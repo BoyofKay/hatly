@@ -181,6 +181,10 @@ export interface AdminOrderDetail {
   financialEvents: Array<{ id: string; type: string; direction: string; amountMinor: number | null; paymentId?: string | null; createdAt?: string }>;
   driverCashRemainders: Array<{ id: string; status: string; remainderAmountMinor: number }>;
   adHocPurchaseRecords: Array<{ id: string; orderItemId: string; amountMinor: number; recordedByRole: string }>;
+  /** F-17 (owner 2026-12-10): the Wasaly conditions the customer accepted (null = none recorded, e.g. not a Wasaly order). */
+  wasalyConsent?: { version: string; acceptedAt: string; acceptedGroups: string[]; appVersion: string | null; platform: string | null; locale: string | null } | null;
+  /** F-17: the driver's pickup photos of each Wasaly part, by part id. */
+  pickupPhotos?: Record<string, string[]>;
 }
 
 /** Mirrors the real backend `FailedDeliveryResolution` entity exactly (Chunk 2b). */

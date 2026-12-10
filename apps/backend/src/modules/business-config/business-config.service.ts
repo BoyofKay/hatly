@@ -55,6 +55,8 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.DISPATCH_PREFERRED_RADIUS_METERS, // unset = 3000 m
   BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES, // unset = 10 min (early dispatch)
   BusinessConfigKey.EARLY_DISPATCH_ENABLED, // unset = off
+  BusinessConfigKey.WASALY_CONSENT_REQUIRED, // unset = on
+  BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, // unset = on
   BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
   BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
   // PD-026: unset = one rate for the whole distance / 3 km / no maximum fee.
@@ -162,6 +164,14 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.EARLY_DISPATCH_ENABLED]: {
     valid: (v) => typeof v === 'boolean',
     message: 'EARLY_DISPATCH_ENABLED must be true or false.',
+  },
+  [BusinessConfigKey.WASALY_CONSENT_REQUIRED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'WASALY_CONSENT_REQUIRED must be true or false.',
+  },
+  [BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'WASALY_PICKUP_PHOTO_REQUIRED must be true or false.',
   },
   [BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120,
@@ -360,6 +370,16 @@ export class BusinessConfigService {
    * expected ready time, whichever is later. Default 10 minutes.
    */
   /** Early dispatch on? Off unless set (see the key's note). Needs automatic assignment on as well. */
+  /** F-17: Wasaly consent required? On unless explicitly set to false. */
+  async isWasalyConsentRequired(): Promise<boolean> {
+    return (await this.get<boolean | null>(BusinessConfigKey.WASALY_CONSENT_REQUIRED, null)) !== false;
+  }
+
+  /** F-17: Wasaly pickup photo required? On unless explicitly set to false. */
+  async isWasalyPickupPhotoRequired(): Promise<boolean> {
+    return (await this.get<boolean | null>(BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, null)) !== false;
+  }
+
   async isEarlyDispatchEnabled(): Promise<boolean> {
     return (await this.get<boolean | null>(BusinessConfigKey.EARLY_DISPATCH_ENABLED, null)) === true;
   }

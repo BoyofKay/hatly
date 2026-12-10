@@ -9,6 +9,7 @@ import { DriverAuthorizationService } from './driver-authorization.service';
 import { DriverFailedDeliveryReason } from './driver-failed-delivery-reason.enum';
 import { ProofOfDeliveryService } from './proof-of-delivery.service';
 import { AutomaticDispatchService } from './automatic-dispatch.service';
+import { WasalyPickupPhotoService } from './wasaly-pickup-photo.service';
 
 /**
  * A thin wrapper — NOT a new state machine. The existing
@@ -28,6 +29,7 @@ export class DriverOrderActionsService {
     private readonly automaticDispatchService: AutomaticDispatchService,
     @Optional() private readonly dataSource?: DataSource,
     @Optional() private readonly adHocPurchaseRecordService?: AdHocPurchaseRecordService,
+    @Optional() private readonly wasalyPickupPhotos?: WasalyPickupPhotoService,
   ) {}
 
   async updateStatus(params: {
@@ -83,6 +85,11 @@ export class DriverOrderActionsService {
       });
     }
 
+    // F-17: every Wasaly part still to be picked up needs at least one pickup photo first.
+    if (params.to === OrderStatus.PICKED_UP && this.wasalyPickupPhotos && this.dataSource) {
+      await this.wasalyPickupPhotos.assertPhotosTaken(this.dataSource, delivery.orderId);
+    }
+
     const order = await this.orderStateMachine.transition({
       orderId: delivery.orderId,
       to: params.to,
@@ -132,6 +139,8 @@ export class DriverOrderActionsService {
         if (!allowed) {
           throw new BadRequestException({ message: 'This store can be picked up once it is ready (the last store once the whole order is assigned to you), and not after the order is on the way.', details: { code: 'INVALID_STATUS_FOR_PICKUP', status: order.status } });
         }
+        // F-17: a Wasaly part needs at least one pickup photo first.
+        if (this.wasalyPickupPhotos) await this.wasalyPickupPhotos.assertPhotosTaken(m, delivery.orderId, seg.id);
         const [w] = await m.query(
           `SELECT count(*)::int AS n FROM order_items WHERE order_vendor_segment_id = $1 AND removed_at IS NULL AND pricing_unit_snapshot = 'WEIGHT' AND actual_weight_grams IS NULL`,
           [seg.id],

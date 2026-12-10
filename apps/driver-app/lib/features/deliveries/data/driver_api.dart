@@ -157,6 +157,20 @@ class DriverApi {
         : 0;
   }
 
+  /// F-17: attach an uploaded photo (see [uploadProofPhoto]) to a Wasaly part before "picked up". Repeating the same photo is harmless.
+  /// Returns how many photos the part has.
+  Future<int> addPickupPhoto(
+      String deliveryId, String segmentId, String photoUrl) async {
+    final response = await retryTransient(() => _apiClient.dio.post(
+        '/driver/deliveries/$deliveryId/segments/$segmentId/pickup-photos',
+        data: {'photoUrl': photoUrl}));
+    final data = response.data;
+    final inner = data is Map ? data['data'] : null;
+    return inner is Map && inner['photoCount'] is num
+        ? (inner['photoCount'] as num).toInt()
+        : 1;
+  }
+
   Future<void> recordWeight(String orderItemId, int weightGrams) async {
     await _apiClient.dio.post('/driver/order-items/$orderItemId/weight',
         data: {'weightGrams': weightGrams});

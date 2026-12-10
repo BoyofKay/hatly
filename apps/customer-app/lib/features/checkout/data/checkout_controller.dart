@@ -8,6 +8,7 @@ import '../../orders/data/orders_api.dart';
 import '../../orders/data/orders_providers.dart';
 import '../domain/checkout_quote.dart';
 import 'checkout_api.dart';
+import '../domain/wasaly_consent.dart';
 
 /// Owner UAT 2026-11-29: the delivery address the customer picked on the Hatly / Wasally request screen (its address end). Kept outside
 /// the auto-disposed checkout so Checkout opens on it; null = the customer's default address.
@@ -169,7 +170,8 @@ class CheckoutController extends StateNotifier<CheckoutState> {
   final Ref _ref;
   int _sequence = 0;
 
-  CheckoutRequest _request({bool forOrder = false}) {
+  CheckoutRequest _request(
+      {bool forOrder = false, WasalyConsentAcceptance? wasalyConsent}) {
     final s = state.selection;
     final q = state.quote;
     // When the wallet alone covers the total the server has resolved the method to WALLET; the order must say so (and carry
@@ -186,6 +188,7 @@ class CheckoutController extends StateNotifier<CheckoutState> {
       walletAmountMinor: s.walletAmountMinor,
       couponCode: s.couponCode,
       quoteToken: forOrder ? q?.quoteToken : null,
+      wasalyConsent: forOrder ? wasalyConsent : null,
     );
   }
 
@@ -325,7 +328,10 @@ class CheckoutController extends StateNotifier<CheckoutState> {
 
   /// Places the order with the quote the customer just saw. Returns the created order, `stale` (the server refused the old
   /// price and the current quote is now on screen for the customer to confirm again) or the failure.
-  Future<PlaceOrderOutcome> placeOrder() async {
+  ///
+  /// [wasalyConsent] (F-17): the conditions the customer just accepted, required when the cart has a Wasaly request.
+  Future<PlaceOrderOutcome> placeOrder(
+      {WasalyConsentAcceptance? wasalyConsent}) async {
     if (state.isSubmitting) {
       return const PlaceOrderOutcome.failed(
           ApiException(code: 'BUSY', message: 'Already submitting.'));
@@ -333,7 +339,8 @@ class CheckoutController extends StateNotifier<CheckoutState> {
     final selection = state.selection;
     state = state.copyWith(isSubmitting: true, staleNotice: null);
     try {
-      final request = _request(forOrder: true);
+      final request =
+          _request(forOrder: true, wasalyConsent: wasalyConsent);
       final order = await _ordersApi.createOrder(request);
       if (mounted) state = state.copyWith(isSubmitting: false);
       // The server flipped the cart to ORDERED: the cached cart is superseded.

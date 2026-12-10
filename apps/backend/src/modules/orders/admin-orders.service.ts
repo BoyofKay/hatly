@@ -248,6 +248,10 @@ export interface AdminOrderDetailView {
   refundSummary: OrderRefundSummary;
   /** PD-015: the Hatly-funded promotional cost, recorded minus restored (informational). */
   hatlyFundedDiscount: HatlyFundedDiscountSummary;
+  /** F-17: what the customer accepted before a Wasaly request (null = no Wasaly request, or placed before consent existed). */
+  wasalyConsent: { version: string; acceptedAt: string; acceptedGroups: string[]; appVersion: string | null; platform: string | null; locale: string | null } | null;
+  /** F-17: the driver's pickup photos per Wasaly part (segment id → photo URLs). */
+  pickupPhotos: Record<string, string[]>;
   customerId: string;
   fulfillmentType: string;
   paymentMethod: string;
@@ -385,14 +389,19 @@ export class AdminOrdersService {
       );
       for (const r of rows) storeContacts.set(r.id, { vendorNameAr: r.vendor_name_ar, branchNameAr: r.branch_name_ar, phones: readContactPhones(r.contact_phones) });
     }
-    const [timeline, dispatchAlerts, segmentHistory, refundSummary, attemptRows, hatlyFundedDiscount] = await Promise.all([
+    const [timeline, dispatchAlerts, segmentHistory, refundSummary, attemptRows, hatlyFundedDiscount, consentRows, pickupPhotoRows] = await Promise.all([
       loadOrderTimeline(this.dataSource.getRepository(OrderStatusEvent), orderId, { withActors: true }),
       this.dataSource.getRepository(DispatchAlert).find({ where: { orderId }, order: { createdAt: 'DESC' } }),
       loadSegmentHistory(query, orderId, 'FULL'),
       loadRefundSummary(query, orderId),
       query('SELECT outcome, driver_id, detail, created_at FROM dispatch_attempts WHERE order_id = $1 ORDER BY created_at DESC LIMIT 20', [orderId]),
       loadHatlyFundedDiscountSummary(query, orderId),
+      query('SELECT consent_version, accepted_at, accepted_group_codes, app_version, platform, locale FROM wasaly_consents WHERE order_id = $1', [orderId]),
+      query('SELECT order_vendor_segment_id AS seg, photo_url AS url FROM order_pickup_photos WHERE order_id = $1 AND photo_url IS NOT NULL ORDER BY created_at', [orderId]),
     ]);
+    const consentRow = (consentRows as any[])[0];
+    const pickupPhotos: Record<string, string[]> = {};
+    for (const r of pickupPhotoRows as Array<{ seg: string; url: string }>) (pickupPhotos[r.seg] ??= []).push(r.url);
 
     // PD-028 A: "Hatly – <name>" only where this viewer may see the name; otherwise just "Hatly".
     const segmentEntries = [...segmentHistory.values()].flat();
@@ -474,6 +483,17 @@ export class AdminOrdersService {
       dispatchAttempts: attemptRows.map((r: any) => ({ outcome: r.outcome, driverId: r.driver_id ?? null, detail: r.detail ?? null, at: new Date(r.created_at).toISOString() })),
       refundSummary,
       hatlyFundedDiscount,
+      wasalyConsent: consentRow
+        ? {
+            version: consentRow.consent_version,
+            acceptedAt: new Date(consentRow.accepted_at).toISOString(),
+            acceptedGroups: consentRow.accepted_group_codes,
+            appVersion: consentRow.app_version ?? null,
+            platform: consentRow.platform ?? null,
+            locale: consentRow.locale ?? null,
+          }
+        : null,
+      pickupPhotos,
       segments: segments.map((segment) => ({
         storeContact: storeContacts.get(segment.vendorBranchId ?? '') ?? null,
         payStoreMinor:

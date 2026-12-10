@@ -94,6 +94,11 @@ class FakeDriverApi implements DriverApi {
       'https://hatly.example/uploads/unused.jpg';
 
   @override
+  Future<int> addPickupPhoto(
+          String deliveryId, String segmentId, String photoUrl) async =>
+      1;
+
+  @override
   Future<void> submitCashRemainder(
       String deliveryId, int cashReceivedMinor) async {}
 }

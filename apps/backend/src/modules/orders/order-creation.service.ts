@@ -11,6 +11,7 @@ import { Cart, CartStatus } from '../cart/entities/cart.entity';
 import { CartItem } from '../cart/entities/cart-item.entity';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
+import { ConsentRequestMeta, WasalyConsentService } from './wasaly/wasaly-consent.service';
 import { FulfillmentType } from '../cart/fulfillment-type.enum';
 import { Order } from './entities/order.entity';
 import { CustomerNotificationType, recordOrderNotification } from '../notifications/customer-notification-events';
@@ -71,7 +72,13 @@ export class OrderCreationService {
     @Optional() private readonly opsAlerts?: OpsAlertsService,
     @Optional() private readonly promotionsService?: PromotionsService,
     @Optional() private readonly hatlyCreditService?: HatlyCreditService,
-  ) {}
+    @Optional() wasalyConsentService?: WasalyConsentService,
+  ) {
+    // Stateless; never skipped (a missing provider must not turn the consent check off).
+    this.wasalyConsent = wasalyConsentService ?? new WasalyConsentService();
+  }
+
+  private readonly wasalyConsent: WasalyConsentService;
 
   /**
    * Tracked Inventory Order-Time Enforcement. OPEN products: no-op,
@@ -130,7 +137,7 @@ export class OrderCreationService {
     }
   }
 
-  async createOrder(customerId: string, dto: CreateOrderDto): Promise<Order> {
+  async createOrder(customerId: string, dto: CreateOrderDto, requestMeta?: ConsentRequestMeta): Promise<Order> {
     // BusinessConfig reads happen before the transaction — they're reads of a separate, independently-managed table and don't
     // need to participate in the cart/order lock.
     const multiVendorEnabled = await this.businessConfigService.isMultiVendorOrdersEnabled();
@@ -172,6 +179,14 @@ export class OrderCreationService {
       if (!cart || cart.groups.length === 0 || cart.groups.every((g) => g.items.length === 0)) {
         throw new BadRequestException({ message: 'Your cart is empty.', details: { code: 'EMPTY_CART' } });
       }
+
+      // F-17 (owner 2026-12-10): a Wasaly request needs the customer's consent to the forbidden-items conditions — checked before
+      // anything is priced or reserved, recorded below in this same transaction.
+      const hasWasaly = cart.groups.some(
+        (g) => g.items.length > 0 && g.groupType === CartGroupType.AD_HOC_SERVICE && g.adHocServiceType === AdHocServiceType.DELIVER_TO_PLACE,
+      );
+      const consentRequired = hasWasaly && (await this.businessConfigService.isWasalyConsentRequired());
+      if (consentRequired) this.wasalyConsent.assertValid(dto.wasalyConsent);
 
       // 3. Validate and price EVERYTHING (availability, fulfilment, service area, delivery fee, offers, coupon, wallet, payment
       // rules) through the same planner the quote used. A delivery fee the customer confirmed is honoured while the inputs it
@@ -228,6 +243,8 @@ export class OrderCreationService {
 
       // 6. Write the order and its immutable snapshots.
       const order = await this.persistOrder(manager, customerId, plan, dto);
+      // With the emergency switch off, a consent the (new) app still sent is recorded when it is complete; otherwise nothing is.
+      if (consentRequired || (hasWasaly && this.wasalyConsent.isComplete(dto.wasalyConsent))) await this.wasalyConsent.record(manager, { orderId: order.id, customerId, consent: dto.wasalyConsent!, meta: requestMeta });
       await linkPlacementMovementsToOrder(manager, cart.id, order.id); // the stock ledger rows written above now point at the order
 
       await manager.update(Cart, { id: cart.id }, { status: CartStatus.ORDERED });

@@ -5,6 +5,7 @@ import 'package:hatly_customer/features/cart/data/cart_api.dart';
 import 'package:hatly_customer/features/cart/domain/cart.dart';
 import 'package:hatly_customer/features/checkout/data/checkout_api.dart';
 import 'package:hatly_customer/features/checkout/domain/checkout_quote.dart';
+import 'package:hatly_customer/features/checkout/domain/wasaly_consent.dart';
 import 'package:hatly_customer/features/orders/data/orders_api.dart';
 
 import 'checkout_fixtures.dart' as fx;
@@ -40,6 +41,24 @@ class FakeCheckoutApi implements CheckoutApi {
 
 class FakeOrdersApi implements OrdersApi {
   final created = <CheckoutRequest>[];
+
+  /// F-17: the Wasaly conditions the server returns; [consentFetches] counts the fetches (fresh every time).
+  WasalyConsentText consent = const WasalyConsentText(
+    version: 'wasaly-consent-v1',
+    introEn: 'Read and accept each group.',
+    introAr: 'اقرأ ووافق على كل بند.',
+    groups: [
+      WasalyConsentGroup(code: 'MONEY_VALUABLES', titleEn: 'Money', titleAr: 'الفلوس', textEn: 'No cash.', textAr: 'لا نقود.'),
+      WasalyConsentGroup(code: 'RESPONSIBILITY', titleEn: 'Responsibility', titleAr: 'المسؤولية', textEn: 'Hatly is not responsible.', textAr: 'هاتلي غير مسؤولة.'),
+    ],
+  );
+  int consentFetches = 0;
+
+  @override
+  Future<WasalyConsentText> getWasalyConsent() async {
+    consentFetches += 1;
+    return consent;
+  }
   ApiException? failWith;
   Completer<void>? gate;
   String orderId = 'order-1';

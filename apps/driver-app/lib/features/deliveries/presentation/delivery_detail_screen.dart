@@ -146,6 +146,42 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     }
   }
 
+  /// F-17 (owner 2026-12-10): take a photo of the Wasaly item with the camera, upload it and attach it to this part. Returns true when
+  /// the photo is saved; false when the driver cancelled the camera or the photo could not be saved (the message says which).
+  Future<bool> _takePickupPhoto(DeliverySegment segment) async {
+    if (_isSubmitting) return false;
+    final picked = await ref.read(proofOfDeliveryPhotoPickerProvider)();
+    if (picked == null || !mounted) return false;
+    setState(() {
+      _isSubmitting = true;
+      _actionError = null;
+    });
+    try {
+      final api = ref.read(driverApiProvider);
+      final url = await api.uploadProofPhoto(picked.bytes, picked.filename);
+      await api.addPickupPhoto(widget.deliveryId, segment.id, url);
+      ref.invalidate(deliveryDetailProvider(widget.deliveryId));
+      if (mounted) {
+        _float(context.t('Photo saved.', 'تم حفظ الصورة.'), ok: true);
+      }
+      return true;
+    } on DioException catch (error) {
+      if (mounted) {
+        setState(() => _actionError = _isUncertain(error)
+            ? context.t(
+                'No connection — the photo may not have been saved. Please take it again.',
+                'لا يوجد اتصال — ربما لم تُحفظ الصورة. صوّرها مرة أخرى.')
+            : _serverMessage(
+                error,
+                context.t('Could not save the photo.',
+                    'تعذّر حفظ الصورة.')));
+      }
+      return false;
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   /// R16: confirm having seen the assignment. Repeating is harmless (the server keeps the first confirmation).
   Future<void> _acknowledge() async {
     if (_isSubmitting) return;
@@ -532,7 +568,12 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                                         ? _pickFailureReasonAndSubmit
                                         : action.$3 == 'DELIVERED'
                                             ? () => _completeDelivery(delivery!)
-                                            : () => _updateStatus(action.$3),
+                                            // F-17 (owner 2026-12-10): no camera from here — "Picked Up" waits until the
+                                            // Wasaly item has its photo(s), taken with "Take picture(s)" on the item card.
+                                            : action.$3 == 'PICKED_UP' &&
+                                                    delivery!.pickupPhotoMissing
+                                                ? null
+                                                : () => _updateStatus(action.$3),
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size.fromHeight(50),
                                   backgroundColor:
@@ -770,6 +811,53 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   onRecordPurchase: () => _recordPurchaseAmount(item.id),
                   onChanged: () => setState(() {}),
                 ),
+              // F-17: the Wasaly item photo, before "picked up" (once the order is assigned and confirmed).
+              if (segment.pickupPhotoRequired &&
+                  !segment.isCancelled &&
+                  !segment.isPickedUp &&
+                  !delivery.needsAcknowledgement &&
+                  (delivery.orderStatus == 'ASSIGNED_TO_DRIVER' ||
+                      delivery.isBeingPrepared))
+                Padding(
+                  key: Key('pickup-photo-section-${segment.id}'),
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        segment.pickupPhotoUrls.isEmpty
+                            ? context.t(
+                                'Take at least one picture of the item. "Picked Up" is enabled after that.',
+                                'التقط صورة واحدة على الأقل للغرض. زر "تم الاستلام" يتفعّل بعدها.')
+                            : context.t(
+                                'Item photos: ${segment.pickupPhotoUrls.length}',
+                                'عدد صور الغرض: ${segment.pickupPhotoUrls.length}'),
+                        key: Key('pickup-photo-status-${segment.id}'),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: segment.pickupPhotoUrls.isEmpty
+                                ? const Color(0xFFB71C1C)
+                                : const Color(0xFF2E7D32)),
+                      ),
+                      const SizedBox(height: 4),
+                      OutlinedButton.icon(
+                        key: Key('pickup-photo-${segment.id}'),
+                        onPressed: _isSubmitting ||
+                                segment.pickupPhotoUrls.length >= 5
+                            ? null
+                            : () => _takePickupPhoto(segment),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: Text(segment.pickupPhotoUrls.isEmpty
+                            ? context.t('Take picture(s)', 'التقط صورة أو أكثر')
+                            : segment.pickupPhotoUrls.length >= 5
+                                ? context.t('Maximum 5 photos',
+                                    'الحد الأقصى 5 صور')
+                                : context.t('Add another photo',
+                                    'أضف صورة أخرى')),
+                      ),
+                    ],
+                  ),
+                ),
               // PD-027: per-store pickup on a multi-store order, once the order is assigned and confirmed.
               // A store that is already ready can be picked up while another store is still preparing (early dispatch).
               if (delivery.isMultiStore &&
@@ -797,7 +885,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                             ])
                       : FilledButton.icon(
                           key: Key('pick-up-store-${segment.id}'),
-                          onPressed: _isSubmitting
+                          onPressed: _isSubmitting || segment.needsPickupPhoto
                               ? null
                               : () => _pickUpStore(segment),
                           icon: const Icon(Icons.shopping_bag_outlined),

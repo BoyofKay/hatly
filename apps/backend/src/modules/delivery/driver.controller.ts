@@ -1,3 +1,4 @@
+import { WasalyPickupPhotoService } from './wasaly-pickup-photo.service';
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -23,6 +24,7 @@ import { UpdateDriverLocationDto } from './dto/update-driver-location.dto';
 import { UpdateOrderStatusDto } from '../orders/dto/update-order-status.dto';
 import { OrderStatus } from '../orders/order-status.enum';
 import { RecordPurchaseAmountDto } from './dto/record-purchase-amount.dto';
+import { AddPickupPhotoDto } from './dto/add-pickup-photo.dto';
 import { RecordWeightDto } from '../orders/dto/record-weight.dto';
 
 /**
@@ -49,6 +51,7 @@ export class DriverController {
     private readonly businessConfigService: BusinessConfigService,
     private readonly driverShiftService: DriverShiftService,
     private readonly driverOverviewService: DriverOverviewService,
+    private readonly wasalyPickupPhotos: WasalyPickupPhotoService,
   ) {}
 
   /** Read-only display name; only the Admin Panel may edit a driver's name. */
@@ -172,6 +175,17 @@ export class DriverController {
       recipientName: dto.recipientName,
     });
     return { data: order };
+  }
+
+  /** F-17 (owner 2026-12-10): a photo of the Wasaly item, taken at pickup (upload it first, then send its URL here). */
+  @Post('deliveries/:id/segments/:segmentId/pickup-photos')
+  async addPickupPhoto(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('segmentId', ParseUUIDPipe) segmentId: string,
+    @Body() body: AddPickupPhotoDto,
+  ) {
+    return { data: await this.wasalyPickupPhotos.addPhoto({ userId: user.id, deliveryId: id, segmentId, photoUrl: body.photoUrl }) };
   }
 
   /** Owner 2026-12-07: mark one store of the order picked up; the order becomes "picked up" with its last store. */

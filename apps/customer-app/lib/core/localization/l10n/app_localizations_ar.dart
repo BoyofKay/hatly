@@ -3402,4 +3402,19 @@ class AppLocalizationsAr extends AppLocalizations {
   String notificationTransferActionBody(String order) {
     return 'الطلب $order: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.';
   }
+
+  @override
+  String get wasalyConsentTitle => 'قبل توصيل طلبك';
+
+  @override
+  String get wasalyConsentAccept => 'موافق، أكّد الطلب';
+
+  @override
+  String get wasalyConsentTickAll => 'علّم على كل البنود علشان تكمل.';
+
+  @override
+  String get wasalyConsentLoadError => 'تعذّر تحميل الشروط. حاول مرة أخرى.';
+
+  @override
+  String get checkoutErrorWasalyConsent => 'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.';
 }

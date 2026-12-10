@@ -1597,5 +1597,10 @@
   "orderPaidByTransfer": "مدفوع بالتحويل",
   "notificationTransferActionTitle": "تحويلك محتاج قرار منك",
   "notificationTransferActionBody": "الطلب {order}: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.",
-  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}}
+  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}},
+  "wasalyConsentTitle": "قبل توصيل طلبك",
+  "wasalyConsentAccept": "موافق، أكّد الطلب",
+  "wasalyConsentTickAll": "علّم على كل البنود علشان تكمل.",
+  "wasalyConsentLoadError": "تعذّر تحميل الشروط. حاول مرة أخرى.",
+  "checkoutErrorWasalyConsent": "شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني."
 }

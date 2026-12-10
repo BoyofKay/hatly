@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { AddressMode } from '../../addresses/address-mode';
 import { ElectronicPaymentMethod } from '../../payments/electronic-payment-method.enum';
 import { ORDER_PAYMENT_METHODS, OrderPaymentMethod } from '../order-payment-method';
@@ -90,6 +90,34 @@ export class DeliveryAddressDto {
  * Nothing in here is an authoritative amount. The subtotal, discount, delivery fee, wallet deduction and total are all decided
  * by the server; the client only says WHAT it chose (and, optionally, WHICH quote it confirmed).
  */
+/** F-17: the Wasaly conditions the customer accepted (required when the cart has a Wasaly request). */
+export class WasalyConsentDto {
+  @IsString()
+  @MaxLength(40)
+  version: string;
+
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @MaxLength(40, { each: true })
+  acceptedGroups: string[];
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  appVersion?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  platform?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(10)
+  locale?: string;
+}
+
 export class CreateOrderDto {
   /** A new / unsaved address. Exactly one of `deliveryAddress` / `addressId` for a delivery order; neither for pickup. */
   @IsOptional()
@@ -136,4 +164,10 @@ export class CreateOrderDto {
   @IsString()
   @MaxLength(4000)
   quoteToken?: string;
+
+  /** F-17 (owner 2026-12-10): required when the cart has a Wasaly ("وصّلي لمكان") request; ignored otherwise. */
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => WasalyConsentDto)
+  wasalyConsent?: WasalyConsentDto;
 }
