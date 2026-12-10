@@ -77,6 +77,8 @@ export async function restAsCash(orderId: string): Promise<{ paymentMethod: 'COD
  * computes/validates everything (PAID-only, idempotent per paymentId);
  * this never recalculates an amount.
  */
-export async function recordManualTransferRefund(paymentId: string, amountMinor: number, reason?: string): Promise<void> {
-  await apiClient.post(`/admin/manual-transfer-payments/${paymentId}/refund`, reason ? { amountMinor, reason } : { amountMinor });
+export async function recordManualTransferRefund(paymentId: string, amountMinor: number, reason?: string, requestId?: string): Promise<void> {
+  // F-42: `requestId` is one id per refund form, so a second refund of the same transfer is recorded (not taken for a replay) and a
+  // double click or retry of the same form is recorded once.
+  await apiClient.post(`/admin/manual-transfer-payments/${paymentId}/refund`, { amountMinor, ...(reason ? { reason } : {}), ...(requestId ? { requestId } : {}) });
 }

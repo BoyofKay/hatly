@@ -48,6 +48,10 @@ export function AdminUnavailableItemsControl({ segmentId, segmentStatus, orderSt
       onDone();
     } catch (e) {
       setError(apiErrorMessage(e, t('Could not send this. Please try again.', 'تعذّر الإرسال. حاول مرة أخرى.')));
+      // The page may be out of date (the customer already answered, or the item was already reported): reload the order so the list
+      // shows only the items that can still be reported.
+      setSelected([]);
+      onDone();
     } finally {
       setBusy(false);
     }
@@ -57,7 +61,7 @@ export function AdminUnavailableItemsControl({ segmentId, segmentStatus, orderSt
     <div className="mt-2" data-testid={`admin-unavailable-${segmentId}`}>
       {sent && <SentNote />}
       {!open && (
-        <button type="button" onClick={() => { setSent(false); setOpen(true); }} className="text-xs font-medium text-amber-800 underline" data-testid={`admin-open-unavailable-${segmentId}`}>
+        <button type="button" onClick={() => { setSent(false); setError(null); setOpen(true); onDone(); }} className="text-xs font-medium text-amber-800 underline" data-testid={`admin-open-unavailable-${segmentId}`}>
           {t('An item is not available (for the store)…', 'منتج غير متاح (نيابة عن المتجر)…')}
         </button>
       )}

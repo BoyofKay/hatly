@@ -39,7 +39,16 @@ class _CashCollectionSheetState extends State<CashCollectionSheet> {
       '${minor ~/ 100}.${(minor % 100).toString().padLeft(2, '0')}';
 
   // Integer money: what was typed is read exactly (no floating point), or rejected.
-  int? get _cashReceivedMinor => parseEgpToMinor(_controller.text);
+  // Owner test 2026-12-10: an order with nothing left to collect (paid by wallet/voucher, or items removed) must be accepted with 0.
+  int? get _cashReceivedMinor {
+    final parsed = parseEgpToMinor(_controller.text);
+    if (parsed != null) return parsed;
+    if (widget.amountDueMinor == 0 &&
+        RegExp(r'^\s*[0٠]+(?:[.,٫][0٠]{0,2})?\s*$').hasMatch(_controller.text)) {
+      return 0;
+    }
+    return null;
+  }
 
   int get _changeMinor {
     final received = _cashReceivedMinor;
@@ -50,7 +59,7 @@ class _CashCollectionSheetState extends State<CashCollectionSheet> {
 
   void _confirm() {
     final received = _cashReceivedMinor;
-    if (received == null || received <= 0) {
+    if (received == null || (received <= 0 && widget.amountDueMinor > 0)) {
       setState(() =>
           _error = context.t('Enter a valid amount.', 'أدخل مبلغًا صحيحًا.'));
       return;

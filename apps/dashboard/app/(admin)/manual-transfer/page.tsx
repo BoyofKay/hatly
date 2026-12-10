@@ -143,15 +143,18 @@ export default function ManualTransferPage() {
     setConfirmRefund(true);
   }
 
+  // F-42: one id per refund form; a new one after each recorded refund.
+  const [refundRequestId, setRefundRequestId] = useState<string>(() => newRequestId());
+
   async function recordRefund() {
     if (refundMinor === null || isRefunding) return;
     setIsRefunding(true);
     try {
       if (!found) return;
-      await recordManualTransferRefund(found.paymentId, refundMinor, refundReason || undefined);
+      await recordManualTransferRefund(found.paymentId, refundMinor, refundReason || undefined, refundRequestId);
       toast.push('success', t('Refund recorded. Send the money, then mark it as sent in "Refunds to send".', 'تم تسجيل الاسترداد. أرسل المبلغ ثم سجّل الإرسال في "مستردات للإرسال".'));
       setConfirmRefund(false);
-      setRefundOrder(''); setFound(null); setRefundAmount(''); setRefundReason('');
+      setRefundOrder(''); setFound(null); setRefundAmount(''); setRefundReason(''); setRefundRequestId(newRequestId());
     } catch (err: any) {
       setConfirmRefund(false);
       setRefundError(apiErrorMessage(err, t('Failed to record refund.', 'تعذّر تسجيل الاسترداد.')));
@@ -273,4 +276,10 @@ export default function ManualTransferPage() {
       <ConfirmDialog open={confirmRefund} title={t('Record this refund?', 'تسجيل هذا الاسترداد؟')} message={t(`Record a refund of ${money(refundMinor)} for ${found?.orderNumber ?? 'this order'}. This cannot be undone.`, `تسجيل استرداد بقيمة ${money(refundMinor)} للطلب ${found?.orderNumber ?? ''}. لا يمكن التراجع.`)} confirmLabel={t('Record Refund', 'تسجيل الاسترداد')} busy={isRefunding} onConfirm={() => void recordRefund()} onClose={() => setConfirmRefund(false)} />
     </div>
   );
+}
+
+function newRequestId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  // Older browsers: a random v4-shaped id (only used to recognise a retry of the same form).
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = (Math.random() * 16) | 0; return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16); });
 }

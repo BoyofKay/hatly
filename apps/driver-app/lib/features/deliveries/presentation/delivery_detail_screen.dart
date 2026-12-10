@@ -186,7 +186,10 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
   Future<void> _completeDelivery(Delivery delivery) async {
     if (_isSubmitting) return;
 
-    if (delivery.hasCollectionOnDelivery && delivery.amountDueMinor != null) {
+    // Nothing left to collect (owner test 2026-12-10): no cash step; go straight to the proof of delivery.
+    if (delivery.hasCollectionOnDelivery &&
+        delivery.amountDueMinor != null &&
+        delivery.amountDueMinor! > 0) {
       final cashResult = await showModalBottomSheet<CashCollectionResult>(
         context: context,
         isScrollControlled: true,

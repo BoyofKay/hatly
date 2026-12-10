@@ -161,6 +161,42 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
     });
   });
 
+  describe('a report cannot be sent twice for the same item (owner test 2026-12-10)', () => {
+    it('after the customer continued without the item, a second report from a stale admin page is refused and the customer is not asked again', async () => {
+      const { c, order } = await place([[pA, 1], [pB, 1]]);
+      const seg = await segmentOf(order.id, v1);
+      const itemB = await itemIdOf(order.id, pB.id);
+      const ex = expectData<any>(await markAsOps(ops, seg, [itemB]), 201);
+      expect(expectData<any>(await respond(c, order.id, ex.id, 'CONTINUE_WITHOUT'), 201)).toMatchObject({ executed: true });
+      const totalAfter = num((await orderRow(order.id)).total_minor);
+      const notesBefore = (await world.ds.query('SELECT count(*)::int AS n FROM customer_notifications WHERE customer_id = $1', [c.id]))[0].n;
+
+      const again = await markAsOps(ops, seg, [itemB]);
+      expect(again.status).toBe(409);
+      expect(JSON.stringify(again.body)).toContain('ITEM_ALREADY_REMOVED');
+      expect((await world.ds.query("SELECT count(*)::int AS n FROM order_exceptions WHERE order_id = $1", [order.id]))[0].n).toBe(1);
+      expect((await world.ds.query('SELECT count(*)::int AS n FROM customer_notifications WHERE customer_id = $1', [c.id]))[0].n).toBe(notesBefore);
+      expect(num((await orderRow(order.id)).total_minor)).toBe(totalAfter);
+    });
+
+    it('while the customer has not answered yet, reporting the same item again is refused (the customer is not notified twice); a new item still joins the case', async () => {
+      const { c, order } = await place([[pA, 1], [pB, 1]]);
+      const seg = await segmentOf(order.id, v1);
+      const itemA = await itemIdOf(order.id, pA.id);
+      const itemB = await itemIdOf(order.id, pB.id);
+      const ex = expectData<any>(await markAsOps(ops, seg, [itemB]), 201);
+      const notesBefore = (await world.ds.query('SELECT count(*)::int AS n FROM customer_notifications WHERE customer_id = $1', [c.id]))[0].n;
+
+      const again = await mark(v1, seg, [itemB]);
+      expect(again.status).toBe(409);
+      expect(JSON.stringify(again.body)).toContain('ITEM_ALREADY_REPORTED');
+      expect((await world.ds.query('SELECT count(*)::int AS n FROM customer_notifications WHERE customer_id = $1', [c.id]))[0].n).toBe(notesBefore);
+
+      const added = expectData<any>(await markAsOps(ops, seg, [itemA]), 201);
+      expect(added.id).toBe(ex.id);
+    });
+  });
+
   describe('the customer continues without the items', () => {
     it('COD: the item amount leaves the segment and the order exactly once; the delivery fee stays; the item moves to removedItems; stock is not given back', async () => {
       const { c, order } = await place([[pA, 2], [pB, 1]]);
