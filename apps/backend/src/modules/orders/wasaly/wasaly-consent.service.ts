@@ -19,7 +19,8 @@ export interface ConsentRequestMeta {
 
 const clip = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
-  const s = v.replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  // Drop control characters (code points below 32, and 127) from client-supplied text.
+  const s = Array.from(v).filter((ch) => { const c = ch.charCodeAt(0); return c >= 32 && c !== 127; }).join('').trim();
   return s ? s.slice(0, max) : null;
 };
 
