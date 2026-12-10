@@ -26,6 +26,7 @@ import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
 import { DispatchAttemptsList, RefundSummaryCard } from '../../components/operations/OrderRefundsAndAttempts';
 import { MessageKey } from '../../lib/i18n/messages';
 import { StoreMessageButton } from './StoreMessageButton';
+import { AdminUnavailableItemsControl } from './AdminUnavailableItemsControl';
 import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/orders/store-message';
 import { resolveMediaUrl } from '../../lib/media-url';
 
@@ -65,6 +66,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
   const { t, locale } = useI18n();
   const { t: tl, money, dateTime } = useLang();
   const canConfirmPrices = useAdminPermission(MANAGE_HATLY_SERVICE_PRICING);
+  const canFulfil = useAdminPermission('MANAGE_ORDER_FULFILMENT') === true;
 
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -237,6 +239,9 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                         )
                       ))}
                     </ul>
+                  )}
+                  {segment.groupType !== 'AD_HOC_SERVICE' && canFulfil && (
+                    <AdminUnavailableItemsControl segmentId={segment.id} segmentStatus={segment.status} orderStatus={detail.status} items={segment.items} onDone={refresh} />
                   )}
                 </div>
               ))}

@@ -13,6 +13,13 @@ const REASONS: Array<[string, string, string]> = [
   ['PAYMENT_ISSUE', 'Payment issue', 'مشكلة في الدفع'], ['FRAUD_SUSPECTED', 'Suspected fraud', 'اشتباه احتيال'], ['OPERATIONAL_ISSUE', 'Operational issue', 'مشكلة تشغيلية'], ['OTHER', 'Other', 'أخرى'],
 ];
 
+/** F-07: the driver app's own failure reasons (the backend accepts only these). */
+const FAIL_REASONS: Array<[string, string, string]> = [
+  ['CUSTOMER_UNREACHABLE', 'Customer not answering', 'العميل مش بيرد'], ['CUSTOMER_REFUSED', 'Customer refused the order', 'العميل رفض الاستلام'],
+  ['ADDRESS_NOT_FOUND', 'Address not found', 'العنوان مش موجود'], ['UNSAFE_LOCATION', 'Unsafe location', 'المكان مش آمن'],
+  ['VEHICLE_ISSUE', 'Vehicle problem', 'مشكلة في المركبة'], ['OTHER', 'Other (write what happened)', 'أخرى (اكتب اللي حصل)'],
+];
+
 /** Timeline, internal notes and administrative cancel for the order detail page. Cancel uses the ordinary cancellation on the server (refund, stock, coupon restoration); this UI computes no money. */
 export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; status: string; onChanged: () => void }) {
   const { t, locale, dateTime, money } = useLang();
@@ -30,6 +37,19 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<any>(null);
   const canIssues = can('MANAGE_ORDER_ISSUES');
+  const [failOpen, setFailOpen] = useState(false);
+  const [failReason, setFailReason] = useState('CUSTOMER_UNREACHABLE');
+  const [failNote, setFailNote] = useState('');
+  const failDelivery = async () => {
+    setBusy(true); setError(null);
+    try {
+      await send<any>('post', `/admin/orders/${orderId}/failed-delivery`, { reasonCode: failReason, note: failNote.trim() || undefined });
+      setFailOpen(false); setFailNote(''); onChanged(); timeline.reload(); caps.reload();
+      toast.push('success', t('Recorded as a failed delivery. Decide the refund on the Failed Deliveries page.', 'اتسجّل توصيل فاشل. قرار الاسترداد من صفحة «التوصيلات الفاشلة».'));
+    } catch (e) {
+      setError(apiErrorCode(e) === 'STATE_CONFLICT' ? t('This order is not with the driver any more (not picked up yet, or already finished).', 'الطلب مش مع المندوب دلوقتي (لسه مااستلمش أو خلص خلاص).') : apiErrorMessage(e, t('Could not record the failed delivery.', 'تعذّر تسجيل التوصيل الفاشل.')));
+    } finally { setBusy(false); }
+  };
 
   const addNote = async () => {
     setNoteBusy(true);
@@ -52,6 +72,12 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
         <Card title={t('Cancel this order', 'إلغاء هذا الطلب')}>
           <p className="mb-3 text-xs text-gray-600">{t('Cancelling follows the standard cancellation: stock is restored, the refund is created according to how the customer paid, and Hatly-funded discounts and coupon uses are given back exactly once.', 'يتبع الإلغاء المسار المعتمد: يُستعاد المخزون، ويُنشأ الاسترداد حسب طريقة دفع العميل، وتُستعاد الخصومات الممولة من حاتلي واستخدامات القسائم مرة واحدة فقط.')}</p>
           <Button variant="danger" onClick={() => { setError(null); setCancelOpen(true); }}>{t('Cancel order…', 'إلغاء الطلب…')}</Button>
+        </Card>
+      )}
+      {canIssues && caps.data?.adminCanFailDelivery && (
+        <Card title={t('Delivery failed?', 'التوصيل فشل؟')}>
+          <p className="mb-3 text-xs text-gray-600">{t('Use this only when the driver cannot record it from the driver app. It is the same as the driver\'s "failed delivery": the driver is freed and no money moves. The refund decision is taken afterwards on the Failed Deliveries page.', 'استخدمه بس لو المندوب مش قادر يسجّله من تطبيقه. نفس «فشل التوصيل» بتاع المندوب: المندوب بيتحرر ومفيش فلوس بتتحرك. قرار الاسترداد بعدين من صفحة «التوصيلات الفاشلة».')}</p>
+          <Button variant="danger" onClick={() => { setError(null); setFailOpen(true); }} data-testid="admin-fail-delivery">{t('Record failed delivery…', 'تسجيل فشل التوصيل…')}</Button>
         </Card>
       )}
       {outcome && (
@@ -90,6 +116,12 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
       <Modal open={cancelOpen} title={t('Cancel this order?', 'إلغاء هذا الطلب؟')} onClose={() => !busy && setCancelOpen(false)} footer={<><Button onClick={() => setCancelOpen(false)} disabled={busy}>{t('Keep the order', 'إبقاء الطلب')}</Button><Button variant="danger" loading={busy} onClick={cancel}>{t('Cancel order', 'إلغاء الطلب')}</Button></>}>
         <LabeledSelect label={t('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map(([k, en, ar]) => <option key={k} value={k}>{locale === 'ar' ? ar : en}</option>)}</LabeledSelect>
         <LabeledInput label={t('Details (optional)', 'تفاصيل (اختياري)')} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} />
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      </Modal>
+      <Modal open={failOpen} title={t('Record a failed delivery?', 'تسجيل فشل التوصيل؟')} onClose={() => !busy && setFailOpen(false)} footer={<><Button onClick={() => setFailOpen(false)} disabled={busy}>{t('Back', 'رجوع')}</Button><Button variant="danger" loading={busy} disabled={failReason === 'OTHER' && !failNote.trim()} onClick={failDelivery}>{t('Record failed delivery', 'تسجيل فشل التوصيل')}</Button></>}>
+        <LabeledSelect label={t('Why did the delivery fail?', 'التوصيل فشل ليه؟')} value={failReason} onChange={(e) => setFailReason(e.target.value)}>{FAIL_REASONS.map(([k, en, ar]) => <option key={k} value={k}>{locale === 'ar' ? ar : en}</option>)}</LabeledSelect>
+        <LabeledInput label={failReason === 'OTHER' ? t('What happened (required)', 'اللي حصل (مطلوب)') : t('Details (optional)', 'تفاصيل (اختياري)')} value={failNote} onChange={(e) => setFailNote(e.target.value)} maxLength={500} />
+        <p className="text-xs text-gray-600">{t('This is final: a failed delivery cannot be undone.', 'ده نهائي: فشل التوصيل مايترجعش فيه.')}</p>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </Modal>
     </div>

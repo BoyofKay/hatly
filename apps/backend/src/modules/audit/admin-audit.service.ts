@@ -49,6 +49,7 @@ export const AdminAuditAction = {
   SETTLEMENT_PAYMENT_RECORDED: 'settlement_payment.recorded',
   SETTLEMENT_PAYMENT_VOIDED: 'settlement_payment.voided',
   ORDER_ADMIN_CANCELLED: 'order.admin_cancelled',
+  ORDER_ADMIN_FAILED_DELIVERY: 'order.admin_failed_delivery',
   ORDER_EXCEPTION_ITEMS_MARKED: 'order_exception.items_marked_unavailable',
   ORDER_EXCEPTION_DECISION_RECORDED: 'order_exception.decision_recorded',
   ORDER_EXCEPTION_ITEMS_REMOVED: 'order_exception.items_removed',

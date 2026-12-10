@@ -14,7 +14,7 @@
 | [ORD-03](A1_ORD_ORDERS.md#ord-03) | طلب من أكتر من متجر | ✅ ⚙️ (لازم `MULTI_VENDOR_ORDERS_ENABLED` يكون مفعّل) | كذا متجر, multi-store, multi vendor, أجزاء, segments, أكتر من محل, رسوم متجر إضافي |
 | [ORD-04](A1_ORD_ORDERS.md#ord-04) | قبول المتجر أو رفضه للطلب | ✅ | قبول, رفض, accept, reject, المتجر رفض, سبب الرفض, نيابة عن المتجر |
 | [ORD-05](A1_ORD_ORDERS.md#ord-05) | متجر رفض جزء من طلب فيه كذا متجر | ✅ | رفض جزء, partial rejection, ORDER_PART_CANCELLED, الإجمالي اتغير, رسوم توصيل, خصم رجع |
-| [ORD-06](A1_ORD_ORDERS.md#ord-06) | منتجات مش متوفرة | ✅ (من المتجر) · ⛔ (تعليم المنتج «غير متاح» من لوحة الإدارة مفيهوش زرار — F-16) | منتج ناقص, غير متاح, unavailable, خلصان, مش موجود, الاستمرار بدونها, CONTINUE_WITHOUT, بديل, استبدال |
+| [ORD-06](A1_ORD_ORDERS.md#ord-06) | منتجات مش متوفرة | ✅ (من المتجر) · ⏳ (من لوحة الإدارة «منتج غير متاح (نيابة عن المتجر)…» بعد الإصدار الجاي — F-16) | منتج ناقص, غير متاح, unavailable, خلصان, مش موجود, الاستمرار بدونها, CONTINUE_WITHOUT, بديل, استبدال |
 | [ORD-07](A1_ORD_ORDERS.md#ord-07) | العميل عايز يعدّل الطلب | ⛔ (مفيش تعديل من لوحة الإدارة — F-03، F-04) | تعديل, أضيف منتج, أشيل منتج, أغيّر العنوان, أغيّر الدفع, modify order, change order |
 | [ORD-08](A1_ORD_ORDERS.md#ord-08) | تأخير في التحضير | ✅ | تأخير, اتأخر, PREPARATION_LATE, التحضير متأخر, الجاهزية المتوقعة, delayed preparation |
 | [ORD-09](A1_ORD_ORDERS.md#ord-09) | المتجر مقفول | ✅ | مقفول, مغلق, BRANCH_CLOSED, برا المواعيد, مقفول مؤقتاً, المتاجر الآن, فتح الفرع |
@@ -79,7 +79,7 @@
 | [DLV-09](A4_DLV_DELIVERY.md#dlv-09) | العميل عايز يغيّر العنوان | ⛔ (F-03) · 📝 (التعامل) | تغيير العنوان, عنوان تاني, change address, ابعته لمكان تاني |
 | [DLV-10](A4_DLV_DELIVERY.md#dlv-10) | العميل رفض الاستلام | ✅ (التسجيل) · 📝 (التكلفة على مين) | رفض الاستلام, CUSTOMER_REFUSED, مش عايز الطلب, رجّع الطلب, refused delivery |
 | [DLV-11](A4_DLV_DELIVERY.md#dlv-11) | العميل رفض يدفع | ✅ (التسجيل) · 📝 (التعامل) | رفض الدفع, مش هدفع, refuses payment, خلاف على المبلغ عند الباب |
-| [DLV-12](A4_DLV_DELIVERY.md#dlv-12) | فشل التوصيل (Failed Delivery) | ✅ · ⛔ (مفيش زرار إدارة يسجّل الفشل F-07، ومفيش إعادة توصيل F-08) | فشل التوصيل, FAILED_DELIVERY, توصيل فاشل, التوصيلات الفاشلة, RESOLVED_NO_REFUND, REFUND_CUSTOMER, R36 |
+| [DLV-12](A4_DLV_DELIVERY.md#dlv-12) | فشل التوصيل (Failed Delivery) | ✅ · ⏳ (زرار التشغيل لتسجيل الفشل بعد الإصدار الجاي — F-07) · مفيش إعادة توصيل (مش مطلوبة) | فشل التوصيل, FAILED_DELIVERY, توصيل فاشل, التوصيلات الفاشلة, RESOLVED_NO_REFUND, REFUND_CUSTOMER, R36 |
 | [DLV-13](A4_DLV_DELIVERY.md#dlv-13) | المندوب Offline / مشاكل الوردية | ✅ | DRIVER_OFFLINE, offline, وردية, shift, وقف طلبات جديدة, إنهاء الوردية, force end |
 | [DLV-14](A4_DLV_DELIVERY.md#dlv-14) | المندوب وصل لحد الكاش | ⚙️ | حد الكاش, DRIVER_CASH_CAP_MINOR, DRIVER_CASH_WARNING_MINOR, كاش كتير مع المندوب, توريد |
 | [DLV-15](A4_DLV_DELIVERY.md#dlv-15) | العميل دفع أكتر ومعهوش فكة (باقي النقد) | ✅ | فكة, باقي, مفيش فكة, cash remainder, الباقي للمحفظة, DRIVER_CASH_REMAINDER |
