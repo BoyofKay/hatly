@@ -3417,4 +3417,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkoutErrorWasalyConsent => 'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.';
+
+  @override
+  String get serviceClosedBadge => 'مقفولة دلوقتي';
+
+  @override
+  String get serviceClosedHatly => 'خدمة «هاتلي من مكان» مقفولة دلوقتي. جرّب تاني بعدين.';
+
+  @override
+  String get serviceClosedWasaly => 'خدمة «وصّلي لمكان» مقفولة دلوقتي. جرّب تاني بعدين.';
+
+  @override
+  String get serviceClosedStoreRequests => 'طلب أصناف مش موجودة في قائمة المتجر مقفول دلوقتي. تقدر تطلب من قائمة المتجر عادي.';
+
+  @override
+  String get serviceClosedAll => 'خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين.';
 }

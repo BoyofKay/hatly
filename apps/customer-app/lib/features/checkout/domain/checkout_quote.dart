@@ -9,14 +9,18 @@ import '../../promotions/domain/deal.dart';
 
 /// A reason the order cannot be placed right now (machine-readable [code], server-written [message]).
 class QuoteBlocker {
-  const QuoteBlocker({required this.code, required this.message});
+  const QuoteBlocker({required this.code, required this.message, this.details});
 
   final String code;
   final String message;
 
+  /// The server's structured details, e.g. `{service: 'wasaly'}` for SERVICE_CLOSED.
+  final Object? details;
+
   factory QuoteBlocker.fromJson(Map<String, dynamic> json) => QuoteBlocker(
         code: json['code'] as String,
         message: (json['message'] as String?) ?? json['code'] as String,
+        details: json['details'],
       );
 }
 

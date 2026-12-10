@@ -1602,5 +1602,10 @@
   "wasalyConsentAccept": "موافق، أكّد الطلب",
   "wasalyConsentTickAll": "علّم على كل البنود علشان تكمل.",
   "wasalyConsentLoadError": "تعذّر تحميل الشروط. حاول مرة أخرى.",
-  "checkoutErrorWasalyConsent": "شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني."
+  "checkoutErrorWasalyConsent": "شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.",
+  "serviceClosedBadge": "مقفولة دلوقتي",
+  "serviceClosedHatly": "خدمة «هاتلي من مكان» مقفولة دلوقتي. جرّب تاني بعدين.",
+  "serviceClosedWasaly": "خدمة «وصّلي لمكان» مقفولة دلوقتي. جرّب تاني بعدين.",
+  "serviceClosedStoreRequests": "طلب أصناف مش موجودة في قائمة المتجر مقفول دلوقتي. تقدر تطلب من قائمة المتجر عادي.",
+  "serviceClosedAll": "خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين."
 }

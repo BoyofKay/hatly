@@ -25,6 +25,7 @@ import { UploadsService } from '../uploads/uploads.service';
 import { DeliveryFeeCalculationService } from '../delivery-fee/delivery-fee-calculation.service';
 import { PricingUnit } from '../products/pricing-unit.enum';
 import { OfferConsumptionService, OfferCandidateItem } from '../offers/offer-consumption.service';
+import { BusinessConfigService } from '../business-config/business-config.service';
 
 const MAX_GROUPS_PER_CART = 3;
 const MAX_AD_HOC_GROUPS_PER_CART = 1; // Hatly Service: single location only, confirmed business rule
@@ -54,6 +55,7 @@ export class CartService {
     private readonly deliveryFeeCalculationService: DeliveryFeeCalculationService,
     private readonly offerConsumptionService: OfferConsumptionService,
     @Optional() private readonly serviceAreaResolver?: ServiceAreaResolverService,
+    @Optional() private readonly businessConfigService?: BusinessConfigService,
   ) {}
 
   /**
@@ -234,6 +236,12 @@ export class CartService {
    * customer-owned Hatly upload (see uploads module) — an arbitrary
    * external URL is rejected, never silently accepted.
    */
+  /** Owner 2026-12-10: Hatly Service ("buy from a place") and Wasaly ("deliver to a place") can each be switched off in Settings. */
+  private async assertAdHocServiceOpen(type: AdHocServiceType | null | undefined, manager: EntityManager): Promise<void> {
+    if (!this.businessConfigService || !type) return;
+    await this.businessConfigService.assertServiceOpen(type === AdHocServiceType.DELIVER_TO_PLACE ? 'wasaly' : 'hatlyService', manager);
+  }
+
   async addAdHocItem(customerId: string, dto: AddAdHocCartItemDto): Promise<CartView> {
     const fullCart = await this.dataSource.transaction(async (manager) => {
       const cart = await this.getOrCreateActiveCartLocked(manager, customerId);
@@ -246,6 +254,7 @@ export class CartService {
           throw new NotFoundException('Ad-hoc cart group not found.');
         }
         group = existing;
+        await this.assertAdHocServiceOpen(existing.adHocServiceType, manager);
       } else {
         if (!dto.adHocPlaceName) {
           throw new BadRequestException({
@@ -259,6 +268,7 @@ export class CartService {
             details: { code: 'AD_HOC_SERVICE_TYPE_REQUIRED' },
           });
         }
+        await this.assertAdHocServiceOpen(dto.adHocServiceType, manager);
         this.assertCanAddNewGroup(cart, groups, CartGroupType.AD_HOC_SERVICE);
 
         // Route endpoints (PD-012): both service types may carry an origin and/or a destination; each coordinate pair must be
@@ -403,6 +413,8 @@ export class CartService {
    */
   async addVendorCustomItem(customerId: string, dto: AddVendorCustomItemDto): Promise<CartView> {
     const fullCart = await this.dataSource.transaction(async (manager) => {
+      // Owner 2026-12-10 (PD-031): the store bubble can be switched off for every store from Settings.
+      await this.businessConfigService?.assertServiceOpen('storeCustomRequests', manager);
       const cart = await this.getOrCreateActiveCartLocked(manager, customerId);
       const groups = await manager.find(CartVendorGroup, { where: { cartId: cart.id } });
 

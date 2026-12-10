@@ -67,9 +67,9 @@ class _RecordingAdapter implements HttpClientAdapter {
 /// GET endpoints a guest's browsing may touch: the backend's public catalog (sectors, vendors, vendor branches, products,
 /// marketplace products, search) and the Home promotional banners (`/home-banners` and the Home product-section aggregation `/home/product-sections`, public like `/sectors` — reviewed on the backend side
 /// in the route-authorization inventory), and the public app-update check `/app-updates/customer` (latest build + link only, owner
-/// decision 2026-12-06). Anything else — cart, favourites, addresses, orders, wallet, support, auth — is account-only.
+/// decision 2026-12-06) and which services are open `/app-updates/services` (three booleans, owner 2026-12-10). Anything else — cart, favourites, addresses, orders, wallet, support, auth — is account-only.
 final _publicRequest = RegExp(
-    r'^GET /(sectors(/[^/]+/subcategories)?|home-banners|home/product-sections|vendors|vendor-branches/[^/]+(/categories|/products)?|products(/[^/]+)?|catalog-products(/[^/]+)?|search|app-updates/customer)$');
+    r'^GET /(sectors(/[^/]+/subcategories)?|home-banners|home/product-sections|vendors|vendor-branches/[^/]+(/categories|/products)?|products(/[^/]+)?|catalog-products(/[^/]+)?|search|app-updates/(customer|services))$');
 
 /// A token store whose restore can be held back, to reproduce a deep link arriving while the session is still `checking`.
 class _GatedStorage extends FakeAuthTokenStorage {

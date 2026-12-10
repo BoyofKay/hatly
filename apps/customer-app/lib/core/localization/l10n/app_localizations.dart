@@ -6019,6 +6019,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.'**
   String get checkoutErrorWasalyConsent;
+
+  /// No description provided for @serviceClosedBadge.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقفولة دلوقتي'**
+  String get serviceClosedBadge;
+
+  /// No description provided for @serviceClosedHatly.
+  ///
+  /// In ar, this message translates to:
+  /// **'خدمة «هاتلي من مكان» مقفولة دلوقتي. جرّب تاني بعدين.'**
+  String get serviceClosedHatly;
+
+  /// No description provided for @serviceClosedWasaly.
+  ///
+  /// In ar, this message translates to:
+  /// **'خدمة «وصّلي لمكان» مقفولة دلوقتي. جرّب تاني بعدين.'**
+  String get serviceClosedWasaly;
+
+  /// No description provided for @serviceClosedStoreRequests.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلب أصناف مش موجودة في قائمة المتجر مقفول دلوقتي. تقدر تطلب من قائمة المتجر عادي.'**
+  String get serviceClosedStoreRequests;
+
+  /// No description provided for @serviceClosedAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين.'**
+  String get serviceClosedAll;
 }
 
 class _AppLocalizationsDelegate

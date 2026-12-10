@@ -11,6 +11,9 @@ import '../../../cart/data/cart_providers.dart';
 import '../../../uploads/data/uploads_providers.dart';
 import '../../../cart/presentation/cart_error_messages.dart';
 import '../../../../shared_widgets/voice_note/voice_note_engine.dart';
+import '../../../../shared_widgets/greyscale.dart';
+import '../../../hatly_service/data/service_availability.dart';
+import '../../../hatly_service/presentation/service_closed.dart';
 import '../../../../shared_widgets/voice_note/voice_note_field.dart';
 
 const int _maxCustomRequestImages = 2;
@@ -42,7 +45,16 @@ class CustomRequestAction extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    // Owner 2026-12-10: the bubble can be switched off for every store in Settings — greyed out like a closed store.
+    final closed = !watchServiceAvailability(ref).storeCustomRequests;
+    final closedLabel = closed
+        ? '${l10n.customRequestEntryPoint} — ${l10n.serviceClosedBadge}'
+        : l10n.customRequestEntryPoint;
     Future<void> openRequest() async {
+      if (closed) {
+        showServiceClosed(context, l10n.serviceClosedStoreRequests);
+        return;
+      }
       // Identical sign-in, upload, sheet and cart behavior regardless of entry.
       if (!requireSignIn(context, ref)) return;
       final messenger = ScaffoldMessenger.of(context);
@@ -65,8 +77,10 @@ class CustomRequestAction extends ConsumerWidget {
 
     if (floating) {
       final label = l10n.vendorCustomBubbleLabel;
-      return Tooltip(
-        message: l10n.customRequestEntryPoint,
+      return Greyscale(
+        enabled: closed,
+        child: Tooltip(
+        message: closedLabel,
         child: Material(
           color: p.accent,
           elevation: 5,
@@ -77,7 +91,7 @@ class CustomRequestAction extends ConsumerWidget {
             onTap: openRequest,
             child: Semantics(
               button: true,
-              label: l10n.customRequestEntryPoint,
+              label: closedLabel,
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                     horizontal: HatlySpacing.md, vertical: HatlySpacing.ms),
@@ -91,6 +105,7 @@ class CustomRequestAction extends ConsumerWidget {
               ),
             ),
           ),
+        ),
         ),
       );
     }
