@@ -11,7 +11,7 @@ import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton
 import { VendorFormModal } from '../../../components/admin/VendorFormModal';
 
 /**
- * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name, Arabic name, logo address);
+ * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name and Arabic name; logo upload stays on the store page);
  * `category`/`commissionPercent` are excluded, per the closed decision. A new vendor is NEVER auto-activated here; the backend starts it inactive.
  */
 export default function VendorsPage() {
