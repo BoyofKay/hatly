@@ -109,6 +109,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     isLoading: _isLoggingOut,
                     onPressed: _logout,
                   ),
+                  // PD-032 (owner 2026-12-10): customers stay signed in, so a lost phone needs a way to end every session.
+                  Center(
+                    child: TextButton(
+                      key: const Key('profile-logout-all-devices'),
+                      onPressed: _isLoggingOut ? null : _logoutAllDevices,
+                      child: Text(l10n.logoutAllDevices),
+                    ),
+                  ),
                   const AppVersionLabel(),
                 ],
               ),
@@ -171,6 +179,39 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _isSavingName = false);
     }
+  }
+
+  Future<void> _logoutAllDevices() async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.logoutAllDevicesTitle),
+        content: Text(l10n.logoutAllDevicesBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          TextButton(
+            key: const Key('profile-logout-all-devices-confirm'),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.logoutAllDevicesConfirm),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _isLoggingOut = true);
+    try {
+      await ref.read(sessionControllerProvider.notifier).logoutAllDevices();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.logoutAllDevicesFailed)));
+      }
+    }
+    if (mounted) setState(() => _isLoggingOut = false);
   }
 
   Future<void> _logout() async {

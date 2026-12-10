@@ -185,6 +185,14 @@ export class AdminCustomersExtService {
     return { changed: true };
   }
 
+  /** PD-032: ends every device's session of the customer at once (a lost phone); they sign in again with their password. */
+  async signOutEverywhere(id: string): Promise<{ signedOut: true }> {
+    await this.customer(id);
+    await this.ds.query(`UPDATE users SET session_version = session_version + 1, updated_at = now() WHERE id = $1 AND role = 'CUSTOMER'`, [id]);
+    await this.refreshTokens.revoke(id);
+    return { signedOut: true };
+  }
+
   async reveal(id: string, field: string) {
     const u = await this.customer(id);
     if (field === 'PHONE') return { field, value: u.phone };

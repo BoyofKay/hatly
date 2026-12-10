@@ -21,9 +21,22 @@ import '../storage/token_storage.dart';
 ///    infinite refresh loop if the backend keeps returning 401 even
 ///    after a "successful" refresh).
 ///  - calls [onSessionExpired] exactly when the app should treat the
-///    user as logged out (refresh itself failed) — wired to the
+///    user as logged out (the server REFUSED the refresh token — never
+///    for a network problem or a server error, PD-032) — wired to the
 ///    session controller so routing reacts without every call site
 ///    needing to know about auth.
+/// The result of one session renewal (PD-032).
+enum RefreshOutcome {
+  /// New tokens were saved.
+  refreshed,
+
+  /// The server refused the refresh token: the session is really over.
+  expired,
+
+  /// The server could not be reached or failed: the session is kept.
+  unavailable,
+}
+
 class ApiClient {
   ApiClient(
       {required this.baseUrl,
@@ -55,6 +68,7 @@ class ApiClient {
           final path = error.requestOptions.path;
           final isAuthEndpoint = path.startsWith('/auth/') &&
               path != '/auth/customer/me' &&
+              path != '/auth/customer/logout-all' &&
               path != '/auth/session';
 
           // Signed in with a temporary password set by Hatly (owner decision 2026-11-23): the server refuses everything except
@@ -80,16 +94,24 @@ class ApiClient {
           if (error.response?.statusCode == 401 &&
               !alreadyRetried &&
               !isAuthEndpoint) {
-            final refreshed = await _refreshOnce();
-            if (refreshed) {
+            final outcome = await _refreshOnce();
+            if (outcome == RefreshOutcome.refreshed) {
               try {
                 final retryOptions = error.requestOptions
                   ..extra['retriedAfterRefresh'] = true;
                 final retryResponse = await _dio.fetch(retryOptions);
                 return handler.resolve(retryResponse);
-              } catch (_) {
-                // fall through to onSessionExpired below
+              } on DioException catch (retryError) {
+                // PD-032: only a 401 to a brand-new token means the session is over. Anything else (no signal, a time-out, a server
+                // error, an ordinary business refusal) is that request's own failure: the customer stays signed in.
+                if (retryError.response?.statusCode != 401) {
+                  return handler.next(retryError);
+                }
               }
+            } else if (outcome == RefreshOutcome.unavailable) {
+              // PD-032: the renewal could not reach the server (weak signal, time-out, server restarting during an update). The
+              // session is NOT over — keep it, and surface the connection problem so the screen offers "Retry".
+              return handler.next(_lastRefreshError ?? error);
             }
             await _notifySessionExpiredOnce();
           }
@@ -113,9 +135,12 @@ class ApiClient {
   // Ensures at most one /auth/refresh call is in flight at a time;
   // concurrent callers await the same Future instead of each starting
   // their own refresh.
-  Future<bool>? _inFlightRefresh;
+  Future<RefreshOutcome>? _inFlightRefresh;
 
-  Future<bool> _refreshOnce() {
+  /// The transport error of the last renewal that could not reach the server (shown to the caller instead of a "signed out").
+  DioException? _lastRefreshError;
+
+  Future<RefreshOutcome> _refreshOnce() {
     return _inFlightRefresh ??= _performRefresh().whenComplete(() {
       _inFlightRefresh = null;
     });
@@ -140,9 +165,9 @@ class ApiClient {
         .whenComplete(() => _inFlightSessionExpiry = null);
   }
 
-  Future<bool> _performRefresh() async {
+  Future<RefreshOutcome> _performRefresh() async {
     final refreshToken = await tokenStorage.refreshToken;
-    if (refreshToken == null) return false;
+    if (refreshToken == null) return RefreshOutcome.expired;
 
     try {
       final response = await _dio
@@ -152,9 +177,18 @@ class ApiClient {
         accessToken: data['accessToken'],
         refreshToken: data['refreshToken'],
       );
-      return true;
+      return RefreshOutcome.refreshed;
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      // PD-032 (owner 2026-12-10): only the server's own refusal of the refresh token ends the session. No answer at all, a
+      // time-out, "too many requests" or a server error (e.g. a restart during an update) keeps the customer signed in.
+      if (status == 400 || status == 401 || status == 403) {
+        return RefreshOutcome.expired;
+      }
+      _lastRefreshError = e;
+      return RefreshOutcome.unavailable;
     } catch (_) {
-      return false;
+      return RefreshOutcome.unavailable;
     }
   }
 

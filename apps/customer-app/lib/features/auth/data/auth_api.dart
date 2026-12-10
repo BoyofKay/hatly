@@ -190,4 +190,10 @@ class AuthApi {
   Future<void> logout() {
     return _client.request((dio) => dio.post('/auth/logout'), (_) => null);
   }
+
+  /// PD-032: ends every device's session (this one included).
+  Future<void> logoutAllDevices() {
+    return _client.request(
+        (dio) => dio.post('/auth/customer/logout-all'), (_) => null);
+  }
 }

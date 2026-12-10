@@ -3432,4 +3432,19 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get serviceClosedAll => 'خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين.';
+
+  @override
+  String get logoutAllDevices => 'تسجيل الخروج من كل الأجهزة';
+
+  @override
+  String get logoutAllDevicesTitle => 'تسجيل الخروج من كل الأجهزة؟';
+
+  @override
+  String get logoutAllDevicesBody => 'هيتم تسجيل خروجك من هاتلي على كل الموبايلات، ومنها الموبايل ده. استخدم ده لو موبايلك ضاع أو حد تاني استخدم حسابك. هتدخل تاني بكلمة المرور بتاعتك.';
+
+  @override
+  String get logoutAllDevicesConfirm => 'خروج من كل الأجهزة';
+
+  @override
+  String get logoutAllDevicesFailed => 'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.';
 }

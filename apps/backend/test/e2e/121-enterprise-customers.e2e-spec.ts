@@ -90,6 +90,27 @@ describe('E2E — Enterprise customers (masking, reveal, block, notes, wallet ad
     expect((await post(manager, `/admin/customers/${superAdmin.id}/block`, { reason: 'trying to block staff' })).status).toBe(404);
   });
 
+  it('PD-032: "Sign out of all devices" ends every session of the customer at once, needs MANAGE_CUSTOMERS, is audited, leaves the account active; staff cannot be targeted', async () => {
+    const c = await s.customer('Lost Phone');
+    const second = expectData<{ accessToken: string; refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: c.phone, password: DEFAULT_PASSWORD } }));
+    const manager = await s.admin([Permission.MANAGE_CUSTOMERS, Permission.VIEW_CUSTOMERS]);
+    const viewer = await s.admin([Permission.VIEW_CUSTOMERS]);
+    expect((await post(viewer, `/admin/customers/${c.id}/sign-out-everywhere`)).status).toBe(403);
+    expect((await world.api('post', `/admin/customers/${c.id}/sign-out-everywhere`, { token: c.accessToken })).status).toBe(403);
+    expect((await post(manager, `/admin/customers/not-a-uuid/sign-out-everywhere`)).status).toBe(404); // the route only matches an id
+    expect((await post(manager, `/admin/customers/${superAdmin.id}/sign-out-everywhere`)).status).toBe(404);
+    expectData(await post(manager, `/admin/customers/${c.id}/sign-out-everywhere`), 201);
+    for (const t of [c, second]) {
+      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: t.refreshToken } })).status).toBe(401);
+      expect((await world.api('get', '/cart', { token: t.accessToken })).status).toBe(401);
+    }
+    expect(expectData<any>(await get(manager, `/admin/customers/${c.id}/summary`)).isActive).toBe(true);
+    expect((await world.api('post', '/auth/customer/password/login', { body: { phone: c.phone, password: DEFAULT_PASSWORD } })).status).toBe(200);
+    const audit = await world.ds.query(`SELECT actor_user_id AS actor_id FROM admin_audit_logs WHERE action = 'customer.signed_out_everywhere' AND target_id = $1`, [c.id]);
+    expect(audit).toHaveLength(1);
+    expect(audit[0].actor_id).toBe(manager.id);
+  });
+
   it('notes are append-only and permission-gated; the 360 sub-resources answer (orders, wallet needs financial access, addresses masked)', async () => {
     const { v, product } = await vendorWithProduct();
     const c = await s.customer('Notes Customer');

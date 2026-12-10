@@ -170,7 +170,7 @@ export function collectEnvIssues(env: Env): EnvIssues {
   if (str(env, 'JWT_ACCESS_SECRET') && str(env, 'JWT_ACCESS_SECRET') === str(env, 'JWT_REFRESH_SECRET')) {
     errors.push('JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different (a leaked access secret must not forge refresh tokens).');
   }
-  for (const key of ['JWT_ACCESS_EXPIRES_IN', 'JWT_REFRESH_EXPIRES_IN']) {
+  for (const key of ['JWT_ACCESS_EXPIRES_IN', 'JWT_REFRESH_EXPIRES_IN', 'CUSTOMER_REFRESH_EXPIRES_IN']) {
     const v = str(env, key);
     if (v !== undefined && !(typeof (ms as unknown as (v: string) => unknown)(v) === 'number')) errors.push(`${key} must be a duration such as "15m" or "30d".`);
   }

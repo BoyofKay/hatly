@@ -3466,4 +3466,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get serviceClosedAll => 'Hatly Service is closed now. Please try again later.';
+
+  @override
+  String get logoutAllDevices => 'Sign out of all devices';
+
+  @override
+  String get logoutAllDevicesTitle => 'Sign out of all devices?';
+
+  @override
+  String get logoutAllDevicesBody => 'You\'ll be signed out of Hatly on every phone, including this one. Use this if you lost your phone or someone else used your account. Then sign in again with your password.';
+
+  @override
+  String get logoutAllDevicesConfirm => 'Sign out everywhere';
+
+  @override
+  String get logoutAllDevicesFailed => 'Couldn\'t sign out of all devices. Please try again.';
 }

@@ -99,6 +99,16 @@ export class AdminCustomersExtController {
     return { data };
   }
 
+  /** PD-032 (owner 2026-12-10): sign a customer out of all their devices (e.g. a lost phone). */
+  @Post(`customers/:id(${UUID})/sign-out-everywhere`)
+  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
+  @ExplicitlyAudited()
+  async signOutEverywhere(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) {
+    const data = await this.ext.signOutEverywhere(id);
+    await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.CUSTOMER_SIGNED_OUT_EVERYWHERE, targetType: 'customer', targetId: id });
+    return { data };
+  }
+
   /** New sign-ups to verify by phone (SMS is off) before they can get deals meant for new accounts. */
   @Get('customers/promo-verification')
   @RequiresPermission(Permission.MANAGE_CUSTOMERS)

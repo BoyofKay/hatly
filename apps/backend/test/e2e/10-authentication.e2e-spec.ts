@@ -12,8 +12,17 @@ import { Role } from '../../src/common/enums/role.enum';
 import { Permission } from '../../src/modules/permissions/permission.enum';
 import { User } from '../../src/modules/users/entities/user.entity';
 
+
+/** PD-032: the Redis key of the device session a customer token belongs to. */
+const sessionKeyOf = (token: string) => {
+  const { sub, sid } = decodeJwt(token) as unknown as { sub: string; sid?: string };
+  return sid ? `refresh-jti:${sub}:${sid}` : `refresh-jti:${sub}`;
+};
+
 describe('E2E — authentication', () => {
   let world: World;
+  /** PD-032: simulate the one-minute grace window passing for the token that was just rotated away. */
+  const endGraceWindow = async (token: string) => { await world.redis.del(sessionKeyOf(token).replace('refresh-jti:', 'refresh-prev:')); };
   let s: Scenario;
 
   beforeAll(async () => {
@@ -173,7 +182,8 @@ describe('E2E — authentication', () => {
       const refreshed = await world.api('post', '/auth/refresh', { body: { refreshToken: registered.refreshToken } });
       expect(refreshed.status).toBe(200);
       expect(decodeJwt(refreshed.body.data.accessToken).sub).toBe(decodeJwt(registered.accessToken).sub);
-      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: registered.refreshToken } })).status).toBe(401); // single use
+      await endGraceWindow(registered.refreshToken); // PD-032: a retry within 60 s gets the same session; after that, single use
+      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: registered.refreshToken } })).status).toBe(401);
     });
 
     it('CRITICAL (squatting): registering a phone WITHOUT its code is refused — 400 PHONE_VERIFICATION_REQUIRED, no account, no password stored', async () => {
@@ -698,21 +708,24 @@ describe('E2E — authentication', () => {
 
     describe('refresh-token reuse detection (M5 Batch 2)', () => {
       const refresh = (refreshToken: string) => world.api('post', '/auth/refresh', { body: { refreshToken } });
+      // Every replay below happens AFTER the PD-032 one-minute grace window (a replay inside it is answered with the same session).
 
       it('replaying an already-rotated token is refused with the generic 401 AND revokes the whole session (even the newest token)', async () => {
         const customer = await s.customer();
         const rotated = expectData<{ refreshToken: string }>(await refresh(customer.refreshToken));
+        await endGraceWindow(customer.refreshToken);
 
         const replay = await refresh(customer.refreshToken);
         expect(replay.status).toBe(401);
         expect(JSON.stringify(replay.body)).not.toMatch(/reuse|replay|stolen|compromis/i); // nothing about WHY leaks to the caller
-        expect(await world.redis.get(`refresh-jti:${customer.id}`)).toBeNull();
+        expect(await world.redis.get(sessionKeyOf(customer.refreshToken))).toBeNull();
         expect((await refresh(rotated.refreshToken)).status).toBe(401); // the legitimate holder's newest token died too
       });
 
       it('the user can sign in again after a reuse event, and the new session works normally', async () => {
         const customer = await s.customer();
         expectData(await refresh(customer.refreshToken));
+        await endGraceWindow(customer.refreshToken);
         expect((await refresh(customer.refreshToken)).status).toBe(401);
         const again = expectData<{ refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
         expectData(await refresh(again.refreshToken));
@@ -722,32 +735,85 @@ describe('E2E — authentication', () => {
         const victim = await s.customer('Reuse Victim');
         const bystander = await s.customer('Reuse Bystander');
         expectData(await refresh(victim.refreshToken));
+        await endGraceWindow(victim.refreshToken);
         expect((await refresh(victim.refreshToken)).status).toBe(401);
-        expect(await world.redis.get(`refresh-jti:${bystander.id}`)).not.toBeNull();
+        expect(await world.redis.get(sessionKeyOf(bystander.refreshToken))).not.toBeNull();
         expectData(await refresh(bystander.refreshToken));
       });
 
-      it('concurrent replays of one token: exactly one refresh succeeds, the rest are refused, and the session ends revoked', async () => {
+      it('PD-032: concurrent refreshes of one token (two app tasks or tabs at once) all get the SAME current session; nothing is revoked', async () => {
         const customer = await s.customer();
+        // One rotation plus up to MAX_GRACE_USES (3) answers from the grace window.
+        const results = await Promise.all(Array.from({ length: 4 }, () => refresh(customer.refreshToken)));
+        expect(results.every((r) => r.status === 200)).toBe(true);
+        const jtis = new Set(results.map((r) => (decodeJwt(r.body.data.refreshToken) as unknown as { jti: string }).jti));
+        expect(jtis.size).toBe(1); // exactly one rotation happened
+        expect(await world.redis.get(sessionKeyOf(customer.refreshToken))).toBe([...jtis][0]);
+        expectData(await refresh(results[0].body.data.refreshToken)); // and the chain carries on
+      });
+
+      it('concurrent replays AFTER the grace window: every one is refused and the session ends revoked', async () => {
+        const customer = await s.customer();
+        const current = expectData<{ refreshToken: string }>(await refresh(customer.refreshToken));
+        await endGraceWindow(customer.refreshToken);
         const results = await Promise.all(Array.from({ length: 8 }, () => refresh(customer.refreshToken)));
-        expect(results.filter((r) => r.status === 200 || r.status === 201)).toHaveLength(1);
-        expect(results.filter((r) => r.status === 401)).toHaveLength(7);
-        // Whether the winner's token survives depends on interleaving, but a replay after the win must have revoked the session.
-        expect(await world.redis.get(`refresh-jti:${customer.id}`)).toBeNull();
+        expect(results.every((r) => r.status === 401)).toBe(true);
+        expect(await world.redis.get(sessionKeyOf(customer.refreshToken))).toBeNull();
+        expect((await refresh(current.refreshToken)).status).toBe(401);
       });
     });
 
-    it('logout revokes the refresh token in Redis; a second login supersedes the first session (single jti per user)', async () => {
+    it('PD-032: logout revokes THIS device\'s session in Redis; a second login is its own device session and leaves the first signed in', async () => {
       const customer = await s.customer();
-      expect(await world.redis.get(`refresh-jti:${customer.id}`)).not.toBeNull();
+      expect(await world.redis.get(sessionKeyOf(customer.refreshToken))).not.toBeNull();
       expect((await world.api('post', '/auth/logout', { token: customer.accessToken })).status).toBe(200);
-      expect(await world.redis.get(`refresh-jti:${customer.id}`)).toBeNull();
+      expect(await world.redis.get(sessionKeyOf(customer.refreshToken))).toBeNull();
       expect((await world.api('post', '/auth/refresh', { body: { refreshToken: customer.refreshToken } })).status).toBe(401);
 
-      const deviceA = expectData<{ refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
-      const deviceB = expectData<{ refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
-      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: deviceA.refreshToken } })).status).toBe(401);
-      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: deviceB.refreshToken } })).status).toBe(200);
+      const deviceA = expectData<{ accessToken: string; refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
+      const deviceB = expectData<{ accessToken: string; refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
+      expect(sessionKeyOf(deviceA.refreshToken)).not.toBe(sessionKeyOf(deviceB.refreshToken));
+      const a2 = expectData<{ refreshToken: string }>(await world.api('post', '/auth/refresh', { body: { refreshToken: deviceA.refreshToken } }));
+      expectData(await world.api('post', '/auth/refresh', { body: { refreshToken: deviceB.refreshToken } }));
+      // Logging out on device B leaves device A signed in.
+      expect((await world.api('post', '/auth/logout', { token: deviceB.accessToken })).status).toBe(200);
+      expectData(await world.api('post', '/auth/refresh', { body: { refreshToken: a2.refreshToken } }));
+    });
+
+    it('PD-032: a customer session lasts 180 days and every refresh starts a new 180 days', async () => {
+      const customer = await s.customer();
+      const life = 180 * 24 * 3600;
+      const t = decodeJwt(customer.refreshToken) as unknown as { iat: number; exp: number };
+      expect(t.exp - t.iat).toBe(life);
+      expect(await world.redis.ttl(sessionKeyOf(customer.refreshToken))).toBeGreaterThan(life - 60);
+      await world.redis.expire(sessionKeyOf(customer.refreshToken), 100); // time passes
+      const next = expectData<{ refreshToken: string }>(await world.api('post', '/auth/refresh', { body: { refreshToken: customer.refreshToken } }));
+      expect(await world.redis.ttl(sessionKeyOf(next.refreshToken))).toBeGreaterThan(life - 60);
+    });
+
+    it('PD-032: "Sign out of all devices" ends every device at once, including access tokens already issued; only a customer can call it', async () => {
+      const customer = await s.customer();
+      const login = async () => expectData<{ accessToken: string; refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
+      const [a, b] = [await login(), await login()];
+      expect((await world.api('post', '/auth/customer/logout-all')).status).toBe(401);
+      expect((await world.api('post', '/auth/customer/logout-all', { token: (await s.superAdmin()).accessToken })).status).toBe(403);
+      expect((await world.api('post', '/auth/customer/logout-all', { token: a.accessToken })).status).toBe(200);
+      for (const t of [a, b, customer]) {
+        expect((await world.api('post', '/auth/refresh', { body: { refreshToken: t.refreshToken } })).status).toBe(401);
+        expect((await world.api('get', '/cart', { token: t.accessToken })).status).toBe(401); // session version moved on
+      }
+      const fresh = await login(); // the customer signs in again with their password
+      expect((await world.api('get', '/cart', { token: fresh.accessToken })).status).toBe(200);
+    });
+
+    it('PD-032: changing the password keeps THIS device signed in and signs the customer\'s other devices out', async () => {
+      const customer = await s.customer();
+      const other = expectData<{ refreshToken: string }>(await world.api('post', '/auth/customer/password/login', { body: { phone: customer.phone, password: DEFAULT_PASSWORD } }));
+      const newPassword = 'Another-Secure-Pass-1!';
+      const changed = await world.api('patch', '/auth/customer/password', { token: customer.accessToken, body: { currentPassword: DEFAULT_PASSWORD, password: newPassword } });
+      expect([200, 201]).toContain(changed.status);
+      expect((await world.api('post', '/auth/refresh', { body: { refreshToken: other.refreshToken } })).status).toBe(401);
+      expectData(await world.api('post', '/auth/refresh', { body: { refreshToken: customer.refreshToken } }));
     });
 
     it('CHARACTERIZATION: logout is not instant for an already-issued access token (stateless JWT, 15 min lifetime)', async () => {

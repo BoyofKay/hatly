@@ -1593,5 +1593,10 @@
   "serviceClosedHatly": "Hatly (Buy from a place) is closed now. Please try again later.",
   "serviceClosedWasaly": "Wasaly (Deliver to a place) is closed now. Please try again later.",
   "serviceClosedStoreRequests": "Asking a store for items not on its menu is closed now. You can still order from the store's menu.",
-  "serviceClosedAll": "Hatly Service is closed now. Please try again later."
+  "serviceClosedAll": "Hatly Service is closed now. Please try again later.",
+  "logoutAllDevices": "Sign out of all devices",
+  "logoutAllDevicesTitle": "Sign out of all devices?",
+  "logoutAllDevicesBody": "You'll be signed out of Hatly on every phone, including this one. Use this if you lost your phone or someone else used your account. Then sign in again with your password.",
+  "logoutAllDevicesConfirm": "Sign out everywhere",
+  "logoutAllDevicesFailed": "Couldn't sign out of all devices. Please try again."
 }
