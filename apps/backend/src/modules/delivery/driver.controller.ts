@@ -24,6 +24,7 @@ import { UpdateDriverLocationDto } from './dto/update-driver-location.dto';
 import { UpdateOrderStatusDto } from '../orders/dto/update-order-status.dto';
 import { OrderStatus } from '../orders/order-status.enum';
 import { RecordPurchaseAmountDto } from './dto/record-purchase-amount.dto';
+import { AddPickupPhotoDto } from './dto/add-pickup-photo.dto';
 import { RecordWeightDto } from '../orders/dto/record-weight.dto';
 
 /**
@@ -182,9 +183,9 @@ export class DriverController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('id', ParseUUIDPipe) id: string,
     @Param('segmentId', ParseUUIDPipe) segmentId: string,
-    @Body() body: { photoUrl?: string },
+    @Body() body: AddPickupPhotoDto,
   ) {
-    return { data: await this.wasalyPickupPhotos.addPhoto({ userId: user.id, deliveryId: id, segmentId, photoUrl: String(body?.photoUrl ?? '') }) };
+    return { data: await this.wasalyPickupPhotos.addPhoto({ userId: user.id, deliveryId: id, segmentId, photoUrl: body.photoUrl }) };
   }
 
   /** Owner 2026-12-07: mark one store of the order picked up; the order becomes "picked up" with its last store. */

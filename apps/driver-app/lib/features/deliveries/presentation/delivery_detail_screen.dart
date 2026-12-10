@@ -843,7 +843,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                                 'صوّر الغرض قبل تسجيل الاستلام.')
                             : context.t(
                                 'Item photos: ${segment.pickupPhotoUrls.length}',
-                                'صور الغرض: ${segment.pickupPhotoUrls.length}'),
+                                'عدد صور الغرض: ${segment.pickupPhotoUrls.length}'),
                         key: Key('pickup-photo-status-${segment.id}'),
                         style: TextStyle(
                             fontWeight: FontWeight.w700,
@@ -862,8 +862,11 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                         label: Text(segment.pickupPhotoUrls.isEmpty
                             ? context.t('Take a photo of the item',
                                 'صوّر الغرض')
-                            : context.t('Add another photo',
-                                'أضف صورة أخرى')),
+                            : segment.pickupPhotoUrls.length >= 5
+                                ? context.t('Maximum 5 photos',
+                                    'الحد الأقصى 5 صور')
+                                : context.t('Add another photo',
+                                    'أضف صورة أخرى')),
                       ),
                     ],
                   ),

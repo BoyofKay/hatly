@@ -1599,8 +1599,8 @@
   "notificationTransferActionBody": "الطلب {order}: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.",
   "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}},
   "wasalyConsentTitle": "قبل توصيل طلبك",
-  "wasalyConsentAccept": "أوافق وأؤكد الطلب",
-  "wasalyConsentTickAll": "يرجى الموافقة على كل البنود للمتابعة.",
+  "wasalyConsentAccept": "موافق، أكّد الطلب",
+  "wasalyConsentTickAll": "علّم على كل البنود علشان تكمل.",
   "wasalyConsentLoadError": "تعذّر تحميل الشروط. حاول مرة أخرى.",
-  "checkoutErrorWasalyConsent": "تم تحديث شروط خدمة وصّلي لمكان. يرجى قراءتها والموافقة عليها مرة أخرى."
+  "checkoutErrorWasalyConsent": "شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني."
 }

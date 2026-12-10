@@ -37,8 +37,11 @@ export class WasalyPickupPhotoService {
     }
     return this.ds.transaction(async (m) => {
       // The same order lock as "picked up", so a photo and a pickup of the same part cannot cross.
-      const [order] = await m.query(`SELECT id FROM orders WHERE id = $1 FOR UPDATE`, [delivery.orderId]);
+      const [order] = await m.query(`SELECT id, status::text AS status, created_at FROM orders WHERE id = $1 FOR UPDATE`, [delivery.orderId]);
       if (!order) throw new NotFoundException('Order not found.');
+      if (['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY'].includes(order.status)) {
+        throw new ConflictException({ message: 'This order is finished; no more pickup photos.', details: { code: 'ORDER_FINISHED' } });
+      }
       const [seg] = await m.query(
         `SELECT id, status, picked_up_at, (${WASALY_SEGMENT}) AS is_wasaly FROM order_vendor_segments WHERE id = $1 AND order_id = $2 AND deleted_at IS NULL`,
         [params.segmentId, delivery.orderId],
@@ -50,6 +53,16 @@ export class WasalyPickupPhotoService {
       if (same) return { segmentId: seg.id, photoCount: await count() }; // a retry of a stored photo
       if (seg.status === 'CANCELLED') throw new ConflictException({ message: 'This part was cancelled.', details: { code: 'SEGMENT_CANCELLED' } });
       if (seg.picked_up_at) throw new ConflictException({ message: 'This item is already marked as picked up.', details: { code: 'ALREADY_PICKED_UP' } });
+      // A photo proves THIS pickup: not one taken before the order existed, and not one already used elsewhere (another item, or a
+      // proof of delivery).
+      const [fresh] = await m.query(`SELECT 1 FROM uploads WHERE url = $1 AND created_at >= $2`, [photoUrl, order.created_at]);
+      const [reused] = await m.query(
+        `SELECT 1 FROM order_pickup_photos WHERE photo_url = $1 UNION ALL SELECT 1 FROM proof_of_deliveries WHERE photo_url = $1 LIMIT 1`,
+        [photoUrl],
+      );
+      if (!fresh || reused) {
+        throw new BadRequestException({ message: 'Take a new photo of the item now.', details: { code: 'PICKUP_PHOTO_NOT_NEW' } });
+      }
       if ((await count()) >= MAX_PICKUP_PHOTOS_PER_PART) {
         throw new ConflictException({ message: `At most ${MAX_PICKUP_PHOTOS_PER_PART} photos per item.`, details: { code: 'TOO_MANY_PICKUP_PHOTOS' } });
       }

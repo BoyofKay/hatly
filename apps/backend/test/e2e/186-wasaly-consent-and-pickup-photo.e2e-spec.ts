@@ -114,7 +114,14 @@ describe('E2E — Wasaly consent and pickup photo (F-17)', () => {
       const order = expectData<any>(res, 201);
       await expect(world.ds.query("UPDATE wasaly_consents SET locale = 'en' WHERE order_id = $1", [order.id])).rejects.toThrow();
       await expect(world.ds.query('DELETE FROM wasaly_consents WHERE order_id = $1', [order.id])).rejects.toThrow();
+      await expect(world.ds.query("UPDATE wasaly_consents SET customer_name_snapshot = 'Someone else' WHERE order_id = $1", [order.id])).rejects.toThrow();
+      await expect(world.ds.query('UPDATE wasaly_consents SET customer_name_snapshot = NULL, accepted_at = now() WHERE order_id = $1', [order.id])).rejects.toThrow();
       expect(await consents(order.id)).toHaveLength(1);
+      // the only change allowed: clearing the personal details (a privacy erase), the legal part untouched
+      await world.ds.query('UPDATE wasaly_consents SET customer_name_snapshot = NULL, customer_phone_snapshot = NULL, ip_address = NULL, user_agent = NULL WHERE order_id = $1', [order.id]);
+      const [row] = await consents(order.id);
+      expect([row.customer_name_snapshot, row.customer_phone_snapshot, row.ip_address, row.user_agent]).toEqual([null, null, null, null]);
+      expect(row.text_sha256).toBe(WASALY_CONSENT_SHA256);
     });
 
     it('a normal store order needs no consent and stores none', async () => {
@@ -194,6 +201,32 @@ describe('E2E — Wasaly consent and pickup photo (F-17)', () => {
       const sixth = await addPhoto(delivery.id, segmentId, await s.uploadFakePhoto(driver.accessToken));
       expect(sixth.status).toBe(409);
       expect(JSON.stringify(sixth.body)).toContain('TOO_MANY_PICKUP_PHOTOS');
+    });
+
+    it('an old photo (taken before the order) or one already used on another item is refused; no photos once the order is finished', async () => {
+      const first = await assignedWasaly();
+      const firstDriver = driver;
+      const used = await s.uploadFakePhoto(firstDriver.accessToken);
+      expectData(await addPhoto(first.delivery.id, first.segmentId, used, firstDriver.accessToken), 201);
+      const old = await s.uploadFakePhoto(firstDriver.accessToken);
+      // a photo uploaded before the order existed
+      await world.ds.query("UPDATE uploads SET created_at = now() - interval '1 hour' WHERE url = $1", [old]);
+      const before = await addPhoto(first.delivery.id, first.segmentId, old, firstDriver.accessToken);
+      expect(before.status).toBe(400);
+      expect(JSON.stringify(before.body)).toContain('PICKUP_PHOTO_NOT_NEW');
+
+      const second = await assignedWasaly();
+      // the same photo, even if it were this driver's own upload, cannot serve a second item
+      await world.ds.query('UPDATE uploads SET uploaded_by_user_id = $1 WHERE url = $2', [driver.id, used]);
+      const reused = await addPhoto(second.delivery.id, second.segmentId, used);
+      expect(reused.status).toBe(400);
+      expect(JSON.stringify(reused.body)).toContain('PICKUP_PHOTO_NOT_NEW');
+      expectData(await addPhoto(second.delivery.id, second.segmentId, await s.uploadFakePhoto(driver.accessToken)), 201);
+
+      await world.ds.query("UPDATE orders SET status = 'CANCELLED' WHERE id = $1", [first.order.id]);
+      const finished = await addPhoto(first.delivery.id, first.segmentId, await s.uploadFakePhoto(firstDriver.accessToken), firstDriver.accessToken);
+      expect(finished.status).toBe(409);
+      expect(JSON.stringify(finished.body)).toContain('ORDER_FINISHED');
     });
 
     it('the Settings switch turned off lets an older driver app mark pickup without a photo', async () => {

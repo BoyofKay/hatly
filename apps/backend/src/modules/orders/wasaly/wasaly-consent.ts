@@ -25,8 +25,8 @@ export interface WasalyConsentText {
 
 export const WASALY_CONSENT: WasalyConsentText = {
   version: 'wasaly-consent-v1',
-  introEn: 'Before we send your item, please confirm each of the following. We cannot carry any of these items.',
-  introAr: 'قبل ما نوصّل حاجتك، أكّد كل نقطة من دول. مش هنقدر ننقل أي حاجة منهم.',
+  introEn: 'Before we send your item, please confirm each of the following. We cannot carry anything that breaks these rules.',
+  introAr: 'قبل ما نوصّل حاجتك، أكّد كل نقطة من دول. مش هنقدر ننقل أي حاجة مخالفة للقواعد دي.',
   groups: [
     {
       code: 'MONEY_VALUABLES',
@@ -38,11 +38,11 @@ export const WASALY_CONSENT: WasalyConsentText = {
     {
       code: 'DANGEROUS_ILLEGAL',
       titleEn: 'Dangerous, illegal or not allowed',
-      titleAr: 'خطر أو ممنوع قانونًا أو غير مسموح',
+      titleAr: 'خطر أو مخالف للقانون أو ممنوع',
       textEn:
-        'My item contains no weapons, alcohol or drugs, no medicines listed in the controlled-drug tables, nothing illegal, nothing that carries legal liability, and nothing forbidden for religious reasons.',
+        'My item contains no weapons, alcohol or drugs, no controlled (scheduled) medicines, nothing illegal, nothing that carries legal liability, and nothing forbidden for religious reasons.',
       textAr:
-        'الحاجة مفيهاش أسلحة، ولا كحوليات أو مخدرات، ولا أدوية من جداول الأدوية المخدرة، ولا أي حاجة مخالفة للقانون أو عليها مسؤولية قانونية، ولا حاجة ممنوعة لأسباب دينية.',
+        'الحاجة مفيهاش أسلحة، ولا كحوليات أو مخدرات، ولا أدوية جدول (مخدرة أو خاضعة للرقابة)، ولا أي حاجة مخالفة للقانون أو عليها مسؤولية قانونية، ولا حاجة ممنوعة لأسباب دينية.',
     },
     {
       code: 'PEOPLE_ANIMALS',
@@ -62,7 +62,7 @@ export const WASALY_CONSENT: WasalyConsentText = {
       code: 'FRAGILE_LEAKING_COOLING',
       titleEn: 'Fragile, leaking or needs cooling',
       titleAr: 'قابل للكسر أو بيسرّب أو محتاج تبريد',
-      textEn: 'My item is not glass, pottery or anything else that breaks, does not leak, and does not need a fridge.',
+      textEn: 'My item is not glass, pottery or anything else that breaks, does not leak, and does not need to be kept cold.',
       textAr: 'الحاجة مش إزاز ولا فخار ولا أي حاجة بتتكسر، ومش بتسرّب، ومش محتاجة تلاجة.',
     },
     {
@@ -84,9 +84,9 @@ export const WASALY_CONSENT: WasalyConsentText = {
       titleEn: 'Responsibility',
       titleAr: 'المسؤولية',
       textEn:
-        'I am responsible for what I send and that it follows the list above. Hatly is not responsible for the goods transferred, and may refuse or return any item that breaks these rules.',
+        'I am responsible for what I send and that it follows the list above. Hatly is not responsible for the items carried, and may refuse or return any item that breaks these rules.',
       textAr:
-        'أنا المسؤول عن اللي ببعته وإنه ملتزم بالقايمة اللي فوق. هاتلي مش مسؤولة عن البضاعة اللي بتتنقل، ومن حقها ترفض أو ترجّع أي حاجة مخالفة للقواعد دي.',
+        'أنا المسؤول عن اللي ببعته وإنه ملتزم بالقايمة اللي فوق. هاتلي مش مسؤول عن الحاجات اللي بتتنقل، ومن حقه يرفض أو يرجّع أي حاجة مخالفة للقواعد دي.',
     },
   ],
 };

@@ -5999,13 +5999,13 @@ abstract class AppLocalizations {
   /// No description provided for @wasalyConsentAccept.
   ///
   /// In ar, this message translates to:
-  /// **'أوافق وأؤكد الطلب'**
+  /// **'موافق، أكّد الطلب'**
   String get wasalyConsentAccept;
 
   /// No description provided for @wasalyConsentTickAll.
   ///
   /// In ar, this message translates to:
-  /// **'يرجى الموافقة على كل البنود للمتابعة.'**
+  /// **'علّم على كل البنود علشان تكمل.'**
   String get wasalyConsentTickAll;
 
   /// No description provided for @wasalyConsentLoadError.
@@ -6017,7 +6017,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkoutErrorWasalyConsent.
   ///
   /// In ar, this message translates to:
-  /// **'تم تحديث شروط خدمة وصّلي لمكان. يرجى قراءتها والموافقة عليها مرة أخرى.'**
+  /// **'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.'**
   String get checkoutErrorWasalyConsent;
 }
 

@@ -134,6 +134,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('wasaly-consent-accept')));
     await tester.pumpAndSettle();
-    expect(find.text('تم تحديث شروط خدمة وصّلي لمكان. يرجى قراءتها والموافقة عليها مرة أخرى.'), findsOneWidget);
+    expect(find.text('شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.'), findsOneWidget);
   });
 }

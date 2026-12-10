@@ -270,19 +270,19 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   {
     "key": "WASALY_CONSENT_REQUIRED",
     "label": "Wasaly conditions must be accepted",
-    "labelAr": "لازم العميل يوافق على شروط «وصّلي»",
+    "labelAr": "اشتراط موافقة العميل على شروط «وصّلي لمكان»",
     "type": "boolean",
     "help": "On: a Wasaly request is placed only after the customer accepts the forbidden-items conditions, and the acceptance is recorded. Turn off only in an emergency: Wasaly orders are then placed WITHOUT a consent record. Unset defaults to On.",
-    "helpAr": "عند التفعيل: طلب «وصّلي» مايتعملش إلا بعد ما العميل يوافق على شروط الممنوعات، والموافقة بتتسجّل. اقفله في الطوارئ بس: طلبات «وصّلي» هتتعمل من غير تسجيل موافقة. الافتراضي: مفعّل.",
+    "helpAr": "عند التفعيل لا يُنشأ طلب «وصّلي لمكان» إلا بعد موافقة العميل على شروط الممنوعات، وتُسجَّل الموافقة. أوقفه في الطوارئ فقط: ستُنشأ الطلبات دون تسجيل موافقة. الافتراضي مفعّل.",
     "clearable": true
   },
   {
     "key": "WASALY_PICKUP_PHOTO_REQUIRED",
     "label": "Wasaly pickup photo required",
-    "labelAr": "صورة إجبارية عند استلام «وصّلي»",
+    "labelAr": "صورة إلزامية عند استلام «وصّلي لمكان»",
     "type": "boolean",
     "help": "On: the driver must take at least one photo of a Wasaly item before marking it picked up. Turn off only in an emergency (a driver whose camera or upload fails). Unset defaults to On. Requires driver app 1.5.0 or later.",
-    "helpAr": "عند التفعيل: المندوب لازم ياخد صورة واحدة على الأقل لحاجة «وصّلي» قبل ما يسجّل الاستلام. اقفله في الطوارئ بس (مندوب الكاميرا أو الرفع عنده مش شغال). الافتراضي: مفعّل. يتطلب تطبيق المندوب 1.5.0 أو أحدث.",
+    "helpAr": "عند التفعيل يجب على المندوب التقاط صورة واحدة على الأقل للغرض قبل تسجيل الاستلام. أوقفه في الطوارئ فقط (تعطل الكاميرا أو الرفع). الافتراضي مفعّل. يتطلب تطبيق المندوب 1.5.0 أو أحدث.",
     "clearable": true
   },
   {

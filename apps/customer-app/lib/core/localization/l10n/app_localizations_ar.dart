@@ -3407,14 +3407,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get wasalyConsentTitle => 'قبل توصيل طلبك';
 
   @override
-  String get wasalyConsentAccept => 'أوافق وأؤكد الطلب';
+  String get wasalyConsentAccept => 'موافق، أكّد الطلب';
 
   @override
-  String get wasalyConsentTickAll => 'يرجى الموافقة على كل البنود للمتابعة.';
+  String get wasalyConsentTickAll => 'علّم على كل البنود علشان تكمل.';
 
   @override
   String get wasalyConsentLoadError => 'تعذّر تحميل الشروط. حاول مرة أخرى.';
 
   @override
-  String get checkoutErrorWasalyConsent => 'تم تحديث شروط خدمة وصّلي لمكان. يرجى قراءتها والموافقة عليها مرة أخرى.';
+  String get checkoutErrorWasalyConsent => 'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.';
 }
