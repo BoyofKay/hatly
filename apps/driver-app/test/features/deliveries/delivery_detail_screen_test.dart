@@ -250,21 +250,35 @@ void wasalyPickupPhotoTests() {
     });
 
     testWidgets(
-        'no photo yet: the card asks for one; "Picked Up" takes the photo first, saves it, then marks the order picked up',
+        'no photo yet: "Picked Up" is greyed out and never opens the camera; "Take picture(s)" on the card saves one and enables it',
         (tester) async {
       final api = await pump(tester, _wasaly());
-      expect(find.text('Take a photo of the item before marking it picked up.'),
+      expect(
+          find.text(
+              'Take at least one picture of the item. "Picked Up" is enabled after that.'),
           findsOneWidget);
+      final button = find.ancestor(
+          of: find.text('Picked Up'), matching: find.byType(FilledButton));
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      await tester.tap(find.text('Picked Up'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls, isEmpty);
+      expect(api.statusCalls, isEmpty);
+
       api.afterPickupPhoto =
           () => _wasaly(photos: ['https://hatly.example/uploads/proof.jpg']);
-      await tester.tap(find.text('Picked Up'));
+      await tester.tap(find.text('Take picture(s)'));
       await tester.pumpAndSettle();
       expect(api.pickupPhotoCalls,
           [('w1', 'https://hatly.example/uploads/proof.jpg')]);
+      expect(api.statusCalls, isEmpty, reason: 'the photo never marks pickup by itself');
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      await tester.tap(find.text('Picked Up'));
+      await tester.pumpAndSettle();
       expect(api.statusCalls.map((c) => c.$1), ['PICKED_UP']);
     });
 
-    testWidgets('the photo cannot be saved: the order is NOT marked picked up',
+    testWidgets('the photo cannot be saved: a message, and "Picked Up" stays off',
         (tester) async {
       final api = await pump(tester, _wasaly());
       api.uploadPhotoError = DioException(
@@ -273,7 +287,7 @@ void wasalyPickupPhotoTests() {
               requestOptions: RequestOptions(path: '/uploads'),
               statusCode: 400,
               data: {'message': 'The photo is too large.'}));
-      await tester.tap(find.text('Picked Up'));
+      await tester.tap(find.text('Take picture(s)'));
       await tester.pumpAndSettle();
       expect(api.pickupPhotoCalls, isEmpty);
       expect(api.statusCalls, isEmpty);

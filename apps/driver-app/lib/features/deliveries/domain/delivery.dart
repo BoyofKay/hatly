@@ -465,6 +465,9 @@ class Delivery {
   List<DeliverySegment> get activeSegments =>
       segments.where((s) => !s.isCancelled).toList();
   bool get isMultiStore => activeSegments.length > 1;
+
+  /// F-17: a Wasaly item still needs its pickup photo, so "Picked Up" waits.
+  bool get pickupPhotoMissing => activeSegments.any((s) => s.needsPickupPhoto);
   int get storesLeftToPickUp =>
       activeSegments.where((s) => !s.isPickedUp).length;
 

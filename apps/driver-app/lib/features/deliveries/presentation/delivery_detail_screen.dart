@@ -118,9 +118,6 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
   /// PD-027: mark one store picked up. Repeating is harmless (the server keeps the first time).
   Future<void> _pickUpStore(DeliverySegment segment) async {
     if (_isSubmitting) return;
-    // F-17: a Wasaly item is photographed first (the server refuses "picked up" without the photo).
-    if (segment.needsPickupPhoto && !await _takePickupPhoto(segment)) return;
-    if (!mounted) return;
     setState(() {
       _isSubmitting = true;
       _actionError = null;
@@ -147,18 +144,6 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
-  }
-
-  /// F-17: "Picked up" for the whole order — a Wasaly item still without a photo is photographed first, then the order is marked.
-  Future<void> _pickUpWholeOrder(Delivery delivery) async {
-    if (_isSubmitting) return;
-    for (final segment in delivery.activeSegments) {
-      if (segment.needsPickupPhoto) {
-        if (!await _takePickupPhoto(segment)) return;
-        if (!mounted) return;
-      }
-    }
-    await _updateStatus('PICKED_UP');
   }
 
   /// F-17 (owner 2026-12-10): take a photo of the Wasaly item with the camera, upload it and attach it to this part. Returns true when
@@ -583,8 +568,11 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                                         ? _pickFailureReasonAndSubmit
                                         : action.$3 == 'DELIVERED'
                                             ? () => _completeDelivery(delivery!)
-                                            : action.$3 == 'PICKED_UP'
-                                                ? () => _pickUpWholeOrder(delivery!)
+                                            // F-17 (owner 2026-12-10): no camera from here — "Picked Up" waits until the
+                                            // Wasaly item has its photo(s), taken with "Take picture(s)" on the item card.
+                                            : action.$3 == 'PICKED_UP' &&
+                                                    delivery!.pickupPhotoMissing
+                                                ? null
                                                 : () => _updateStatus(action.$3),
                                 style: FilledButton.styleFrom(
                                   minimumSize: const Size.fromHeight(50),
@@ -839,8 +827,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                       Text(
                         segment.pickupPhotoUrls.isEmpty
                             ? context.t(
-                                'Take a photo of the item before marking it picked up.',
-                                'صوّر الغرض قبل تسجيل الاستلام.')
+                                'Take at least one picture of the item. "Picked Up" is enabled after that.',
+                                'التقط صورة واحدة على الأقل للغرض. زر "تم الاستلام" يتفعّل بعدها.')
                             : context.t(
                                 'Item photos: ${segment.pickupPhotoUrls.length}',
                                 'عدد صور الغرض: ${segment.pickupPhotoUrls.length}'),
@@ -860,8 +848,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                             : () => _takePickupPhoto(segment),
                         icon: const Icon(Icons.photo_camera_outlined),
                         label: Text(segment.pickupPhotoUrls.isEmpty
-                            ? context.t('Take a photo of the item',
-                                'صوّر الغرض')
+                            ? context.t('Take picture(s)', 'التقط صورة أو أكثر')
                             : segment.pickupPhotoUrls.length >= 5
                                 ? context.t('Maximum 5 photos',
                                     'الحد الأقصى 5 صور')
@@ -898,7 +885,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                             ])
                       : FilledButton.icon(
                           key: Key('pick-up-store-${segment.id}'),
-                          onPressed: _isSubmitting
+                          onPressed: _isSubmitting || segment.needsPickupPhoto
                               ? null
                               : () => _pickUpStore(segment),
                           icon: const Icon(Icons.shopping_bag_outlined),

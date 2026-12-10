@@ -877,7 +877,12 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **B. What is kept.** The accepted version, the server's own copy of the text and its fingerprint, the time, the customer's name and phone at that moment, the app version, platform and language, and the connection's IP and device string. The record is permanent and can never be changed or deleted. The admin order page shows a summary (no IP or device string).
 - **C. Pickup photo (Wasaly only).** The driver takes at least one photo of the item before marking it picked up (at most 5 per item). Hatly "هاتلي من مكان" requests and store orders are unchanged. Orders already picked up when this was released are not affected.
 - **D. Emergency switches.** Settings → "Wasaly conditions required" and "Wasaly pickup photo required" (both on unless switched off). An older customer app (before 1.8.0) cannot place a Wasaly request while the first is on; an older driver app (before 1.5.0) cannot mark a Wasaly pickup while the second is on.
-- **E. Open (owner to decide):** an Operations override "picked up without a photo, with a reason"; how long the consent record keeps the customer's identity after an account is deleted; a lawyer's review of the wording.
+- **E. Owner answers of 2026-12-10 (closed).**
+  - **No override.** There is no "picked up without a photo" exception; the driver app shows a "Take picture(s)" step on the Wasaly item and "Picked Up" stays unavailable until at least one photo is saved. The camera never opens by itself from "Picked Up". (The customer may optionally add photos of the item when creating the request.)
+  - **Consent kept for legal records.** The consent record, including the customer's name, phone and IP at the time of acceptance, is kept permanently, also after the customer's account is deleted (it is not scrubbed).
+  - **Wording.** There is no lawyer yet; the responsibility group was rewritten more firmly (ownership/right to send, truthful description, full responsibility for the contents, closed packaging not opened, no liability for contents or for damage from packaging or rule-breaking, right to refuse/stop/return and to report a forbidden item). Revisit with a lawyer when one is available; a wording change after release must use a new consent version.
+  - **"Hatly box" size line** stays as text only.
+  - **Customers on an older app** (before 1.8.0) see the update message; once 1.8.0 is in the store the owner sets "Latest customer app build" to it in Settings.
 
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
