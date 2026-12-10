@@ -391,9 +391,10 @@ const _transferApps = [
   _TransferApp('ORANGE_CASH', 'Orange Cash', Color(0xFFFF7900),
       androidId: 'com.orange.mobinilandme', iosAppStoreId: '942568333'),
   _TransferApp('WE_PAY', 'WE Pay', Color(0xFF5C2D91),
-      androidId: 'com.TE.WEWallet'),
-  _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651),
-      androidId: 'com.etisalat.flous', iosAppStoreId: '558287646'),
+      androidId: 'com.TE.WEWallet', iosAppStoreId: '1485158275'),
+  // e& cash opens the operator's main app (My e&) on both phones (owner 2026-12-10).
+  _TransferApp('ETISALAT_CASH', 'My e&', Color(0xFF00A651),
+      androidId: 'com.etisalat', iosAppStoreId: '558287646'),
 ];
 
 _TransferApp _appFor(String code) =>

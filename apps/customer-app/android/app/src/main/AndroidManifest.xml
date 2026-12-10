@@ -70,7 +70,7 @@
         <package android:name="com.emeint.android.myservices"/>
         <package android:name="com.orange.mobinilandme"/>
         <package android:name="com.TE.WEWallet"/>
-        <package android:name="com.etisalat.flous"/>
+        <package android:name="com.etisalat"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
