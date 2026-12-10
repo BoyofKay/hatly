@@ -188,6 +188,9 @@ class FakeAuthApi implements AuthApi {
 
   @override
   Future<void> logout() async => calls.add('logout');
+
+  @override
+  Future<void> logoutAllDevices() async => calls.add('logoutAllDevices');
 }
 
 /// A push service that never touches Firebase, so a test that signs in does not try to initialise it.

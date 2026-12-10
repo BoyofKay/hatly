@@ -4,6 +4,8 @@ export interface AuthenticatedUser {
   id: string;
   role: string;
   phone?: string;
+  /** PD-032: the per-device customer session of the token (absent: the account's single session). */
+  sid?: string;
 }
 
 /**

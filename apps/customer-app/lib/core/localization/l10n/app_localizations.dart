@@ -6049,6 +6049,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين.'**
   String get serviceClosedAll;
+
+  /// No description provided for @logoutAllDevices.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج من كل الأجهزة'**
+  String get logoutAllDevices;
+
+  /// No description provided for @logoutAllDevicesTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تسجيل الخروج من كل الأجهزة؟'**
+  String get logoutAllDevicesTitle;
+
+  /// No description provided for @logoutAllDevicesBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هيتم تسجيل خروجك من هاتلي على كل الموبايلات، ومنها الموبايل ده. استخدم ده لو موبايلك ضاع أو حد تاني استخدم حسابك. هتدخل تاني بكلمة المرور بتاعتك.'**
+  String get logoutAllDevicesBody;
+
+  /// No description provided for @logoutAllDevicesConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'خروج من كل الأجهزة'**
+  String get logoutAllDevicesConfirm;
+
+  /// No description provided for @logoutAllDevicesFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.'**
+  String get logoutAllDevicesFailed;
 }
 
 class _AppLocalizationsDelegate

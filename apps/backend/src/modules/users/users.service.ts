@@ -104,6 +104,11 @@ export class UsersService {
   }
 
   /** The person's OWN password change — it also ends a temporary password (must_change_password). */
+  /** Ends every access token of the account at once (JwtStrategy compares the token's `sv` with this). PD-032 "sign out of all devices". */
+  async bumpSessionVersion(userId: string): Promise<void> {
+    await this.usersRepository.query(`UPDATE users SET session_version = session_version + 1, updated_at = now() WHERE id = $1`, [userId]);
+  }
+
   async setPasswordHash(userId: string, passwordHash: string): Promise<void> {
     await this.usersRepository.update({ id: userId }, { passwordHash, mustChangePassword: false });
   }

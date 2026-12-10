@@ -42,6 +42,7 @@ export const AdminAuditAction = {
   PII_REVEALED: 'customer.pii_revealed',
   CUSTOMER_BLOCKED: 'customer.blocked',
   CUSTOMER_UNBLOCKED: 'customer.unblocked',
+  CUSTOMER_SIGNED_OUT_EVERYWHERE: 'customer.signed_out_everywhere',
   CUSTOMER_NOTE_ADDED: 'customer.note_added',
   WALLET_ADJUSTMENT_REQUESTED: 'wallet_adjustment.requested',
   WALLET_ADJUSTMENT_APPLIED: 'wallet_adjustment.applied',

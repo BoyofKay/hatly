@@ -50,10 +50,13 @@ apiClient.interceptors.response.use(
 
     if (status === 401 && !config._retried && !config._skipAuthRetry && !String(config.url).includes('/auth/dashboard/login')) {
       config._retried = true;
-      if (await refreshSession()) {
+      const outcome = await refreshSession();
+      if (outcome === 'ok') {
         delete config.headers['X-CSRF-Token']; // re-read the (possibly new) token on the retry
         return apiClient.request(config);
       }
+      // PD-032: the server could not be reached (or is restarting): stay signed in; the page shows its normal error and can retry.
+      if (outcome === 'unavailable') return Promise.reject(error);
       sendToLogin();
       return Promise.reject(error);
     }

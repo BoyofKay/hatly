@@ -28,6 +28,9 @@ export function CustomerExtras({ customerId }: { customerId: string }) {
   const [blockOpen, setBlockOpen] = useState(false);
   const [blockBusy, setBlockBusy] = useState(false);
   const [blockError, setBlockError] = useState<string | null>(null);
+  const [signOutOpen, setSignOutOpen] = useState(false);
+  const [signOutBusy, setSignOutBusy] = useState(false);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
   const [adjOpen, setAdjOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [sign, setSign] = useState<'+' | '-'>('+');
@@ -43,6 +46,12 @@ export function CustomerExtras({ customerId }: { customerId: string }) {
     setBlockBusy(true); setBlockError(null);
     try { await send('post', `/admin/customers/${customerId}/${s.isActive ? 'block' : 'unblock'}`, { reason }); toast.push('success', s.isActive ? t('Customer blocked.', 'تم حظر العميل.') : t('Customer unblocked.', 'تم رفع الحظر.')); setBlockOpen(false); summary.reload(); }
     catch (e) { setBlockError(apiErrorMessage(e, t('Action failed.', 'فشل الإجراء.'))); } finally { setBlockBusy(false); }
+  };
+  // PD-032 (owner 2026-12-10): customers stay signed in, so a lost phone is handled by ending every device's session.
+  const signOutEverywhere = async () => {
+    setSignOutBusy(true); setSignOutError(null);
+    try { await send('post', `/admin/customers/${customerId}/sign-out-everywhere`); toast.push('success', t('The customer was signed out of all devices.', 'تم تسجيل خروج العميل من كل الأجهزة.')); setSignOutOpen(false); }
+    catch (e) { setSignOutError(apiErrorMessage(e, t('Action failed.', 'فشل الإجراء.'))); } finally { setSignOutBusy(false); }
   };
   const reveal = async (field: string) => {
     try { const r = await send<any>('post', `/admin/customers/${customerId}/reveal`, { field }); setRevealed((x) => ({ ...x, [field]: r.value ?? '—' })); setTimeout(() => setRevealed((x) => { const c = { ...x }; delete c[field]; return c; }), 60_000); }
@@ -73,7 +82,7 @@ export function CustomerExtras({ customerId }: { customerId: string }) {
               <KpiCard label={t('Loyalty points', 'نقاط الولاء')} value={num(s.loyaltyPoints)} />
               {s.walletBalanceMinor !== undefined ? <KpiCard label={t('Wallet', 'المحفظة')} value={money(s.walletBalanceMinor)} /> : <KpiCard label={t('Notes', 'الملاحظات')} value={num(s.notes)} />}
             </div>
-            <Card title={t('Account', 'الحساب')} actions={<span className="flex items-center gap-2">{s.isActive ? <Badge tone="green">{t('Active', 'نشط')}</Badge> : <Badge tone="red">{t('Blocked', 'محظور')}</Badge>}{can('MANAGE_CUSTOMERS') && <Button size="sm" variant={s.isActive ? 'danger' : 'primary'} onClick={() => { setBlockError(null); setBlockOpen(true); }}>{s.isActive ? t('Block…', 'حظر…') : t('Unblock…', 'رفع الحظر…')}</Button>}</span>}>
+            <Card title={t('Account', 'الحساب')} actions={<span className="flex flex-wrap items-center justify-end gap-2">{s.isActive ? <Badge tone="green">{t('Active', 'نشط')}</Badge> : <Badge tone="red">{t('Blocked', 'محظور')}</Badge>}{can('MANAGE_CUSTOMERS') && s.isActive && <Button size="sm" data-testid="customer-sign-out-everywhere" onClick={() => { setSignOutError(null); setSignOutOpen(true); }}>{t('Sign out of all devices…', 'تسجيل الخروج من كل الأجهزة…')}</Button>}{can('MANAGE_CUSTOMERS') && <Button size="sm" variant={s.isActive ? 'danger' : 'primary'} onClick={() => { setBlockError(null); setBlockOpen(true); }}>{s.isActive ? t('Block…', 'حظر…') : t('Unblock…', 'رفع الحظر…')}</Button>}</span>}>
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 {can('VIEW_CUSTOMER_PII') ? (['PHONE', 'EMAIL', 'ADDRESS'] as const).map((f) => <span key={f} className="flex items-center gap-1">{revealed[f] ? <span className="rounded bg-yellow-50 px-2 py-1 text-xs"><bdi>{revealed[f]}</bdi></span> : <Button size="sm" onClick={() => reveal(f)}>{t(`Reveal ${f.toLowerCase()}`, `كشف ${f === 'PHONE' ? 'الهاتف' : f === 'EMAIL' ? 'البريد' : 'العنوان'}`)}</Button>}</span>) : <span className="text-xs text-gray-500">{t('Personal details are masked for your role.', 'التفاصيل الشخصية مقنَّعة لدورك.')}</span>}
               </div>
@@ -99,6 +108,7 @@ export function CustomerExtras({ customerId }: { customerId: string }) {
         <Async state={notes} empty={notes.data && notes.data.length === 0} emptyTitle={t('No notes', 'لا ملاحظات')} rows={1}><ul className="space-y-2">{(notes.data ?? []).map((n) => <li key={n.id} className="rounded-lg bg-amber-50 px-3 py-2 text-sm"><p className="whitespace-pre-wrap"><bdi>{n.body}</bdi></p><p className="mt-1 text-xs text-gray-500"><bdi>{hatlyLabel(n.authorName, locale)}</bdi> · {dateTime(n.createdAt)}</p></li>)}</ul></Async>
       </Card>
       <ConfirmDialog open={blockOpen} title={s?.isActive ? t('Block this customer?', 'حظر هذا العميل؟') : t('Unblock this customer?', 'رفع الحظر عن هذا العميل؟')} message={s?.isActive ? t('They will not be able to sign in or place orders, and their session ends. This is reversible and audited.', 'لن يتمكن من تسجيل الدخول أو الطلب، وتنتهي جلسته. الإجراء قابل للتراجع ومُدقَّق.') : t('They will be able to sign in and order again.', 'سيتمكن من تسجيل الدخول والطلب مجددًا.')} confirmLabel={s?.isActive ? t('Block', 'حظر') : t('Unblock', 'رفع الحظر')} danger={Boolean(s?.isActive)} reasonLabel={t('Reason (required)', 'السبب (مطلوب)')} reasonMin={5} busy={blockBusy} error={blockError} onConfirm={toggleBlock} onClose={() => setBlockOpen(false)} />
+      <ConfirmDialog open={signOutOpen} title={t('Sign this customer out of all devices?', 'تسجيل خروج هذا العميل من كل الأجهزة؟')} message={t('Use this when the customer lost their phone or someone else used their account. They are signed out of the app on every phone at once and sign in again with their password. The account stays active, and this is recorded in the audit log.', 'استخدم هذا عندما يفقد العميل هاتفه أو يستخدم شخص آخر حسابه. سيُسجَّل خروج العميل من التطبيق على كل الهواتف فورًا، ثم يدخل مجددًا بكلمة المرور. يبقى الحساب نشطًا، ويُحفَظ هذا الإجراء في سجل التدقيق.')} confirmLabel={t('Sign out everywhere', 'خروج من كل الأجهزة')} danger busy={signOutBusy} error={signOutError} onConfirm={signOutEverywhere} onClose={() => setSignOutOpen(false)} />
       <Modal open={adjOpen} title={t('Adjust the customer wallet', 'تعديل محفظة العميل')} onClose={() => !adjBusy && setAdjOpen(false)} footer={<><Button onClick={() => setAdjOpen(false)} disabled={adjBusy}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" loading={adjBusy} onClick={adjust}>{t('Submit', 'إرسال')}</Button></>}>
         <p className="text-xs text-gray-600">{t('Small adjustments apply immediately through the wallet ledger. Larger ones wait for a second admin with approval authority. A debit can never take the wallet below zero.', 'التعديلات الصغيرة تُطبَّق فورًا عبر سجل المحفظة. الأكبر تنتظر موافقة مسؤول آخر مخوّل. لا يمكن أن يجعل الخصم المحفظة سالبة.')}</p>
         <div className="grid grid-cols-3 gap-3"><LabeledSelect label={t('Direction', 'الاتجاه')} value={sign} onChange={(e) => setSign(e.target.value as '+' | '-')}><option value="+">{t('Credit (+)', 'إضافة (+)')}</option><option value="-">{t('Debit (−)', 'خصم (−)')}</option></LabeledSelect><div className="col-span-2"><LabeledInput label={t('Amount (EGP)', 'المبلغ (ج.م)')} inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} /></div></div>

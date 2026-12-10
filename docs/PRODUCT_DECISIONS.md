@@ -891,6 +891,28 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **B. Customer app (1.9.0+).** A switched-off service is shown greyed out like a closed store, with "Closed now / مقفولة دلوقتي"; tapping it says the service is closed and opens nothing. The home entry stays usable while either Hatly Service or Wasaly is open (the closed one is greyed inside). The app reads the switches each time a screen that shows a service opens; if it cannot read them it shows the service as open and the server decides.
 - **C. Server.** A switched-off service cannot be added to the cart, quoted or ordered — also for a cart filled before it was switched off (error `SERVICE_CLOSED` with the service named). Menu orders from stores are never affected by these switches. A sector's own custom-request setting still applies when the bubble switch is on. Orders already placed continue normally.
 
+### PD-032 — Owner decision of 2026-12-10: customers stay signed in (APPROVED)
+
+- **A. Why.** Customers and staff were signed out without reason. Every failed renewal counted as "session over", including no signal, a time-out or the server restarting during a release. A renewal reply lost on a weak connection looked like a stolen token. Two dashboard tabs renewing together looked the same way. Signing in on a second phone ended the first.
+- **B. Customers (customer app 1.10.0+ and server).**
+  - Sessions last **180 days** and every use renews them: a customer who opens the app at least once in 180 days is never asked to sign in again.
+  - Each phone has **its own session** (at most 10; the oldest ends when an eleventh signs in).
+  - "Log out" ends **this phone only**.
+  - The new "Sign out of all devices / تسجيل الخروج من كل الأجهزة" in Profile ends every phone at once.
+  - Changing the password keeps this phone signed in and signs out the others.
+  - No internet, a time-out or a server error **never** signs anyone out; the app only signs out when the server says the session is over.
+- **C. Security kept.**
+  - The 15-minute access pass is unchanged.
+  - Every renewal still replaces the long-life token.
+  - A token used again is still treated as theft and ends that phone's session. The one exception: the token replaced **in the last 60 seconds** is answered with the current session, at most 3 times (a lost reply, a retry or two tabs); a fourth use is treated as theft. Each such use is logged.
+  - Blocking a customer, a password reset by the admin, a phone-number change, account deletion and "Sign out of all devices" end every session at once.
+- **D. Admin.**
+  - Customers → a customer → Account has **"Sign out of all devices"** (permission Manage customers; recorded in the audit log as `customer.signed_out_everywhere`). Use it for a lost phone or a misused account; the account stays active.
+  - The dashboard keeps its own rule: sign in again after **12 hours without activity**, one session per staff account. It now also follows B's last point and the 60-second rule from C (no sign-out on a network or server error; two tabs renewing together no longer sign out).
+- **E. Not changed.**
+  - The driver app keeps its current behaviour; it will be a separate change.
+  - Older customer apps get the server-side part (the 180 days and the 60-second rule) but still sign out on a network error until they are updated to 1.10.0.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

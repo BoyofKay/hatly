@@ -25,6 +25,9 @@ export interface TokenPair {
 /** Mirrors the DTO's `@MinLength(8)` — the account-creation path re-checks it so no passwordless account can slip through. */
 const MIN_CUSTOMER_PASSWORD_LENGTH = 8;
 
+/** PD-032: how long the token rotated away a moment ago still gets the session's current tokens (lost reply / two tabs), not a theft alarm. */
+export const REFRESH_GRACE_SECONDS = 60;
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
@@ -87,7 +90,7 @@ export class AuthService {
    * and its documented limitations.
    */
   async refresh(refreshToken: string): Promise<TokenPair> {
-    let payload: { sub: string; jti?: string; sv?: number };
+    let payload: { sub: string; role?: string; jti?: string; sv?: number; sid?: string };
     try {
       payload = this.jwtService.verify(refreshToken, {
         secret: this.configService.get<string>('auth.refreshSecret'),
@@ -101,17 +104,24 @@ export class AuthService {
     if (!payload.jti) {
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
+    const sid = payload.sid ?? null;
 
     // Atomic rotation + reuse detection (see RefreshTokenStore). The successor jti is minted here so the swap is one Redis step.
+    // PD-032: the token rotated away in the last REFRESH_GRACE_SECONDS is answered with the session's current tokens (a reply lost
+    // on a weak connection, or two browser tabs renewing together) instead of being treated as theft.
     const successorJti = randomUUID();
-    const outcome = await this.refreshTokenStore.rotate(payload.sub, payload.jti, this.refreshTtlSeconds(), successorJti);
+    const outcome = await this.refreshTokenStore.rotate(payload.sub, payload.jti, this.refreshTtlSeconds(payload.role), successorJti, sid, REFRESH_GRACE_SECONDS);
     if (outcome.status === 'REUSED') {
-      // A refresh token that was ALREADY rotated away was presented again: treat as theft/replay. The store has already revoked
-      // this user's session; only the user id is logged — never a token, its jti, or any claim.
+      // A refresh token that was ALREADY rotated away was presented again after the grace window: treat as theft/replay. The store has
+      // already revoked this session; only the user id is logged — never a token, its jti, or any claim.
       this.logger.warn(JSON.stringify({ event: 'auth.refresh_token_reuse_detected', userId: payload.sub }));
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
-    if (outcome.status !== 'ROTATED') {
+    if (outcome.status === 'GRACE') {
+      // Visible in the logs so a spike (a stolen token farming the window) can be spotted; user id only, never a token or jti.
+      this.logger.log(JSON.stringify({ event: 'auth.refresh_grace_used', userId: payload.sub }));
+    }
+    if (outcome.status !== 'ROTATED' && outcome.status !== 'GRACE') {
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
 
@@ -121,10 +131,20 @@ export class AuthService {
       throw new UnauthorizedException('Invalid or expired refresh token.');
     }
 
-    return this.issueTokens(user, successorJti);
+    return this.issueTokens(user, { jti: outcome.status === 'GRACE' ? outcome.currentJti : successorJti, sid });
   }
 
-  async logout(userId: string): Promise<void> {
+  /** Signs THIS device out (its session only); other devices of a customer stay signed in (PD-032). */
+  async logout(userId: string, sid?: string | null): Promise<void> {
+    await this.refreshTokenStore.revokeSession(userId, sid ?? null);
+  }
+
+  /**
+   * PD-032 "Sign out of all devices" (the customer's own button, or Admin for a customer): every access token stops working at once
+   * (session version) and every device's session ends.
+   */
+  async logoutEverywhere(userId: string): Promise<void> {
+    await this.usersService.bumpSessionVersion(userId);
     await this.refreshTokenStore.revoke(userId);
   }
 
@@ -284,10 +304,10 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(password, 10);
 
     const id = randomUUID();
-    const jti = await this.refreshTokenStore.issue(id, this.refreshTtlSeconds()); // Redis: before the irreversible write
+    const session = await this.refreshTokenStore.issueSession(id, this.refreshTtlSeconds(Role.CUSTOMER)); // Redis: before the irreversible write
     try {
       const user = await this.usersService.createCustomer({ id, phone, fullName, passwordHash, phoneVerified });
-      return await this.issueTokens(user, jti);
+      return await this.issueTokens(user, session);
     } catch (error) {
       await this.refreshTokenStore.revoke(id).catch(() => undefined); // nobody holds this session: no account was created
       // Two simultaneous registrations of the same phone: the unique index lets exactly one win; the other gets the same
@@ -360,7 +380,7 @@ export class AuthService {
     await this.usersService.setPasswordHash(userId, await bcrypt.hash(newPassword, 10));
   }
 
-  async setCustomerPassword(userId: string, newPassword: string, currentPassword?: string): Promise<void> {
+  async setCustomerPassword(userId: string, newPassword: string, currentPassword?: string, keepSid?: string | null): Promise<void> {
     const user = await this.usersService.findByIdWithPasswordHash(userId);
     if (!user || user.role !== Role.CUSTOMER || !user.isActive || !user.passwordHash) {
       throw new UnauthorizedException('Unable to update password.');
@@ -378,6 +398,8 @@ export class AuthService {
     }
     await this.loginAttemptLimiter.clear(user.phone);
     await this.usersService.setPasswordHash(userId, await bcrypt.hash(newPassword, 10));
+    // PD-032: a new password signs every OTHER device out; the device that changed it stays signed in.
+    await this.refreshTokenStore.revokeAllExcept(userId, keepSid ?? null);
   }
 
   /**
@@ -474,18 +496,40 @@ export class AuthService {
     return { isPhoneVerified, phoneVerificationAvailable: await this.businessConfigService.isCustomerOtpEnabled() };
   }
 
-  private refreshTtlSeconds(): number {
-    return Math.floor(ms(this.configService.get<string>('auth.refreshExpiresIn')!) / 1000);
+  /** PD-032: customers stay signed in 180 days after their last use (sliding); staff and drivers keep the shorter setting. */
+  private refreshExpiresIn(role: string | undefined): string {
+    return role === Role.CUSTOMER
+      ? this.configService.get<string>('auth.customerRefreshExpiresIn') ?? '180d'
+      : this.configService.get<string>('auth.refreshExpiresIn')!;
   }
 
-  /** `presetJti`: the already-stored successor jti from a refresh rotation; absent for a fresh login (which stores a new one). */
-  private async issueTokens(user: User, presetJti?: string): Promise<TokenPair> {
-    const refreshExpiresIn = this.configService.get<string>('auth.refreshExpiresIn')!;
-    const jti = presetJti ?? (await this.refreshTokenStore.issue(user.id, this.refreshTtlSeconds()));
+  private refreshTtlSeconds(role: string | undefined): number {
+    return Math.floor(ms(this.refreshExpiresIn(role)) / 1000);
+  }
+
+  /**
+   * `preset`: the session's already-stored jti (a refresh rotation, the grace re-issue, or registration); absent for a fresh login, which
+   * opens a new session: per device for a customer (PD-032 — other devices stay signed in), the account's single session for staff.
+   */
+  private async issueTokens(user: User, preset?: { jti: string; sid?: string | null }): Promise<TokenPair> {
+    const refreshExpiresIn = this.refreshExpiresIn(user.role);
+    let jti = preset?.jti;
+    let sid = preset?.sid ?? null;
+    if (!jti) {
+      if (user.role === Role.CUSTOMER) ({ jti, sid } = await this.refreshTokenStore.issueSession(user.id, this.refreshTtlSeconds(user.role)));
+      else jti = await this.refreshTokenStore.issue(user.id, this.refreshTtlSeconds(user.role));
+    }
 
     // `pwc`: signed in with a temporary password — JwtStrategy then allows only the password-change routes until it is changed.
     const mustChangePassword = user.mustChangePassword === true;
-    const basePayload = { sub: user.id, role: user.role, phone: user.phone, sv: user.sessionVersion ?? 0, ...(mustChangePassword ? { pwc: true } : {}) };
+    const basePayload = {
+      sub: user.id,
+      role: user.role,
+      phone: user.phone,
+      sv: user.sessionVersion ?? 0,
+      ...(mustChangePassword ? { pwc: true } : {}),
+      ...(sid ? { sid } : {}),
+    };
 
     const accessToken = this.jwtService.sign(basePayload, {
       secret: this.configService.get<string>('auth.accessSecret'),

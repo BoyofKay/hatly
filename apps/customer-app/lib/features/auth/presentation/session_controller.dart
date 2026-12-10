@@ -90,6 +90,12 @@ class SessionController extends StateNotifier<SessionState> {
     state = const SessionState(SessionStatus.unauthenticated);
   }
 
+  /// PD-032: "Sign out of all devices". Throws [ApiException] when the server could not be reached (the session is unchanged).
+  Future<void> logoutAllDevices() async {
+    await _ref.read(authRepositoryProvider).logoutAllDevices();
+    state = const SessionState(SessionStatus.unauthenticated);
+  }
+
   /// Deletes the account on the backend (password re-checked there), clears the device and returns to the signed-out state.
   /// Throws [ApiException] on a refusal — the caller shows the reason and the session is unchanged.
   Future<void> deleteAccount({required String password}) async {

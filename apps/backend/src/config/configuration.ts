@@ -62,6 +62,8 @@ export default () => ({
     accessExpiresIn: process.env.JWT_ACCESS_EXPIRES_IN ?? '15m',
     refreshSecret: process.env.JWT_REFRESH_SECRET,
     refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '30d',
+    /** PD-032 (owner 2026-12-10): a customer stays signed in until this long after they LAST used the app (it slides on every renewal). */
+    customerRefreshExpiresIn: process.env.CUSTOMER_REFRESH_EXPIRES_IN ?? '180d',
     /**
      * Dashboard (browser) sessions live in HttpOnly cookies. The refresh cookie slides: every refresh re-issues it, so it lapses after this
      * many seconds of INACTIVITY (default 12 h) however long the refresh token itself would remain valid.

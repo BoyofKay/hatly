@@ -63,6 +63,15 @@ class _FakeAuthRepository implements AuthRepository {
     logoutCalls++;
     if (gate != null) await gate!.future;
   }
+
+  int logoutAllCalls = 0;
+  bool logoutAllFails = false;
+
+  @override
+  Future<void> logoutAllDevices() async {
+    logoutAllCalls++;
+    if (logoutAllFails) throw Exception('no signal');
+  }
 }
 
 Future<void> _pump(
@@ -212,5 +221,57 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(authRepo.logoutCalls, 1);
+  });
+
+  Future<_FakeAuthRepository> pumpWithRepo(WidgetTester tester, {bool fails = false}) async {
+    final authRepo = _FakeAuthRepository()..logoutAllFails = fails;
+    await tester.pumpWidget(hatlyRouterApp(
+      locale: const Locale('en'),
+      overrides: [
+        addressesApiProvider.overrideWithValue(_FakeAddressesApi(const [])),
+        walletApiProvider.overrideWithValue(_FakeWalletApi(0)),
+        authRepositoryProvider.overrideWithValue(authRepo),
+        supportContactProvider.overrideWith((ref) async =>
+            const SupportContact(whatsappNumber: '+201000000000')),
+      ],
+      routes: [
+        GoRoute(path: '/', builder: (c, s) => const ProfileScreen()),
+      ],
+    ));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('profile-logout-all-devices')));
+    await tester.pumpAndSettle();
+    return authRepo;
+  }
+
+  testWidgets(
+      'PD-032: "Sign out of all devices" asks first; Cancel does nothing, confirming signs out everywhere',
+      (tester) async {
+    final authRepo = await pumpWithRepo(tester);
+    await tester.tap(find.byKey(const Key('profile-logout-all-devices')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign out of all devices?'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(authRepo.logoutAllCalls, 0);
+
+    await tester.tap(find.byKey(const Key('profile-logout-all-devices')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-logout-all-devices-confirm')));
+    await tester.pumpAndSettle();
+    expect(authRepo.logoutAllCalls, 1);
+  });
+
+  testWidgets(
+      'PD-032: when "Sign out of all devices" cannot reach the server, the customer is told and stays signed in',
+      (tester) async {
+    final authRepo = await pumpWithRepo(tester, fails: true);
+    await tester.tap(find.byKey(const Key('profile-logout-all-devices')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-logout-all-devices-confirm')));
+    await tester.pumpAndSettle();
+    expect(authRepo.logoutAllCalls, 1);
+    expect(find.text("Couldn't sign out of all devices. Please try again."), findsOneWidget);
+    expect(authRepo.logoutCalls, 0);
   });
 }
