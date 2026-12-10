@@ -35,13 +35,16 @@ class _Api implements OrdersApi {
 ItemUnavailability _q(
         {String status = 'AWAITING_CUSTOMER',
         String? decision,
-        bool? continueWithoutPossible}) =>
+        bool? continueWithoutPossible,
+        bool? continueDropsStorePart}) =>
     ItemUnavailability.fromJson({
       'id': 'ex1',
       'status': status,
       'customerDecision': decision,
       if (continueWithoutPossible != null)
         'continueWithoutPossible': continueWithoutPossible,
+      if (continueDropsStorePart != null)
+        'continueDropsStorePart': continueDropsStorePart,
       'items': [
         {'productName': 'Sugar 1kg', 'quantity': 2, 'amountMinor': 5000},
       ],
@@ -183,6 +186,20 @@ void main() {
         expect(find.text(l10n.itemUnavailableBody), findsNothing);
       });
     }
+
+    testWidgets(
+        'when one store would be left with nothing, continuing is still offered and says that store\'s part is removed',
+        (tester) async {
+      await _pump(tester, _q(continueDropsStorePart: true),
+          locale: const Locale('en'));
+      expect(
+          find.byKey(const Key('item-unavailable-continue')), findsOneWidget);
+      expect(find.byKey(const Key('item-unavailable-store-part-dropped')),
+          findsOneWidget);
+      await _pump(tester, _q());
+      expect(find.byKey(const Key('item-unavailable-store-part-dropped')),
+          findsNothing);
+    });
 
     testWidgets('"continue without them" sends exactly that one answer',
         (tester) async {

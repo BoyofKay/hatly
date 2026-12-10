@@ -6086,6 +6086,12 @@ abstract class AppLocalizations {
   /// **'لا يمكن تجهيز ما تبقى من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه، وإذا كنت قد دفعت فسيُرد إليك المبلغ.'**
   String get itemUnavailableNothingLeft;
 
+  /// No description provided for @itemUnavailableStorePartDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.'**
+  String get itemUnavailableStorePartDropped;
+
   /// No description provided for @checkoutCreditNeedsVerification.
   ///
   /// In ar, this message translates to:

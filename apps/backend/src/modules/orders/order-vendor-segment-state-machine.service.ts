@@ -2,7 +2,7 @@ import { Payment } from '../payments/entities/payment.entity';
 import { isOrderVisibleToVendor } from './vendor-order-visibility';
 import { BadRequestException, ConflictException, ForbiddenException, forwardRef, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { CustomerNotificationType, recordOrderNotification } from '../notifications/customer-notification-events';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { OrderVendorSegment } from './entities/order-vendor-segment.entity';
 import { OrderItem } from './entities/order-item.entity';
 import { Order } from './entities/order.entity';
@@ -77,6 +77,19 @@ const SEGMENT_LOCKED_ORDER_STATUSES: OrderStatus[] = [
   OrderStatus.FAILED_DELIVERY,
 ];
 
+export interface SegmentTransitionParams {
+  segmentId: string;
+  to: OrderVendorSegmentStatus;
+  /** Null only for a SYSTEM transition (`system: true`): automatic readiness of a Hatly/Wasally service segment. */
+  actorUserId: string | null;
+  actorRole: Role;
+  expectedReadyAt?: Date;
+  /** Required (non-blank) for a rejection by a person; stored in the segment history and shown to the customer. */
+  reason?: string;
+  /** A transition made by the platform itself (no person): skips the actor/role/ownership checks, still follows the table and gates. */
+  system?: boolean;
+}
+
 @Injectable()
 export class OrderVendorSegmentStateMachineService {
   constructor(
@@ -102,18 +115,37 @@ export class OrderVendorSegmentStateMachineService {
    * it yet (Dispatch doesn't exist) — this only makes it possible to
    * populate, per the approved Phase B scope.
    */
-  async transition(params: {
-    segmentId: string;
-    to: OrderVendorSegmentStatus;
-    /** Null only for a SYSTEM transition (`system: true`): automatic readiness of a Hatly/Wasally service segment. */
-    actorUserId: string | null;
-    actorRole: Role;
-    expectedReadyAt?: Date;
-    /** Required (non-blank) for a rejection by a person; stored in the segment history and shown to the customer. */
-    reason?: string;
-    /** A transition made by the platform itself (no person): skips the actor/role/ownership checks, still follows the table and gates. */
-    system?: boolean;
-  }): Promise<OrderVendorSegment> {
+  async transition(params: SegmentTransitionParams): Promise<OrderVendorSegment> {
+    const r = await this.dataSource.transaction((manager) => this.transitionInTransaction(manager, params));
+
+    // Outside the segment's own transaction, deliberately — the
+    // vendor's segment update has already committed and succeeded
+    // regardless of what happens next. Readiness aggregation and any
+    // dispatch attempt are a SEPARATE, system-driven concern (their
+    // own transactions, their own locks) — never allowed to make the
+    // vendor's own request fail or roll back.
+    if (r.afterOrderCancelled) {
+      await r.afterOrderCancelled();
+    }
+
+    // The vendor whose segment was cancelled may have been the last one the order was waiting for: if every remaining
+    // segment is already READY_FOR_PICKUP, the order moves on (and is dispatched) just as if the last one had become ready.
+    if (r.partiallyCancelled || params.to === OrderVendorSegmentStatus.READY_FOR_PICKUP) {
+      await this.advanceAndDispatch(r.segment.orderId);
+    }
+
+    return r.segment;
+  }
+
+  /**
+   * The same transition inside the CALLER's transaction (owner QA 2026-12-11: a store part left with nothing after the customer chose to continue
+   * without unavailable items is dropped exactly as a rejected part, atomically with the rest of that decision). The caller must run
+   * `afterOrderCancelled` and, when `partiallyCancelled`, {@link afterPartCancelled} once its transaction has committed.
+   */
+  async transitionInTransaction(
+    manager: EntityManager,
+    params: SegmentTransitionParams,
+  ): Promise<{ segment: OrderVendorSegment; partiallyCancelled: boolean; afterOrderCancelled?: () => Promise<void> }> {
     const isOperations = !params.system && OPERATIONS_ROLES.includes(params.actorRole);
     if (params.to === OrderVendorSegmentStatus.CANCELLED && !params.system && !(params.reason ?? '').trim()) {
       throw new BadRequestException({ message: 'A reason is required to reject an order segment.', details: { code: 'REJECTION_REASON_REQUIRED' } });
@@ -122,7 +154,7 @@ export class OrderVendorSegmentStateMachineService {
     let afterOrderCancelled: (() => Promise<void>) | undefined;
     let partiallyCancelled = false;
 
-    const updatedSegment = await this.dataSource.transaction(async (manager) => {
+    const updatedSegment = await (async () => {
       const segment = await manager.findOne(OrderVendorSegment, {
         where: { id: params.segmentId },
         lock: { mode: 'pessimistic_write' },
@@ -293,25 +325,14 @@ export class OrderVendorSegmentStateMachineService {
         correlationRef: this.requestContextService?.getCorrelationId?.() ?? null,
       });
       return saved;
-    });
+    })();
 
-    // Outside the segment's own transaction, deliberately — the
-    // vendor's segment update has already committed and succeeded
-    // regardless of what happens next. Readiness aggregation and any
-    // dispatch attempt are a SEPARATE, system-driven concern (their
-    // own transactions, their own locks) — never allowed to make the
-    // vendor's own request fail or roll back.
-    if (afterOrderCancelled) {
-      await afterOrderCancelled();
-    }
+    return { segment: updatedSegment, partiallyCancelled, afterOrderCancelled };
+  }
 
-    // The vendor whose segment was cancelled may have been the last one the order was waiting for: if every remaining
-    // segment is already READY_FOR_PICKUP, the order moves on (and is dispatched) just as if the last one had become ready.
-    if (partiallyCancelled || params.to === OrderVendorSegmentStatus.READY_FOR_PICKUP) {
-      await this.advanceAndDispatch(updatedSegment.orderId);
-    }
-
-    return updatedSegment;
+  /** After the caller's transaction committed a partial cancellation made with {@link transitionInTransaction}. */
+  async afterPartCancelled(orderId: string): Promise<void> {
+    await this.advanceAndDispatch(orderId);
   }
 
   /**

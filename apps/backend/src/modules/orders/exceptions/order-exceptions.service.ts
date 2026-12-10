@@ -13,6 +13,8 @@ import { CUSTOMER_NOTIFICATION_FALLBACK_TEXT, CustomerNotificationType, recordOr
 import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
 import { StaffAlertsService } from '../../notifications/staff-alerts.service';
 import { OrderItemRemovalService, orderItemGrossAmountMinor } from './order-item-removal.service';
+import { OrderVendorSegmentStateMachineService } from '../order-vendor-segment-state-machine.service';
+import { Role } from '../../../common/enums/role.enum';
 import {
   CLOSED_EXCEPTION_STATUSES,
   CUSTOMER_DECISIONS,
@@ -67,6 +69,7 @@ export class OrderExceptionsService {
     private readonly outbox: NotificationOutboxService,
     private readonly alerts: StaffAlertsService,
     @Optional() private readonly requestContext?: RequestContextService,
+    @Optional() private readonly segments?: OrderVendorSegmentStateMachineService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------------------ vendor / operations: mark
@@ -173,7 +176,7 @@ export class OrderExceptionsService {
       }
       if (CLOSED_EXCEPTION_STATUSES.includes(ex.status)) throw err(409, 'EXCEPTION_CLOSED', 'This case is closed.');
       // Owner QA 2026-12-11: an answer that cannot be carried out is refused up front, not recorded and then handed to Operations.
-      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutPossible((sql, p) => m.query(sql, p), ex))) {
+      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutCheck((sql, p) => m.query(sql, p), ex)).possible) {
         throw err(409, 'CONTINUE_NOT_POSSIBLE', 'Nothing would be left of this order without these items, so it can only be cancelled.');
       }
 
@@ -189,8 +192,10 @@ export class OrderExceptionsService {
         return { executed: false, isolated: null };
       }
       const outcome = await this.continueWithout(m, ex.id, order, actor);
-      return { executed: outcome.ok, isolated: outcome.ok ? null : outcome.code };
+      return { executed: outcome.ok, isolated: outcome.ok ? null : outcome.code, dropped: 'droppedStorePart' in outcome && outcome.droppedStorePart === true };
     });
+    if (result.dropped) await this.segments?.afterPartCancelled(params.orderId);
+    delete (result as { dropped?: boolean }).dropped;
     return { ...result, exception: await this.getView(params.exceptionId, false) };
   }
 
@@ -213,7 +218,7 @@ export class OrderExceptionsService {
       if (!order || !ex) throw err(404, 'NOT_FOUND', 'Case not found.');
       if (ex.type !== 'ITEM_UNAVAILABLE') throw err(409, 'NOT_A_DECISION_CASE', 'This kind of case has no customer decision to record.');
       if (CLOSED_EXCEPTION_STATUSES.includes(ex.status)) throw err(409, 'EXCEPTION_CLOSED', 'This case is closed.');
-      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutPossible((sql, p) => m.query(sql, p), ex))) {
+      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutCheck((sql, p) => m.query(sql, p), ex)).possible) {
         throw err(409, 'CONTINUE_NOT_POSSIBLE', 'Nothing would be left of this order without these items, so it can only be cancelled.');
       }
 
@@ -234,8 +239,10 @@ export class OrderExceptionsService {
         return { executed: false, isolated: null as IsolationCode | null, needsCancellation: true, orderId: order.id };
       }
       const result = await this.continueWithout(m, ex.id, order, params.actor);
-      return { executed: result.ok, isolated: result.ok ? null : result.code, needsCancellation: false, orderId: order.id };
+      return { executed: result.ok, isolated: result.ok ? null : result.code, needsCancellation: false, orderId: order.id, dropped: 'droppedStorePart' in result && result.droppedStorePart === true };
     });
+    if (outcome.dropped) await this.segments?.afterPartCancelled(outcome.orderId);
+    delete (outcome as { dropped?: boolean }).dropped;
     return { ...outcome, exception: await this.getView(params.exceptionId, true) };
   }
 
@@ -438,10 +445,11 @@ export class OrderExceptionsService {
         amountMinor: orderItemGrossAmountMinor({ productId: i.product_id, pricingUnitSnapshot: i.pricing_unit_snapshot, finalAmountMinor: i.final_amount_minor, estimatedAmountMinor: i.estimated_amount_minor, unitPriceMinor: i.unit_price_minor, quantity: i.quantity } as OrderItem),
         removedAmountMinor: num(i.x_removed),
       })),
-      continueWithoutPossible:
-        e.type === 'ITEM_UNAVAILABLE' && !CLOSED_EXCEPTION_STATUSES.includes(e.status)
-          ? await this.continueWithoutPossible((sql, params) => this.ds.query(sql, params), e)
-          : null,
+      ...(await (async () => {
+        if (e.type !== 'ITEM_UNAVAILABLE' || CLOSED_EXCEPTION_STATUSES.includes(e.status)) return { continueWithoutPossible: null, continueDropsStorePart: null };
+        const c = await this.continueWithoutCheck((sql, params) => this.ds.query(sql, params), e);
+        return { continueWithoutPossible: c.possible, continueDropsStorePart: c.dropsStorePart };
+      })()),
     };
     if (withEvents) {
       const events = await this.ds.query(`SELECT * FROM order_exception_events WHERE exception_id = $1 ORDER BY created_at, id`, [exceptionId]);
@@ -462,18 +470,22 @@ export class OrderExceptionsService {
   // ---------------------------------------------------------------------------------------------------------------------------- internals
 
   /**
-   * PD-016 C5: "continue without" is never offered when nothing would be left — of the whole order, or of this store's part (a part left
-   * empty is a rejected part with its own rules). Same rule as the removal itself (OrderItemRemovalService), checked before asking.
+   * PD-016 C5: "continue without" is never offered when nothing would be left of the order. Owner decision 2026-12-11: when only a store's part
+   * would be left with nothing, the customer may still continue — that part is dropped exactly as a rejected part (PD-002/PD-003/PD-004).
    */
-  private async continueWithoutPossible(q: (sql: string, params?: unknown[]) => Promise<any>, ex: { id: string; order_id: string; order_vendor_segment_id: string | null }): Promise<boolean> {
+  private async continueWithoutCheck(q: (sql: string, params?: unknown[]) => Promise<any>, ex: { id: string; order_id: string }): Promise<{ possible: boolean; dropsStorePart: boolean }> {
     const [r] = await q(
-      `SELECT count(*)::int AS in_order, count(*) FILTER (WHERE i.order_vendor_segment_id = $2)::int AS in_segment
-         FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id
-        WHERE s.order_id = $1 AND s.status::text <> 'CANCELLED' AND i.removed_at IS NULL
-          AND i.id NOT IN (SELECT x.order_item_id FROM order_exception_items x WHERE x.exception_id = $3)`,
-      [ex.order_id, ex.order_vendor_segment_id, ex.id],
+      `WITH live AS (
+         SELECT i.order_vendor_segment_id AS seg, (x.order_item_id IS NOT NULL) AS in_case
+           FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id
+           LEFT JOIN order_exception_items x ON x.order_item_id = i.id AND x.exception_id = $2
+          WHERE s.order_id = $1 AND s.status::text <> 'CANCELLED' AND i.removed_at IS NULL)
+       SELECT (SELECT count(*) FROM live WHERE NOT in_case)::int AS remaining,
+              (SELECT count(*) FROM (SELECT seg FROM live GROUP BY seg HAVING bool_and(in_case)) z)::int AS emptied`,
+      [ex.order_id, ex.id],
     );
-    return Number(r?.in_order ?? 0) > 0 && (ex.order_vendor_segment_id == null || Number(r?.in_segment ?? 0) > 0);
+    const possible = Number(r?.remaining ?? 0) > 0;
+    return { possible, dropsStorePart: possible && Number(r?.emptied ?? 0) > 0 };
   }
 
   private async lock(m: EntityManager, exceptionId: string) {
@@ -554,7 +566,22 @@ export class OrderExceptionsService {
   private async continueWithout(m: EntityManager, exceptionId: string, order: Order, actor: Actor) {
     const links = await m.query(`SELECT order_item_id FROM order_exception_items WHERE exception_id = $1`, [exceptionId]);
     const items = await m.find(OrderItem, { where: { id: In(links.map((l: any) => l.order_item_id)) } });
-    const segmentIds = [...new Set(items.map((i) => i.orderVendorSegmentId))];
+    const allSegmentIds = [...new Set(items.map((i) => i.orderVendorSegmentId))];
+    // Owner decision 2026-12-11: a store part left with nothing is dropped as a rejected part (after the removals, which save the order they
+    // were given; the part cancellation reloads the order under the same lock). Without the segment service it is isolated, as before.
+    const emptied = new Set<string>();
+    if (this.segments) {
+      const rows = await m.query(
+        `SELECT i.order_vendor_segment_id AS seg FROM order_items i
+          WHERE i.order_vendor_segment_id = ANY($1::uuid[]) AND i.removed_at IS NULL
+          GROUP BY i.order_vendor_segment_id
+         HAVING bool_and(i.id IN (SELECT order_item_id FROM order_exception_items WHERE exception_id = $2))`,
+        [allSegmentIds, exceptionId],
+      );
+      for (const r of rows) emptied.add(r.seg);
+    }
+    const segmentIds = allSegmentIds.filter((id) => !emptied.has(id));
+    const droppedSegmentIds: string[] = [];
     // Items of one case may span vendor parts; each part has its own totals and refund key. All-or-nothing: if any part is isolated, the
     // savepoint rolls back every change made for the others, so a case is never half-executed.
     class Isolated extends Error {
@@ -573,6 +600,30 @@ export class OrderExceptionsService {
           if (!outcome.ok) throw new Isolated(outcome);
           state.last = outcome;
           state.removedMinor += outcome.removedMinor;
+        }
+        for (const segmentId of emptied) {
+          const seg = await sp.findOne(OrderVendorSegment, { where: { id: segmentId } });
+          const subtotalBefore = Number(seg?.subtotalMinor ?? 0);
+          try {
+            await this.segments!.transitionInTransaction(sp, {
+              segmentId,
+              to: OrderVendorSegmentStatus.CANCELLED,
+              actorUserId: null,
+              actorRole: Role.ADMIN,
+              system: true,
+              reason: 'All of this store’s items were unavailable; the customer chose to continue without them.',
+            });
+          } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw new Isolated({ ok: false, code: 'ORDER_NOT_EDITABLE', message: `This store's part could not be dropped: ${message}`.slice(0, 500) });
+          }
+          droppedSegmentIds.push(segmentId);
+          state.removedMinor += subtotalBefore;
+        }
+        if (droppedSegmentIds.length > 0) {
+          const fresh = await sp.findOne(Order, { where: { id: order.id } });
+          const base = state.last && state.last.ok ? state.last : { ok: true as const, removedMinor: 0, walletRefundedMinor: 0, transferRefundedMinor: 0, transferPendingRefundMinor: 0, flashSaleItemsReversed: 0, newTotalMinor: null };
+          state.last = { ...base, newTotalMinor: fresh?.totalMinor == null ? null : Number(fresh.totalMinor) };
         }
       });
     } catch (e) {
@@ -600,9 +651,15 @@ export class OrderExceptionsService {
     for (const branchId of await this.branchesOfItems(m, segmentIds)) {
       await this.alertVendor(m, { branchId, category: 'VENDOR_ITEMS_REMOVED', eventKey: `exception:${exceptionId}:items-removed:${branchId}`, order: { id: order.id, orderNumber: order.orderNumber }, exceptionId, requiredAction: 'PREPARE_WITHOUT_ITEMS' });
     }
+    for (const branchId of await this.branchesOfItems(m, droppedSegmentIds)) {
+      await this.alertVendor(m, { branchId, category: 'VENDOR_ORDER_CANCELLED', eventKey: `exception:${exceptionId}:part-dropped:${branchId}`, order: { id: order.id, orderNumber: order.orderNumber }, exceptionId, requiredAction: 'STOP_PREPARING' });
+    }
+    if (droppedSegmentIds.length > 0) {
+      await this.event(m, exceptionId, 'STORE_PART_DROPPED', actor, null, { segmentIds: droppedSegmentIds });
+    }
     await this.event(m, exceptionId, 'ITEMS_REMOVED_ORDER_CONTINUES', actor, null, { removedMinor, newTotalMinor: last.newTotalMinor, walletRefundedMinor: last.walletRefundedMinor, transferRefundedMinor: last.transferRefundedMinor, transferPendingRefundMinor: last.transferPendingRefundMinor });
     await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_EXCEPTION_ITEMS_REMOVED, targetType: 'order', targetId: order.id, metadata: { exceptionId, removedMinor, newTotalMinor: last.newTotalMinor } }, m);
-    return last;
+    return { ...last, droppedStorePart: droppedSegmentIds.length > 0 };
   }
 }
 
