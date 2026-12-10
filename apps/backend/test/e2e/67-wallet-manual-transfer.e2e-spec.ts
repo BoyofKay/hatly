@@ -168,12 +168,11 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
       expect((await world.api('get', `/vendor/orders/${order.id}`, { token: v1.manager.accessToken })).status).toBe(404);
       const unseen = await q(`SELECT count(*)::int AS n FROM staff_notifications WHERE order_id = $1 AND category = 'VENDOR_NEW_ORDER'`, [order.id]);
       expect(unseen[0].n).toBe(0); // and is not told about it
-      expectData(await opsStatus(seg, 'CONFIRMED'));
-      const blocked = await opsStatus(seg, 'PREPARING');
+      const blocked = await opsStatus(seg, 'CONFIRMED'); // F-14 (owner 2026-12-10): Operations may not accept for the store either
       expect(blocked.status).toBe(409);
       expect(blocked.body.error.details).toMatchObject({ code: 'PAYMENT_NOT_APPROVED', paymentStatus: 'PENDING' });
       await claim(c, order.id);
-      expect((await opsStatus(seg, 'PREPARING')).status).toBe(409); // under review still blocks
+      expect((await opsStatus(seg, 'CONFIRMED')).status).toBe(409); // under review still blocks
 
       const before = num(payment.amount_minor);
       expectData(await approve(payment.id), 201);
@@ -181,6 +180,7 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
       expect(after.status).toBe('PAID');
       expect(num(after.amount_minor)).toBe(before); // approval unlocks exactly what the payment is: the remainder
       expect(num(after.amount_minor)).toBe(num((await orderRow(order.id)).total_minor) - 3000);
+      expectData(await vendorStatus(v1, seg, 'CONFIRMED'));
       expectData(await vendorStatus(v1, seg, 'PREPARING'));
       expect(await vendorList()).toContain(order.id); // visible from the verification on
       expect(await transferRefunded(order.id)).toBe(0); // approving refunds nothing
@@ -191,8 +191,8 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
       expectData(await reject(payment.id), 201);
       const seg = await segmentOf(order.id, v1);
       expect((await vendorStatus(v1, seg, 'CONFIRMED')).status).toBe(404); // R2: still hidden from the vendor
-      expectData(await opsStatus(seg, 'CONFIRMED'));
-      expect((await opsStatus(seg, 'PREPARING')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
+      expect((await opsStatus(seg, 'CONFIRMED')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
+      expect((await opsStatus(seg, 'PREPARING')).status).toBeGreaterThanOrEqual(400);
       expect(c).toBeDefined();
     });
   });

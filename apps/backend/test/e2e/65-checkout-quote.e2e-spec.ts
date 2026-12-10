@@ -537,11 +537,11 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
       const blocked = await opsSegment(seg, 'CONFIRMED'); // Operations may NOT accept on its behalf either (F-14)
       expect(blocked.status).toBe(409);
       expect(blocked.body.error.details).toMatchObject({ code: 'PAYMENT_NOT_APPROVED', paymentStatus: 'PENDING' });
-      expect((await opsSegment(seg, 'PREPARING')).status).toBe(409);
+      expect((await opsSegment(seg, 'PREPARING')).status).toBeGreaterThanOrEqual(400); // never accepted: cannot jump to preparing either
       const adminBlocked = await adminStatus(order.id, 'CONFIRMED');
       expect(adminBlocked.status).toBe(409);
       expect(adminBlocked.body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
-      expect((await adminStatus(order.id, 'PREPARING')).status).toBe(409);
+      expect((await adminStatus(order.id, 'PREPARING')).status).toBeGreaterThanOrEqual(400);
       expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg]))[0].status).toBe('PENDING');
       expect((await orderRow(order.id)).status).toBe('PENDING');
 
@@ -566,7 +566,8 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
       expectData(await reject((await paymentOf(order.id)).id), 201);
       expect((await vendorStatus(v1, seg, 'CONFIRMED')).status).toBe(404); // a rejected transfer is never shown to the vendor
       expect((await opsSegment(seg, 'CONFIRMED')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
-      expect((await opsSegment(seg, 'PREPARING')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
+      expect((await opsSegment(seg, 'PREPARING')).status).toBeGreaterThanOrEqual(400);
+      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg]))[0].status).toBe('PENDING');
     });
 
     it('COD and (pre-R20) PAY_AT_DELIVERY orders never block fulfilment', async () => {
