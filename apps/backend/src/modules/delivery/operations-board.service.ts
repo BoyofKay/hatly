@@ -4,6 +4,7 @@ import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 import { DataSource } from 'typeorm';
 import { AdminDispatchService } from './admin-dispatch.service';
 import { ACTIVE_DRIVER_ORDER_STATUSES } from './driver-capacity';
+import { failedDeliveryHandledSql } from '../failed-delivery-resolution/failed-delivery-handled.sql';
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
@@ -24,7 +25,7 @@ type Suggestion = { id: string; name: string; active: number; capacity: number }
 export const BOARD_LIMIT = 500;
 const LIVE = `o.deleted_at IS NULL
           AND (o.status IN ('PENDING','CONFIRMED','PREPARING','READY_FOR_PICKUP','ASSIGNED_TO_DRIVER','PICKED_UP','ON_THE_WAY')
-               OR (o.status = 'FAILED_DELIVERY' AND NOT EXISTS (SELECT 1 FROM failed_delivery_resolutions f WHERE f.order_id = o.id)))`;
+               OR (o.status = 'FAILED_DELIVERY' AND NOT ${failedDeliveryHandledSql('o')}))`;
 
 export type BoardReason =
   | 'FAILED_DELIVERY' | 'STORE_NOT_ACCEPTED' | 'DRIVER_OFFLINE' | 'NEEDS_DRIVER' | 'VERIFY_TRANSFER' | 'NEW'
@@ -90,7 +91,7 @@ export class OperationsBoardService {
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status,
               d.id AS delivery_id, d.driver_id, d.assigned_at, d.acknowledged_at, d.accept_deadline_at, u.full_name AS driver_name, u.phone AS driver_phone,
               dr.is_online AS driver_online,
-              EXISTS (SELECT 1 FROM failed_delivery_resolutions f WHERE f.order_id = o.id) AS failure_resolved,
+              ${failedDeliveryHandledSql('o')} AS failure_resolved,
               EXISTS (SELECT 1 FROM ops_alerts a WHERE a.order_id = o.id AND a.category = 'DRIVER_OFFLINE' AND a.resolved_at IS NULL) AS driver_offline_alert,
               (SELECT coalesce(json_agg(json_build_object(
                   'id', s.id, 'status', s.status, 'groupType', s.group_type, 'vendorName', v.name, 'vendorNameAr', v.name_ar, 'branchName', b.name,

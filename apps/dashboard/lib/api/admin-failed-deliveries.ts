@@ -15,6 +15,9 @@ export interface FailedDeliveryQueueItem {
   paymentMethod: string;
   paymentStatus: string | null;
   createdAt: string;
+  /** Owner UAT 2026-12-10: NEEDS_DECISION, or REFUND_NOT_CARRIED_OUT (a refund was decided but not carried out yet). */
+  stage: 'NEEDS_DECISION' | 'REFUND_NOT_CARRIED_OUT';
+  recordedRefundMinor: number | null;
 }
 
 /** BUY_FROM_PLACE: origin = the named place (pickup*), destination = the order's delivery address. DELIVER_TO_PLACE: origin = the delivery address, destination = the named place (destination*). */
@@ -198,8 +201,22 @@ export interface FailedDeliveryRefundResult {
   orderId: string;
   resolutionId: string;
   refundAmountMinor: number;
-  paymentId: string;
+  paymentId: string | null;
+  transferRefundedMinor?: number;
+  walletRefundedMinor?: number;
   status: 'REFUNDED' | 'ALREADY_REFUNDED';
+}
+
+/** `GET admin/orders/:id/failed-delivery-resolution` — the recorded decision (null when none) and whether its refund was carried out. */
+export interface FailedDeliveryResolutionView {
+  resolution: FailedDeliveryResolutionRecord | null;
+  refundCarriedOut: boolean;
+  refundPending: boolean;
+}
+
+export async function getFailedDeliveryResolution(orderId: string): Promise<FailedDeliveryResolutionView> {
+  const res = await apiClient.get(`/admin/orders/${orderId}/failed-delivery-resolution`);
+  return res.data.data;
 }
 
 /** Reuses the real backend `GET admin/orders/failed-deliveries` (Chunk 2b). */

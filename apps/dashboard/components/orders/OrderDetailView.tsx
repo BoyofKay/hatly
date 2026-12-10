@@ -295,7 +295,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               </Fact>
               {detail.status === 'FAILED_DELIVERY' && (
                 <Fact label={tl('Failed delivery', 'توصيل فاشل')}>
-                  <Link href={`/failed-deliveries/${detail.id}`} className="text-sm font-medium text-hatly-orangeDark hover:underline">{tl('Decide what happens next', 'قرّر الخطوة التالية')} <span aria-hidden className="rtl:rotate-180">→</span></Link>
+                  <Link href={`/failed-deliveries/${detail.id}`} className="text-sm font-medium text-hatly-orangeDark hover:underline">{tl('Open the failed-delivery case', 'فتح حالة التوصيل الفاشل')} <span aria-hidden className="rtl:rotate-180">→</span></Link>
                 </Fact>
               )}
             </dl>

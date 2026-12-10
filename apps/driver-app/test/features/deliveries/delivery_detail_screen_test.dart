@@ -260,6 +260,8 @@ void main() {
         (tester) async {
       await pump(tester, _twoStores(status: 'PICKED_UP', bothPicked: true));
       expect(find.text('On The Way'), findsOneWidget);
+      // Owner UAT 2026-12-10: picked up but not yet on the way — still no "Failed Delivery".
+      expect(find.text('Failed Delivery'), findsNothing);
       expect(find.byKey(const Key('pick-up-store-s1')), findsNothing);
       expect(find.byKey(const Key('stores-left')), findsNothing);
     });
@@ -286,6 +288,8 @@ void main() {
           ));
       expect(find.text('Picked Up'), findsOneWidget);
       expect(find.byKey(const Key('pick-up-store-s1')), findsNothing);
+      // Owner UAT 2026-12-10: no "Failed Delivery" before the driver is on the way.
+      expect(find.text('Failed Delivery'), findsNothing);
     });
 
     testWidgets(
@@ -397,6 +401,14 @@ void main() {
           null
         )
       ]);
+    });
+
+    testWidgets(
+        'on the way: "Failed Delivery" sits next to "Delivered" (owner UAT 2026-12-10)',
+        (tester) async {
+      await pump(tester, _codDelivery());
+      expect(find.text('Delivered'), findsOneWidget);
+      expect(find.text('Failed Delivery'), findsOneWidget);
     });
 
     testWidgets(

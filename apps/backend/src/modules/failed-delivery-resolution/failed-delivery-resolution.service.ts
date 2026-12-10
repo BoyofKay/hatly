@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import { FailedDeliveryResolution } from './entities/failed-delivery-resolution.entity';
 import { FailedDeliveryOutcome } from './failed-delivery-outcome.enum';
 import { Order } from '../orders/entities/order.entity';
@@ -16,6 +16,7 @@ import { WalletService } from '../wallet/wallet.service';
 import { RequestContextService } from '../../common/request-context/request-context.service';
 import { logBusinessEvent } from '../../common/logging/log-business-event';
 import { BusinessEvent } from '../../common/logging/business-events';
+import { failedDeliveryHandledSql } from './failed-delivery-handled.sql';
 
 export interface FailedDeliveryRefundResult {
   orderId: string;
@@ -43,6 +44,22 @@ export interface FailedDeliveryQueueItem {
   paymentMethod: string;
   paymentStatus: string | null;
   createdAt: Date;
+  /**
+   * Owner UAT 2026-12-10. NEEDS_DECISION: nothing recorded yet. REFUND_NOT_CARRIED_OUT: "refund the customer" was recorded
+   * but the refund itself was not carried out yet — the case stays in the queue until it is.
+   */
+  stage: 'NEEDS_DECISION' | 'REFUND_NOT_CARRIED_OUT';
+  /** The recorded refund amount when stage is REFUND_NOT_CARRIED_OUT, else null. */
+  recordedRefundMinor: number | null;
+}
+
+/** The recorded decision of one failed delivery and whether its refund was carried out (GET …/failed-delivery-resolution). */
+export interface FailedDeliveryResolutionView {
+  resolution: FailedDeliveryResolution | null;
+  /** True when the outcome is REFUND_CUSTOMER and the refund itself was carried out. */
+  refundCarriedOut: boolean;
+  /** True when the outcome is REFUND_CUSTOMER and the refund still has to be carried out. */
+  refundPending: boolean;
 }
 
 /**
@@ -73,8 +90,8 @@ export class FailedDeliveryResolutionService {
   ) {}
 
   /**
-   * Unresolved FAILED_DELIVERY orders — CONFIRMED: `Order.status =
-   * FAILED_DELIVERY` AND no matching resolution row. A lightweight
+   * Open FAILED_DELIVERY orders: `Order.status = FAILED_DELIVERY` and the case is not handled yet — no resolution, or
+   * (owner UAT 2026-12-10) a "refund the customer" resolution whose refund was not carried out (`failedDeliveryHandledSql`). A lightweight
    * projection only — deliberately does NOT reuse/duplicate
    * `AdminOrdersService`'s full detail assembly (segments/items/
    * financial events/etc.) — that remains exclusively behind `GET
@@ -85,9 +102,8 @@ export class FailedDeliveryResolutionService {
 
     const failedOrders = await manager
       .createQueryBuilder(Order, 'order')
-      .leftJoin(FailedDeliveryResolution, 'resolution', 'resolution.order_id = order.id')
       .where('order.status = :status', { status: OrderStatus.FAILED_DELIVERY })
-      .andWhere('resolution.id IS NULL')
+      .andWhere(`NOT ${failedDeliveryHandledSql('"order"')}`)
       // Stable, oldest failure first (the order a queue is worked in) — previously unordered, so rows could jump between loads.
       .orderBy('order.failedAt', 'ASC', 'NULLS LAST')
       .addOrderBy('order.id', 'ASC')
@@ -96,6 +112,8 @@ export class FailedDeliveryResolutionService {
     if (failedOrders.length === 0) return [];
 
     const orderIds = failedOrders.map((o) => o.id);
+    const resolutions = await manager.createQueryBuilder(FailedDeliveryResolution, 'r').where('r.order_id IN (:...orderIds)', { orderIds }).getMany();
+    const resolutionByOrderId = new Map(resolutions.map((r) => [r.orderId, r]));
     const payments = await manager
       .createQueryBuilder(Payment, 'payment')
       .where('payment.order_id IN (:...orderIds)', { orderIds })
@@ -137,8 +155,22 @@ export class FailedDeliveryResolutionService {
         paymentMethod: order.paymentMethod,
         paymentStatus: payment?.status ?? null,
         createdAt: (order as any).createdAt,
+        stage: resolutionByOrderId.has(order.id) ? ('REFUND_NOT_CARRIED_OUT' as const) : ('NEEDS_DECISION' as const),
+        recordedRefundMinor: resolutionByOrderId.get(order.id)?.refundAmountMinor ?? null,
       };
     });
+  }
+
+  /** The recorded decision for one order (null when none) and whether a "refund the customer" decision was carried out. */
+  async getResolution(orderId: string): Promise<FailedDeliveryResolutionView> {
+    const manager = this.dataSource.manager;
+    const resolution = await manager.findOne(FailedDeliveryResolution, { where: { orderId } });
+    if (!resolution || resolution.outcome !== FailedDeliveryOutcome.REFUND_CUSTOMER) {
+      return { resolution, refundCarriedOut: false, refundPending: false };
+    }
+    const [row] = await manager.query(`SELECT ${failedDeliveryHandledSql('o')} AS handled FROM orders o WHERE o.id = $1`, [orderId]);
+    const carried = row?.handled === true;
+    return { resolution, refundCarriedOut: carried, refundPending: !carried };
   }
 
   /**
@@ -186,6 +218,21 @@ export class FailedDeliveryResolutionService {
           message: 'This Order has already been resolved.',
           details: { code: 'ALREADY_RESOLVED' },
         });
+      }
+
+      // Owner UAT 2026-12-10: never record a refund decision that could not be carried out afterwards (nothing was paid
+      // electronically, or the amount is more than what can still be returned) — that case would have no way forward.
+      if (params.outcome === FailedDeliveryOutcome.REFUND_CUSTOMER) {
+        const refundableMinor = await this.refundableMinor(manager, order);
+        if ((params.refundAmountMinor as number) > refundableMinor) {
+          throw new BadRequestException({
+            message:
+              refundableMinor > 0
+                ? 'The refund amount is more than what the customer paid and can still get back.'
+                : 'Nothing was paid by transfer or wallet for this order, so there is nothing to refund. Record "No refund" instead.',
+            details: { code: refundableMinor > 0 ? 'REFUND_EXCEEDS_PAYMENT_AMOUNT' : 'NOTHING_TO_REFUND', refundableMinor },
+          });
+        }
       }
 
       return manager.save(
@@ -426,6 +473,25 @@ export class FailedDeliveryResolutionService {
     }
 
     return result;
+  }
+
+  /**
+   * What a failed-delivery refund can still return for this order: the PAID Manual Transfer minus earlier partial
+   * (segment) refunds, plus the wallet part minus what came back to the wallet already. COD is never collected → 0.
+   */
+  private async refundableMinor(manager: EntityManager, order: Order): Promise<number> {
+    const payment = await manager.getRepository(Payment).findOne({ where: { orderId: order.id } });
+    let transferMinor = 0;
+    if (payment && payment.method === 'MANUAL_TRANSFER' && payment.status === PaymentStatus.PAID) {
+      const events = await this.financialEventService.findByOrderId(order.id);
+      const refunded = events
+        .filter((e) => e.type === FinancialEventType.MANUAL_TRANSFER_REFUND_RECORDED && e.paymentId === payment.id)
+        .reduce((sum, e) => sum + Number(e.amountMinor ?? 0), 0);
+      transferMinor = Math.max(0, Number(payment.amountMinor ?? 0) - refunded);
+    }
+    const walletPaidMinor = Number(order.walletAmountMinor ?? 0);
+    const walletMinor = walletPaidMinor > 0 ? Math.max(0, walletPaidMinor - (await this.walletService.getRefundedForOrderMinor(order.id, manager))) : 0;
+    return transferMinor + walletMinor;
   }
 
   /** Ledger idempotency key of the wallet component of an order's failed-delivery refund (one per order). */

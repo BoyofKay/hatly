@@ -335,6 +335,12 @@ describe('E2E — weighted products & payments', () => {
       expect(notPaid.body.error.details).toEqual({ code: 'PAYMENT_NOT_PAID' });
       await world.api('post', `/payments/manual-transfer/orders/${order.id}/claim`, { token: c.accessToken, body: {} });
       await world.api('post', `/admin/manual-transfer-payments/${p.id}/approve`, { token: reviewer.accessToken });
+      // F-15 (owner 2026-12-10): never more than the customer paid by this transfer.
+      const paidMinor = Number((await world.ds.query('SELECT amount_minor FROM payments WHERE id = $1', [p.id]))[0].amount_minor);
+      const tooMuch = await world.api('post', `/admin/manual-transfer-payments/${p.id}/refund`, { token: reviewer.accessToken, body: { amountMinor: paidMinor + 1 } });
+      expect(tooMuch.status).toBe(400);
+      expect(tooMuch.body.error.details).toEqual({ code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT', refundableMinor: paidMinor });
+      expect(await eventsOf(order.id, 'MANUAL_TRANSFER_REFUND_RECORDED')).toHaveLength(0);
       expect((await world.api('post', `/admin/manual-transfer-payments/${p.id}/refund`, { token: reviewer.accessToken, body: { amountMinor: 5000, reason: 'partial' } })).status).toBe(201);
       const again = await world.api('post', `/admin/manual-transfer-payments/${p.id}/refund`, { token: reviewer.accessToken, body: { amountMinor: 5000 } });
       expect(again.status).toBeLessThan(500);

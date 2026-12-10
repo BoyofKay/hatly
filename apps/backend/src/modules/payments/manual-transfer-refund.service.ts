@@ -76,6 +76,22 @@ export class ManualTransferRefundService {
     }
 
     const idempotencyKey = `manual-transfer-refund:${params.paymentId}`;
+    // F-15 (owner 2026-12-10): never record more than the customer paid by this transfer minus what was already refunded from it
+    // (earlier partial refunds). A replay of the same refund (same key) is left to the idempotent record below, unchanged.
+    const em = manager ?? this.dataSource.manager;
+    const replay = await em.getRepository(FinancialEvent).findOne({ where: { idempotencyKey } });
+    if (!replay) {
+      if (!Number.isInteger(params.amountMinor) || params.amountMinor <= 0) {
+        throw new BadRequestException({ message: 'The refund amount must be a positive amount.', details: { code: 'INVALID_REFUND_AMOUNT' } });
+      }
+      const refundableMinor = Math.max(0, Number(payment.amountMinor ?? 0) - (await this.getRefundedAmountMinor(payment.id, em)));
+      if (params.amountMinor > refundableMinor) {
+        throw new BadRequestException({
+          message: 'The refund is more than what the customer paid by this transfer minus what was already refunded.',
+          details: { code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT', refundableMinor },
+        });
+      }
+    }
     await this.financialEventService.record(
       {
         type: FinancialEventType.MANUAL_TRANSFER_REFUND_RECORDED,

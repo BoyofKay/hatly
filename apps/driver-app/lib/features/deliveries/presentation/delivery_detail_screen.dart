@@ -20,16 +20,16 @@ import '../../../shared_widgets/voice_note_player.dart';
 List<(String en, String ar, String status)> _nextActions(String currentStatus,
     {bool multiStore = false}) {
   switch (currentStatus) {
+    // Owner UAT 2026-12-10: "Failed Delivery" shows only once the driver marked "On the way", next to "Delivered". Before pickup the
+    // backend refuses it (the button only led to an error); a problem before that is for Operations, not a failed delivery.
     case 'ASSIGNED_TO_DRIVER':
       // PD-027 (owner 2026-12-07): a multi-store order is picked up store by store, on each store's card below.
       return [
         if (!multiStore) ('Picked Up', 'تم الاستلام من المتجر', 'PICKED_UP'),
-        ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
       ];
     case 'PICKED_UP':
       return [
         ('On The Way', 'في الطريق للعميل', 'ON_THE_WAY'),
-        ('Failed Delivery', 'توصيل فاشل', 'FAILED_DELIVERY')
       ];
     case 'ON_THE_WAY':
       return [

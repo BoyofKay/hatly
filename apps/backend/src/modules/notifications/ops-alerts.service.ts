@@ -6,6 +6,7 @@ import { driverCashExposure, driverRiskLimits } from '../delivery/driver-financi
 import { Permission } from '../permissions/permission.enum';
 import { StaffAlertsService, StaffAlertCategory } from './staff-alerts.service';
 import { AdminPushService, opsAlertHref } from './web-push/admin-push.service';
+import { failedDeliveryHandledSql } from '../failed-delivery-resolution/failed-delivery-handled.sql';
 
 export type OpsAlertCategory =
   | 'NEW_ORDER' | 'ACCEPTANCE_OVERDUE' | 'PREPARATION_LATE' | 'DRIVER_ACK_OVERDUE' | 'NO_DRIVER' | 'DRIVER_NOT_RESPONDING' | 'ASSIGNMENT_ERROR' | 'FAILED_DELIVERY'
@@ -182,7 +183,7 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
 
     for (const r of await this.ds.query(
       `SELECT o.id, o.order_number, o.updated_at AS began FROM orders o
-        WHERE o.deleted_at IS NULL AND o.status = 'FAILED_DELIVERY' AND NOT EXISTS (SELECT 1 FROM failed_delivery_resolutions f WHERE f.order_id = o.id)
+        WHERE o.deleted_at IS NULL AND o.status = 'FAILED_DELIVERY' AND NOT ${failedDeliveryHandledSql('o')}
           AND NOT EXISTS (SELECT 1 FROM ops_alerts x WHERE x.alert_key = 'failed:' || o.id::text)
         LIMIT 200`,
     )) candidates.push({ key: `failed:${r.id}`, category: 'FAILED_DELIVERY', priority: 'CRITICAL', orderId: r.id, orderNumber: r.order_number, openedAt: r.began });
@@ -277,7 +278,7 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
          FROM (
            SELECT a.id, CASE
                WHEN a.category = 'DRIVER_LONG_SHIFT' THEN CASE WHEN NOT EXISTS (SELECT 1 FROM driver_shifts sh WHERE sh.id::text=split_part(a.alert_key,':',2) AND sh.ended_at IS NULL) THEN 'SHIFT_ENDED' END
-               WHEN a.category = 'FAILED_DELIVERY' THEN CASE WHEN o.status <> 'FAILED_DELIVERY' OR EXISTS (SELECT 1 FROM failed_delivery_resolutions f WHERE f.order_id = o.id) THEN 'FAILED_DELIVERY_HANDLED' END
+               WHEN a.category = 'FAILED_DELIVERY' THEN CASE WHEN o.status <> 'FAILED_DELIVERY' OR ${failedDeliveryHandledSql('o')} THEN 'FAILED_DELIVERY_HANDLED' END
                WHEN o.status NOT IN ${ACTIVE} THEN 'ORDER_ENDED'
                WHEN a.category = 'NEW_ORDER' THEN CASE WHEN NOT EXISTS (SELECT 1 FROM order_vendor_segments s WHERE s.order_id = o.id AND s.status = 'PENDING' AND s.deleted_at IS NULL) THEN 'STORE_RESPONDED' END
                WHEN a.category = 'ACCEPTANCE_OVERDUE' THEN CASE WHEN NOT EXISTS (SELECT 1 FROM order_vendor_segments s WHERE s.id = a.segment_id AND s.status = 'PENDING' AND s.deleted_at IS NULL) THEN 'STORE_RESPONDED' END

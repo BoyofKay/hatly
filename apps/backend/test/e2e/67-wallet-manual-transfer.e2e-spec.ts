@@ -332,8 +332,9 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
       const order = expectData<any>(await place(c, { paymentMethod: 'WALLET' }), 201);
       await fail(order.id);
       const total = num(order.totalMinor);
-      expectData(await resolveRefund(order.id, total + 1), 201);
-      expect((await executeRefund(order.id)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      // Owner UAT 2026-12-10: refused when the decision is recorded, so no refund decision is left that can never be carried out.
+      expect((await resolveRefund(order.id, total + 1)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      expect((await executeRefund(order.id)).status).toBe(404);
       expect(await walletRefunded(order.id)).toBe(0);
     });
 
@@ -362,8 +363,9 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
       if (method === 'PAY_AT_DELIVERY') await world.ds.query(`UPDATE orders SET payment_method = 'PAY_AT_DELIVERY', electronic_payment_method = 'VODAFONE_CASH' WHERE id = $1`, [order.id]);
       void extra;
       await fail(order.id);
-      expectData(await resolveRefund(order.id, 3001), 201);
-      expect((await executeRefund(order.id)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      // Owner UAT 2026-12-10: refused when the decision is recorded, so no refund decision is left that can never be carried out.
+      expect((await resolveRefund(order.id, 3001)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      expect((await executeRefund(order.id)).status).toBe(404);
       expect(await walletRefunded(order.id)).toBe(0);
     });
 
@@ -406,8 +408,9 @@ describe('E2E — wallet + Manual Transfer (PD-001 amended)', () => {
 
       const other = await walletTransferOrder([p1], 3000, { approved: true });
       await fail(other.order.id);
-      expectData(await resolveRefund(other.order.id, num(other.payment.amount_minor) + 3001), 201);
-      expect((await executeRefund(other.order.id)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      // Owner UAT 2026-12-10: refused when the decision is recorded, so no refund decision is left that can never be carried out.
+      expect((await resolveRefund(other.order.id, num(other.payment.amount_minor) + 3001)).body.error.details.code).toBe('REFUND_EXCEEDS_PAYMENT_AMOUNT');
+      expect((await executeRefund(other.order.id)).status).toBe(404);
       expect(await transferRefunded(other.order.id)).toBe(0);
       expect(await walletRefunded(other.order.id)).toBe(0);
     });
