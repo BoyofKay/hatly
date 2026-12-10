@@ -162,6 +162,34 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
     });
   });
 
+  describe('a store left with nothing is dropped when the customer continues (owner decision 2026-12-11)', () => {
+    it('one store has nothing left: continuing drops that store as a rejected part, removes the other items, and the rest goes ahead', async () => {
+      const { c, order } = await place([[pA, 1], [pB, 1], [pC, 1]]);
+      const before = await orderRow(order.id);
+      const seg1 = await segmentOf(order.id, v1);
+      const seg2 = await segmentOf(order.id, v2);
+      const first = expectData<any>(await mark(v1, seg1, [await itemIdOf(order.id, pB.id)]), 201);
+      expect(first).toMatchObject({ continueWithoutPossible: true, continueDropsStorePart: false });
+      const ex = expectData<any>(await mark(v2, seg2, [await itemIdOf(order.id, pC.id)]), 201);
+      expect(ex.id).toBe(first.id); // one case per order
+      expect(ex).toMatchObject({ continueWithoutPossible: true, continueDropsStorePart: true });
+
+      const r = expectData<any>(await respond(c, order.id, ex.id, 'CONTINUE_WITHOUT'), 201);
+      expect(r).toMatchObject({ executed: true, isolated: null });
+      expect(r.exception).toMatchObject({ status: 'RESOLVED', resolution: 'CONTINUED_WITHOUT_ITEMS' });
+      expect(r.dropped).toBeUndefined();
+
+      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg2]))[0].status).toBe('CANCELLED');
+      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg1]))[0].status).not.toBe('CANCELLED');
+      const after = await orderRow(order.id);
+      consistent(after);
+      expect(num(after.subtotal_minor)).toBe(10000); // only item A is left
+      expect(num(after.delivery_fee_minor)).toBe(num(before.delivery_fee_minor) - 500); // one store fewer: the additional-store fee leaves (PD-003)
+      expect(after.status).not.toBe('CANCELLED');
+      expect((await world.ds.query("SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_PART_CANCELLED'", [order.id])).length).toBe(1);
+    });
+  });
+
   describe('a report cannot be sent twice for the same item (owner test 2026-12-10)', () => {
     it('after the customer continued without the item, a second report from a stale admin page is refused and the customer is not asked again', async () => {
       const { c, order } = await place([[pA, 1], [pB, 1]]);

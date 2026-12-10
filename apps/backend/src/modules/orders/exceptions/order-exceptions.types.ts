@@ -79,6 +79,8 @@ export interface ExceptionView {
    * this store's part) would be left, so the only answer is to cancel. Null for other case types and closed cases.
    */
   continueWithoutPossible: boolean | null;
+  /** Owner decision 2026-12-11: continuing drops a store's part that would be left with nothing (as a rejected part). Null when not applicable. */
+  continueDropsStorePart: boolean | null;
   events?: ExceptionEventView[];
 }
 

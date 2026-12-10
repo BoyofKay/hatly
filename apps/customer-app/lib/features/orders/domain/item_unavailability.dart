@@ -22,7 +22,8 @@ class ItemUnavailability {
       required this.status,
       required this.customerDecision,
       required this.items,
-      this.continueWithoutPossible = true});
+      this.continueWithoutPossible = true,
+      this.continueDropsStorePart = false});
 
   final String id;
 
@@ -36,6 +37,9 @@ class ItemUnavailability {
   /// Owner QA 2026-12-11 (PD-016 C5): false when nothing would be left of the order without these items — the only answer is to
   /// cancel. An older server sends nothing: both answers are shown, as before.
   final bool continueWithoutPossible;
+
+  /// Owner decision 2026-12-11: continuing removes a store's part that would be left with nothing; the rest of the order goes ahead.
+  final bool continueDropsStorePart;
 
   bool get isClosed => status == 'RESOLVED' || status == 'WITHDRAWN';
 
@@ -65,6 +69,8 @@ class ItemUnavailability {
             .toList(),
         continueWithoutPossible:
             json['continueWithoutPossible'] as bool? ?? true,
+        continueDropsStorePart:
+            json['continueDropsStorePart'] as bool? ?? false,
       );
 }
 

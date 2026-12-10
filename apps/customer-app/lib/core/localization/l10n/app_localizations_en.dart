@@ -3483,7 +3483,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logoutAllDevicesFailed => 'Couldn\'t sign out of all devices. Please try again.';
 
   @override
-  String get itemUnavailableNothingLeft => 'Without these items nothing would be left to prepare from this store, so the order can\'t continue. You can cancel it — money you paid in advance is returned under our usual rules.';
+  String get itemUnavailableNothingLeft => 'Without these items nothing would be left of your order, so it can\'t continue. You can cancel it — money you paid in advance is returned under our usual rules.';
+
+  @override
+  String get itemUnavailableStorePartDropped => 'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.';
 
   @override
   String get checkoutCreditNeedsVerification => 'can be used once your phone number is verified. Our team will call you to verify it.';

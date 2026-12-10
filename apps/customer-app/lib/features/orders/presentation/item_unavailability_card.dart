@@ -130,6 +130,12 @@ class _ItemUnavailabilityCardState
                       : l10n.itemUnavailableNothingLeft,
                   key: const Key('item-unavailable-body'),
                   style: context.type.small),
+              if (q.continueWithoutPossible && q.continueDropsStorePart) ...[
+                const SizedBox(height: HatlySpacing.sm),
+                Text(l10n.itemUnavailableStorePartDropped,
+                    key: const Key('item-unavailable-store-part-dropped'),
+                    style: context.type.small),
+              ],
               const SizedBox(height: HatlySpacing.md),
               if (q.continueWithoutPossible) ...[
                 ElevatedButton(
