@@ -36,9 +36,16 @@ export class ManualTransferController {
 
   @Throttled(RateLimitPolicies.paymentClaim)
   @Post('orders/:orderId/claim')
-  async claim(@CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string) {
-    const payment = await this.manualTransferService.claimTransfer(user.id, orderId);
-    return { data: payment };
+  async claim(@CurrentUser() user: AuthenticatedUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    const p = await this.manualTransferService.claimTransfer(user.id, orderId);
+    // Only customer-safe fields: never Operations' internal note or the reviewer's staff id.
+    return {
+      data: {
+        id: p.id, orderId: p.orderId, method: p.method, electronicMethod: p.electronicMethod ?? null, status: p.status,
+        amountMinor: p.amountMinor == null ? null : Number(p.amountMinor), receivedMinor: Number(p.receivedMinor ?? 0),
+        rejectionCode: p.rejectionCode ?? null, claimedAt: p.claimedAt ?? null,
+      },
+    };
   }
 
   /** Owner UAT 2026-11-28 (MT-01): another transfer app, or cash on delivery — only before the transfer is sent. */

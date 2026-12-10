@@ -19,8 +19,11 @@ export class TransferShortfall1700012900000 implements MigrationInterface {
         ADD COLUMN "rejection_code" varchar(20) NULL,
         ADD COLUMN "received_minor" bigint NOT NULL DEFAULT 0,
         ADD COLUMN "window_started_at" timestamptz NULL,
-        ADD CONSTRAINT "chk_payments_rejection_code" CHECK ("rejection_code" IS NULL OR "rejection_code" IN ('NO_TRANSFER', 'WRONG_AMOUNT')),
-        ADD CONSTRAINT "chk_payments_received_minor" CHECK ("received_minor" >= 0)`);
+        ADD CONSTRAINT "chk_payments_rejection_code" CHECK ("rejection_code" IS NULL OR "rejection_code" IN ('NO_TRANSFER', 'WRONG_AMOUNT')) NOT VALID,
+        ADD CONSTRAINT "chk_payments_received_minor" CHECK ("received_minor" >= 0) NOT VALID`);
+    // Validated separately so the busy payments table is not held under an exclusive lock while existing rows are checked.
+    await q.query(`ALTER TABLE "payments" VALIDATE CONSTRAINT "chk_payments_rejection_code"`);
+    await q.query(`ALTER TABLE "payments" VALIDATE CONSTRAINT "chk_payments_received_minor"`);
   }
 
   public async down(q: QueryRunner): Promise<void> {
