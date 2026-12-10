@@ -1,3 +1,3 @@
-ACTION=qa-update
+ACTION=deploy
 ARG=""
-NOTE=QA update for 84ec4fc (one add/edit form on five admin screens; retry after bundle key-scan fix)
+NOTE=Production release of 84ec4fc (approved-2026-12-10): one add/edit form on five admin screens + PD-028 items; 3 pending migrations
