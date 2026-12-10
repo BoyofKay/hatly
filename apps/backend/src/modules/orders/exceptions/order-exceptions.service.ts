@@ -172,6 +172,10 @@ export class OrderExceptionsService {
         throw err(409, 'DECISION_ALREADY_RECORDED', 'An answer was already recorded for this case.');
       }
       if (CLOSED_EXCEPTION_STATUSES.includes(ex.status)) throw err(409, 'EXCEPTION_CLOSED', 'This case is closed.');
+      // Owner QA 2026-12-11: an answer that cannot be carried out is refused up front, not recorded and then handed to Operations.
+      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutPossible((sql, p) => m.query(sql, p), ex))) {
+        throw err(409, 'CONTINUE_NOT_POSSIBLE', 'Nothing would be left of this order without these items, so it can only be cancelled.');
+      }
 
       await this.recordDecisionRow(m, ex.id, params.decision, 'APP', null, null);
       await this.event(m, ex.id, 'CUSTOMER_DECISION_RECORDED', actor, null, { decision: params.decision, channel: 'APP' });
@@ -209,6 +213,9 @@ export class OrderExceptionsService {
       if (!order || !ex) throw err(404, 'NOT_FOUND', 'Case not found.');
       if (ex.type !== 'ITEM_UNAVAILABLE') throw err(409, 'NOT_A_DECISION_CASE', 'This kind of case has no customer decision to record.');
       if (CLOSED_EXCEPTION_STATUSES.includes(ex.status)) throw err(409, 'EXCEPTION_CLOSED', 'This case is closed.');
+      if (params.decision === 'CONTINUE_WITHOUT' && !(await this.continueWithoutPossible((sql, p) => m.query(sql, p), ex))) {
+        throw err(409, 'CONTINUE_NOT_POSSIBLE', 'Nothing would be left of this order without these items, so it can only be cancelled.');
+      }
 
       if (ex.customer_decision) {
         // The customer already answered in the app: Operations may only execute THAT answer — never replace it.
@@ -431,6 +438,10 @@ export class OrderExceptionsService {
         amountMinor: orderItemGrossAmountMinor({ productId: i.product_id, pricingUnitSnapshot: i.pricing_unit_snapshot, finalAmountMinor: i.final_amount_minor, estimatedAmountMinor: i.estimated_amount_minor, unitPriceMinor: i.unit_price_minor, quantity: i.quantity } as OrderItem),
         removedAmountMinor: num(i.x_removed),
       })),
+      continueWithoutPossible:
+        e.type === 'ITEM_UNAVAILABLE' && !CLOSED_EXCEPTION_STATUSES.includes(e.status)
+          ? await this.continueWithoutPossible((sql, params) => this.ds.query(sql, params), e)
+          : null,
     };
     if (withEvents) {
       const events = await this.ds.query(`SELECT * FROM order_exception_events WHERE exception_id = $1 ORDER BY created_at, id`, [exceptionId]);
@@ -449,6 +460,21 @@ export class OrderExceptionsService {
   }
 
   // ---------------------------------------------------------------------------------------------------------------------------- internals
+
+  /**
+   * PD-016 C5: "continue without" is never offered when nothing would be left — of the whole order, or of this store's part (a part left
+   * empty is a rejected part with its own rules). Same rule as the removal itself (OrderItemRemovalService), checked before asking.
+   */
+  private async continueWithoutPossible(q: (sql: string, params?: unknown[]) => Promise<any>, ex: { id: string; order_id: string; order_vendor_segment_id: string | null }): Promise<boolean> {
+    const [r] = await q(
+      `SELECT count(*)::int AS in_order, count(*) FILTER (WHERE i.order_vendor_segment_id = $2)::int AS in_segment
+         FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id
+        WHERE s.order_id = $1 AND s.status::text <> 'CANCELLED' AND i.removed_at IS NULL
+          AND i.id NOT IN (SELECT x.order_item_id FROM order_exception_items x WHERE x.exception_id = $3)`,
+      [ex.order_id, ex.order_vendor_segment_id, ex.id],
+    );
+    return Number(r?.in_order ?? 0) > 0 && (ex.order_vendor_segment_id == null || Number(r?.in_segment ?? 0) > 0);
+  }
 
   private async lock(m: EntityManager, exceptionId: string) {
     if (!UUID_RE.test(exceptionId)) throw err(404, 'NOT_FOUND', 'Case not found.');

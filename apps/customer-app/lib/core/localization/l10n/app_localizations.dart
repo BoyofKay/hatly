@@ -6079,6 +6079,36 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.'**
   String get logoutAllDevicesFailed;
+
+  /// No description provided for @itemUnavailableNothingLeft.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن تجهيز ما تبقى من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه، وإذا كنت قد دفعت فسيُرد إليك المبلغ.'**
+  String get itemUnavailableNothingLeft;
+
+  /// No description provided for @checkoutCreditNeedsVerification.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.'**
+  String get checkoutCreditNeedsVerification;
+
+  /// No description provided for @checkoutCreditAddMore.
+  ///
+  /// In ar, this message translates to:
+  /// **'أضف {amount} أخرى من المتاجر التي يشملها لاستخدامه'**
+  String checkoutCreditAddMore(String amount);
+
+  /// No description provided for @checkoutCreditNotForOrder.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)'**
+  String get checkoutCreditNotForOrder;
+
+  /// No description provided for @checkoutCreditNotAvailableNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'غير متاح حاليًا'**
+  String get checkoutCreditNotAvailableNow;
 }
 
 class _AppLocalizationsDelegate

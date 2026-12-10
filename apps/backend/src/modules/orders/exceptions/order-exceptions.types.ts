@@ -74,6 +74,11 @@ export interface ExceptionView {
   requiredAction: RequiredActionCode | null;
   requiredActionText: string | null;
   items: ExceptionItemView[];
+  /**
+   * Owner QA 2026-12-11 (PD-016 C5): whether "continue without the items" can still be carried out — false when nothing (or nothing of
+   * this store's part) would be left, so the only answer is to cancel. Null for other case types and closed cases.
+   */
+  continueWithoutPossible: boolean | null;
   events?: ExceptionEventView[];
 }
 

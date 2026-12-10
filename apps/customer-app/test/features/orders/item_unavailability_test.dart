@@ -33,11 +33,15 @@ class _Api implements OrdersApi {
 }
 
 ItemUnavailability _q(
-        {String status = 'AWAITING_CUSTOMER', String? decision}) =>
+        {String status = 'AWAITING_CUSTOMER',
+        String? decision,
+        bool? continueWithoutPossible}) =>
     ItemUnavailability.fromJson({
       'id': 'ex1',
       'status': status,
       'customerDecision': decision,
+      if (continueWithoutPossible != null)
+        'continueWithoutPossible': continueWithoutPossible,
       'items': [
         {'productName': 'Sugar 1kg', 'quantity': 2, 'amountMinor': 5000},
       ],
@@ -161,6 +165,22 @@ void main() {
             find.byKey(const Key('item-unavailable-cancel')), findsOneWidget);
         expect(find.byType(ElevatedButton), findsOneWidget);
         expect(find.byType(OutlinedButton), findsOneWidget);
+      });
+    }
+
+    for (final locale in const [Locale('ar'), Locale('en')]) {
+      testWidgets(
+          '${locale.languageCode}: when nothing would be left (PD-016 C5) only cancel is offered, with the reason',
+          (tester) async {
+        expect(_q().continueWithoutPossible, isTrue); // older server: unchanged
+        await _pump(tester, _q(continueWithoutPossible: false),
+            locale: locale);
+        expect(find.byKey(const Key('item-unavailable-continue')), findsNothing);
+        expect(
+            find.byKey(const Key('item-unavailable-cancel')), findsOneWidget);
+        final l10n = lookupAppLocalizations(locale);
+        expect(find.text(l10n.itemUnavailableNothingLeft), findsOneWidget);
+        expect(find.text(l10n.itemUnavailableBody), findsNothing);
       });
     }
 
