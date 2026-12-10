@@ -130,6 +130,32 @@ describe('E2E — admin safe delete and edit', () => {
     expect(await listed('/admin/vendor-staff', row.id)).toBe(false);
   });
 
+  it('store staff: moved to another branch of the same store (signed out); another store or a branch they were on is refused', async () => {
+    const vendor = await s.vendor({ serviceAreaId: area.id, lat: area.lat, lng: area.lng });
+    const other = await s.vendor({ serviceAreaId: area.id, lat: area.lat, lng: area.lng });
+    const second = expectData<any>(
+      await api('post', '/admin/vendor-branches', { vendorId: vendor.vendorId, name: 'Second branch', address: '2 Test Street', latitude: area.lat, longitude: area.lng, serviceAreaId: area.id }),
+      201,
+    );
+    const [row] = await world.ds.query(`SELECT id, user_id FROM vendor_staff WHERE vendor_branch_id = $1`, [vendor.branchId]);
+
+    const otherStore = await api('patch', `/admin/vendor-staff/${row.id}`, { vendorBranchId: other.branchId });
+    expect(otherStore.status).toBe(409);
+    expect(JSON.stringify(otherStore.body)).toContain('OTHER_STORE_BRANCH');
+
+    expectData(await api('patch', `/admin/vendor-staff/${row.id}`, { vendorBranchId: second.id }));
+    const [moved] = await world.ds.query(`SELECT vendor_branch_id FROM vendor_staff WHERE id = $1`, [row.id]);
+    expect(moved.vendor_branch_id).toBe(second.id);
+    // Signed out: the session cannot be renewed (branch access itself is read from the database on every request).
+    expect((await world.api('post', '/auth/refresh', { body: { refreshToken: vendor.manager.refreshToken } })).status).toBe(401);
+
+    // A second membership of the same person on the first branch: moving it onto the branch they are already on is refused.
+    const [dup] = await world.ds.query(`INSERT INTO vendor_staff (user_id, vendor_branch_id) VALUES ($1, $2) RETURNING id`, [row.user_id, vendor.branchId]);
+    const already = await api('patch', `/admin/vendor-staff/${dup.id}`, { vendorBranchId: second.id });
+    expect(already.status).toBe(409);
+    expect(JSON.stringify(already.body)).toContain('ALREADY_ON_BRANCH');
+  });
+
   it('an offer is renamed (rules stay locked), then deleted', async () => {
     const vendor = await s.vendor({ serviceAreaId: area.id, lat: area.lat, lng: area.lng });
     const start = new Date(Date.now() - 3600_000).toISOString();

@@ -43,3 +43,29 @@ export function buildCreateSectorBody(f: SectorFormState): { ok: true; body: Cre
   if (f.nameAr.trim()) body.nameAr = f.nameAr.trim();
   return { ok: true, body };
 }
+
+export interface UpdateSectorBody {
+  name?: string;
+  nameAr?: string;
+  sortOrder?: number;
+}
+
+/**
+ * The Edit side of the same form: the same checks on names and order, and only the fields that changed. The slug is never sent (the server
+ * keeps it fixed) and "shown on Home" goes through the activate / deactivate endpoints, not this body.
+ */
+export function buildUpdateSectorBody(
+  f: SectorFormState,
+  current: { name: string; nameAr: string | null; sortOrder: number },
+): { ok: true; body: UpdateSectorBody } | { ok: false; error: string } {
+  const name = f.name.trim();
+  if (!name) return { ok: false, error: 'A name is required.' };
+  if (name.length > 100 || f.nameAr.trim().length > 100) return { ok: false, error: 'Names can be at most 100 characters.' };
+  const sortText = f.sortOrder.trim() === '' ? '0' : f.sortOrder.trim();
+  if (!/^\d+$/.test(sortText)) return { ok: false, error: 'Display order must be a whole number ≥ 0.' };
+  const body: UpdateSectorBody = {};
+  if (name !== current.name) body.name = name;
+  if (f.nameAr.trim() !== (current.nameAr ?? '')) body.nameAr = f.nameAr.trim();
+  if (Number(sortText) !== current.sortOrder) body.sortOrder = Number(sortText);
+  return { ok: true, body };
+}

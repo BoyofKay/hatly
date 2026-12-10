@@ -1,7 +1,7 @@
 // Focused tests for the new-sector form helpers. Run: node --experimental-strip-types --test lib/sectors/sector-form.test.mts
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EMPTY_SECTOR_FORM, SECTOR_SLUG_PATTERN, buildCreateSectorBody, suggestSlug, type SectorFormState } from './sector-form.ts';
+import { EMPTY_SECTOR_FORM, SECTOR_SLUG_PATTERN, buildCreateSectorBody, buildUpdateSectorBody, suggestSlug, type SectorFormState } from './sector-form.ts';
 
 const form = (over: Partial<SectorFormState> = {}): SectorFormState => ({ ...EMPTY_SECTOR_FORM, name: 'Restaurants', slug: 'restaurants', ...over });
 
@@ -35,4 +35,16 @@ test('a slug suggestion is derived from an English name only; an Arabic name giv
   assert.equal(suggestSlug('  Pharmacies & Health '), 'pharmacies-health');
   assert.equal(suggestSlug('مطاعم'), '');
   assert.ok(SECTOR_SLUG_PATTERN.test(suggestSlug('Fast Food!')));
+});
+
+test('edit sends only what changed and never the slug', () => {
+  const current = { name: 'Restaurants', nameAr: 'مطاعم', sortOrder: 2 };
+  assert.deepEqual(buildUpdateSectorBody(form({ nameAr: 'مطاعم', sortOrder: '2', slug: 'changed' }), current), { ok: true, body: {} });
+  assert.deepEqual(buildUpdateSectorBody(form({ name: ' Food ', nameAr: 'أكل', sortOrder: '5' }), current), { ok: true, body: { name: 'Food', nameAr: 'أكل', sortOrder: 5 } });
+});
+
+test('edit applies the same checks as add', () => {
+  const current = { name: 'Restaurants', nameAr: null, sortOrder: 0 };
+  assert.equal(buildUpdateSectorBody(form({ name: ' ' }), current).ok, false);
+  assert.equal(buildUpdateSectorBody(form({ sortOrder: '1.5' }), current).ok, false);
 });

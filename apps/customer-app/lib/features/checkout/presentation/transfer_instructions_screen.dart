@@ -357,17 +357,24 @@ class _TransferInstructionsScreenState
 }
 
 /// The transfer apps (PD-006) and how to open each one: the installed app itself on Android (its launcher entry), else its store page.
+/// On iPhone (owner 2026-12-09): the installed app itself through its link address ([iosScheme], e.g. `appname://`), else the app's
+/// own App Store page, else an App Store search. A scheme is added only once it is confirmed on an iPhone (Safari opens the app).
 class _TransferApp {
-  const _TransferApp(this.code, this.storeQuery, this.color, {this.androidId});
+  const _TransferApp(this.code, this.storeQuery, this.color,
+      {this.androidId, this.iosAppStoreId, this.iosScheme});
   final String code;
   final String storeQuery;
   final Color color;
   final String? androidId;
+  final String? iosAppStoreId;
+  final String? iosScheme;
 
   Uri get storeUri {
     if (defaultTargetPlatform == TargetPlatform.iOS) {
-      return Uri.parse(
-          'https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
+      return iosAppStoreId != null
+          ? Uri.parse('https://apps.apple.com/eg/app/id$iosAppStoreId')
+          : Uri.parse(
+              'https://apps.apple.com/eg/search?term=${Uri.encodeComponent(storeQuery)}');
     }
     return androidId != null
         ? Uri.parse('https://play.google.com/store/apps/details?id=$androidId')
@@ -378,15 +385,16 @@ class _TransferApp {
 
 const _transferApps = [
   _TransferApp('INSTAPAY', 'InstaPay Egypt', Color(0xFF4B2C82),
-      androidId: 'com.egyptianbanks.instapay'),
+      androidId: 'com.egyptianbanks.instapay', iosAppStoreId: '1592108795'),
   _TransferApp('VODAFONE_CASH', 'Ana Vodafone', Color(0xFFE60000),
-      androidId: 'com.emeint.android.myservices'),
+      androidId: 'com.emeint.android.myservices', iosAppStoreId: '437564823'),
   _TransferApp('ORANGE_CASH', 'Orange Cash', Color(0xFFFF7900),
-      androidId: 'com.orange.mobinilandme'),
+      androidId: 'com.orange.mobinilandme', iosAppStoreId: '942568333'),
   _TransferApp('WE_PAY', 'WE Pay', Color(0xFF5C2D91),
-      androidId: 'com.TE.WEWallet'),
-  _TransferApp('ETISALAT_CASH', 'e& money', Color(0xFF00A651),
-      androidId: 'com.etisalat.flous'),
+      androidId: 'com.TE.WEWallet', iosAppStoreId: '1485158275'),
+  // e& cash opens the operator's main app (My e&) on both phones (owner 2026-12-10).
+  _TransferApp('ETISALAT_CASH', 'My e&', Color(0xFF00A651),
+      androidId: 'com.etisalat', iosAppStoreId: '558287646'),
 ];
 
 _TransferApp _appFor(String code) =>
@@ -408,6 +416,14 @@ Future<void> _openApp(_TransferApp app) async {
         return;
       }
     } catch (_) {/* fall back to the store page */}
+  }
+  if (defaultTargetPlatform == TargetPlatform.iOS && app.iosScheme != null) {
+    try {
+      if (await launchUrl(Uri.parse('${app.iosScheme}://'),
+          mode: LaunchMode.externalNonBrowserApplication)) {
+        return;
+      }
+    } catch (_) {/* not installed: fall back to the store page */}
   }
   await launchUrl(app.storeUri, mode: LaunchMode.externalApplication);
 }
