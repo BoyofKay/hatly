@@ -292,7 +292,7 @@ export default function VendorDetailPage() {
               <Button variant="primary" className="min-h-[44px]" disabled={openBusy} onClick={() => void handleSetAllOpen(true)}>{openBusy ? '...' : t('Open store', 'فتح المتجر')}</Button>
             )
           )}
-          <Button variant={vendor.isActive ? 'secondary' : 'primary'} className="min-h-[44px]" onClick={() => setConfirmToggle(true)}>{vendor.isActive ? t('Hide from the app', 'إخفاء من التطبيق') : t('Show in the app', 'إظهار في التطبيق')}</Button>
+          <Button variant={vendor.isActive ? 'secondary' : 'primary'} className="min-h-[44px]" onClick={() => setConfirmToggle(true)}>{vendor.isActive ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}</Button>
           <DeleteRecordButton
             size="md"
             path={`/admin/vendors/${vendor.id}`}
@@ -398,9 +398,9 @@ export default function VendorDetailPage() {
 
       <ConfirmDialog
         open={confirmToggle}
-        title={vendor.isActive ? t('Hide this store from the app?', 'إخفاء هذا المتجر من التطبيق؟') : t('Show this store in the app?', 'إظهار هذا المتجر في التطبيق؟')}
+        title={vendor.isActive ? t('Deactivate this vendor?', 'إيقاف هذا المتجر؟') : t('Activate this vendor?', 'تفعيل هذا المتجر؟')}
         message={vendor.isActive ? t(`${vendor.name} will disappear from the customer app: not listed, not found in search. To keep it visible but stop orders, use "Close store (no orders)" instead.`, `سيختفي ${vendor.name} من تطبيق العملاء: لن يظهر في القوائم ولا في البحث. لإبقائه ظاهرًا مع إيقاف الطلبات استخدم "إغلاق المتجر (بدون طلبات)" بدلًا من ذلك.`) : t(`${vendor.name} is listed and searchable for customers again (through its active branches).`, `سيظهر ${vendor.name} للعملاء مجددًا في القوائم والبحث (عبر فروعه النشطة).`)}
-        confirmLabel={vendor.isActive ? t('Hide from the app', 'إخفاء من التطبيق') : t('Show in the app', 'إظهار في التطبيق')}
+        confirmLabel={vendor.isActive ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}
         danger={vendor.isActive}
         busy={toggleBusy}
         onConfirm={() => void handleToggleActive()}

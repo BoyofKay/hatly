@@ -172,8 +172,8 @@ export default function BranchDetailPage() {
       branch.isActive &&
       !window.confirm(
         t(
-          'Hide this branch from the customer app? It will not be listed or found in search. To keep it visible but stop orders, use "Close (no orders)" instead.',
-          'إخفاء هذا الفرع من تطبيق العملاء؟ لن يظهر في القوائم ولا في البحث. لإبقائه ظاهرًا مع إيقاف الطلبات استخدم "إغلاق (بدون طلبات)" بدلًا من ذلك.',
+          'Deactivate this branch? It will not be listed or found in search. To keep it visible but stop orders, use "Close (no orders)" instead.',
+          'إيقاف هذا الفرع؟ لن يظهر في القوائم ولا في البحث. لإبقائه ظاهرًا مع إيقاف الطلبات استخدم "إغلاق (بدون طلبات)" بدلًا من ذلك.',
         ),
       )
     )
@@ -352,7 +352,7 @@ export default function BranchDetailPage() {
                 branch.isActive ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'
               }`}
             >
-              {branch.isActive ? t("Hide from the app", "إخفاء من التطبيق") : t("Show in the app", "إظهار في التطبيق")}
+              {branch.isActive ? t("Deactivate", "إيقاف") : t("Activate", "تفعيل")}
             </button>
             <DeleteRecordButton
               path={`/admin/vendor-branches/${branch.id}`}
