@@ -90,7 +90,7 @@
 
 | رقم | القاعدة | الحالة | المصدر |
 |---|---|---|---|
-| BR-REF-01 | العميل يلغي الطلب **كله** وهو في PENDING / CONFIRMED / PREPARING / READY_FOR_PICKUP / ASSIGNED_TO_DRIVER (R3/R40 — أوسع من PD-005/006) | ✅ | `be/orders/customer-cancellation-rule.ts` |
+| BR-REF-01 | العميل يلغي الطلب **كله** وهو في PENDING / CONFIRMED / PREPARING / READY_FOR_PICKUP / ASSIGNED_TO_DRIVER (R3/R40 — PD-005/006/014 اتعلّموا OVERRIDDEN) | ✅ | `be/orders/customer-cancellation-rule.ts` |
 | BR-REF-02 | جزء خدمة هاتلي مايتلغيش من العميل بعد ما المندوب سجّل إنه اشترى | ✅ | نفس الملف |
 | BR-REF-03 | الإدارة تلغي في نفس الحالات بصلاحية MANAGE_ORDER_ISSUES؛ الأسباب: CUSTOMER_REQUEST, VENDOR_UNAVAILABLE, OUT_OF_STOCK, PAYMENT_ISSUE, FRAUD_SUSPECTED, OPERATIONAL_ISSUE, OTHER, PAYMENT_NOT_VERIFIED, PRICE_NOT_CONFIRMED, PRICE_DECLINED؛ نص لحد 500 حرف | ✅ | `admin-order-extras.service.ts` |
 | BR-REF-04 | بعد الاستلام (PICKED_UP) مفيش إلغاء — يمشي مسار فشل التوصيل | ✅ | state machine |
@@ -112,7 +112,7 @@
 | BR-WAL-02 | مفيش شحن محفظة ومفيش تحويل بين العملاء | ⛔ | F-11 |
 | BR-WAL-03 | تعديل محفظة: الأسباب GOODWILL, SERVICE_FAILURE, PAYMENT_CORRECTION, PROMOTION_CORRECTION, OTHER؛ بيتطبق علطول لحد WALLET_ADJUSTMENT_APPROVAL_THRESHOLD_MINOR (افتراضي 5000 = 50 جنيه)؛ فوقه لازم حد تاني معاه WALLET_ADJUST_APPROVE يوافق؛ الحد الأقصى WALLET_ADJUSTMENT_MAX_MINOR (افتراضي 1000 جنيه)؛ مايقلّش عن صفر | ✅ ⚙️ | `admin/customers/:id/wallet/adjustments`، الحدود من متغيرات البيئة |
 | BR-WAL-04 | باقي الكاش: المندوب يسجّل الكاش اللي استلمه؛ الباقي = الكاش − الإجمالي؛ الإدارة توافق/ترفض في «باقي النقد» → يتضاف للمحفظة | ✅ | Cash Remainders |
-| BR-WAL-05 | تحويل نقاط الولاء لمحفظة موجود (`loyalty/convert`) وده **عكس R24** | ⛔ | F-13 |
+| BR-WAL-05 | تحويل نقاط الولاء لفلوس في المحفظة (`loyalty/convert`) **مسموح** وتتصرف في الطلبات؛ النقاط مابتنتهيش وبتتكسب من طلبات المتاجر بس. القسائم/رصيد هاتلي **مايتحولوش** للمحفظة (بينتهوا، والمحفظة لأ) — R24 اتصحح 10-12-2026 | ✅ | F-13 |
 | BR-WAL-06 | رصيد هاتلي (Hatly credit): رصيد منفصل، مايتسحبش، بينتهي بعد N يوم؛ بيدفع الإجمالي شامل التوصيل بعد الخصومات وقبل المحفظة؛ بيتطبق من «قسائمي» بس (كتابة الكود = PROMO_CREDIT_USE_MY_VOUCHERS)؛ مش لهاتلي/وصّلي/الاستلام/المنتجات من غير سعر؛ العرض الموقوف بيجمّده؛ في حد ميزانية | ✅ | `hatly-credit.service.ts`، PD-024 B |
 
 ## BR-PRM — العروض

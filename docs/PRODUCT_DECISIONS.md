@@ -137,7 +137,9 @@ Not covered (would need a new decision): a refund on an order whose total is unk
 entitlement is left `PENDING` and nothing is refunded automatically.
 
 
-### PD-005 — Customer cancellation of an order
+### PD-005 — Customer cancellation of an order — OVERRIDDEN by R3/R40
+
+> **OVERRIDDEN by R3/R40 (final decision register 2026-11-06; marked 2026-12-10 on the owner's confirmation).** The customer may cancel a store order until the driver picks it up (any status up to `ASSIGNED_TO_DRIVER`), even after preparation started; a Hatly / Wasally order until the driver records the purchase. After that, Operations handle the case. The text below is kept as history.
 
 Status: **APPROVED — IMPLEMENTED** (backend: `POST /orders/:id/cancel`). Uses the PD-002 / PD-004 money handling unchanged.
 **Amended by PD-006 (below): the rule is now also blocked by any vendor segment that has started preparing.**
@@ -155,7 +157,7 @@ Status: **APPROVED — IMPLEMENTED** (backend: `POST /orders/:id/cancel`). Uses 
    (refunded on later approval, voided on rejection); COD / PAY_AT_DELIVERY create no refund event.
 7. Concurrent or repeated cancellations produce exactly one cancellation, one refund and one restoration.
 
-**Amendment (PD-006, approved and implemented) — resolves the note that used to end this section.** The order-level status only moves
+**Amendment (PD-006, approved and implemented) — resolves the note that used to end this section.** *(OVERRIDDEN by R3/R40 — see the note at the top of PD-005.)* The order-level status only moves
 to `CONFIRMED`/`PREPARING`/`READY_FOR_PICKUP` once every active vendor segment is ready, so a vendor can be preparing its segment
 while the order is still `PENDING`. The approved rule is therefore:
 
@@ -525,9 +527,9 @@ Status: **APPROVED by the owner 2026-10-30 — IMPLEMENTED LOCALLY, NOT DEPLOYED
 
 **Resolved by PD-014 B:** coupon / discount restoration on a rejected segment. **Left as before:** a driver becoming unavailable after assignment is handled by the existing timeout/hand-back flow and manual reassignment.
 
-### PD-014 — Customer cancellation of Hatly / Wasally orders, and discount / coupon restoration on rejection or cancellation (APPROVED 2026-10-30; implemented locally, NOT deployed)
+### PD-014 — Customer cancellation of Hatly / Wasally orders, and discount / coupon restoration on rejection or cancellation (APPROVED 2026-10-30; implemented locally, NOT deployed) — section A OVERRIDDEN by R3/R40
 
-**A. Customer cancellation of Hatly / Wasally orders (resolves the open point in PD-013 E).** A Hatly or Wasally order has no vendor: it is READY_FOR_PICKUP as soon as the payment gate passes (COD / pay-at-delivery / wallet at once; Manual Transfer after approval). The customer may cancel it **until a driver is assigned** — i.e. while the order is PENDING, CONFIRMED (e.g. a Manual Transfer awaiting approval — unchanged), or **READY_FOR_PICKUP and made only of service segments**. From ASSIGNED_TO_DRIVER on the customer is refused (`400 ORDER_NOT_CANCELLABLE_BY_CUSTOMER`). An order with a vendor part keeps the PD-005/006 rule (blocked once a vendor part is preparing/ready); a service segment's automatic "ready" never blocks a mixed order (carts cannot mix vendor and service items today, so this is defensive). One definition, `customerCancellationBlock`, serves the customer endpoint, the order-details `customerCanCancel` flag and — re-checked under the order lock — the state machine. Admin cancellation is unchanged (same transition table and permissions).
+**A. Customer cancellation of Hatly / Wasally orders (resolves the open point in PD-013 E).** *(OVERRIDDEN by R3/R40 (marked 2026-12-10): a Hatly / Wasally order is cancellable until the driver records the purchase; a store order until pickup. Section B onwards of PD-014 stays in force.)* A Hatly or Wasally order has no vendor: it is READY_FOR_PICKUP as soon as the payment gate passes (COD / pay-at-delivery / wallet at once; Manual Transfer after approval). The customer may cancel it **until a driver is assigned** — i.e. while the order is PENDING, CONFIRMED (e.g. a Manual Transfer awaiting approval — unchanged), or **READY_FOR_PICKUP and made only of service segments**. From ASSIGNED_TO_DRIVER on the customer is refused (`400 ORDER_NOT_CANCELLABLE_BY_CUSTOMER`). An order with a vendor part keeps the PD-005/006 rule (blocked once a vendor part is preparing/ready); a service segment's automatic "ready" never blocks a mixed order (carts cannot mix vendor and service items today, so this is defensive). One definition, `customerCancellationBlock`, serves the customer endpoint, the order-details `customerCanCancel` flag and — re-checked under the order lock — the state machine. Admin cancellation is unchanged (same transition table and permissions).
 **Money (existing whole-order cancellation, unchanged):** wallet → one idempotent `ORDER_REFUND` credit of what the wallet paid; COD → the amount due simply disappears (no refund event); Manual Transfer PAID → one `MANUAL_TRANSFER_REFUND_RECORDED` **obligation** of the amount paid, "sent" only when operations mark it; unverified transfer → the PD-004 pending entitlement. Open dispatch alerts of the cancelled order are resolved; a driver is freed only if one actually holds the order (a cancellation from READY_FOR_PICKUP frees nobody — a stale delivery row may name a driver who is on another order by now).
 **Race with driver assignment.** Both run in one transaction that takes the **order row lock first** and re-reads the status under it: the customer path (segments locked first, then order) re-checks READY_FOR_PICKUP-service-only → CANCELLED; the assignment (order lock, status must be READY_FOR_PICKUP, delivery row, driver, READY→ASSIGNED in the same transaction) re-checks the status. Whichever takes the lock second sees the other's result: a cancelled order cannot be assigned (`409 ORDER_NOT_ASSIGNABLE`, nothing written, driver stays free) and an assigned order cannot be cancelled by the customer (`400`). Repeated/concurrent cancellations: one wins, the rest are `400 ORDER_ALREADY_CANCELLED`, the refund is idempotency-keyed (`order-refund:<order>:cancel`; transfers: one refund per payment).
 
