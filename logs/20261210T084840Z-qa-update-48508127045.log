@@ -1,0 +1,5 @@
+action=qa-update arg= commit=fc3f4077b2b2b145485eb2a081b9c8e311d25958 run=48508127045 started=2026-12-10T08:48:37Z
+/home/runner/work/_temp/f05b280c-839e-4005-b742-82c9c41e48dd.sh: line 16: /home/runner/work/_temp/rel/hatly-prod-src.tar.gz: No such file or directory
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: failure
