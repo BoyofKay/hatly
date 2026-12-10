@@ -1,6 +1,6 @@
 'use client';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
-import { SimpleEditModal } from '../../../components/admin/SimpleEditModal';
+import { SectorFormModal } from '../../../components/admin/SectorFormModal';
 import { SubcategoriesManager } from '../../../components/admin/SubcategoriesManager';
 import { AssetHint } from '../../../components/admin/AssetHint';
 import { send } from '../../../lib/ui/api';
@@ -9,13 +9,11 @@ import { resolveMediaUrl } from '../../../lib/media-url';
 
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AdminSector, MANAGE_MARKETPLACE_SECTORS, createSector, listAdminSectors, setSectorActive, setSectorCustomRequests, setSectorBanner } from '../../../lib/api/admin-sectors';
-import { EMPTY_SECTOR_FORM, SectorFormState, buildCreateSectorBody, suggestSlug } from '../../../lib/sectors/sector-form';
+import { AdminSector, MANAGE_MARKETPLACE_SECTORS, listAdminSectors, setSectorActive, setSectorCustomRequests, setSectorBanner } from '../../../lib/api/admin-sectors';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useAdminPermission } from '../../../lib/auth/use-admin-permission';
 import { useLang } from '../../../lib/ui/lang';
-import { localizeAdminFormMessage } from '../../../lib/admin/form-messages';
-import { Badge, Button, Card, EmptyState, ErrorState, KpiCard, LabeledInput, PageHeader, Skeleton, Modal } from '../../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, KpiCard, PageHeader, Skeleton, Modal } from '../../../components/ui';
 
 /**
  * Marketplace sectors and the one setting an admin controls per sector here: whether customers may send a custom request
@@ -34,10 +32,6 @@ export default function SectorsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const canManage = useAdminPermission(MANAGE_MARKETPLACE_SECTORS) === true;
   const [creating, setCreating] = useState(false);
-  const [form, setForm] = useState<SectorFormState>(EMPTY_SECTOR_FORM);
-  const [slugTouched, setSlugTouched] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
 
   const [actionsId, setActionsId] = useState<string | null>(null);
   const [actionPoint, setActionPoint] = useState({ top: 0, left: 0 });
@@ -101,29 +95,6 @@ export default function SectorsPage() {
     }
   }
 
-  async function submitNew(e: React.FormEvent) {
-    e.preventDefault();
-    if (saving) return;
-    const v = buildCreateSectorBody(form);
-    if (!v.ok) {
-      setFormError(localizeAdminFormMessage(v.error, t));
-      return;
-    }
-    setSaving(true);
-    setFormError(null);
-    try {
-      await createSector(v.body);
-      setForm(EMPTY_SECTOR_FORM);
-      setSlugTouched(false);
-      setCreating(false);
-      await refresh();
-    } catch (err) {
-      setFormError(apiErrorMessage(err, t("Failed to create the sector.", "تعذّر إنشاء القطاع.")));
-    } finally {
-      setSaving(false);
-    }
-  }
-
   async function saveAsset(sector: AdminSector, slot: 'photo' | 'en' | 'ar', asset: { id: string; display?: { url?: string } } | null) {
     if (!canManage || busyId) return;
     setBusyId(sector.id); setError(null);
@@ -178,7 +149,7 @@ export default function SectorsPage() {
       <PageHeader
         title={t('Sectors', 'القطاعات')}
         subtitle={t('The category tiles customers see on Home, and whether each may take custom requests.', 'تصنيفات الصفحة الرئيسية التي يراها العملاء، وهل يقبل كل قطاع الطلبات المخصصة.')}
-        actions={<Button data-testid="sector-new" variant="primary" onClick={() => setCreating((v) => !v)} disabled={!canManage} title={canManage ? undefined : noPermission}>{creating ? t('Cancel', 'إلغاء') : t('New sector', 'قطاع جديد')}</Button>}
+        actions={<Button data-testid="sector-new" variant="primary" onClick={() => setCreating(true)} disabled={!canManage} title={canManage ? undefined : noPermission}>{t('New sector', 'قطاع جديد')}</Button>}
       />
       {sectors && sectors.length > 0 && (
         <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -186,25 +157,6 @@ export default function SectorsPage() {
           <KpiCard label={t('Shown to customers', 'ظاهرة للعملاء')} value={activeCount} />
           <KpiCard label={t('Custom requests on', 'الطلبات المخصصة مفعّلة')} value={customOn} />
         </div>
-      )}
-      {creating && (
-        <form onSubmit={submitNew} data-testid="sector-form" className="mb-4 space-y-3 rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <LabeledInput data-testid="sector-name" label={t("Name (EN)", "الاسم بالإنجليزية")} value={form.name} placeholder="Restaurants" onChange={(e) => { const name = e.target.value; setForm((f) => ({ ...f, name, slug: slugTouched ? f.slug : suggestSlug(name) })); }} />
-            <LabeledInput data-testid="sector-name-ar" label={t("Name (AR)", "الاسم بالعربية")} required dir="rtl" value={form.nameAr} placeholder="مطاعم" onChange={(e) => setForm((f) => ({ ...f, nameAr: e.target.value }))} />
-            <LabeledInput data-testid="sector-slug" label={t("Slug (lowercase, hyphens)", "المعرّف النصي (حروف إنجليزية صغيرة وشرطات)")} dir="ltr" value={form.slug} placeholder="restaurants" onChange={(e) => { setSlugTouched(true); setForm((f) => ({ ...f, slug: e.target.value })); }} />
-            <LabeledInput data-testid="sector-order" label={t("Display order (lowest first)", "ترتيب العرض (الأقل أولًا)")} inputMode="numeric" value={form.sortOrder} onChange={(e) => setForm((f) => ({ ...f, sortOrder: e.target.value }))} />
-          </div>
-          <label className="flex min-h-[44px] items-center gap-2 text-sm">
-            <input data-testid="sector-active" type="checkbox" checked={form.active} onChange={(e) => setForm((f) => ({ ...f, active: e.target.checked }))} />
-            <span>{t("Show on customers' Home now (leave off until vendors are assigned to it)", "إظهار القطاع في الرئيسية للعملاء الآن (اتركه غير مفعّل حتى تعيين المتاجر إليه)")}</span>
-          </label>
-          {formError && <p data-testid="sector-form-error" role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{formError}</p>}
-          <div className="flex gap-2">
-            <Button type="submit" variant="primary" loading={saving}>{saving ? t("Saving…", "جارٍ الحفظ…") : t("Create sector", "إنشاء قطاع")}</Button>
-            <Button type="button" onClick={() => setCreating(false)}>{t("Cancel", "إلغاء")}</Button>
-          </div>
-        </form>
       )}
       <p data-testid="sectors-rule" className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-900">
         {t('“Can’t find what you’re looking for?” lets a customer describe an item (text and/or photos) that the vendor prices later. Turn it on only for sectors where a vendor can source items that are not on the menu — it is off for every new sector, and a vendor without a sector cannot receive custom requests. Changes apply immediately.', 'تتيح خدمة هاتلي للعميل وصف صنف بالنص أو الصور ليُسعّره المتجر لاحقًا. فعّلها فقط للقطاعات التي تستطيع توفير أصناف خارج القائمة. تكون متوقفة افتراضيًا لكل قطاع جديد، ولا يمكن لمتجر غير مرتبط بقطاع استقبال طلبات مخصصة. تسري التغييرات فورًا.')}
@@ -262,18 +214,12 @@ export default function SectorsPage() {
         </div>, document.body
       )}
       {subsFor && <SubcategoriesManager sector={subsFor} onClose={() => setSubsFor(null)} />}
-      {editing && (
-        <SimpleEditModal
-          title={['Edit section', 'تعديل القسم']}
-          path={`/admin/sectors/${editing.id}`}
-          initial={editing as unknown as Record<string, unknown>}
-          fields={[
-            { key: 'name', label: ['Name (English)', 'الاسم (إنجليزي)'], required: true },
-            { key: 'nameAr', label: ['Name (Arabic)', 'الاسم (عربي)'], dir: 'rtl' },
-            { key: 'sortOrder', label: ['Display order (lowest first)', 'ترتيب العرض (الأقل أولًا)'], kind: 'int' },
-          ]}
-          onClose={() => setEditing(null)}
-          onSaved={async () => { setEditing(null); await refresh(); }}
+      {(creating || editing) && (
+        <SectorFormModal
+          key={editing?.id ?? 'new'}
+          sector={editing ?? undefined}
+          onClose={() => { setCreating(false); setEditing(null); }}
+          onSaved={async () => { setCreating(false); setEditing(null); await refresh(); }}
         />
       )}
       {assetsSector && !assetSlot && (

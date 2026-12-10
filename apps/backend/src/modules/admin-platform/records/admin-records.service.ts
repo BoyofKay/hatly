@@ -319,9 +319,25 @@ export class AdminRecordsService {
   }
 
   /** Edit a store staff member (by vendor_staff row id): name, sign-in phone, and manager/operator role. */
-  async editVendorStaff(id: string, input: { fullName?: string; phone?: string; role?: 'VENDOR' | 'VENDOR_MANAGER' }): Promise<{ id: string; fullName: string; phone: string }> {
-    const [row] = await this.ds.query(`SELECT user_id FROM vendor_staff WHERE id = $1 AND deleted_at IS NULL`, [id]);
+  async editVendorStaff(
+    id: string,
+    input: { fullName?: string; phone?: string; role?: 'VENDOR' | 'VENDOR_MANAGER'; vendorBranchId?: string },
+  ): Promise<{ id: string; fullName: string; phone: string }> {
+    const [row] = await this.ds.query(
+      `SELECT s.user_id, s.vendor_branch_id, b.vendor_id FROM vendor_staff s JOIN vendor_branches b ON b.id = s.vendor_branch_id WHERE s.id = $1 AND s.deleted_at IS NULL`,
+      [id],
+    );
     if (!row) throw new NotFoundException('Vendor staff member not found.');
+    if (input.vendorBranchId && input.vendorBranchId !== row.vendor_branch_id) {
+      // Only within the same store: a branch of another store would hand this person that store's orders and money.
+      const [target] = await this.ds.query(`SELECT vendor_id FROM vendor_branches WHERE id = $1 AND deleted_at IS NULL`, [input.vendorBranchId]);
+      if (!target) throw new NotFoundException('Branch not found.');
+      if (target.vendor_id !== row.vendor_id) blocked('A staff member can only be moved to another branch of the same store. For another store, create a new account.', 'OTHER_STORE_BRANCH');
+      const [already] = await this.ds.query(`SELECT 1 FROM vendor_staff WHERE user_id = $1 AND vendor_branch_id = $2 AND id <> $3 LIMIT 1`, [row.user_id, input.vendorBranchId, id]);
+      if (already) blocked('This person is already (or was) on that branch. Use that entry instead.', 'ALREADY_ON_BRANCH');
+      await this.ds.query(`UPDATE vendor_staff SET vendor_branch_id = $2, updated_at = now() WHERE id = $1`, [id, input.vendorBranchId]);
+      await this.sessions.revoke(row.user_id); // their open dashboard still shows the old branch: sign in again
+    }
     if (input.role) {
       await this.ds.query(`UPDATE users SET role = $2, updated_at = now() WHERE id = $1 AND role IN ('VENDOR','VENDOR_MANAGER')`, [row.user_id, input.role]);
       await this.sessions.revoke(row.user_id); // the role is in the token: sign in again to pick it up

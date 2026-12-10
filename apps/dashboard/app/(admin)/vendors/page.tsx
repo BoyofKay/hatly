@@ -2,56 +2,32 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Badge, Button, Card, DataTable, FilterBar, KpiCard, LabeledInput, LabeledSelect, Modal, PageHeader, useToast } from '../../../components/ui';
-import { createVendor, type Vendor } from '../../../lib/api/admin-vendors';
-import { apiErrorMessage } from '../../../lib/api/errors';
+import { Badge, Button, Card, DataTable, FilterBar, KpiCard, LabeledInput, LabeledSelect, PageHeader } from '../../../components/ui';
+import { type Vendor } from '../../../lib/api/admin-vendors';
 import { useApi } from '../../../lib/ui/api';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
-import { SimpleEditModal } from '../../../components/admin/SimpleEditModal';
+import { VendorFormModal } from '../../../components/admin/VendorFormModal';
 
 /**
- * Vendor directory — consumes `GET/POST admin/vendors`. Only `name`/`nameAr`/`logoUrl` are collected when creating — `category`/`commissionPercent`
- * are excluded, per the closed decision. A newly created vendor is NEVER auto-activated here; the backend itself starts it inactive.
+ * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name, Arabic name, logo address);
+ * `category`/`commissionPercent` are excluded, per the closed decision. A new vendor is NEVER auto-activated here; the backend starts it inactive.
  */
 export default function VendorsPage() {
   const { t, num, locale } = useLang();
   const { can } = usePermissions();
-  const toast = useToast();
   const list = useApi<Vendor[]>('/admin/vendors');
   const [q, setQ] = useState('');
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Vendor | null>(null);
-  const [name, setName] = useState('');
-  const [nameAr, setNameAr] = useState('');
-  const [logoUrl, setLogoUrl] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const all = list.data ?? [];
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all.filter((v) => (status === '' || (status === 'ACTIVE') === v.isActive) && (!needle || `${v.name} ${v.nameAr ?? ''}`.toLowerCase().includes(needle)));
   }, [all, q, status]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await createVendor({ name, nameAr: nameAr || undefined, logoUrl: logoUrl || undefined });
-      setName(''); setNameAr(''); setLogoUrl(''); setOpen(false);
-      toast.push('success', t('Vendor created. It stays inactive until you activate it.', 'تم إنشاء المورد. يبقى غير مفعّل حتى تفعّله.'));
-      list.reload();
-    } catch (err) {
-      setError(apiErrorMessage(err, t('Failed to create vendor.', 'تعذّر إنشاء المورد.')));
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div>
@@ -104,29 +80,14 @@ export default function VendorsPage() {
           ]}
         />
       </Card>
-      {editing && (
-        <SimpleEditModal
-          title={['Edit store', 'تعديل المتجر']}
-          path={`/admin/vendors/${editing.id}`}
-          fields={[
-            { key: 'name', label: ['Name (English)', 'الاسم (بالإنجليزية)'], required: true, dir: 'ltr' },
-            { key: 'nameAr', label: ['Name (Arabic)', 'الاسم (بالعربية)'], required: true, dir: 'rtl' },
-          ]}
-          initial={{ name: editing.name, nameAr: editing.nameAr ?? '' }}
-          onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); list.reload(); }}
+      {(open || editing) && (
+        <VendorFormModal
+          key={editing?.id ?? 'new'}
+          vendor={editing ?? undefined}
+          onClose={() => { setOpen(false); setEditing(null); }}
+          onSaved={() => { setOpen(false); setEditing(null); list.reload(); }}
         />
       )}
-      <Modal open={open} title={t('New Vendor', 'مورد جديد')} onClose={() => setOpen(false)}>
-        <form onSubmit={submit} className="space-y-3">
-          <LabeledInput label={t('Name', 'الاسم')} required value={name} onChange={(e) => setName(e.target.value)} />
-          <LabeledInput label={t('Name (Arabic)', 'الاسم (بالعربية)')} required dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
-          <LabeledInput label={t('Logo URL', 'رابط الشعار')} value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} />
-          {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <p className="text-xs text-gray-500">{t('The new vendor starts inactive until you activate it.', 'يبدأ المورد الجديد غير مفعّل حتى تفعّله.')}</p>
-          <div className="flex justify-end gap-2"><Button type="button" onClick={() => setOpen(false)}>{t('Cancel', 'إلغاء')}</Button><Button type="submit" variant="primary" loading={busy}>{t('Create Vendor', 'إنشاء المورد')}</Button></div>
-        </form>
-      </Modal>
     </div>
   );
 }

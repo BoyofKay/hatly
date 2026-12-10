@@ -1,17 +1,17 @@
 'use client';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { ResetPasswordButton } from '../../../components/admin/ResetPasswordButton';
-import { SimpleEditModal } from '../../../components/admin/SimpleEditModal';
+import { VendorStaffFormModal } from '../../../components/admin/VendorStaffFormModal';
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { VendorStaffMember, activateVendorStaff, createVendorStaff, deactivateVendorStaff, listVendorStaff } from '../../../lib/api/admin-vendor-staff';
-import { Vendor, VendorBranch, listVendorBranches, listVendors } from '../../../lib/api/admin-vendors';
+import { VendorStaffMember, activateVendorStaff, deactivateVendorStaff, listVendorStaff } from '../../../lib/api/admin-vendor-staff';
+import { Vendor, listVendors } from '../../../lib/api/admin-vendors';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { useLang } from '../../../lib/ui/lang';
-import { Badge, Button, Card, Column, ConfirmDialog, DataTable, inputCls, LabeledInput, LabeledSelect, Modal, PageHeader, Pagination, useToast } from '../../../components/ui';
+import { Badge, Button, Card, Column, ConfirmDialog, DataTable, inputCls, LabeledSelect, PageHeader, Pagination, useToast } from '../../../components/ui';
 
 /**
- * Admin Vendor Staff — every vendor staff account in one searchable directory: filter by vendor, role and status, create an account in a dialog,
+ * Admin Vendor Staff — every vendor staff account in one searchable directory: filter by vendor, role and status, add or edit an account in one form,
  * activate / deactivate with a confirmation. Consumes `GET/POST admin/vendor-staff` and the activate / deactivate endpoints exactly; `MANAGE_VENDOR_STAFF`
  * is enforced server-side (a 403 is shown as a plain error, never bypassed). Password reset, invitations and deletion are not part of this surface.
  */
@@ -33,15 +33,6 @@ export default function VendorStaffPage() {
   const [page, setPage] = useState(1);
 
   const [createOpen, setCreateOpen] = useState(false);
-  const [branches, setBranches] = useState<VendorBranch[]>([]);
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'VENDOR' | 'VENDOR_MANAGER'>('VENDOR');
-  const [selectedVendorId, setSelectedVendorId] = useState('');
-  const [selectedBranchId, setSelectedBranchId] = useState('');
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [createError, setCreateError] = useState<string | null>(null);
 
   const [toggle, setToggle] = useState<VendorStaffMember | null>(null);
   const [toggleBusy, setToggleBusy] = useState(false);
@@ -67,15 +58,6 @@ export default function VendorStaffPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    if (!selectedVendorId) {
-      setBranches([]);
-      setSelectedBranchId('');
-      return;
-    }
-    listVendorBranches(selectedVendorId).then(setBranches).catch(() => setBranches([]));
-  }, [selectedVendorId]);
-
   useEffect(() => setPage(1), [search, vendorFilter, roleFilter, statusFilter]);
 
   const filtered = useMemo(() => {
@@ -87,25 +69,6 @@ export default function VendorStaffPage() {
   }, [staff, search, vendorFilter, roleFilter, statusFilter]);
   const pageRows = filtered.slice((page - 1) * PAGE, page * PAGE);
   const anyFilter = !!(search || vendorFilter || roleFilter || statusFilter);
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault();
-    if (isSubmitting) return;
-    if (!selectedBranchId) return setCreateError(t('Select a vendor branch.', 'اختر فرع المتجر.'));
-    setIsSubmitting(true);
-    setCreateError(null);
-    try {
-      const created = await createVendorStaff({ phone, fullName, password, vendorBranchId: selectedBranchId, role });
-      setFullName(''); setPhone(''); setPassword(''); // the password is never kept in state beyond this submission
-      setCreateOpen(false);
-      toast.push('success', t(`Staff account "${created.fullName}" created.`, `تم إنشاء حساب الموظف "${created.fullName}".`));
-      await refresh();
-    } catch (err: any) {
-      setCreateError(apiErrorMessage(err, t('Failed to create staff account.', 'تعذّر إنشاء حساب الموظف.')));
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
 
   async function confirmToggle() {
     if (!toggle || toggleBusy) return;
@@ -144,7 +107,7 @@ export default function VendorStaffPage() {
       <PageHeader
         title={t('Vendor Staff', 'موظفو المتاجر')}
         subtitle={t('Everyone who can sign in to a vendor’s dashboard, with their role and branch. A deactivated account can no longer sign in.', 'كل من يستطيع الدخول إلى لوحة متجر، مع دوره وفرعه. الحساب الموقوف لا يستطيع الدخول.')}
-        actions={<Button variant="primary" onClick={() => { setCreateError(null); setCreateOpen(true); }}>{t('New staff account', 'حساب موظف جديد')}</Button>}
+        actions={<Button variant="primary" onClick={() => setCreateOpen(true)}>{t('New staff account', 'حساب موظف جديد')}</Button>}
       />
 
       <div className="mb-4 space-y-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm sm:p-4">
@@ -183,34 +146,6 @@ export default function VendorStaffPage() {
         {staff && filtered.length > 0 && <Pagination page={page} limit={PAGE} total={filtered.length} onPage={setPage} />}
       </Card>
 
-      <Modal
-        open={createOpen}
-        title={t('New staff account', 'حساب موظف جديد')}
-        onClose={() => !isSubmitting && setCreateOpen(false)}
-        footer={<><Button onClick={() => setCreateOpen(false)} disabled={isSubmitting}>{t('Cancel', 'إلغاء')}</Button><Button variant="primary" type="submit" form="vs-create" loading={isSubmitting}>{isSubmitting ? t('Creating...', 'جارٍ الإنشاء...') : t('Create staff account', 'إنشاء الحساب')}</Button></>}
-      >
-        <form id="vs-create" onSubmit={handleCreate} className="space-y-3">
-          <LabeledInput label={t('Full name', 'الاسم الكامل')} required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-          <LabeledInput label={t('Phone number', 'رقم الهاتف')} required type="tel" dir="ltr" placeholder="+20..." value={phone} onChange={(e) => setPhone(e.target.value)} />
-          <LabeledInput label={t('Password', 'كلمة المرور')} required type="password" minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} hint={t('At least 8 characters. Used with the phone number to sign in to the dashboard — no OTP for staff accounts.', '8 أحرف على الأقل. تُستخدم مع رقم الهاتف لتسجيل الدخول — بدون رمز تحقق للموظفين.')} />
-          <LabeledSelect label={t('Role', 'الدور')} value={role} onChange={(e) => setRole(e.target.value as 'VENDOR' | 'VENDOR_MANAGER')}>
-            <option value="VENDOR">{t('Operator — handles orders and stock', 'مشغّل — يدير الطلبات والمخزون')}</option>
-            <option value="VENDOR_MANAGER">{t('Manager — also manages the branch and its team', 'مدير — يدير الفرع وفريقه أيضًا')}</option>
-          </LabeledSelect>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <LabeledSelect label={t('Vendor', 'المتجر')} required value={selectedVendorId} onChange={(e) => setSelectedVendorId(e.target.value)}>
-              <option value="">{t('Select a vendor...', 'اختر متجرًا...')}</option>
-              {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-            </LabeledSelect>
-            <LabeledSelect label={t('Branch', 'الفرع')} required value={selectedBranchId} onChange={(e) => setSelectedBranchId(e.target.value)} disabled={!selectedVendorId}>
-              <option value="">{t('Select a branch...', 'اختر فرعًا...')}</option>
-              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </LabeledSelect>
-          </div>
-          {createError && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{createError}</p>}
-        </form>
-      </Modal>
-
       <ConfirmDialog
         open={!!toggle}
         title={toggle?.isActive ? t('Deactivate this account?', 'إيقاف هذا الحساب؟') : t('Activate this account?', 'تفعيل هذا الحساب؟')}
@@ -222,18 +157,13 @@ export default function VendorStaffPage() {
         onConfirm={() => void confirmToggle()}
         onClose={() => setToggle(null)}
       />
-      {editingStaff && (
-        <SimpleEditModal
-          title={['Edit store staff member', 'تعديل موظف المتجر']}
-          path={`/admin/vendor-staff/${editingStaff.id}`}
-          initial={editingStaff as unknown as Record<string, unknown>}
-          fields={[
-            { key: 'fullName', label: ['Full name', 'الاسم الكامل'], required: true },
-            { key: 'phone', label: ['Phone (sign-in)', 'الهاتف (للدخول)'], kind: 'phone', required: true, hint: ['Changing it signs the person out.', 'تغييره يُخرج الشخص من الحساب.'] },
-            { key: 'role', label: ['Role', 'الدور'], options: [['VENDOR_MANAGER', 'Store manager', 'مدير المتجر'], ['VENDOR', 'Store operator', 'مشغل المتجر']] },
-          ]}
-          onClose={() => setEditingStaff(null)}
-          onSaved={async () => { setEditingStaff(null); await refresh(); }}
+      {(createOpen || editingStaff) && (
+        <VendorStaffFormModal
+          key={editingStaff?.id ?? 'new'}
+          member={editingStaff ?? undefined}
+          vendors={vendors}
+          onClose={() => { setCreateOpen(false); setEditingStaff(null); }}
+          onSaved={async () => { setCreateOpen(false); setEditingStaff(null); await refresh(); }}
         />
       )}
     </div>

@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsIn, IsOptional, IsPhoneNumber, IsString, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsEmail, IsIn, IsOptional, IsPhoneNumber, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { RequiresAnyPermission, RequiresPermission } from '../../permissions/decorators/requires-permission.decorator';
 import { BranchReadinessService } from './branch-readiness.service';
 import { Permission } from '../../permissions/permission.enum';
@@ -23,6 +23,8 @@ class EditCustomerDto extends EditPersonDto {
 
 class EditVendorStaffDto extends EditPersonDto {
   @IsOptional() @IsIn(['VENDOR', 'VENDOR_MANAGER']) role?: 'VENDOR' | 'VENDOR_MANAGER';
+  /** PD-028 forms review (2026-12-10): move this membership to another branch of the SAME store (a different store needs a new account). */
+  @IsOptional() @IsUUID() vendorBranchId?: string;
 }
 
 /**
