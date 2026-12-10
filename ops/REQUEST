@@ -1,3 +1,3 @@
 ACTION=qa-update
 ARG=""
-NOTE=QA update for 00c4429 (keep QA data): service on/off switches in Settings (PD-031), no migration, customer 1.9.0+46
+NOTE=QA update for 9bdec86 (keep QA data): admin Deactivate wording back, service switches ON/OFF only (dashboard only)
