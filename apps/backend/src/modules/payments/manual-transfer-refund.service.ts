@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
@@ -54,6 +54,36 @@ export class ManualTransferRefundService {
    * in another service's transaction instead of always committing
    * independently (the exact gap Chunk B1 built the prerequisite for).
    */
+  /**
+   * F-42 (owner 2026-12-10): a refund Operations record by hand on the Manual Transfer page. Before this, it always used the one
+   * whole-payment key, so after any earlier refund of the same transfer (for example the cancellation refund) the new one was silently
+   * taken for a replay: "Refund recorded" was shown and nothing was saved. Now: the first refund of a transfer keeps the whole-payment
+   * key (unchanged); a later one gets its own key from the page's `requestId` (one per form, so a double click or a retry records it
+   * once), still capped by F-15 (never more than paid minus already refunded). Without a `requestId` (an older page) a later refund is
+   * refused out loud instead of being skipped. The payment row is locked so two people cannot both pass the cap.
+   */
+  async recordAdminRefund(params: { paymentId: string; amountMinor: number; reason?: string; actorUserId: string; requestId?: string }): Promise<void> {
+    await this.dataSource.transaction(async (m) => {
+      const locked = await m.getRepository(Payment).createQueryBuilder('payment').where('payment.id = :id', { id: params.paymentId }).setLock('pessimistic_write').getOne();
+      if (!locked) throw new NotFoundException('Payment not found.');
+      const wholeKey = `manual-transfer-refund:${params.paymentId}`;
+      const events = m.getRepository(FinancialEvent);
+      let idempotencyKey = wholeKey;
+      if (params.requestId && (await events.findOne({ where: { idempotencyKey: `${wholeKey}:admin:${params.requestId}` } }))) {
+        idempotencyKey = `${wholeKey}:admin:${params.requestId}`; // a retry of this same form: recorded once
+      } else if (await events.findOne({ where: { idempotencyKey: wholeKey } })) {
+        if (!params.requestId) {
+          throw new ConflictException({
+            message: 'A refund was already recorded for this transfer. Reload the page and record the additional refund again.',
+            details: { code: 'REFUND_ALREADY_RECORDED', refundedMinor: await this.getRefundedAmountMinor(locked.id, m) },
+          });
+        }
+        idempotencyKey = `${wholeKey}:admin:${params.requestId}`;
+      }
+      await this.recordRefund({ paymentId: params.paymentId, amountMinor: params.amountMinor, reason: params.reason, actorUserId: params.actorUserId, idempotencyKey }, m);
+    });
+  }
+
   async recordRefund(
     params: {
       paymentId: string;

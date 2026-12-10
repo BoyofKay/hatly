@@ -99,14 +99,15 @@ export class AdminManualTransferController {
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
   async refund(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('paymentId') paymentId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() dto: RecordRefundDto,
   ) {
-    await this.manualTransferRefundService.recordRefund({
+    await this.manualTransferRefundService.recordAdminRefund({
       paymentId,
       amountMinor: dto.amountMinor,
       reason: dto.reason,
       actorUserId: user.id,
+      requestId: dto.requestId,
     });
     return { data: { recorded: true } };
   }
