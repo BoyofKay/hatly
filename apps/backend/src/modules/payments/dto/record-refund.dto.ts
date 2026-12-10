@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Min } from 'class-validator';
+import { IsInt, IsOptional, IsString, IsUUID, MaxLength, Min } from 'class-validator';
 
 export class RecordRefundDto {
   @IsInt()
@@ -7,5 +7,11 @@ export class RecordRefundDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   reason?: string;
+
+  /** F-42: one id per refund form on the page, so a double click or a retry records the refund once. */
+  @IsOptional()
+  @IsUUID()
+  requestId?: string;
 }

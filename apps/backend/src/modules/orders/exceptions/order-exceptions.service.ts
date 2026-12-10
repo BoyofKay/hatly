@@ -107,6 +107,10 @@ export class OrderExceptionsService {
       let id: string;
       if (open) {
         if (open.customer_decision) throw err(409, 'EXCEPTION_ALREADY_DECIDED', 'The customer has already answered; more items cannot be added to this case.');
+        // Owner test 2026-12-10: a second report of an item the customer is already being asked about (a stale page, a double click, the
+        // store and Operations both reporting) must not ask the customer again. New items still join the open case.
+        const already = await m.query(`SELECT order_item_id FROM order_exception_items WHERE exception_id = $1 AND order_item_id = ANY($2::uuid[])`, [open.id, items.map((i) => i.id)]);
+        if (already.length > 0) throw err(409, 'ITEM_ALREADY_REPORTED', 'This item was already reported; the customer is being asked about it. Refresh the page to see the case.');
         id = open.id;
       } else {
         const [created] = await m.query(

@@ -558,6 +558,19 @@ void main() {
     });
 
     testWidgets(
+        'nothing left to collect (amount due 0): no Cash Collection step, straight to Proof of Delivery (owner test 2026-12-10)',
+        (tester) async {
+      final api = await pump(tester, _codDelivery(amountDueMinor: 0));
+
+      await tester.tap(find.text('Delivered'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cash Collection'), findsNothing);
+      expect(find.text('Proof of Delivery'), findsOneWidget);
+      expect(api.cashRemainderCalls, isEmpty);
+    });
+
+    testWidgets(
         'exact cash: confirming proceeds straight to Proof of Delivery with no cash-remainder submission',
         (tester) async {
       final api = await pump(tester, _codDelivery(amountDueMinor: 4000));
