@@ -70,7 +70,7 @@ for the transfer apps (owner 2026-12-09). Same version number, screens, rules, A
 
 **B. Owner, certificate key, once (Windows):** Start → "PowerShell" → run `cd $HOME\Desktop`, then
 `ssh-keygen -t rsa -b 2048 -m PEM -f hatly_ios_cert_key` and press Enter twice (no passphrase). Two files appear on the Desktop; the
-one without an extension is the key (its first line is `-----BEGIN RSA PRIVATE KEY-----`). Open it with `notepad hatly_ios_cert_key`
+one without an extension is the key (its first line starts with five dashes and the words "BEGIN RSA PRIVATE KEY"). Open it with `notepad hatly_ios_cert_key`
 to copy it into the secret (step E). Keep the file offline as a backup; never send it to anyone.
 
 **C. Owner, Firebase (the same project as Android push), once**
