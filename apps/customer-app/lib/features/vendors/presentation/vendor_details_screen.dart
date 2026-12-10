@@ -9,6 +9,7 @@ import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/hatly_soft_image.dart';
 import '../../../shared_widgets/hatly_service_invite.dart';
 import '../../../shared_widgets/greyscale.dart';
+import '../../hatly_service/data/service_availability.dart';
 import '../../../shared_widgets/hatly_cta_button.dart';
 import '../../../shared_widgets/hatly_text_field.dart';
 import '../../../shared_widgets/store_cover_image.dart';
@@ -295,6 +296,11 @@ class _VendorDetailsContent extends ConsumerWidget {
                     sortOption != 'highestRated' &&
                     sortOption != 'offers';
                 if (browsingAll) {
+                  // Owner 2026-12-10: also greyed out when Hatly Service itself is switched off in Settings.
+                  final storeClosed = !details.branch.isOpen;
+                  final serviceClosed =
+                      !watchServiceAvailability(ref).hatlyService;
+                  final cardClosed = storeClosed || serviceClosed;
                   return SliverToBoxAdapter(
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
@@ -302,16 +308,18 @@ class _VendorDetailsContent extends ConsumerWidget {
                       // Owner 2026-12-10: a closed store takes no order of any kind — its Hatly Service card is greyed out too.
                       child: Opacity(
                         key: const Key('store-no-items-dim'),
-                        opacity: details.branch.isOpen ? 1 : 0.55,
+                        opacity: cardClosed ? 0.55 : 1,
                         child: Greyscale(
-                        enabled: !details.branch.isOpen,
+                        enabled: cardClosed,
                         child: HatlyServiceInvite(
                         key: const Key('store-no-items-invite'),
                         icon: Icons.delivery_dining_outlined,
                         title: isArabic
                             ? 'قول لهاتلي محتاج إيه من $vendorName وإحنا نجيبهولك.'
                             : "Tell Hatly what you need from $vendorName and we'll bring it to you.",
-                        description: !details.branch.isOpen
+                        description: serviceClosed && !storeClosed
+                            ? l10n.serviceClosedHatly
+                            : storeClosed
                             ? (isArabic
                                 ? 'المتجر مقفول دلوقتي. تقدر تطلب منه لما يفتح.'
                                 : 'This store is closed now. You can order from it when it opens.')
@@ -324,7 +332,7 @@ class _VendorDetailsContent extends ConsumerWidget {
                               ? 'اطلب بخدمة هاتلي'
                               : 'Order with Hatly Service',
                           // Owner 2026-12-05: like the store's own bubble — From is this store, To the customer's address.
-                          onPressed: !details.branch.isOpen
+                          onPressed: cardClosed
                               ? null
                               : () => context.push(storeHatlyServiceRoute(
                                   placeName: vendorName,

@@ -82,6 +82,17 @@ export class CheckoutPlannerService {
     const blockers: CheckoutPlan['blockers'] = [];
 
     // ---- 1. vendors, availability -------------------------------------------------------------------------------
+    // Owner 2026-12-10: a service switched off in Settings takes no order, also for a cart filled before it was switched off.
+    const services = await this.businessConfigService.getServiceAvailability(manager);
+    for (const group of cart.groups) {
+      if (!group.items?.length) continue;
+      if (group.groupType === CartGroupType.AD_HOC_SERVICE) {
+        const service = group.adHocServiceType === AdHocServiceType.DELIVER_TO_PLACE ? 'wasaly' : 'hatlyService';
+        if (!services[service]) await this.businessConfigService.assertServiceOpen(service, manager);
+      } else if (!services.storeCustomRequests && group.items?.some((item) => !item.productId)) {
+        await this.businessConfigService.assertServiceOpen('storeCustomRequests', manager);
+      }
+    }
     const catalogBranchIds = [
       ...new Set(cart.groups.filter((g) => g.groupType === CartGroupType.CATALOG && g.vendorBranchId).map((g) => g.vendorBranchId!)),
     ];

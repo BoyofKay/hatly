@@ -57,6 +57,9 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.EARLY_DISPATCH_ENABLED, // unset = off
   BusinessConfigKey.WASALY_CONSENT_REQUIRED, // unset = on
   BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, // unset = on
+  BusinessConfigKey.HATLY_SERVICE_ENABLED, // unset = on
+  BusinessConfigKey.WASALY_SERVICE_ENABLED, // unset = on
+  BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED, // unset = on
   BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
   BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
   // PD-026: unset = one rate for the whole distance / 3 km / no maximum fee.
@@ -173,6 +176,18 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
     valid: (v) => typeof v === 'boolean',
     message: 'WASALY_PICKUP_PHOTO_REQUIRED must be true or false.',
   },
+  [BusinessConfigKey.HATLY_SERVICE_ENABLED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'HATLY_SERVICE_ENABLED must be true or false.',
+  },
+  [BusinessConfigKey.WASALY_SERVICE_ENABLED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'WASALY_SERVICE_ENABLED must be true or false.',
+  },
+  [BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'STORE_CUSTOM_REQUESTS_ENABLED must be true or false.',
+  },
   [BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120,
     message: 'DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES must be a whole number of minutes from 0 to 120; clear it for the 10-minute default.',
@@ -215,6 +230,18 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
     valid: (v) => typeof v === 'boolean',
     message: 'CUSTOMER_OTP_ENABLED must be true or false.',
   },
+};
+
+export interface ServiceAvailability {
+  hatlyService: boolean;
+  wasaly: boolean;
+  storeCustomRequests: boolean;
+}
+
+const SERVICE_CLOSED_MESSAGES: Record<keyof ServiceAvailability, string> = {
+  hatlyService: 'Hatly Service is closed at the moment and is not taking orders.',
+  wasaly: 'Wasaly is closed at the moment and is not taking orders.',
+  storeCustomRequests: 'Custom requests to stores are closed at the moment.',
 };
 
 @Injectable()
@@ -378,6 +405,26 @@ export class BusinessConfigService {
   /** F-17: Wasaly pickup photo required? On unless explicitly set to false. */
   async isWasalyPickupPhotoRequired(): Promise<boolean> {
     return (await this.get<boolean | null>(BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, null)) !== false;
+  }
+
+  /** Owner 2026-12-10: which customer services are open now (each is on unless explicitly set to false). */
+  async getServiceAvailability(manager?: EntityManager): Promise<ServiceAvailability> {
+    const on = async (key: BusinessConfigKey) => (await this.get<boolean | null>(key, null, manager)) !== false;
+    return {
+      hatlyService: await on(BusinessConfigKey.HATLY_SERVICE_ENABLED),
+      wasaly: await on(BusinessConfigKey.WASALY_SERVICE_ENABLED),
+      storeCustomRequests: await on(BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED),
+    };
+  }
+
+  /** Throws 400 SERVICE_CLOSED when the given service is switched off in Settings. */
+  async assertServiceOpen(service: keyof ServiceAvailability, manager?: EntityManager): Promise<void> {
+    const availability = await this.getServiceAvailability(manager);
+    if (availability[service]) return;
+    throw new BadRequestException({
+      message: SERVICE_CLOSED_MESSAGES[service],
+      details: { code: 'SERVICE_CLOSED', service },
+    });
   }
 
   async isEarlyDispatchEnabled(): Promise<boolean> {

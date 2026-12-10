@@ -885,6 +885,12 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
   - **A closed store takes no order of any kind** (owner 2026-12-10): its "Order with Hatly Service" card (shown when the store has no items listed) is greyed out with "This store is closed now", like the store itself. Admin wording: "Close (no orders)" keeps a store visible and greyed out; "Hide from the app" (formerly "Deactivate / إيقاف") removes it from the customer app.
   - **Customers on an older app** (before 1.8.0) see the update message; once 1.8.0 is in the store the owner sets "Latest customer app build" to it in Settings.
 
+### PD-031 — Owner decision of 2026-12-10: switch each customer service on or off (APPROVED)
+
+- **A. What.** Admin → Settings → Orders has three switches, each **on unless switched off**: "Hatly Service open" ("هاتلي من مكان", BUY_FROM_PLACE — including a store's "Order with Hatly Service" card), "Wasaly open" ("وصّلي لمكان", DELIVER_TO_PLACE) and "Store custom requests open" (the Hatly bubble: custom items at a store). They sit beside each store's own open/closed switch and working hours, which are unchanged.
+- **B. Customer app (1.9.0+).** A switched-off service is shown greyed out like a closed store, with "Closed now / مقفولة دلوقتي"; tapping it says the service is closed and opens nothing. The home entry stays usable while either Hatly Service or Wasaly is open (the closed one is greyed inside). The app reads the switches each time a screen that shows a service opens; if it cannot read them it shows the service as open and the server decides.
+- **C. Server.** A switched-off service cannot be added to the cart, quoted or ordered — also for a cart filled before it was switched off (error `SERVICE_CLOSED` with the service named). Menu orders from stores are never affected by these switches. A sector's own custom-request setting still applies when the bubble switch is on. Orders already placed continue normally.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;

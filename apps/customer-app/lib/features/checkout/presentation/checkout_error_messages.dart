@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/network/api_exception.dart';
+import '../../hatly_service/presentation/service_closed.dart';
 
 /// Customer Offers Integration. Checkout-time structured business
 /// errors — mirrors cart_error_messages.dart's exact pattern (switch
@@ -32,6 +33,10 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
       return l10n.checkoutErrorInsufficientInventory;
     case 'OFFER_MECHANISM_CONFLICT':
       return l10n.checkoutErrorOfferConflict;
+    case 'SERVICE_CLOSED':
+      final details = error.details;
+      return serviceClosedMessage(
+          l10n, details is Map ? details['service'] : null);
     case 'WASALY_CONSENT_OUTDATED':
     case 'WASALY_CONSENT_INCOMPLETE':
     case 'WASALY_CONSENT_REQUIRED':
@@ -131,9 +136,14 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
 
 /// The customer-facing text for one quote blocker, or null when the checkout screen already explains it right where the
 /// customer acts (address card, payment section) and repeating it would be noise.
-String? checkoutBlockerMessage(BuildContext context, String code) {
+String? checkoutBlockerMessage(BuildContext context, String code,
+    [Object? details]) {
   final l10n = AppLocalizations.of(context);
   switch (code) {
+    // Owner 2026-12-10: a service switched off in Settings.
+    case 'SERVICE_CLOSED':
+      return serviceClosedMessage(
+          l10n, details is Map ? details['service'] : null);
     // Explained inline.
     case 'DELIVERY_ADDRESS_REQUIRED':
     case 'ADDRESS_REQUIRED':

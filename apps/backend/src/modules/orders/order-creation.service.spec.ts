@@ -188,6 +188,9 @@ function buildHarness(opts: {
     },
   };
   const businessConfigService = {
+    // Owner 2026-12-10 service switches: all open here (covered by e2e 187).
+    getServiceAvailability: jest.fn(async () => ({ hatlyService: true, wasaly: true, storeCustomRequests: true })),
+    assertServiceOpen: jest.fn(async () => undefined),
     isMultiVendorOrdersEnabled: jest.fn(async () => opts.multiVendorEnabled ?? true),
     // F-17 consent is covered by e2e 186; these cases test routing and pricing (the switch is off here).
     isWasalyConsentRequired: jest.fn(async () => false),

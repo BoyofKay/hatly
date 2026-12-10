@@ -3451,4 +3451,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutErrorWasalyConsent => 'The Wasaly conditions were updated. Please read and accept them again.';
+
+  @override
+  String get serviceClosedBadge => 'Closed now';
+
+  @override
+  String get serviceClosedHatly => 'Hatly (Buy from a place) is closed now. Please try again later.';
+
+  @override
+  String get serviceClosedWasaly => 'Wasaly (Deliver to a place) is closed now. Please try again later.';
+
+  @override
+  String get serviceClosedStoreRequests => 'Asking a store for items not on its menu is closed now. You can still order from the store\'s menu.';
+
+  @override
+  String get serviceClosedAll => 'Hatly Service is closed now. Please try again later.';
 }

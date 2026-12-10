@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/localization/l10n/app_localizations.dart';
 import '../../../../core/theme/hatly_theme.dart';
+import '../../../../shared_widgets/greyscale.dart';
+import '../../../hatly_service/data/service_availability.dart';
+import '../../../hatly_service/presentation/service_closed.dart';
 
 /// Entry point for the standalone Hatly Service
 /// (`/hatly-service`, see `hatly_service_screen.dart`) — a wide,
@@ -13,16 +17,25 @@ import '../../../../core/theme/hatly_theme.dart';
 /// this capability was found anywhere in the app (checked before
 /// adding this), so this is a new, additive section — it does not
 /// replace or reorder anything in the approved Home structure.
-class HatlyServiceEntryCard extends StatelessWidget {
+class HatlyServiceEntryCard extends ConsumerWidget {
   const HatlyServiceEntryCard({super.key, this.buyFromPlaceOnly = false});
 
   /// UI entry context only. No change to Hatly/Wasaly cart or order workflows.
   final bool buyFromPlaceOnly;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    // Owner 2026-12-10: a service switched off in Settings is greyed out like a closed store. The sector entry is Hatly Service
+    // only; the full entry stays usable while either Hatly Service or Wasaly is open (the closed one is greyed inside).
+    final services = watchServiceAvailability(ref);
+    final closed = buyFromPlaceOnly
+        ? !services.hatlyService
+        : !services.hatlyService && !services.wasaly;
+    final closedMessage = buyFromPlaceOnly
+        ? l10n.serviceClosedHatly
+        : l10n.serviceClosedAll;
     // chevron_right is a directional icon: Flutter mirrors it in RTL, so it always points "forward".
     const chevron = Icons.chevron_right;
 
@@ -39,10 +52,14 @@ class HatlyServiceEntryCard extends StatelessWidget {
               ? 'sector-hatly-service-entry'
               : 'home-hatly-service-entry'),
           borderRadius: BorderRadius.circular(HatlyRadius.card),
-          onTap: () => context.push(buyFromPlaceOnly
-              ? '/hatly-service?entry=sector'
-              : '/hatly-service'),
-          child: Container(
+          onTap: closed
+              ? () => showServiceClosed(context, closedMessage)
+              : () => context.push(buyFromPlaceOnly
+                  ? '/hatly-service?entry=sector'
+                  : '/hatly-service'),
+          child: Greyscale(
+            enabled: closed,
+            child: Container(
             padding: const EdgeInsets.all(HatlySpacing.md),
             decoration: BoxDecoration(
               color: p.accentSoft,
@@ -69,7 +86,10 @@ class HatlyServiceEntryCard extends StatelessWidget {
                               color: p.textPrimary,
                               fontWeight: FontWeight.w800)),
                       const SizedBox(height: 2),
-                      Text(l10n.hatlyServiceEntrySubtitle,
+                      Text(
+                          closed
+                              ? l10n.serviceClosedBadge
+                              : l10n.hatlyServiceEntrySubtitle,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: context.type.caption
@@ -80,6 +100,7 @@ class HatlyServiceEntryCard extends StatelessWidget {
                 Icon(chevron, color: p.textMuted),
               ],
             ),
+          ),
           ),
         ),
       ),

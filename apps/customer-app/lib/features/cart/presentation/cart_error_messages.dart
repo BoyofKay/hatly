@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/network/api_exception.dart';
+import '../../hatly_service/presentation/service_closed.dart';
 
 /// Cart mutation errors carry a specific reason in
 /// [ApiException.businessCode] (see cart.service.ts on the backend) —
@@ -11,6 +12,10 @@ String localizedCartErrorMessage(BuildContext context, ApiException error) {
   final l10n = AppLocalizations.of(context);
 
   switch (error.businessCode) {
+    case 'SERVICE_CLOSED':
+      final details = error.details;
+      return serviceClosedMessage(
+          l10n, details is Map ? details['service'] : null);
     case 'PRODUCT_UNAVAILABLE':
       return l10n.cartErrorProductUnavailable;
     case 'BRANCH_UNAVAILABLE':
