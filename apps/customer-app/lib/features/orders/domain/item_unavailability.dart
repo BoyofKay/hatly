@@ -21,7 +21,8 @@ class ItemUnavailability {
       {required this.id,
       required this.status,
       required this.customerDecision,
-      required this.items});
+      required this.items,
+      this.continueWithoutPossible = true});
 
   final String id;
 
@@ -31,6 +32,10 @@ class ItemUnavailability {
   /// CONTINUE_WITHOUT · CANCEL_ORDER · null (not answered yet, or an answer that could not be carried out was cleared).
   final String? customerDecision;
   final List<UnavailableItem> items;
+
+  /// Owner QA 2026-12-11 (PD-016 C5): false when nothing would be left of the order without these items — the only answer is to
+  /// cancel. An older server sends nothing: both answers are shown, as before.
+  final bool continueWithoutPossible;
 
   bool get isClosed => status == 'RESOLVED' || status == 'WITHDRAWN';
 
@@ -58,6 +63,8 @@ class ItemUnavailability {
         items: ((json['items'] as List?) ?? const [])
             .map((e) => UnavailableItem.fromJson(e as Map<String, dynamic>))
             .toList(),
+        continueWithoutPossible:
+            json['continueWithoutPossible'] as bool? ?? true,
       );
 }
 

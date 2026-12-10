@@ -1612,5 +1612,11 @@
   "logoutAllDevicesTitle": "تسجيل الخروج من كل الأجهزة؟",
   "logoutAllDevicesBody": "هيتم تسجيل خروجك من هاتلي على كل الموبايلات، ومنها الموبايل ده. استخدم ده لو موبايلك ضاع أو حد تاني استخدم حسابك. هتدخل تاني بكلمة المرور بتاعتك.",
   "logoutAllDevicesConfirm": "خروج من كل الأجهزة",
-  "logoutAllDevicesFailed": "مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني."
+  "logoutAllDevicesFailed": "مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.",
+  "itemUnavailableNothingLeft": "بدون هذه المنتجات لن يتبقى شيء لتجهيزه من هذا المتجر، لذلك لا يمكن إكمال الطلب. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.",
+  "checkoutCreditNeedsVerification": "يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.",
+  "checkoutCreditAddMore": "أضف مشتريات بقيمة {amount} إضافية من المتاجر التي يشملها الرصيد لاستخدامه",
+  "@checkoutCreditAddMore": {"placeholders": {"amount": {"type": "String"}}},
+  "checkoutCreditNotForOrder": "لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)",
+  "checkoutCreditNotAvailableNow": "غير متاح حاليًا"
 }

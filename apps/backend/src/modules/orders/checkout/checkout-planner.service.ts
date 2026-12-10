@@ -612,6 +612,13 @@ export class CheckoutPlannerService {
         lock: isOrder,
       });
     }
+    if (!credit && this.hatlyCreditService && (isAdHocCart || isPickup) && !isOrder) {
+      // Owner QA 2026-12-11: credit the customer holds is never silently missing at checkout — say it does not pay this kind of order.
+      const held = await this.hatlyCreditService.vouchers(manager, input.customerId);
+      if (held.length > 0) {
+        credit = { balanceMinor: held.reduce((t, v) => t + v.balanceMinor, 0), appliedMinor: 0, uses: [], blocked: held.map((v) => ({ code: v.code, reason: 'PROMO_CREDIT_NOT_FOR_ORDER' as const })) };
+      }
+    }
     const creditAppliedMinor = credit?.appliedMinor ?? 0;
     const payableAfterCredit = totalMinor === null ? null : totalMinor - creditAppliedMinor;
 

@@ -145,6 +145,9 @@ function CasePanel({ id, canCancel, canAct, onClose, onChanged, money, dateTime 
   const d = ex.data;
   const closed = d && (d.status === 'RESOLVED' || d.status === 'WITHDRAWN');
   const already = d?.customerDecision as string | null;
+  // Owner QA 2026-12-11 (PD-016 C5): when nothing would be left without these items, the only possible answer is to cancel.
+  const noContinue = d?.continueWithoutPossible === false;
+  useEffect(() => { if (noContinue) setDecision('CANCEL_ORDER'); }, [noContinue]);
 
   const run = async (path: string, body: unknown, ok: string) => {
     setBusy(true); setError(null);
@@ -196,10 +199,11 @@ function CasePanel({ id, canCancel, canAct, onClose, onChanged, money, dateTime 
                   <div className="mb-3 space-y-3">
                     <p className="text-gray-600">{t('No answer yet. Call the customer (see the customer page for the number), then record exactly what they said. You cannot decide for them.', 'لا يوجد جواب بعد. اتصل بالعميل (الرقم في صفحة العميل) ثم سجّل ما قاله بالضبط. لا يمكنك اتخاذ القرار نيابةً عنه.')}</p>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                      <LabeledSelect label={t('Decision', 'القرار')} value={decision} onChange={(e) => setDecision(e.target.value)}><option value="CONTINUE_WITHOUT">{t('Continue without the items', 'الاستمرار بدون المنتجات')}</option>{canCancel && <option value="CANCEL_ORDER">{t('Cancel the entire order', 'إلغاء الطلب كاملًا')}</option>}</LabeledSelect>
+                      <LabeledSelect label={t('Decision', 'القرار')} value={decision} onChange={(e) => setDecision(e.target.value)}>{!noContinue && <option value="CONTINUE_WITHOUT">{t('Continue without the items', 'الاستمرار بدون المنتجات')}</option>}{canCancel && <option value="CANCEL_ORDER">{t('Cancel the entire order', 'إلغاء الطلب كاملًا')}</option>}</LabeledSelect>
                       <LabeledSelect label={t('How you reached them', 'طريقة التواصل')} value={channel} onChange={(e) => setChannel(e.target.value)}><option value="PHONE">{t('Phone call', 'مكالمة هاتفية')}</option><option value="WHATSAPP">WhatsApp</option></LabeledSelect>
                       <div className="sm:col-span-3"><LabeledTextarea label={t('Note of the conversation (required)', 'ملخص المحادثة (مطلوب)')} rows={2} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} /></div>
                     </div>
+                    {noContinue && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-900" data-testid="exception-no-continue">{t('Nothing would be left of this order (or of this store\'s share of it) without these items, so it can only be cancelled. Ask a supervisor to cancel it if you cannot.', 'لن يتبقى شيء من هذا الطلب (أو من الجزء الخاص بهذا المتجر) بدون هذه المنتجات، لذلك لا يمكن إلا إلغاؤه. إن لم تكن لديك صلاحية الإلغاء فاطلب من مشرف إلغاءه.')}</p>}
                     {!canCancel && <p className="text-xs text-gray-500">{t('Cancelling the whole order needs supervisor authority.', 'إلغاء الطلب كاملًا يحتاج صلاحية مشرف.')}</p>}
                   </div>
                 )}

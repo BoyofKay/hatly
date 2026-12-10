@@ -3447,4 +3447,21 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get logoutAllDevicesFailed => 'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.';
+
+  @override
+  String get itemUnavailableNothingLeft => 'بدون هذه المنتجات لن يتبقى شيء لتجهيزه من هذا المتجر، لذلك لا يمكن إكمال الطلب. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+
+  @override
+  String get checkoutCreditNeedsVerification => 'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.';
+
+  @override
+  String checkoutCreditAddMore(String amount) {
+    return 'أضف $amount أخرى من المتاجر التي يشملها لاستخدامه';
+  }
+
+  @override
+  String get checkoutCreditNotForOrder => 'لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)';
+
+  @override
+  String get checkoutCreditNotAvailableNow => 'غير متاح حاليًا';
 }

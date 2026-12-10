@@ -124,14 +124,21 @@ class _ItemUnavailabilityCardState
               ),
             const SizedBox(height: HatlySpacing.sm),
             if (q.needsAnswer && _doneMessageKey == null) ...[
-              Text(l10n.itemUnavailableBody, style: context.type.small),
+              Text(
+                  q.continueWithoutPossible
+                      ? l10n.itemUnavailableBody
+                      : l10n.itemUnavailableNothingLeft,
+                  key: const Key('item-unavailable-body'),
+                  style: context.type.small),
               const SizedBox(height: HatlySpacing.md),
-              ElevatedButton(
-                  key: const Key('item-unavailable-continue'),
-                  onPressed:
-                      _busy ? null : () => _answer(q, 'CONTINUE_WITHOUT'),
-                  child: Text(l10n.itemUnavailableContinue)),
-              const SizedBox(height: HatlySpacing.sm),
+              if (q.continueWithoutPossible) ...[
+                ElevatedButton(
+                    key: const Key('item-unavailable-continue'),
+                    onPressed:
+                        _busy ? null : () => _answer(q, 'CONTINUE_WITHOUT'),
+                    child: Text(l10n.itemUnavailableContinue)),
+                const SizedBox(height: HatlySpacing.sm),
+              ],
               OutlinedButton(
                   key: const Key('item-unavailable-cancel'),
                   onPressed: _busy ? null : () => _confirmCancel(q),
