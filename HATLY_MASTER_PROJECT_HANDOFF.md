@@ -52,6 +52,16 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-10 09:30 UTC — PRODUCTION RELEASE of `84ec4fc` (PD-028 staff accountability + one add/edit form), by Claude
+- **Owner UAT:** passed on QA release `20261210T085558Z-eb87c0672e58` (`84ec4fc`, qa-update run 48509352470); owner authorized the Production release on 2026-12-10.
+- **Deployed:** `ACTION=deploy`, run 48514644143 (log `logs/20261210T093031Z-deploy-48514644143.log` on `ops-log`). Production release **`20261210T092710Z-8879dc7c3a66`**. Rollback target: `20261208T113632Z-3d64129140de` (ca0f362).
+- **Backup:** `hatly-prod-20261210T092940Z.dump`, restore drill OK (120 tables, 126 migrations, 137 users).
+- **Migrations applied (126 → 129):** `1700012600000-HatlyFundedDiscountsPermission`, `1700012700000-StaffMonitoring`, `1700012800000-StaffShiftTypes`. No pending migrations remain.
+- **Smoke:** backend + dashboard healthy, no recent backend errors, `api.hatly.dev/api/v1/health/ready` 200, `admin.hatly.dev` 307 (login redirect). QA untouched.
+- **Approval tag** `approved-2026-12-10` on `84ec4fc`: the session proxy refused the tag push again — owner to add it (GitHub → Releases/Tags, or `git tag approved-2026-12-10 84ec4fc && git push origin approved-2026-12-10`).
+- No app builds: this release is server + admin panel only.
+- Also on 2026-12-10: PR #71 reworded one line in `docs/launch/IOS_RELEASE_TRACK.md` — the release bundle's private-key scan refused a quoted key header and stopped the first qa-update (run 48508127045, nothing reached the servers).
+
 ### 2026-12-10 — One form for add and edit on the last five admin screens (PD-028 follow-up item 1), by Claude
 - PR #70: stores, sectors, store staff, service areas and menu categories now open the same form for Add and Edit (same fields, same order). Stores: English + Arabic name only — **owner 2026-12-10: no logo address field**, the logo and banner are uploaded on the store page. Sectors: slug shown but fixed on edit. Store staff: password on add only (edit → Reset password); store fixed on edit, branch changeable. Service areas: adding can set the hub and far-store surcharge. Categories: dialog; a new one is suggested after the last.
 - Server: `PATCH admin/vendor-staff/:id` accepts `vendorBranchId` — another branch of the SAME store only (`OTHER_STORE_BRANCH`, `ALREADY_ON_BRANCH`); the person is signed out; the phone is checked before any write. No migration.
