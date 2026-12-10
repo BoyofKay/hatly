@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
@@ -8,6 +8,7 @@ import { RejectManualTransferDto } from './dto/reject-manual-transfer.dto';
 import { ManualTransferRefundService } from './manual-transfer-refund.service';
 import { RecordRefundDto } from './dto/record-refund.dto';
 import { MarkRefundSentDto } from './dto/mark-refund-sent.dto';
+import { TransferShortfallService } from './transfer-shortfall.service';
 
 /**
  * No @UseGuards here — PermissionsGuard is global, same pattern as
@@ -19,6 +20,7 @@ export class AdminManualTransferController {
   constructor(
     private readonly adminManualTransferService: AdminManualTransferService,
     private readonly manualTransferRefundService: ManualTransferRefundService,
+    private readonly shortfall: TransferShortfallService,
   ) {}
 
   @Get()
@@ -71,8 +73,18 @@ export class AdminManualTransferController {
     @Param('paymentId') paymentId: string,
     @Body() dto: RejectManualTransferDto,
   ) {
-    const payment = await this.adminManualTransferService.reject(paymentId, user.id, dto.reason);
+    // F-06: with a reason code the payment waits for the customer's choice; without one (older clients) it is the terminal rejection.
+    const payment = dto.code
+      ? await this.shortfall.reject(paymentId, user.id, { code: dto.code, receivedMinor: dto.receivedMinor, note: dto.reason })
+      : await this.adminManualTransferService.reject(paymentId, user.id, dto.reason);
     return { data: payment };
+  }
+
+  /** F-06: Operations settle a short transfer as cash on delivery for the rest (the same as the customer's choice). Cancel = the order's cancel. */
+  @Post('orders/:orderId/rest-as-cash')
+  @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
+  async restAsCash(@Param('orderId', ParseUUIDPipe) orderId: string) {
+    return { data: await this.shortfall.convertToCash(orderId, {}) };
   }
 
   /**

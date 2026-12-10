@@ -456,11 +456,27 @@ class OrderPaymentDetails {
     this.creditAmountMinor = 0,
     this.amountDueMinor,
     this.awaitingApproval = false,
+    this.rejectionCode,
+    this.receivedMinor = 0,
+    this.amountToSendMinor,
+    this.transferPaidMinor = 0,
   });
 
   final String method;
 
-  /// Transfer state (`PENDING` · `CUSTOMER_CLAIMED_TRANSFER` · `UNDER_REVIEW` · `PAID` · `REJECTED`); `DUE_ON_DELIVERY` for
+  /// F-06: why the transfer was rejected (`NO_TRANSFER` / `WRONG_AMOUNT`) while [status] is `AWAITING_CUSTOMER`.
+  final String? rejectionCode;
+
+  /// F-06: money the team confirmed as received for this transfer so far.
+  final int receivedMinor;
+
+  /// F-06: what is still to be transferred (amount − received) while the transfer is not approved.
+  final int? amountToSendMinor;
+
+  /// F-06: a cash order that started as a short transfer — the part already paid by transfer.
+  final int transferPaidMinor;
+
+  /// Transfer state (`PENDING` · `CUSTOMER_CLAIMED_TRANSFER` · `UNDER_REVIEW` · `AWAITING_CUSTOMER` · `PAID` · `REJECTED`); `DUE_ON_DELIVERY` for
   /// cash / pay-at-delivery; `PAID` for a wallet-paid order.
   final String? status;
   final int? amountMinor;
@@ -484,6 +500,10 @@ class OrderPaymentDetails {
       creditAmountMinor: (json['creditAmountMinor'] as num?)?.toInt() ?? 0,
       amountDueMinor: (json['amountDueMinor'] as num?)?.toInt(),
       awaitingApproval: json['awaitingApproval'] as bool? ?? false,
+      rejectionCode: json['rejectionCode'] as String?,
+      receivedMinor: (json['receivedMinor'] as num?)?.toInt() ?? 0,
+      amountToSendMinor: (json['amountToSendMinor'] as num?)?.toInt(),
+      transferPaidMinor: (json['transferPaidMinor'] as num?)?.toInt() ?? 0,
     );
   }
 }

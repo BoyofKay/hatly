@@ -28,6 +28,7 @@ import 'order_status_label.dart';
 import 'order_widgets.dart';
 import 'item_unavailability_card.dart';
 import 'price_confirmation_card.dart';
+import 'transfer_shortfall_card.dart';
 import '../../../shared_widgets/weight_selector.dart';
 import 'cancellation_reason_text.dart';
 import '../../../shared_widgets/voice_note/voice_note_field.dart';
@@ -153,7 +154,9 @@ class _OrderDetailsContent extends ConsumerWidget {
                 onPressed: () => context.push(
                   '/checkout/transfer/${order.id}${code != null ? '?m=$code' : ''}',
                   extra: (
-                    totalMinor: order.payment?.amountDueMinor ??
+                    // F-06: after a short transfer only the rest is sent.
+                    totalMinor: order.payment?.amountToSendMinor ??
+                        order.payment?.amountDueMinor ??
                         order.amountDueMinor ??
                         order.totalMinor,
                     orderNumber: order.orderNumber,
@@ -167,6 +170,12 @@ class _OrderDetailsContent extends ConsumerWidget {
             ),
           ]),
         ),
+      ];
+    }
+    if (status == 'AWAITING_CUSTOMER') {
+      return [
+        const SizedBox(height: HatlySpacing.ms),
+        TransferShortfallCard(order: order),
       ];
     }
     if (status == 'CUSTOMER_CLAIMED_TRANSFER' || status == 'UNDER_REVIEW') {
@@ -1110,6 +1119,8 @@ class _PaymentCard extends StatelessWidget {
         return l10n.orderPaymentStatusPaid;
       case 'REJECTED':
         return l10n.orderPaymentStatusRejected;
+      case 'AWAITING_CUSTOMER':
+        return l10n.orderPaymentStatusAwaitingCustomer;
       case 'DUE_ON_DELIVERY':
         return l10n.orderPaymentStatusDueOnDelivery;
       default:
@@ -1152,7 +1163,14 @@ class _PaymentCard extends StatelessWidget {
                   value: formatMinorUnits(wallet, context),
                   ltrValue: true,
                   color: p.success),
-            if (due != null && (wallet > 0 || credit > 0))
+            if ((payment?.transferPaidMinor ?? 0) > 0)
+              OrderInfoRow(
+                  key: const Key('order-transfer-paid'),
+                  label: l10n.orderPaidByTransfer,
+                  value: formatMinorUnits(payment!.transferPaidMinor, context),
+                  ltrValue: true,
+                  color: p.success),
+            if (due != null && (wallet > 0 || credit > 0 || (payment?.transferPaidMinor ?? 0) > 0))
               OrderInfoRow(
                   label: l10n.checkoutAmountDue,
                   value: formatMinorUnits(due, context),

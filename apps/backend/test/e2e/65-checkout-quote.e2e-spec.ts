@@ -527,34 +527,34 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
   });
 
   describe('payment gating in the backend state machines', () => {
-    it('a MANUAL_TRANSFER order: the vendor may ACCEPT but not PREPARE, admin cannot move the order to PREPARING, and nothing dispatches — until the payment is approved', async () => {
+    it('a MANUAL_TRANSFER order (F-14, owner 2026-12-10): nobody may ACCEPT, PREPARE or dispatch — not the vendor, not Operations on its behalf, not admin — until the payment is approved', async () => {
       await s.driver({ lat: 30.4212, lng: 31.5612 });
       const c = await cartFor([p1]);
       const order = expectData<any>(await place(c, { deliveryAddress: addr(), paymentMethod: 'MANUAL_TRANSFER', electronicPaymentMethod: 'INSTAPAY' }), 201);
       const seg = await segmentOf(order.id, v1);
 
       expect((await vendorStatus(v1, seg, 'CONFIRMED')).status).toBe(404); // R2: hidden from the vendor until verified
-      expectData(await opsSegment(seg, 'CONFIRMED')); // Operations may accept on its behalf
-      const blocked = await opsSegment(seg, 'PREPARING');
+      const blocked = await opsSegment(seg, 'CONFIRMED'); // Operations may NOT accept on its behalf either (F-14)
       expect(blocked.status).toBe(409);
       expect(blocked.body.error.details).toMatchObject({ code: 'PAYMENT_NOT_APPROVED', paymentStatus: 'PENDING' });
-      expectData(await adminStatus(order.id, 'CONFIRMED'));
-      const adminBlocked = await adminStatus(order.id, 'PREPARING');
+      expect((await opsSegment(seg, 'PREPARING')).status).toBe(409);
+      const adminBlocked = await adminStatus(order.id, 'CONFIRMED');
       expect(adminBlocked.status).toBe(409);
       expect(adminBlocked.body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
-      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg]))[0].status).toBe('CONFIRMED');
-      expect((await orderRow(order.id)).status).toBe('CONFIRMED');
+      expect((await adminStatus(order.id, 'PREPARING')).status).toBe(409);
+      expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [seg]))[0].status).toBe('PENDING');
+      expect((await orderRow(order.id)).status).toBe('PENDING');
 
       // claimed / under review still block
       await claim(c, order.id);
       expect((await paymentOf(order.id)).status).toBe('UNDER_REVIEW');
-      expect((await opsSegment(seg, 'PREPARING')).status).toBe(409);
+      expect((await opsSegment(seg, 'CONFIRMED')).status).toBe(409);
       // a manual dispatch attempt is blocked too
       const assign = await adminStatus(order.id, 'ASSIGNED_TO_DRIVER');
       expect(assign.status).toBeGreaterThanOrEqual(400);
 
       expectData(await approve((await paymentOf(order.id)).id), 201);
-      for (const st of ['PREPARING', 'READY_FOR_PICKUP']) expectData(await vendorStatus(v1, seg, st));
+      for (const st of ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP']) expectData(await vendorStatus(v1, seg, st));
       expect((await orderRow(order.id)).status).toBe('ASSIGNED_TO_DRIVER'); // and now it dispatches
     });
 
@@ -565,7 +565,7 @@ describe('E2E — checkout quote, address, pickup, payments and coupons (PD-006)
       await claim(c, order.id);
       expectData(await reject((await paymentOf(order.id)).id), 201);
       expect((await vendorStatus(v1, seg, 'CONFIRMED')).status).toBe(404); // a rejected transfer is never shown to the vendor
-      expectData(await opsSegment(seg, 'CONFIRMED'));
+      expect((await opsSegment(seg, 'CONFIRMED')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
       expect((await opsSegment(seg, 'PREPARING')).body.error.details.code).toBe('PAYMENT_NOT_APPROVED');
     });
 

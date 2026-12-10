@@ -59,7 +59,7 @@ export class ManualTransferRefundService {
       paymentId: string;
       amountMinor: number;
       reason?: string;
-      actorUserId: string;
+      actorUserId: string | null;
     },
     manager?: EntityManager,
   ): Promise<void> {
@@ -239,7 +239,7 @@ export class ManualTransferRefundService {
    * (`manual-transfer-refund:{paymentId}`), so it stays idempotent with the admin-recorded refund.
    */
   async recordRemainingRefund(
-    params: { paymentId: string; actorUserId: string; reason: string },
+    params: { paymentId: string; actorUserId: string | null; reason: string },
     manager: EntityManager,
   ): Promise<number> {
     const payment = await manager.getRepository(Payment).findOne({ where: { id: params.paymentId } });
@@ -361,6 +361,32 @@ export class ManualTransferRefundService {
     payment.pendingRefundStatus = PendingRefundStatus.CONVERTED;
     await manager.save(Payment, payment);
     return dueMinor;
+  }
+
+  /**
+   * F-06 (owner 2026-12-10). Called inside an order cancellation, under the payment lock, BEFORE the ordinary transfer refund. When
+   * Operations had confirmed part of a transfer (`receivedMinor > 0`) and the rest was never approved — the payment waits for the customer
+   * (AWAITING_CUSTOMER) or for the review of the rest — that confirmed money is real: the payment is settled as PAID for exactly that
+   * amount, so the ordinary refund that follows records it in Refund Requests. A rejected transfer where nothing arrived simply stays
+   * rejected. A rest that arrives after the cancellation is handled manually (owner: more than expected is manual).
+   */
+  async settleShortTransferOnCancel(orderId: string, manager: EntityManager): Promise<void> {
+    const payment = await this.lockPaymentByOrderId(orderId, manager);
+    if (!payment) return;
+    const received = Number(payment.receivedMinor ?? 0);
+    const waiting = payment.status === PaymentStatus.AWAITING_CUSTOMER;
+    if (!waiting && !(received > 0 && ManualTransferRefundService.isUnverified(payment.status))) return;
+    if (received > 0) {
+      payment.status = PaymentStatus.PAID;
+      payment.amountMinor = received;
+    } else {
+      payment.status = PaymentStatus.REJECTED;
+    }
+    payment.pendingRefundMinor = 0;
+    if (payment.pendingRefundStatus === PendingRefundStatus.PENDING) payment.pendingRefundStatus = PendingRefundStatus.VOIDED;
+    payment.pendingRefundResolvedAt = payment.pendingRefundResolvedAt ?? new Date();
+    payment.windowStartedAt = null;
+    await manager.save(Payment, payment);
   }
 
   /** PD-004. The transfer was REJECTED: Hatly never confirmed receipt, so the entitlement is voided and nothing is paid. */

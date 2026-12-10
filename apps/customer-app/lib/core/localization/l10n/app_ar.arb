@@ -1581,5 +1581,21 @@
   "voucherHistoryValidUntil": "صالحة حتى {date}",
   "@voucherHistoryValidUntil": {"placeholders": {"date": {"type": "String"}}},
   "voucherHistoryExpiredOn": "انتهت في {date}",
-  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}}
+  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}},
+  "orderTransferShortTitle": "تحويلك محتاج قرار منك",
+  "orderTransferNothingArrivedBody": "مالقيناش التحويل. حوّله تاني، أو ادفع كاش عند الاستلام، أو الغِ الطلب.",
+  "orderTransferShortBody": "وصلنا {received} من {total}. حوّل الباقي ({rest})، أو ادفع الباقي كاش عند الاستلام، أو الغِ الطلب واسترد اللي حوّلته.",
+  "@orderTransferShortBody": {"placeholders": {"received": {"type": "String"}, "total": {"type": "String"}, "rest": {"type": "String"}}},
+  "orderTransferSendRest": "حوّل الباقي",
+  "orderTransferSendAgain": "حوّل تاني",
+  "orderTransferRestCash": "ادفع الباقي كاش",
+  "orderTransferAllCash": "ادفع كاش عند الاستلام",
+  "orderTransferRestCashConfirm": "هتدفع {amount} كاش للمندوب. الطلب هيروح للمتجر دلوقتي.",
+  "@orderTransferRestCashConfirm": {"placeholders": {"amount": {"type": "String"}}},
+  "orderTransferCancelHint": "أو الغِ الطلب من تحت، واللي حوّلته بيرجعلك.",
+  "orderPaymentStatusAwaitingCustomer": "مستني قرارك",
+  "orderPaidByTransfer": "مدفوع بالتحويل",
+  "notificationTransferActionTitle": "تحويلك محتاج قرار منك",
+  "notificationTransferActionBody": "الطلب {order}: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.",
+  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}}
 }

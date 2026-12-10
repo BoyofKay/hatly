@@ -3391,4 +3391,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String voucherHistoryExpiredOn(String date) {
     return 'Expired on $date';
   }
+
+  @override
+  String get orderTransferShortTitle => 'Your transfer needs your action';
+
+  @override
+  String get orderTransferNothingArrivedBody => 'We could not find your transfer. Send it again, pay in cash on delivery, or cancel the order.';
+
+  @override
+  String orderTransferShortBody(String received, String total, String rest) {
+    return 'We received $received of $total. Send the rest ($rest), pay the rest in cash on delivery, or cancel the order and get back what you sent.';
+  }
+
+  @override
+  String get orderTransferSendRest => 'Send the rest by transfer';
+
+  @override
+  String get orderTransferSendAgain => 'Send the transfer again';
+
+  @override
+  String get orderTransferRestCash => 'Pay the rest in cash';
+
+  @override
+  String get orderTransferAllCash => 'Pay in cash on delivery';
+
+  @override
+  String orderTransferRestCashConfirm(String amount) {
+    return 'You will pay $amount in cash to the driver. The order goes to the store now.';
+  }
+
+  @override
+  String get orderTransferCancelHint => 'Or cancel the order below. What you sent is refunded to you.';
+
+  @override
+  String get orderPaymentStatusAwaitingCustomer => 'Waiting for your choice';
+
+  @override
+  String get orderPaidByTransfer => 'Paid by transfer';
+
+  @override
+  String get notificationTransferActionTitle => 'Your transfer needs your action';
+
+  @override
+  String notificationTransferActionBody(String order) {
+    return 'Order $order: open it to send the rest, pay in cash, or cancel.';
+  }
 }

@@ -12,6 +12,10 @@ import { Role } from '../../../common/enums/role.enum';
  * the payment keeps its pending refund entitlement, so money that arrives LATER is reviewed and refunded when Operations approve it — the
  * order is never reactivated. Unset window = the feature is off (no value is invented). A payment already PAID or REJECTED is never touched.
  *
+ * F-06 (owner 2026-12-10): a transfer rejected with a reason waits for the customer's choice for the same window, counted from the
+ * rejection (`window_started_at`); "send the rest" starts a new window. When it runs out the order is cancelled the same way, and money
+ * Operations had confirmed as received is refunded through Refund Requests (see ManualTransferRefundService.settleShortTransferOnCancel).
+ *
  * Runs every minute (never under NODE_ENV=test — tests call `cancelExpired()` directly), a small batch per tick, oldest first; a
  * Postgres advisory lock keeps two app instances from working the same batch. Every failure is logged and the next tick retries.
  */
@@ -62,10 +66,10 @@ export class ManualTransferExpiryService implements OnModuleInit, OnModuleDestro
           `SELECT o.id FROM orders o
              JOIN payments p ON p.order_id = o.id
             WHERE o.payment_method = 'MANUAL_TRANSFER'
-              AND p.status IN ('PENDING', 'CUSTOMER_CLAIMED_TRANSFER', 'UNDER_REVIEW')
+              AND p.status IN ('PENDING', 'CUSTOMER_CLAIMED_TRANSFER', 'UNDER_REVIEW', 'AWAITING_CUSTOMER')
               AND o.status::text = ANY($1)
-              AND o.created_at < now() - make_interval(mins => $2)
-            ORDER BY o.created_at ASC
+              AND coalesce(p.window_started_at, o.created_at) < now() - make_interval(mins => $2)
+            ORDER BY coalesce(p.window_started_at, o.created_at) ASC
             LIMIT $3`,
           [ADMIN_CANCELLABLE_STATUSES, minutes, ManualTransferExpiryService.BATCH],
         );

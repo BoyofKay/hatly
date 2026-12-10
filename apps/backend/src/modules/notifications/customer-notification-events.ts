@@ -26,6 +26,8 @@ export enum CustomerNotificationType {
   ORDER_PRICE_READY = 'ORDER_PRICE_READY',
   /** UAT 2026-11-28 (MT-07): Hatly sent the customer's refund. */
   ORDER_REFUND_SENT = 'ORDER_REFUND_SENT',
+  /** F-06 (owner 2026-12-10): the transfer was rejected (nothing, or a smaller amount, arrived); the customer chooses what to do. */
+  ORDER_TRANSFER_ACTION_NEEDED = 'ORDER_TRANSFER_ACTION_NEEDED',
 }
 
 /** English fallback for clients that do not know a type; the Customer app renders its own localized wording. */
@@ -42,6 +44,7 @@ export const CUSTOMER_NOTIFICATION_FALLBACK_TEXT: Record<CustomerNotificationTyp
   [CustomerNotificationType.ORDER_FAILED_DELIVERY]: { title: 'Delivery failed', body: 'We were unable to deliver your order.' },
   [CustomerNotificationType.ORDER_ITEM_UNAVAILABLE]: { title: 'An item in your order is unavailable', body: 'Open your order to continue without it or to cancel the order.' },
   [CustomerNotificationType.ORDER_REFUND_SENT]: { title: 'Your refund was sent', body: 'Hatly sent your refund successfully. Open your order for the details.' },
+  [CustomerNotificationType.ORDER_TRANSFER_ACTION_NEEDED]: { title: 'Your transfer needs your action', body: 'We could not confirm the full transfer. Open your order to send the rest, pay the rest in cash, or cancel.' },
   [CustomerNotificationType.ORDER_PRICE_READY]: { title: 'Your order price is ready', body: 'Open your order to accept the price. The order is cancelled if it is not accepted in time.' },
 };
 

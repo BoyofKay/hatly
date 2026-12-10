@@ -20,6 +20,7 @@ import { useLang } from '../../lib/ui/lang';
 import { HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
 import { walletWords } from './PaymentPill';
 import { OrderTotals } from '../../components/orders/OrderTotals';
+import { TransferShortfallPanel } from './TransferShortfallPanel';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { SegmentOperations } from '../../components/operations/SegmentOperations';
 import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
@@ -300,6 +301,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               )}
             </dl>
           </Card>
+          {detail.payment && <TransferShortfallPanel orderId={detail.id} payment={detail.payment} onChanged={refresh} />}
           <OrderTotals detail={detail} />
           {detail.refundSummary && <RefundSummaryCard summary={detail.refundSummary} />}
           <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} />

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
 import { IsIn, IsOptional, IsString } from 'class-validator';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -6,6 +6,7 @@ import { Roles } from '../../common/decorators/roles.decorator';
 import { Role } from '../../common/enums/role.enum';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { ManualTransferService } from './manual-transfer.service';
+import { TransferShortfallService } from './transfer-shortfall.service';
 import { RateLimitPolicies, Throttled } from '../../common/throttling/rate-limit-policies';
 
 class ChangePaymentMethodDto {
@@ -22,7 +23,10 @@ class ChangePaymentMethodDto {
 @UseGuards(RolesGuard)
 @Roles(Role.CUSTOMER)
 export class ManualTransferController {
-  constructor(private readonly manualTransferService: ManualTransferService) {}
+  constructor(
+    private readonly manualTransferService: ManualTransferService,
+    private readonly shortfall: TransferShortfallService,
+  ) {}
 
   @Get('config')
   async getConfig() {
@@ -42,5 +46,20 @@ export class ManualTransferController {
   @Post('orders/:orderId/payment-method')
   async changeMethod(@CurrentUser() user: AuthenticatedUser, @Param('orderId') orderId: string, @Body() dto: ChangePaymentMethodDto) {
     return { data: await this.manualTransferService.changePaymentMethod(user.id, orderId, dto) };
+  }
+
+  /** F-06: the transfer was rejected (nothing, or less, arrived) — the customer will send what is still missing. */
+  @Throttled(RateLimitPolicies.paymentClaim)
+  @Post('orders/:orderId/send-rest')
+  async sendRest(@CurrentUser() user: AuthenticatedUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    const r = await this.shortfall.sendRest(user.id, orderId);
+    return { data: { amountToSendMinor: r.amountToSendMinor, status: r.payment.status } };
+  }
+
+  /** F-06: …or pays what is still missing in cash on delivery (the money that arrived stays counted). Cancelling uses the order's own cancel. */
+  @Throttled(RateLimitPolicies.paymentClaim)
+  @Post('orders/:orderId/rest-as-cash')
+  async restAsCash(@CurrentUser() user: AuthenticatedUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return { data: await this.shortfall.convertToCash(orderId, { customerId: user.id }) };
   }
 }

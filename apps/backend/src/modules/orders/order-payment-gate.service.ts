@@ -11,7 +11,8 @@ import { PaymentStatus } from '../payments/payment-status.enum';
  *   PAY_AT_DELIVERY   fulfilment proceeds — the electronic payment is made when the driver arrives
  *   WALLET            the wallet covers the whole order, already debited — fulfilment proceeds
  *   MANUAL_TRANSFER   an ELECTRONIC PREPAYMENT: the order may not enter PREPARING (order or vendor segment) nor be dispatched
- *                     until an admin has verified the payment as PAID. (Vendors may still accept/confirm.)
+ *                     until an admin has verified the payment as PAID — nor be accepted (CONFIRMED) by the store or by Operations
+ *                     acting for it (F-14, owner 2026-12-10). A short transfer converted to cash is a COD order from then on.
  *
  * A PARTIAL wallet payment (PD-001, amended) keeps whichever method pays the remainder — including MANUAL_TRANSFER: the wallet
  * part needs no approval, but the Payment row (holding only the remainder) still gates PREPARING/dispatch until it is PAID.
@@ -46,7 +47,7 @@ export class OrderPaymentGateService {
     const payment = await manager.getRepository(Payment).findOne({ where: { orderId: order.id } });
     if (paymentBlocksFulfilment(order.paymentMethod, payment)) {
       throw new ConflictException({
-        message: 'This order is waiting for its payment to be approved before it can be prepared or dispatched.',
+        message: 'This order is waiting for its payment to be approved before it can be accepted, prepared or dispatched.',
         details: { code: 'PAYMENT_NOT_APPROVED', paymentStatus: payment?.status ?? null },
       });
     }

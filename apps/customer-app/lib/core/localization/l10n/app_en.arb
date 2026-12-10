@@ -1567,5 +1567,21 @@
   "voucherHistoryValidUntil": "Valid until {date}",
   "@voucherHistoryValidUntil": {"placeholders": {"date": {"type": "String"}}},
   "voucherHistoryExpiredOn": "Expired on {date}",
-  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}}
+  "@voucherHistoryExpiredOn": {"placeholders": {"date": {"type": "String"}}},
+  "orderTransferShortTitle": "Your transfer needs your action",
+  "orderTransferNothingArrivedBody": "We could not find your transfer. Send it again, pay in cash on delivery, or cancel the order.",
+  "orderTransferShortBody": "We received {received} of {total}. Send the rest ({rest}), pay the rest in cash on delivery, or cancel the order and get back what you sent.",
+  "@orderTransferShortBody": {"placeholders": {"received": {"type": "String"}, "total": {"type": "String"}, "rest": {"type": "String"}}},
+  "orderTransferSendRest": "Send the rest by transfer",
+  "orderTransferSendAgain": "Send the transfer again",
+  "orderTransferRestCash": "Pay the rest in cash",
+  "orderTransferAllCash": "Pay in cash on delivery",
+  "orderTransferRestCashConfirm": "You will pay {amount} in cash to the driver. The order goes to the store now.",
+  "@orderTransferRestCashConfirm": {"placeholders": {"amount": {"type": "String"}}},
+  "orderTransferCancelHint": "Or cancel the order below. What you sent is refunded to you.",
+  "orderPaymentStatusAwaitingCustomer": "Waiting for your choice",
+  "orderPaidByTransfer": "Paid by transfer",
+  "notificationTransferActionTitle": "Your transfer needs your action",
+  "notificationTransferActionBody": "Order {order}: open it to send the rest, pay in cash, or cancel.",
+  "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}}
 }

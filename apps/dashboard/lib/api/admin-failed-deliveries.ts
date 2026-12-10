@@ -177,7 +177,7 @@ export interface AdminOrderDetail {
       orderVendorSegmentId: string;
     }>;
   }>;
-  payment: { id: string; method: string; status: string; amountMinor: number | null; createdAt: string; updatedAt: string } | null;
+  payment: { id: string; method: string; status: string; amountMinor: number | null; receivedMinor?: number; rejectionCode?: string | null; rejectionReason?: string | null; createdAt: string; updatedAt: string } | null;
   financialEvents: Array<{ id: string; type: string; direction: string; amountMinor: number | null; paymentId?: string | null; createdAt?: string }>;
   driverCashRemainders: Array<{ id: string; status: string; remainderAmountMinor: number }>;
   adHocPurchaseRecords: Array<{ id: string; orderItemId: string; amountMinor: number; recordedByRole: string }>;

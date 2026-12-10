@@ -75,7 +75,7 @@ export interface OrderTimelineEntryView {
 export interface CustomerOrderPaymentView {
   method: string;
   /**
-   * Manual-transfer state (PENDING · CUSTOMER_CLAIMED_TRANSFER · UNDER_REVIEW · PAID · REJECTED); DUE_ON_DELIVERY for COD and
+   * Manual-transfer state (PENDING · CUSTOMER_CLAIMED_TRANSFER · UNDER_REVIEW · AWAITING_CUSTOMER · PAID · REJECTED); DUE_ON_DELIVERY for COD and
    * Pay-at-Delivery; PAID for a wallet-paid order.
    */
   status: string | null;
@@ -86,6 +86,16 @@ export interface CustomerOrderPaymentView {
   creditAmountMinor: number;
   amountDueMinor: number | null;
   awaitingApproval: boolean;
+  /**
+   * F-06 (owner 2026-12-10). Status AWAITING_CUSTOMER = the transfer was rejected and the customer chooses: send the rest, pay the rest
+   * in cash, or cancel. `rejectionCode` says why (NO_TRANSFER / WRONG_AMOUNT), `receivedMinor` what Operations confirmed as received.
+   */
+  rejectionCode: string | null;
+  receivedMinor: number;
+  /** What the customer still has to transfer (amount − received) while the transfer is not approved; null otherwise. */
+  amountToSendMinor: number | null;
+  /** A cash order that started as a short transfer: the part already paid by transfer (the cash due is after it). 0 otherwise. */
+  transferPaidMinor: number;
 }
 
 export interface CustomerOrderDriverView {
@@ -345,7 +355,7 @@ export class CustomerOrdersService {
     const arByBranchId = await this.loadArabicNames(order.segments.filter((s) => s.vendorBranchId).map((s) => s.vendorBranchId!));
 
     // Only MANUAL_TRANSFER ever creates a Payment row (see OrderCreationService).
-    const payment = order.paymentMethod === 'MANUAL_TRANSFER' ? await this.paymentsRepository.findOne({ where: { orderId } }) : null;
+    const payment = await this.paymentsRepository.findOne({ where: { orderId } }); // F-06: a cash order may carry a confirmed short transfer
     const driver = await this.loadDriverView(orderId);
     const delivery = await this.deliveriesRepository.findOne({ where: { orderId } });
     const query = (sql: string, params?: unknown[]) => this.ordersRepository.query(sql, params);
@@ -454,7 +464,7 @@ export class CustomerOrdersService {
       order.segments.filter((s) => s.vendorBranchId && !s.vendorNameSnapshot).map((s) => s.vendorBranchId!),
     );
     const arByBranchId = await this.loadArabicNames(order.segments.filter((s) => s.vendorBranchId).map((s) => s.vendorBranchId!));
-    const payment = order.paymentMethod === 'MANUAL_TRANSFER' ? await this.paymentsRepository.findOne({ where: { orderId } }) : null;
+    const payment = await this.paymentsRepository.findOne({ where: { orderId } }); // F-06: a cash order may carry a confirmed short transfer
     const delivery = await this.deliveriesRepository.findOne({ where: { orderId } });
     const paymentView = this.paymentView(order, payment);
 
@@ -537,6 +547,14 @@ export class CustomerOrdersService {
       creditAmountMinor: Number(order.creditAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       awaitingApproval: this.awaitingApproval(order, payment),
+      rejectionCode: payment?.rejectionCode ?? null,
+      receivedMinor: Number(payment?.receivedMinor ?? 0),
+      amountToSendMinor:
+        method === 'MANUAL_TRANSFER' && payment && payment.amountMinor != null && payment.status !== PaymentStatus.PAID && payment.status !== PaymentStatus.REJECTED
+          ? Math.max(0, Number(payment.amountMinor) - Number(payment.receivedMinor ?? 0))
+          : null,
+      transferPaidMinor:
+        method !== 'MANUAL_TRANSFER' && payment?.method === 'MANUAL_TRANSFER' && payment.status === PaymentStatus.PAID ? Number(payment.amountMinor ?? 0) : 0,
     };
   }
 

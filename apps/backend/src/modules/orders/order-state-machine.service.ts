@@ -301,7 +301,9 @@ export class OrderStateMachineService {
 
     // PAYMENT GATING (PD-006): a MANUAL_TRANSFER order cannot be prepared or dispatched before its payment is approved. Enforced
     // here, under the order lock, so no client (app, vendor, admin, dispatch) can bypass it.
-    if (params.to === OrderStatus.PREPARING || params.to === OrderStatus.ASSIGNED_TO_DRIVER) {
+    // F-14 (owner 2026-12-10, overrides the PD-006 "the store may still accept" amendment): nor be accepted (CONFIRMED) — by the store
+    // or by Operations acting for it — until the payment is settled.
+    if (params.to === OrderStatus.CONFIRMED || params.to === OrderStatus.PREPARING || params.to === OrderStatus.ASSIGNED_TO_DRIVER) {
       await this.orderPaymentGateService.assertFulfilmentMayProceed(manager, order);
     }
 
@@ -395,6 +397,9 @@ export class OrderStateMachineService {
       // this chunk (Manual Transfer approval never enforced pricing
       // completion); this chunk only decides what to refund, not
       // when a transfer may be marked PAID.
+      // F-06: a transfer Operations confirmed only in part (waiting for the customer's choice, or for the review of the rest) is settled
+      // first as PAID for the confirmed amount, so the refund below returns exactly the money that really arrived.
+      await this.manualTransferRefundService.settleShortTransferOnCancel(order.id, manager);
       const manualTransferPayment = await manager.getRepository(Payment).findOne({ where: { orderId: order.id } });
       // amountMinor can still be null here (PAID never backfills it —
       // see Payment.amountMinor's own comment): skip the automatic
@@ -413,7 +418,8 @@ export class OrderStateMachineService {
         await this.manualTransferRefundService.recordRemainingRefund(
           {
             paymentId: manualTransferPayment.id,
-            actorUserId: params.actorUserId ?? params.actorRole,
+            // A system cancellation (the transfer-review window) has no user: the ledger's actor column holds user ids only.
+            actorUserId: params.actorUserId ?? null,
             reason: 'Order cancelled — Manual Transfer refund recorded automatically.',
           },
           manager,

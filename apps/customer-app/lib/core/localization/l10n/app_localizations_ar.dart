@@ -3357,4 +3357,49 @@ class AppLocalizationsAr extends AppLocalizations {
   String voucherHistoryExpiredOn(String date) {
     return 'انتهت في $date';
   }
+
+  @override
+  String get orderTransferShortTitle => 'تحويلك محتاج قرار منك';
+
+  @override
+  String get orderTransferNothingArrivedBody => 'مالقيناش التحويل. حوّله تاني، أو ادفع كاش عند الاستلام، أو الغِ الطلب.';
+
+  @override
+  String orderTransferShortBody(String received, String total, String rest) {
+    return 'وصلنا $received من $total. حوّل الباقي ($rest)، أو ادفع الباقي كاش عند الاستلام، أو الغِ الطلب واسترد اللي حوّلته.';
+  }
+
+  @override
+  String get orderTransferSendRest => 'حوّل الباقي';
+
+  @override
+  String get orderTransferSendAgain => 'حوّل تاني';
+
+  @override
+  String get orderTransferRestCash => 'ادفع الباقي كاش';
+
+  @override
+  String get orderTransferAllCash => 'ادفع كاش عند الاستلام';
+
+  @override
+  String orderTransferRestCashConfirm(String amount) {
+    return 'هتدفع $amount كاش للمندوب. الطلب هيروح للمتجر دلوقتي.';
+  }
+
+  @override
+  String get orderTransferCancelHint => 'أو الغِ الطلب من تحت، واللي حوّلته بيرجعلك.';
+
+  @override
+  String get orderPaymentStatusAwaitingCustomer => 'مستني قرارك';
+
+  @override
+  String get orderPaidByTransfer => 'مدفوع بالتحويل';
+
+  @override
+  String get notificationTransferActionTitle => 'تحويلك محتاج قرار منك';
+
+  @override
+  String notificationTransferActionBody(String order) {
+    return 'الطلب $order: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.';
+  }
 }
