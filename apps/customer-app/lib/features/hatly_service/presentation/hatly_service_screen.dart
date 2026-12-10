@@ -19,6 +19,9 @@ import '../../cart/domain/cart.dart';
 import '../../cart/presentation/cart_error_messages.dart';
 import '../../uploads/data/uploads_providers.dart';
 import '../data/hatly_service_api.dart';
+import '../data/service_availability.dart';
+import 'service_closed.dart';
+import '../../../shared_widgets/greyscale.dart';
 import '../domain/hatly_service_type.dart';
 import '../domain/route_endpoint.dart';
 import 'widgets/route_endpoint_sheet.dart';
@@ -457,6 +460,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 existingGroup: existingGroup,
                 serviceType: _serviceType,
                 buyFromPlaceOnly: widget.buyFromPlaceOnly,
+                services: watchServiceAvailability(ref),
                 storeName: widget.storeOrigin?.label,
                 onServiceTypeChanged: (t) => setState(() {
                   // The two services have different defaults and rules, so a choice made for the other one is dropped.
@@ -527,6 +531,7 @@ class _FormPhase extends StatelessWidget {
     required this.existingGroup,
     required this.serviceType,
     required this.buyFromPlaceOnly,
+    this.services = ServiceAvailability.allOpen,
     this.storeName,
     required this.onServiceTypeChanged,
     required this.placeNameController,
@@ -554,6 +559,9 @@ class _FormPhase extends StatelessWidget {
   final CartGroup? existingGroup;
   final String? serviceType;
   final bool buyFromPlaceOnly;
+
+  /// Owner 2026-12-10: a service switched off in Settings is shown greyed out and cannot be chosen.
+  final ServiceAvailability services;
 
   /// Set for a store request: the type, the request's place and both route ends are known, so none is asked for.
   final String? storeName;
@@ -613,8 +621,10 @@ class _FormPhase extends StatelessWidget {
                   subtitle: l10n.hatlyServiceTypeBuyFromPlaceHint,
                   icon: Icons.storefront_outlined,
                   selected: serviceType == HatlyServiceType.buyFromPlace,
-                  onTap: () =>
-                      onServiceTypeChanged(HatlyServiceType.buyFromPlace),
+                  closed: !services.hatlyService,
+                  onTap: () => !services.hatlyService
+                      ? showServiceClosed(context, l10n.serviceClosedHatly)
+                      : onServiceTypeChanged(HatlyServiceType.buyFromPlace),
                 ),
                 if (!buyFromPlaceOnly) ...[
                   const SizedBox(height: HatlySpacing.sm),
@@ -624,8 +634,11 @@ class _FormPhase extends StatelessWidget {
                     subtitle: l10n.hatlyServiceTypeDeliverToPlaceHint,
                     icon: Icons.delivery_dining_outlined,
                     selected: serviceType == HatlyServiceType.deliverToPlace,
-                    onTap: () =>
-                        onServiceTypeChanged(HatlyServiceType.deliverToPlace),
+                    closed: !services.wasaly,
+                    onTap: () => !services.wasaly
+                        ? showServiceClosed(context, l10n.serviceClosedWasaly)
+                        : onServiceTypeChanged(
+                            HatlyServiceType.deliverToPlace),
                   ),
                 ],
               ],
@@ -834,6 +847,7 @@ class _ServiceTypeTile extends StatelessWidget {
     required this.subtitle,
     required this.icon,
     required this.selected,
+    this.closed = false,
     required this.onTap,
   });
 
@@ -841,6 +855,9 @@ class _ServiceTypeTile extends StatelessWidget {
   final String subtitle;
   final IconData icon;
   final bool selected;
+
+  /// Switched off in Settings: greyed out like a closed store, with "Closed now".
+  final bool closed;
   final VoidCallback onTap;
 
   @override
@@ -853,7 +870,9 @@ class _ServiceTypeTile extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(HatlyRadius.card),
-        child: ConstrainedBox(
+        child: Greyscale(
+          enabled: closed,
+          child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: HatlyTouch.minTarget),
           child: Container(
             padding: const EdgeInsets.all(HatlySpacing.ms),
@@ -873,15 +892,20 @@ class _ServiceTypeTile extends StatelessWidget {
                       Text(title,
                           style: context.type.body
                               .copyWith(fontWeight: FontWeight.w700)),
-                      Text(subtitle, style: context.type.caption),
+                      Text(
+                          closed
+                              ? AppLocalizations.of(context).serviceClosedBadge
+                              : subtitle,
+                          style: context.type.caption),
                     ],
                   ),
                 ),
-                if (selected)
+                if (selected && !closed)
                   Icon(Icons.check_circle, color: p.accent, size: 20),
               ],
             ),
           ),
+        ),
         ),
       ),
     );

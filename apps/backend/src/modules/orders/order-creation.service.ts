@@ -185,6 +185,8 @@ export class OrderCreationService {
       const hasWasaly = cart.groups.some(
         (g) => g.items.length > 0 && g.groupType === CartGroupType.AD_HOC_SERVICE && g.adHocServiceType === AdHocServiceType.DELIVER_TO_PLACE,
       );
+      // PD-031: a closed Wasaly says so before it asks for the conditions.
+      if (hasWasaly) await this.businessConfigService.assertServiceOpen('wasaly', manager);
       const consentRequired = hasWasaly && (await this.businessConfigService.isWasalyConsentRequired());
       if (consentRequired) this.wasalyConsent.assertValid(dto.wasalyConsent);
 

@@ -29,6 +29,9 @@ const branch = (id: string, over: any = {}) => ({ id, name: `B ${id}`, isActive:
 
 function harness(opts: { branches: any[]; balance?: number; enabled?: string[]; fee?: number; couponResult?: any; subtotalPlan?: any; area?: any; eta?: number; zones?: any[]; serviceDefaults?: Record<string, any>; zoneCenter?: { lat: number; lng: number } | null }) {
   const businessConfig = {
+    // Owner 2026-12-10 service switches: all open here (covered by e2e 187).
+    getServiceAvailability: jest.fn(async () => ({ hatlyService: true, wasaly: true, storeCustomRequests: true })),
+    assertServiceOpen: jest.fn(async () => undefined),
     // PD-012: the configured Hatly / Wasally route defaults (absent = not configured).
     getServiceLocation: jest.fn(async (key: string) => opts.serviceDefaults?.[key] ?? null),
     getEnabledElectronicPaymentMethods: jest.fn(async () => opts.enabled ?? ALL_METHODS),

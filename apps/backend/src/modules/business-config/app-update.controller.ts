@@ -17,4 +17,14 @@ export class AppUpdateController {
   async customer() {
     return { data: await this.businessConfigService.getCustomerAppUpdateInfo() };
   }
+
+  /**
+   * Owner 2026-12-10: which customer services are open (Hatly Service, Wasaly, store custom requests), so the app can grey a closed
+   * one out like a closed store. Public (guests browse too), three booleans only; the server enforces the switches on its own.
+   */
+  @Public()
+  @Get('services')
+  async services() {
+    return { data: await this.businessConfigService.getServiceAvailability() };
+  }
 }

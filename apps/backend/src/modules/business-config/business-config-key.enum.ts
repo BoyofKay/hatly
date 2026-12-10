@@ -300,6 +300,16 @@ export enum BusinessConfigKey {
   WASALY_PICKUP_PHOTO_REQUIRED = 'WASALY_PICKUP_PHOTO_REQUIRED',
 
   /**
+   * Owner 2026-12-10: switch each customer service on or off from Admin → Settings. Unset = ON. When off, the customer app shows the
+   * service greyed out like a closed store and the server refuses adding it to the cart, quoting and ordering it.
+   * HATLY_SERVICE_ENABLED = "هاتلي من مكان" (BUY_FROM_PLACE, also a store's "Order with Hatly Service" card);
+   * WASALY_SERVICE_ENABLED = "وصّلي لمكان" (DELIVER_TO_PLACE); STORE_CUSTOM_REQUESTS_ENABLED = the store bubble (custom items at a store).
+   */
+  HATLY_SERVICE_ENABLED = 'HATLY_SERVICE_ENABLED',
+  WASALY_SERVICE_ENABLED = 'WASALY_SERVICE_ENABLED',
+  STORE_CUSTOM_REQUESTS_ENABLED = 'STORE_CUSTOM_REQUESTS_ENABLED',
+
+  /**
    * PD-028 C (owner decision 2026-12-09): the green / amber limits of the Team performance KPIs, plus the minutes an alert may wait
    * to count as answered on time and the grace before a shift start counts as late. Unset = the suggested defaults in
    * admin-platform/team/team-kpis.ts. Edited on the Team performance screen (MANAGE_STAFF_SCHEDULES).

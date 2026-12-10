@@ -169,7 +169,8 @@ class _Content extends ConsumerWidget {
     final selection = checkout.selection;
     final blockerMessages = <String>{
       for (final b in quote.blockers)
-        if (checkoutBlockerMessage(context, b.code) case final message?)
+        if (checkoutBlockerMessage(context, b.code, b.details)
+            case final message?)
           message,
     };
 

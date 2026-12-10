@@ -1588,5 +1588,10 @@
   "wasalyConsentAccept": "I agree, place the order",
   "wasalyConsentTickAll": "Tick every box to continue.",
   "wasalyConsentLoadError": "Couldn't load the conditions. Try again.",
-  "checkoutErrorWasalyConsent": "The Wasaly conditions were updated. Please read and accept them again."
+  "checkoutErrorWasalyConsent": "The Wasaly conditions were updated. Please read and accept them again.",
+  "serviceClosedBadge": "Closed now",
+  "serviceClosedHatly": "Hatly (Buy from a place) is closed now. Please try again later.",
+  "serviceClosedWasaly": "Wasaly (Deliver to a place) is closed now. Please try again later.",
+  "serviceClosedStoreRequests": "Asking a store for items not on its menu is closed now. You can still order from the store's menu.",
+  "serviceClosedAll": "Hatly Service is closed now. Please try again later."
 }

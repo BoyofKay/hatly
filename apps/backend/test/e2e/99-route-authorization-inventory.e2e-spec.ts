@@ -37,6 +37,7 @@ const PUBLIC_ALLOWED = new Set<string>([
   'GET /home/product-sections', 'POST /telemetry/client-metrics', 'GET /config/client',
   // Owner decision 2026-12-06: customer app update prompt — the latest build number and the update link only.
   'GET /app-updates/customer',
+  'GET /app-updates/services', // owner 2026-12-10: which services are open (three booleans)
   'GET /vendor-branches/:branchId/categories', 'GET /vendor-branches/:branchId/products', 'GET /vendor-branches/:id', 'GET /vendors',
 ]);
 

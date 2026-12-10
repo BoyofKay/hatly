@@ -268,6 +268,33 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "clearable": true
   },
   {
+    "key": "HATLY_SERVICE_ENABLED",
+    "label": "Hatly (Buy from a place) open",
+    "labelAr": "خدمة «هاتلي من مكان» متاحة",
+    "type": "boolean",
+    "help": "Off: customers see Hatly (Buy from a place) greyed out (on the home page, in every sector and on a closed or empty store's card) and cannot order it; Wasaly and store orders are not affected. Orders already placed continue normally. Unset defaults to On.",
+    "helpAr": "عند الإيقاف تظهر خدمة «هاتلي من مكان» للعملاء باللون الرمادي (في الصفحة الرئيسية وفي كل قسم وفي بطاقة المتجر المغلق أو الذي لا يحتوي على منتجات) ولا يمكن طلبها؛ ولا يتأثر «وصّلي لمكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد. الافتراضي مفعّل.",
+    "clearable": true
+  },
+  {
+    "key": "WASALY_SERVICE_ENABLED",
+    "label": "Wasaly (Deliver to a place) open",
+    "labelAr": "خدمة «وصّلي لمكان» متاحة",
+    "type": "boolean",
+    "help": "Off: customers see Wasaly greyed out and cannot order it; Hatly Service and store orders are not affected. Orders already placed continue normally. Unset defaults to On.",
+    "helpAr": "عند الإيقاف تظهر خدمة «وصّلي لمكان» للعملاء باللون الرمادي ولا يمكن طلبها؛ ولا تتأثر «هاتلي من مكان» ولا طلبات المتاجر. الطلبات القائمة تستمر كالمعتاد. الافتراضي مفعّل.",
+    "clearable": true
+  },
+  {
+    "key": "STORE_CUSTOM_REQUESTS_ENABLED",
+    "label": "Store custom requests open (the Hatly Service bubble)",
+    "labelAr": "الطلبات المخصصة من المتاجر متاحة (فقاعة هاتلي)",
+    "type": "boolean",
+    "help": "Off: the Hatly bubble on every store's page is greyed out and customers cannot add a custom item to a store; ordering from store menus is not affected. A sector's own custom-request setting still applies when this is on. Unset defaults to On.",
+    "helpAr": "عند الإيقاف تظهر فقاعة «خدمة هاتلي» في صفحة كل متجر باللون الرمادي ولا يمكن للعميل إضافة طلب مخصص لمتجر؛ ولا يتأثر الطلب من قوائم المتاجر. عند التفعيل يظل إعداد الطلبات المخصصة لكل قسم ساريًا. الافتراضي مفعّل.",
+    "clearable": true
+  },
+  {
     "key": "WASALY_CONSENT_REQUIRED",
     "label": "Wasaly conditions must be accepted",
     "labelAr": "اشتراط موافقة العميل على شروط «وصّلي لمكان»",
@@ -429,7 +456,7 @@ const GROUP_OF: Record<string, SettingsGroup> = {
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
-  AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', WASALY_CONSENT_REQUIRED: 'orders', WASALY_PICKUP_PHOTO_REQUIRED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
+  AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', HATLY_SERVICE_ENABLED: 'orders', WASALY_SERVICE_ENABLED: 'orders', STORE_CUSTOM_REQUESTS_ENABLED: 'orders', WASALY_CONSENT_REQUIRED: 'orders', WASALY_PICKUP_PHOTO_REQUIRED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
   DISPATCH_ONE_ZONE_PER_DRIVER: 'dispatch', DISPATCH_ON_THE_WAY_METERS: 'dispatch',
   DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
   DRIVER_CASH_WARNING_MINOR: 'driverMoney', DRIVER_CASH_CAP_MINOR: 'driverMoney', DRIVER_ALLOWANCE_CAP_MINOR: 'driverMoney', EMPLOYEE_LOAN_MAX_OUTSTANDING_MINOR: 'driverMoney', DRIVER_SETTLEMENT_FREQUENCY: 'driverMoney',

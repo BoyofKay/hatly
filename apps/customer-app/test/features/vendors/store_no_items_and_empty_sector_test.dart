@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hatly_customer/features/hatly_service/data/service_availability.dart';
 import 'package:hatly_customer/features/products/data/product_providers.dart';
 import 'package:hatly_customer/features/products/domain/product.dart';
 import 'package:hatly_customer/features/vendors/data/vendor_providers.dart';
@@ -41,6 +42,7 @@ Future<void> _pump(WidgetTester tester,
     double width = 390,
     double textScale = 1,
     bool isOpen = true,
+    ServiceAvailability services = ServiceAvailability.allOpen,
     List<Product> products = const []}) async {
   tester.view.physicalSize = Size(width * 3, 2000 * 3);
   tester.view.devicePixelRatio = 3;
@@ -51,6 +53,7 @@ Future<void> _pump(WidgetTester tester,
     textScale: textScale,
     overrides: [
       vendorDetailsProvider('b1').overrideWith((ref) async => _details(isOpen: isOpen)),
+      serviceAvailabilityProvider.overrideWith((ref) async => services),
       productCategoriesProvider('b1').overrideWith((ref) async => []),
       productListProvider.overrideWith((ref, params) async =>
           // Like the server: "Highest rated" lists only items with 5+ ratings (none here).
@@ -102,6 +105,22 @@ void main() {
       expect(find.byType(VendorDetailsScreen), findsOneWidget,
           reason: 'no Hatly Service order from a closed store');
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets(
+        'Hatly Service switched off (owner 2026-12-10): an open store\'s card is greyed out and says the service is closed',
+        (tester) async {
+      await _pump(tester,
+          locale: const Locale('en'),
+          services: const ServiceAvailability(
+              hatlyService: false, wasaly: true, storeCustomRequests: true));
+      expect(find.text('Hatly (Buy from a place) is closed now. Please try again later.'),
+          findsOneWidget);
+      expect(
+          tester
+              .widget<Opacity>(find.byKey(const Key('store-no-items-dim')))
+              .opacity,
+          lessThan(1));
     });
 
     testWidgets('no overflow on a 320 px phone with 2x text', (tester) async {
