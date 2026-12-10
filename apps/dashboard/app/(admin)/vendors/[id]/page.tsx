@@ -12,6 +12,8 @@ import {
   deactivateVendor,
   getVendor,
   listVendorBranches,
+  closeVendorBranch,
+  openVendorBranch,
   updateVendor,
   uploadVendorCover,
   removeVendorCover,
@@ -190,6 +192,25 @@ export default function VendorDetailPage() {
     }
   }
 
+  // Owner 2026-12-10: "close" a store = it stays visible (greyed out) and takes no orders. Every active branch is switched together.
+  const [openBusy, setOpenBusy] = useState(false);
+  async function handleSetAllOpen(open: boolean) {
+    if (!branches || openBusy) return;
+    setOpenBusy(true);
+    setActionError(null);
+    try {
+      const targets = branches.filter((b) => b.isActive && b.isOpen !== open);
+      const updated = await Promise.all(targets.map((b) => (open ? openVendorBranch(b.id) : closeVendorBranch(b.id))));
+      const byId = new Map(updated.map((b) => [b.id, b]));
+      setBranches(branches.map((b) => byId.get(b.id) ?? b));
+    } catch (err: any) {
+      setActionError(apiErrorMessage(err, t('Failed to update availability.', 'تعذّر تحديث التوافر.')));
+      setBranches(await listVendorBranches(id).catch(() => branches));
+    } finally {
+      setOpenBusy(false);
+    }
+  }
+
   async function handleToggleActive() {
     if (!vendor || toggleBusy) return;
     setToggleBusy(true);
@@ -264,7 +285,14 @@ export default function VendorDetailPage() {
           <Badge tone={vendor.isActive ? 'green' : 'gray'}>{vendor.isActive ? t('Active', 'نشط') : t('Inactive', 'غير نشط')}</Badge>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant={vendor.isActive ? 'secondary' : 'primary'} className="min-h-[44px]" onClick={() => setConfirmToggle(true)}>{vendor.isActive ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}</Button>
+          {vendor.isActive && (branches ?? []).some((b) => b.isActive) && (
+            (branches ?? []).some((b) => b.isActive && b.isOpen) ? (
+              <Button variant="secondary" className="min-h-[44px]" disabled={openBusy} onClick={() => void handleSetAllOpen(false)} title={t('Customers still see the store (greyed out) and can browse it, but cannot order.', 'يظل المتجر ظاهرًا للعملاء (باللون الرمادي) ويمكن تصفحه، لكن لا يمكن الطلب منه.')}>{openBusy ? '...' : t('Close store (no orders)', 'إغلاق المتجر (بدون طلبات)')}</Button>
+            ) : (
+              <Button variant="primary" className="min-h-[44px]" disabled={openBusy} onClick={() => void handleSetAllOpen(true)}>{openBusy ? '...' : t('Open store', 'فتح المتجر')}</Button>
+            )
+          )}
+          <Button variant={vendor.isActive ? 'secondary' : 'primary'} className="min-h-[44px]" onClick={() => setConfirmToggle(true)}>{vendor.isActive ? t('Hide from the app', 'إخفاء من التطبيق') : t('Show in the app', 'إظهار في التطبيق')}</Button>
           <DeleteRecordButton
             size="md"
             path={`/admin/vendors/${vendor.id}`}
@@ -370,9 +398,9 @@ export default function VendorDetailPage() {
 
       <ConfirmDialog
         open={confirmToggle}
-        title={vendor.isActive ? t('Deactivate this vendor?', 'إيقاف هذا المتجر؟') : t('Activate this vendor?', 'تفعيل هذا المتجر؟')}
-        message={vendor.isActive ? t(`${vendor.name} will no longer be listed or found in search in the customer app.`, `لن يظهر ${vendor.name} في قوائم تطبيق العملاء ولا في نتائج البحث.`) : t(`${vendor.name} is listed and searchable for customers again (through its active branches).`, `سيظهر ${vendor.name} للعملاء مجددًا في القوائم والبحث (عبر فروعه النشطة).`)}
-        confirmLabel={vendor.isActive ? t('Deactivate', 'إيقاف') : t('Activate', 'تفعيل')}
+        title={vendor.isActive ? t('Hide this store from the app?', 'إخفاء هذا المتجر من التطبيق؟') : t('Show this store in the app?', 'إظهار هذا المتجر في التطبيق؟')}
+        message={vendor.isActive ? t(`${vendor.name} will disappear from the customer app: not listed, not found in search. To keep it visible but stop orders, use "Close store (no orders)" instead.`, `سيختفي ${vendor.name} من تطبيق العملاء: لن يظهر في القوائم ولا في البحث. لإبقائه ظاهرًا مع إيقاف الطلبات استخدم "إغلاق المتجر (بدون طلبات)" بدلًا من ذلك.`) : t(`${vendor.name} is listed and searchable for customers again (through its active branches).`, `سيظهر ${vendor.name} للعملاء مجددًا في القوائم والبحث (عبر فروعه النشطة).`)}
+        confirmLabel={vendor.isActive ? t('Hide from the app', 'إخفاء من التطبيق') : t('Show in the app', 'إظهار في التطبيق')}
         danger={vendor.isActive}
         busy={toggleBusy}
         onConfirm={() => void handleToggleActive()}

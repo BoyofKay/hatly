@@ -167,6 +167,17 @@ export default function BranchDetailPage() {
 
   async function handleToggleActive() {
     if (!branch) return;
+    // Owner 2026-12-10: hiding a branch removes it from the app entirely (unlike Close, which keeps it visible and greyed out).
+    if (
+      branch.isActive &&
+      !window.confirm(
+        t(
+          'Hide this branch from the customer app? It will not be listed or found in search. To keep it visible but stop orders, use "Close (no orders)" instead.',
+          'إخفاء هذا الفرع من تطبيق العملاء؟ لن يظهر في القوائم ولا في البحث. لإبقائه ظاهرًا مع إيقاف الطلبات استخدم "إغلاق (بدون طلبات)" بدلًا من ذلك.',
+        ),
+      )
+    )
+      return;
     setActionError(null);
     try {
       const updated = branch.isActive ? await deactivateVendorBranch(id) : await activateVendorBranch(id);
@@ -333,7 +344,7 @@ export default function BranchDetailPage() {
                 branch.isOpen ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'
               }`}
             >
-              {isTogglingOpen ? '...' : branch.isOpen ? t("Close", "إغلاق") : t("Open", "مفتوح")}
+              {isTogglingOpen ? '...' : branch.isOpen ? t("Close (no orders)", "إغلاق (بدون طلبات)") : t("Open", "فتح")}
             </button>
             <button
               onClick={handleToggleActive}
@@ -341,7 +352,7 @@ export default function BranchDetailPage() {
                 branch.isActive ? 'bg-gray-200 text-gray-700' : 'bg-green-600 text-white'
               }`}
             >
-              {branch.isActive ? t("Deactivate", "إيقاف") : t("Activate", "تفعيل")}
+              {branch.isActive ? t("Hide from the app", "إخفاء من التطبيق") : t("Show in the app", "إظهار في التطبيق")}
             </button>
             <DeleteRecordButton
               path={`/admin/vendor-branches/${branch.id}`}

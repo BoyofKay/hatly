@@ -8,6 +8,7 @@ import '../../../shared_widgets/hatly_loading_view.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/hatly_soft_image.dart';
 import '../../../shared_widgets/hatly_service_invite.dart';
+import '../../../shared_widgets/greyscale.dart';
 import '../../../shared_widgets/hatly_cta_button.dart';
 import '../../../shared_widgets/hatly_text_field.dart';
 import '../../../shared_widgets/store_cover_image.dart';
@@ -298,26 +299,40 @@ class _VendorDetailsContent extends ConsumerWidget {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
                           HatlySpacing.sm, HatlySpacing.md, 96),
-                      child: HatlyServiceInvite(
+                      // Owner 2026-12-10: a closed store takes no order of any kind — its Hatly Service card is greyed out too.
+                      child: Opacity(
+                        key: const Key('store-no-items-dim'),
+                        opacity: details.branch.isOpen ? 1 : 0.55,
+                        child: Greyscale(
+                        enabled: !details.branch.isOpen,
+                        child: HatlyServiceInvite(
                         key: const Key('store-no-items-invite'),
                         icon: Icons.delivery_dining_outlined,
                         title: isArabic
                             ? 'قول لهاتلي محتاج إيه من $vendorName وإحنا نجيبهولك.'
                             : "Tell Hatly what you need from $vendorName and we'll bring it to you.",
-                        description: isArabic
-                            ? 'خدمة هاتلي بتشتريهولك وتوصّلهولك لحد باب البيت.'
-                            : 'Hatly Service buys it for you and delivers it to your door.',
+                        description: !details.branch.isOpen
+                            ? (isArabic
+                                ? 'المتجر مقفول دلوقتي. تقدر تطلب منه لما يفتح.'
+                                : 'This store is closed now. You can order from it when it opens.')
+                            : isArabic
+                                ? 'خدمة هاتلي بتشتريهولك وتوصّلهولك لحد باب البيت.'
+                                : 'Hatly Service buys it for you and delivers it to your door.',
                         action: HatlyCtaButton(
                           key: const Key('store-no-items-hatly-service'),
                           label: isArabic
                               ? 'اطلب بخدمة هاتلي'
                               : 'Order with Hatly Service',
                           // Owner 2026-12-05: like the store's own bubble — From is this store, To the customer's address.
-                          onPressed: () => context.push(storeHatlyServiceRoute(
-                              placeName: vendorName,
-                              latitude: details.branch.latitude,
-                              longitude: details.branch.longitude)),
+                          onPressed: !details.branch.isOpen
+                              ? null
+                              : () => context.push(storeHatlyServiceRoute(
+                                  placeName: vendorName,
+                                  latitude: details.branch.latitude,
+                                  longitude: details.branch.longitude)),
                         ),
+                      ),
+                      ),
                       ),
                     ),
                   );

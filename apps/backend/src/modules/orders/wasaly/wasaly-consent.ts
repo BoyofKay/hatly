@@ -84,9 +84,9 @@ export const WASALY_CONSENT: WasalyConsentText = {
       titleEn: 'Responsibility',
       titleAr: 'المسؤولية',
       textEn:
-        'I confirm that I own this item or have the right to send it, that it follows every rule above, and that I described it truthfully. I am fully responsible for the item and what is inside it. Hatly carries the item as it was handed over and does not open or check closed packaging. Hatly is not responsible for the contents, or for damage caused by poor packaging or by breaking these rules. Hatly may refuse, stop or return any item that breaks these rules, and may report a forbidden item to the authorities.',
+        'I confirm that I own this item or have the right to send it, that it follows every rule above, and that I described it truthfully. I am fully responsible for the item and what is inside it. Hatly carries the item as it was handed over and does not open or check closed packaging. Hatly is not responsible for the contents, or for damage caused by poor packaging or by breaking these rules. Hatly may refuse, stop or return any item that breaks these rules.',
       textAr:
-        'بأكّد إن الحاجة دي بتاعتي أو من حقي أبعتها، وإنها ملتزمة بكل القواعد اللي فوق، وإني وصفتها صح. أنا المسؤول بالكامل عن الحاجة واللي جوّاها. هاتلي بيوصّل الحاجة زي ما استلمها، ومش بيفتح أو يفحص التغليف المقفول. هاتلي مش مسؤول عن محتوى الحاجة، ولا عن أي تلف سببه التغليف أو مخالفة القواعد دي. ومن حق هاتلي يرفض أو يوقف أو يرجّع أي حاجة مخالفة، ويبلّغ الجهات المختصة لو الحاجة ممنوعة.',
+        'بأكّد إن الحاجة دي بتاعتي أو من حقي أبعتها، وإنها ملتزمة بكل القواعد اللي فوق، وإني وصفتها صح. أنا المسؤول بالكامل عن الحاجة واللي جوّاها. هاتلي بيوصّل الحاجة زي ما استلمها، ومش بيفتح أو يفحص التغليف المقفول. هاتلي مش مسؤول عن محتوى الحاجة، ولا عن أي تلف سببه التغليف أو مخالفة القواعد دي. ومن حق هاتلي يرفض أو يوقف أو يرجّع أي حاجة مخالفة.',
     },
   ],
 };
