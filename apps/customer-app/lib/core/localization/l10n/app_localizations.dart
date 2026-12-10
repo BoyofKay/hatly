@@ -6092,6 +6092,24 @@ abstract class AppLocalizations {
   /// **'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.'**
   String get itemUnavailableStorePartDropped;
 
+  /// No description provided for @itemUnavailableDropStore.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel this store only, keep the rest'**
+  String get itemUnavailableDropStore;
+
+  /// No description provided for @itemUnavailableCancelNowBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order will be cancelled now. Money you paid in advance is returned under our usual rules.'**
+  String get itemUnavailableCancelNowBody;
+
+  /// No description provided for @itemUnavailableCancelledNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Your order was cancelled. Money you paid in advance is returned under our usual rules.'**
+  String get itemUnavailableCancelledNow;
+
   /// No description provided for @checkoutCreditNeedsVerification.
   ///
   /// In ar, this message translates to:

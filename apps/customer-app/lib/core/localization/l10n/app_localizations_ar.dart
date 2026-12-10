@@ -3455,6 +3455,15 @@ class AppLocalizationsAr extends AppLocalizations {
   String get itemUnavailableStorePartDropped => 'إذا أكملت، فلن يتبقى شيء لتجهيزه من هذا المتجر، لذلك سيُحذف جزؤه من طلبك ويستمر باقي الطلب.';
 
   @override
+  String get itemUnavailableDropStore => 'إلغاء هذا المتجر فقط ومتابعة الباقي';
+
+  @override
+  String get itemUnavailableCancelNowBody => 'سيُلغى طلبك الآن. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+
+  @override
+  String get itemUnavailableCancelledNow => 'تم إلغاء طلبك. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+
+  @override
   String get checkoutCreditNeedsVerification => 'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.';
 
   @override

@@ -14,6 +14,8 @@ import { NotificationOutboxService } from '../../notifications/outbox/notificati
 import { StaffAlertsService } from '../../notifications/staff-alerts.service';
 import { OrderItemRemovalService, orderItemGrossAmountMinor } from './order-item-removal.service';
 import { OrderVendorSegmentStateMachineService } from '../order-vendor-segment-state-machine.service';
+import { OrderStateMachineService } from '../order-state-machine.service';
+import { OrderStatus } from '../order-status.enum';
 import { Role } from '../../../common/enums/role.enum';
 import {
   CLOSED_EXCEPTION_STATUSES,
@@ -59,6 +61,9 @@ export interface Actor {
  * No substitution of any kind exists. Cancelling goes through the existing authorized cancellation path (the admin controller calls it);
  * this service never cancels an order itself.
  */
+/** Owner decision 2026-12-11: states in which a customer's cancel of an order with nothing left is carried out at once (before pickup). */
+const CANCEL_NOW_ORDER_STATUSES: string[] = ITEM_REMOVAL_ORDER_STATUSES;
+
 @Injectable()
 export class OrderExceptionsService {
   constructor(
@@ -70,6 +75,7 @@ export class OrderExceptionsService {
     private readonly alerts: StaffAlertsService,
     @Optional() private readonly requestContext?: RequestContextService,
     @Optional() private readonly segments?: OrderVendorSegmentStateMachineService,
+    @Optional() private readonly orderStateMachine?: OrderStateMachineService,
   ) {}
 
   // ------------------------------------------------------------------------------------------------------------ vendor / operations: mark
@@ -160,10 +166,11 @@ export class OrderExceptionsService {
     return { ...view, events: undefined };
   }
 
-  async customerRespond(params: { orderId: string; exceptionId: string; customerId: string; decision: CustomerDecision }): Promise<{ exception: ExceptionView; executed: boolean; isolated: IsolationCode | null }> {
+  async customerRespond(params: { orderId: string; exceptionId: string; customerId: string; decision: CustomerDecision }): Promise<{ exception: ExceptionView; executed: boolean; isolated: IsolationCode | null; cancelled?: boolean }> {
     if (!CUSTOMER_DECISIONS.includes(params.decision)) throw err(400, 'VALIDATION_FAILED', 'Choose to continue without the items or to cancel the order.');
     if (!UUID_RE.test(params.orderId) || !UUID_RE.test(params.exceptionId)) throw err(404, 'NOT_FOUND', 'Not found.');
     const actor: Actor = { id: params.customerId, role: 'CUSTOMER' };
+    let afterCancel: (() => Promise<void>) | undefined;
 
     const result = await this.ds.transaction(async (m) => {
       const order = await m.findOne(Order, { where: { id: params.orderId }, lock: { mode: 'pessimistic_write' } });
@@ -184,6 +191,21 @@ export class OrderExceptionsService {
       await this.event(m, ex.id, 'CUSTOMER_DECISION_RECORDED', actor, null, { decision: params.decision, channel: 'APP' });
       await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_EXCEPTION_DECISION_RECORDED, targetType: 'order', targetId: order.id, metadata: { exceptionId: ex.id, decision: params.decision, channel: 'APP' } }, m);
 
+      if (params.decision === 'CANCEL_ORDER' && this.orderStateMachine && CANCEL_NOW_ORDER_STATUSES.includes(order.status) && !(await this.continueWithoutCheck((sql, p) => m.query(sql, p), ex)).possible) {
+        // Owner decision 2026-12-11: nothing of the order can be prepared, so the customer's cancel is carried out at once through the
+        // ordinary cancellation (same refunds, stock and discount restoration as any cancellation) — no Operations step.
+        const cancelled = await this.orderStateMachine.transitionInTransaction(m, {
+          orderId: order.id,
+          to: OrderStatus.CANCELLED,
+          actorRole: Role.ADMIN,
+          actorUserId: undefined,
+          cancellationReason: `OUT_OF_STOCK: nothing of the order was available; the customer chose to cancel (case ${ex.id}).`,
+        });
+        await m.query(`UPDATE order_vendor_segments SET status = 'CANCELLED' WHERE order_id = $1 AND status::text <> 'CANCELLED'`, [order.id]);
+        afterCancel = cancelled.afterCommit;
+        await this.resolveAsCancelled(m, ex, actor);
+        return { executed: true, isolated: null as IsolationCode | null, dropped: false, cancelled: true };
+      }
       if (params.decision === 'CANCEL_ORDER') {
         // Customer cancellation permissions are unchanged (PD-005/PD-014): the request is queued for authorized Operations to execute.
         await m.query(`UPDATE order_exceptions SET status = 'AWAITING_OPERATIONS', priority = 'HIGH', updated_at = now() WHERE id = $1`, [ex.id]);
@@ -194,6 +216,7 @@ export class OrderExceptionsService {
       const outcome = await this.continueWithout(m, ex.id, order, actor);
       return { executed: outcome.ok, isolated: outcome.ok ? null : outcome.code, dropped: 'droppedStorePart' in outcome && outcome.droppedStorePart === true };
     });
+    if (afterCancel) await afterCancel();
     if (result.dropped) await this.segments?.afterPartCancelled(params.orderId);
     delete (result as { dropped?: boolean }).dropped;
     return { ...result, exception: await this.getView(params.exceptionId, false) };
@@ -251,7 +274,14 @@ export class OrderExceptionsService {
     await this.ds.transaction(async (m) => {
       const [ex] = await m.query(`SELECT * FROM order_exceptions WHERE id = $1 FOR UPDATE`, [exceptionId]);
       if (!ex || CLOSED_EXCEPTION_STATUSES.includes(ex.status)) return;
-      await m.query(`UPDATE order_exceptions SET status = 'RESOLVED', resolution = 'ORDER_CANCELLED', resolved_at = now(), resolved_by_user_id = $2, isolation_code = NULL, isolation_message = NULL, isolated_at = NULL, updated_at = now() WHERE id = $1`, [exceptionId, actor.id]);
+      await this.resolveAsCancelled(m, ex, actor);
+    });
+  }
+
+  private async resolveAsCancelled(m: EntityManager, ex: { id: string; order_id: string }, actor: Actor): Promise<void> {
+    const exceptionId = ex.id;
+    {
+      await m.query(`UPDATE order_exceptions SET status = 'RESOLVED', resolution = 'ORDER_CANCELLED', resolved_at = now(), resolved_by_user_id = $2, isolation_code = NULL, isolation_message = NULL, isolated_at = NULL, updated_at = now() WHERE id = $1`, [exceptionId, actor.role === 'CUSTOMER' ? null : actor.id]);
       await this.event(m, exceptionId, 'RESOLVED_ORDER_CANCELLED', actor, null, {});
       const [order] = await m.query(`SELECT id, order_number FROM orders WHERE id = $1`, [ex.order_id]);
       const segments = await m.query(`SELECT DISTINCT vendor_branch_id FROM order_vendor_segments WHERE order_id = $1 AND vendor_branch_id IS NOT NULL`, [ex.order_id]);
@@ -259,7 +289,7 @@ export class OrderExceptionsService {
         await this.alertVendor(m, { branchId: g.vendor_branch_id, category: 'VENDOR_ORDER_CANCELLED', eventKey: `exception:${exceptionId}:order-cancelled:${g.vendor_branch_id}`, order: { id: order.id, orderNumber: order.order_number }, exceptionId, requiredAction: 'STOP_PREPARING' });
       }
       await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_EXCEPTION_RESOLVED, targetType: 'order', targetId: ex.order_id, metadata: { exceptionId, resolution: 'ORDER_CANCELLED' } }, m);
-    });
+    }
   }
 
   async addNote(exceptionId: string, actor: Actor, note: string): Promise<ExceptionView> {

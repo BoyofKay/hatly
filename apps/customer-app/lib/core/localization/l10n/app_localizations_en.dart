@@ -3489,6 +3489,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get itemUnavailableStorePartDropped => 'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.';
 
   @override
+  String get itemUnavailableDropStore => 'Cancel this store only, keep the rest';
+
+  @override
+  String get itemUnavailableCancelNowBody => 'Your order will be cancelled now. Money you paid in advance is returned under our usual rules.';
+
+  @override
+  String get itemUnavailableCancelledNow => 'Your order was cancelled. Money you paid in advance is returned under our usual rules.';
+
+  @override
   String get checkoutCreditNeedsVerification => 'can be used once your phone number is verified. Our team will call you to verify it.';
 
   @override
