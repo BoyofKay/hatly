@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { createProduct, Product, ProductCategory, updateCategory, updateProduct } from '../../lib/api/admin-catalog';
+import { createCategory, createProduct, Product, ProductCategory, updateCategory, updateProduct } from '../../lib/api/admin-catalog';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { Button, LabeledInput, LabeledSelect, LabeledTextarea, Modal, useToast } from '../ui';
@@ -146,39 +146,59 @@ export function ProductEditModal({ product: initial, branchId, categories, onClo
   );
 }
 
-export function CategoryEditModal({ category, onClose, onSaved }: { category: ProductCategory; onClose: () => void; onSaved: () => void | Promise<void> }) {
+/**
+ * One form for adding and editing a menu category (PD-028 forms review): English name, Arabic name, order in the menu. Add POSTs
+ * `admin/product-categories` for `branchId` (a new category starts after the existing ones unless another order is typed); Edit PATCHes it.
+ */
+export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, onSaved }: {
+  category?: ProductCategory;
+  /** Required when adding. */
+  branchId?: string;
+  /** Suggested order for a new category (after the last one). */
+  nextOrder?: number;
+  onClose: () => void;
+  onSaved: () => void | Promise<void>;
+}) {
   const { t } = useLang();
   const toast = useToast();
-  const [name, setName] = useState(category.name);
-  const [nameAr, setNameAr] = useState(category.nameAr ?? '');
-  const [sortOrder, setSortOrder] = useState(String(category.sortOrder ?? 0));
+  const editing = !!category;
+  const [name, setName] = useState(category?.name ?? '');
+  const [nameAr, setNameAr] = useState(category?.nameAr ?? '');
+  const [sortOrder, setSortOrder] = useState(String(category ? category.sortOrder ?? 0 : nextOrder));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ok = name.trim().length > 0 && /^\d+$/.test(sortOrder);
+  const ok = name.trim().length > 0 && nameAr.trim().length > 0 && /^\d+$/.test(sortOrder.trim());
 
-  async function save() {
+  async function save(e?: React.FormEvent) {
+    e?.preventDefault();
+    if (busy || !ok) return;
     setBusy(true);
     setError(null);
     try {
-      await updateCategory(category.id, { name: name.trim(), nameAr: nameAr.trim(), sortOrder: Number(sortOrder) });
-      toast.push('success', t('Category saved.', 'تم حفظ القسم.'));
+      const fields = { name: name.trim(), nameAr: nameAr.trim(), sortOrder: Number(sortOrder.trim()) };
+      if (category) await updateCategory(category.id, fields);
+      else if (branchId) await createCategory({ vendorBranchId: branchId, ...fields });
+      else throw new Error('branchId is required to add a category');
+      toast.push('success', editing ? t('Category saved.', 'تم حفظ القسم.') : t('Category created.', 'تم إنشاء القسم.'));
       await onSaved();
     } catch (err) {
-      setError(apiErrorMessage(err, t('Could not save the category.', 'تعذّر حفظ القسم.')));
+      setError(apiErrorMessage(err, editing ? t('Could not save the category.', 'تعذّر حفظ القسم.') : t('Failed to create category.', 'تعذّر إنشاء القسم.')));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Modal open title={t('Edit category', 'تعديل القسم')} onClose={() => !busy && onClose()} footer={<>
+    <Modal open title={editing ? t('Edit category', 'تعديل القسم') : t('New category', 'قسم جديد')} onClose={() => !busy && onClose()} footer={<>
       <Button onClick={onClose} disabled={busy}>{t('Cancel', 'إلغاء')}</Button>
-      <Button variant="primary" loading={busy} disabled={!ok} onClick={() => void save()}>{t('Save', 'حفظ')}</Button>
+      <Button variant="primary" type="submit" form="category-form" loading={busy} disabled={!ok}>{editing ? t('Save', 'حفظ') : t('Create category', 'إنشاء القسم')}</Button>
     </>}>
-      <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} value={name} onChange={(e) => setName(e.target.value)} />
-      <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
-      <LabeledInput label={t('Order in the menu (0 = first)', 'الترتيب في المنيو (0 = الأول)')} inputMode="numeric" dir="ltr" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} />
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <form id="category-form" onSubmit={save} className="space-y-3">
+        <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} required dir="ltr" value={name} onChange={(e) => setName(e.target.value)} />
+        <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} required dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
+        <LabeledInput label={t('Order in the menu (0 = first)', 'الترتيب في المنيو (0 = الأول)')} inputMode="numeric" dir="ltr" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} hint={t('You can also drag categories in the list to reorder them.', 'يمكنك أيضًا سحب الأقسام في القائمة لتغيير ترتيبها.')} />
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      </form>
     </Modal>
   );
 }

@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-10 — One form for add and edit on the last five admin screens (PD-028 follow-up item 1), by Claude
+- PR #70: stores, sectors, store staff, service areas and menu categories now open the same form for Add and Edit (same fields, same order). Stores: English + Arabic name only — **owner 2026-12-10: no logo address field**, the logo and banner are uploaded on the store page. Sectors: slug shown but fixed on edit. Store staff: password on add only (edit → Reset password); store fixed on edit, branch changeable. Service areas: adding can set the hub and far-store surcharge. Categories: dialog; a new one is suggested after the last.
+- Server: `PATCH admin/vendor-staff/:id` accepts `vendorBranchId` — another branch of the SAME store only (`OTHER_STORE_BRANCH`, `ALREADY_ON_BRANCH`); the person is signed out; the phone is checked before any write. No migration.
+- Checks: backend tsc; E2E 145 + 94 17/17 locally; dashboard tsc + 93 unit; every form opened EN / AR / phone and saved through the browser on a local copy; `/code-review` low (1 finding, fixed); CI green on the PR.
+
 ### 2026-12-09 15:00 UTC — HANDOFF (account switch): staff accountability (PD-028) on QA, NOT on Production, by Claude
 **State of `main`:** `4344598` (PR #66). Everything below is merged and on QA (`qa-update`, QA data kept). **Production is still release `20261208T113632Z-3d64129140de` (ca0f362)** — nothing from 2026-12-09 is live yet.
 

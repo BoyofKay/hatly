@@ -42,7 +42,7 @@ import { DeleteRecordButton } from '../../../../components/admin/DeleteRecordBut
 import { MenuImportPanel } from '../../../../components/admin/MenuImportPanel';
 import { basisPointsToPercent, parsePercentToBasisPoints } from '../../../../lib/money';
 import { BranchReadinessCard } from '../../../../components/admin/BranchReadinessCard';
-import { CategoryEditModal, ProductEditModal } from '../../../../components/admin/CatalogEditModals';
+import { CategoryFormModal, ProductEditModal } from '../../../../components/admin/CatalogEditModals';
 import { useRouter } from 'next/navigation';
 import { useLang } from '../../../../lib/ui/lang';
 import { BulkItemPhotos } from '../../../../components/admin/BulkItemPhotos';
@@ -73,7 +73,6 @@ export default function BranchDetailPage() {
 
   const [name, setName] = useState('');
   const [nameAr, setNameAr] = useState('');
-  const [categoryNameAr, setCategoryNameAr] = useState('');
   const [address, setAddress] = useState('');
   const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [commission, setCommission] = useState('');
@@ -88,7 +87,6 @@ export default function BranchDetailPage() {
   const [serviceAreaError, setServiceAreaError] = useState<string | null>(null);
 
   const [showCategoryForm, setShowCategoryForm] = useState(false);
-  const [categoryName, setCategoryName] = useState('');
 
   const [optionsOpenId, setOptionsOpenId] = useState<string | null>(null);
   const [showProductForm, setShowProductForm] = useState(false);
@@ -223,19 +221,6 @@ export default function BranchDetailPage() {
       // Covers the backend's own validation — invalid or inactive
       // ServiceArea is rejected server-side, never assumed valid here.
       setServiceAreaError(apiErrorMessage(err, t("Failed to assign service area.", "تعذّر تعيين منطقة الخدمة.")));
-    }
-  }
-
-  async function handleCreateCategory(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await createCategory({ vendorBranchId: id, name: categoryName.trim(), nameAr: categoryNameAr.trim() });
-      setCategoryName('');
-      setCategoryNameAr('');
-      setShowCategoryForm(false);
-      await refresh();
-    } catch (err: any) {
-      setActionError(apiErrorMessage(err, t("Failed to create category.", "تعذّر إنشاء القسم.")));
     }
   }
 
@@ -469,32 +454,10 @@ export default function BranchDetailPage() {
       <div className="rounded-xl border bg-white p-4 border-gray-200 shadow-sm">
         <div className="flex items-center justify-between">
           <h2 id="sec-categories" className="scroll-mt-16 font-semibold">{t("Categories", "الأقسام")}</h2>
-          <button onClick={() => setShowCategoryForm((v) => !v)} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
-            {showCategoryForm ? t("Cancel", "إلغاء") : t("New Category", "قسم جديد")}
+          <button onClick={() => setShowCategoryForm(true)} className="rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
+            {t("New Category", "قسم جديد")}
           </button>
         </div>
-        {showCategoryForm && (
-          <form onSubmit={handleCreateCategory} className="mt-3 flex gap-2">
-            <input
-              required
-              value={categoryName}
-              onChange={(e) => setCategoryName(e.target.value)}
-              placeholder={t("Category name (English)", "اسم القسم بالإنجليزية")}
-              className="flex-1 rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-            />
-            <input
-              required
-              dir="rtl"
-              value={categoryNameAr}
-              onChange={(e) => setCategoryNameAr(e.target.value)}
-              placeholder="اسم القسم بالعربي"
-              className="flex-1 rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm"
-            />
-            <button type="submit" className="rounded-lg bg-hatly-orange px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40">
-              Create
-            </button>
-          </form>
-        )}
         <ul className="mt-4 divide-y rounded border">
           {categories.length === 0 && <li className="px-4 py-3 text-sm text-gray-500">{t("No categories yet.", "لا توجد أقسام بعد.")}</li>}
           <SortableList
@@ -622,7 +585,16 @@ export default function BranchDetailPage() {
       </div>
       {showProductForm && <ProductEditModal product={null} branchId={branch.id} categories={categories ?? []} onClose={() => setShowProductForm(false)} onSaved={refresh} onPhotosChanged={() => void refresh()} />}
       {editingProduct && <ProductEditModal product={editingProduct} categories={categories ?? []} onClose={() => setEditingProduct(null)} onSaved={async () => { setEditingProduct(null); await refresh(); }} onPhotosChanged={() => void refresh()} />}
-      {editingCategory && <CategoryEditModal category={editingCategory} onClose={() => setEditingCategory(null)} onSaved={async () => { setEditingCategory(null); await refresh(); }} />}
+      {(editingCategory || showCategoryForm) && (
+        <CategoryFormModal
+          key={editingCategory?.id ?? 'new'}
+          category={editingCategory ?? undefined}
+          branchId={branch.id}
+          nextOrder={categories.reduce((max, c) => Math.max(max, c.sortOrder ?? 0), 0) + 1}
+          onClose={() => { setEditingCategory(null); setShowCategoryForm(false); }}
+          onSaved={async () => { setEditingCategory(null); setShowCategoryForm(false); await refresh(); }}
+        />
+      )}
     </div>
   );
 }
