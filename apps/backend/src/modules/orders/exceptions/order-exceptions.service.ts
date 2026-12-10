@@ -572,8 +572,8 @@ export class OrderExceptionsService {
     const emptied = new Set<string>();
     if (this.segments) {
       const rows = await m.query(
-        `SELECT i.order_vendor_segment_id AS seg FROM order_items i
-          WHERE i.order_vendor_segment_id = ANY($1::uuid[]) AND i.removed_at IS NULL
+        `SELECT i.order_vendor_segment_id AS seg FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id
+          WHERE i.order_vendor_segment_id = ANY($1::uuid[]) AND i.removed_at IS NULL AND s.status::text <> 'CANCELLED'
           GROUP BY i.order_vendor_segment_id
          HAVING bool_and(i.id IN (SELECT order_item_id FROM order_exception_items WHERE exception_id = $2))`,
         [allSegmentIds, exceptionId],
@@ -605,7 +605,7 @@ export class OrderExceptionsService {
           const seg = await sp.findOne(OrderVendorSegment, { where: { id: segmentId } });
           const subtotalBefore = Number(seg?.subtotalMinor ?? 0);
           try {
-            await this.segments!.transitionInTransaction(sp, {
+            const t = await this.segments!.transitionInTransaction(sp, {
               segmentId,
               to: OrderVendorSegmentStatus.CANCELLED,
               actorUserId: null,
@@ -613,6 +613,8 @@ export class OrderExceptionsService {
               system: true,
               reason: 'All of this store’s items were unavailable; the customer chose to continue without them.',
             });
+            // Never the last part here (checked before), so the whole order is never cancelled by this path.
+            if (t.afterOrderCancelled) throw new Error('dropping this part would cancel the whole order');
           } catch (e) {
             const message = e instanceof Error ? e.message : String(e);
             throw new Isolated({ ok: false, code: 'ORDER_NOT_EDITABLE', message: `This store's part could not be dropped: ${message}`.slice(0, 500) });
@@ -623,7 +625,14 @@ export class OrderExceptionsService {
         if (droppedSegmentIds.length > 0) {
           const fresh = await sp.findOne(Order, { where: { id: order.id } });
           const base = state.last && state.last.ok ? state.last : { ok: true as const, removedMinor: 0, walletRefundedMinor: 0, transferRefundedMinor: 0, transferPendingRefundMinor: 0, flashSaleItemsReversed: 0, newTotalMinor: null };
-          state.last = { ...base, newTotalMinor: fresh?.totalMinor == null ? null : Number(fresh.totalMinor) };
+          // The dropped parts' refunds, as recorded by the rejected-part path (same keys), so the case history shows the whole amount.
+          const [w] = await sp.query(`SELECT coalesce(sum(amount_delta_minor), 0)::bigint AS v FROM wallet_transactions WHERE idempotency_key = ANY($1::text[])`, [droppedSegmentIds.map((id) => `order-refund:${order.id}:segment:${id}`)]);
+          const [t] = await sp.query(
+            `SELECT coalesce(sum(fe.amount_minor), 0)::bigint AS v FROM financial_events fe JOIN payments p ON p.order_id = $1
+              WHERE fe.idempotency_key = ANY(SELECT 'manual-transfer-refund:' || p.id || ':segment:' || x FROM unnest($2::text[]) x)`,
+            [order.id, droppedSegmentIds],
+          );
+          state.last = { ...base, removedMinor: state.removedMinor, newTotalMinor: fresh?.totalMinor == null ? null : Number(fresh.totalMinor), walletRefundedMinor: base.walletRefundedMinor + Number(w?.v ?? 0), transferRefundedMinor: base.transferRefundedMinor + Number(t?.v ?? 0) };
         }
       });
     } catch (e) {
