@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,6 +105,18 @@ class FakeDriverApi implements DriverApi {
     return uploadedPhotoUrl;
   }
 
+  /// F-17: pickup photos sent, by part; [afterPickupPhoto] replaces the delivery (the server now has the photo).
+  final List<(String segmentId, String photoUrl)> pickupPhotoCalls = [];
+  Delivery Function()? afterPickupPhoto;
+
+  @override
+  Future<int> addPickupPhoto(
+      String deliveryId, String segmentId, String photoUrl) async {
+    pickupPhotoCalls.add((segmentId, photoUrl));
+    if (afterPickupPhoto != null) _delivery = afterPickupPhoto!();
+    return pickupPhotoCalls.where((c) => c.$1 == segmentId).length;
+  }
+
   @override
   Future<void> submitCashRemainder(
       String deliveryId, int cashReceivedMinor) async {
@@ -195,8 +208,115 @@ Delivery _twoStores(
       walletPaidMinor: 5000,
     );
 
+/// F-17: a one-part Wasaly order, assigned and acknowledged; [photos] = the pickup photos the server already has.
+Delivery _wasaly({List<String> photos = const [], bool required = true}) =>
+    Delivery(
+      id: 'delivery-1',
+      orderId: 'order-1',
+      orderStatus: 'ASSIGNED_TO_DRIVER',
+      fulfillmentType: 'DELIVERY',
+      paymentMethod: 'COD',
+      totalMinor: 2250,
+      amountDueMinor: 2250,
+      customerName: 'Jane Customer',
+      deliveryAddress: const DeliveryAddress(line1: '12 Market St'),
+      acknowledgedAt: DateTime(2026, 12, 10, 10),
+      segments: [
+        DeliverySegment(
+          id: 'w1',
+          groupType: 'AD_HOC_SERVICE',
+          status: 'READY_FOR_PICKUP',
+          adHocPlaceNameSnapshot: "Mom's house",
+          adHocServiceTypeSnapshot: 'DELIVER_TO_PLACE',
+          items: const [],
+          pickupPhotoRequired: required,
+          pickupPhotoUrls: photos,
+        ),
+      ],
+    );
+
+void wasalyPickupPhotoTests() {
+  group('F-17 Wasaly pickup photo', () {
+    setUp(() {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.platformDispatcher.views.first.physicalSize =
+          const Size(1080, 4800);
+      binding.platformDispatcher.views.first.devicePixelRatio = 2;
+    });
+    tearDown(() {
+      final binding = TestWidgetsFlutterBinding.ensureInitialized();
+      binding.platformDispatcher.views.first.resetPhysicalSize();
+      binding.platformDispatcher.views.first.resetDevicePixelRatio();
+    });
+
+    testWidgets(
+        'no photo yet: the card asks for one; "Picked Up" takes the photo first, saves it, then marks the order picked up',
+        (tester) async {
+      final api = await pump(tester, _wasaly());
+      expect(find.text('Take a photo of the item before marking it picked up.'),
+          findsOneWidget);
+      api.afterPickupPhoto =
+          () => _wasaly(photos: ['https://hatly.example/uploads/proof.jpg']);
+      await tester.tap(find.text('Picked Up'));
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls,
+          [('w1', 'https://hatly.example/uploads/proof.jpg')]);
+      expect(api.statusCalls.map((c) => c.$1), ['PICKED_UP']);
+    });
+
+    testWidgets('the photo cannot be saved: the order is NOT marked picked up',
+        (tester) async {
+      final api = await pump(tester, _wasaly());
+      api.uploadPhotoError = DioException(
+          requestOptions: RequestOptions(path: '/uploads'),
+          response: Response(
+              requestOptions: RequestOptions(path: '/uploads'),
+              statusCode: 400,
+              data: {'message': 'The photo is too large.'}));
+      await tester.tap(find.text('Picked Up'));
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls, isEmpty);
+      expect(api.statusCalls, isEmpty);
+      expect(find.text('The photo is too large.'), findsOneWidget);
+    });
+
+    testWidgets(
+        'a photo already taken: the card shows the count and "Picked Up" goes straight through',
+        (tester) async {
+      final api = await pump(
+          tester, _wasaly(photos: ['https://hatly.example/uploads/a.jpg']));
+      expect(find.text('Item photos: 1'), findsOneWidget);
+      expect(find.text('Add another photo'), findsOneWidget);
+      await tester.tap(find.text('Picked Up'));
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls, isEmpty);
+      expect(api.statusCalls.map((c) => c.$1), ['PICKED_UP']);
+    });
+
+    testWidgets('an extra photo can be added from the card', (tester) async {
+      final api = await pump(
+          tester, _wasaly(photos: ['https://hatly.example/uploads/a.jpg']));
+      await tester.tap(find.byKey(const Key('pickup-photo-w1')));
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls.single.$1, 'w1');
+      expect(api.statusCalls, isEmpty);
+    });
+
+    testWidgets('a store order (no photo needed) shows no photo step',
+        (tester) async {
+      final api = await pump(tester, _wasaly(required: false));
+      expect(find.byKey(const Key('pickup-photo-section-w1')), findsNothing);
+      await tester.tap(find.text('Picked Up'));
+      await tester.pumpAndSettle();
+      expect(api.pickupPhotoCalls, isEmpty);
+      expect(api.statusCalls.map((c) => c.$1), ['PICKED_UP']);
+    });
+  });
+}
+
 void main() {
   ackTests();
+  wasalyPickupPhotoTests();
   group('PD-027 per-store pickup and amounts', () {
     setUp(() {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();

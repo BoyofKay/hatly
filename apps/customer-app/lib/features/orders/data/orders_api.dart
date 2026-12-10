@@ -5,6 +5,7 @@ import '../domain/order_details.dart';
 import '../domain/order_tracking.dart';
 import '../domain/item_unavailability.dart';
 import '../../checkout/data/checkout_api.dart';
+import '../../checkout/domain/wasaly_consent.dart';
 
 /// Calls the real `/orders` endpoints implemented in this same phase
 /// (orders.controller.ts / customer-orders.service.ts) — every method
@@ -96,6 +97,15 @@ class OrdersApi {
         if (reason != null && reason.isNotEmpty) 'cancellationReason': reason
       }),
       (data) => OrderDetails.fromJson(data['data'] as Map<String, dynamic>),
+    );
+  }
+
+  /// F-17: `GET /orders/wasaly-consent` — the current Wasaly conditions (always fetched fresh before placing such an order).
+  Future<WasalyConsentText> getWasalyConsent() {
+    return _client.request(
+      (dio) => dio.get('/orders/wasaly-consent'),
+      (data) => WasalyConsentText.fromJson(
+          Map<String, dynamic>.from(data['data'] as Map)),
     );
   }
 

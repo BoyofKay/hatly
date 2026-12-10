@@ -1,3 +1,4 @@
+import { WasalyConsentService } from './wasaly/wasaly-consent.service';
 import { OrdersController } from './orders.controller';
 import { OrderStatus } from './order-status.enum';
 import { Role } from '../../common/enums/role.enum';
@@ -37,6 +38,7 @@ function buildHarness() {
     driverAuthorizationService as any,
     proofOfDeliveryService as any,
     automaticDispatchService as any,
+    new WasalyConsentService(),
   );
 
   return { controller, orderStateMachine, driverAuthorizationService, proofOfDeliveryService, automaticDispatchService };

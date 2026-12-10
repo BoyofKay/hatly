@@ -46,6 +46,8 @@ function buildHarness(deliveries: any[], branches: any[] = [], driverId = 'drive
       return take ? rows.slice(0, take) : rows;
     }),
     findOne: jest.fn(async ({ where }: any) => deliveries.find((d) => d.id === where.id) ?? null),
+    // F-17: the Wasaly pickup-photo lookup (no photos in these cases).
+    manager: { query: jest.fn(async () => []) },
   };
   const vendorBranchesRepository = {
     find: jest.fn(async ({ where }: any) => {

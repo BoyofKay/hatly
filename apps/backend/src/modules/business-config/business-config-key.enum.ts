@@ -288,6 +288,18 @@ export enum BusinessConfigKey {
   PRICE_CONFIRMATION_WINDOW_MINUTES = 'PRICE_CONFIRMATION_WINDOW_MINUTES',
 
   /**
+   * F-17 (owner 2026-12-10): a Wasaly request needs the customer's consent to the forbidden-items conditions. Unset = ON. An emergency
+   * switch only (e.g. while customers update the app); turning it off lets Wasaly orders through WITHOUT a consent record.
+   */
+  WASALY_CONSENT_REQUIRED = 'WASALY_CONSENT_REQUIRED',
+
+  /**
+   * F-17 (owner 2026-12-10): the driver must photograph a Wasaly item before marking it picked up. Unset = ON. An emergency switch
+   * only (e.g. a driver whose camera or upload fails); turning it off lets Wasaly pickups through without a photo.
+   */
+  WASALY_PICKUP_PHOTO_REQUIRED = 'WASALY_PICKUP_PHOTO_REQUIRED',
+
+  /**
    * PD-028 C (owner decision 2026-12-09): the green / amber limits of the Team performance KPIs, plus the minutes an alert may wait
    * to count as answered on time and the grace before a shift start counts as late. Unset = the suggested defaults in
    * admin-platform/team/team-kpis.ts. Edited on the Team performance screen (MANAGE_STAFF_SCHEDULES).

@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../domain/checkout_quote.dart';
+import '../domain/wasaly_consent.dart';
 
 /// What the customer has chosen so far. The server turns this into the authoritative quote; nothing here is a price.
 class CheckoutRequest {
@@ -11,6 +12,7 @@ class CheckoutRequest {
     this.walletAmountMinor,
     this.couponCode,
     this.quoteToken,
+    this.wasalyConsent,
   });
 
   /// Null = let the server preselect the customer's default address (only when it is serviceable).
@@ -26,6 +28,9 @@ class CheckoutRequest {
   /// Only sent when placing the order — freezes the confirmed delivery fee.
   final String? quoteToken;
 
+  /// F-17: the accepted Wasaly conditions — only sent when placing an order that has a Wasaly request.
+  final WasalyConsentAcceptance? wasalyConsent;
+
   Map<String, dynamic> toJson({bool includeToken = false}) => {
         if (addressId != null) 'addressId': addressId,
         if (paymentMethod != null) 'paymentMethod': paymentMethod,
@@ -39,6 +44,8 @@ class CheckoutRequest {
         if (couponCode != null && couponCode!.isNotEmpty)
           'couponCode': couponCode,
         if (includeToken && quoteToken != null) 'quoteToken': quoteToken,
+        if (includeToken && wasalyConsent != null)
+          'wasalyConsent': wasalyConsent!.toJson(),
       };
 }
 

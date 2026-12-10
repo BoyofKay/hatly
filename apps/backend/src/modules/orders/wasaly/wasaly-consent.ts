@@ -1,0 +1,96 @@
+import { createHash } from 'crypto';
+
+/**
+ * F-17 (owner 2026-12-10): what a customer must accept before placing a Wasaly ("وصّلي لمكان") request. The customer app shows these
+ * groups (fetched from the server, so the wording can be corrected without an app release) with one checkbox each; every group must be
+ * ticked. The value (1,000 EGP) and weight (50 kg) limits are text only (owner: no form fields).
+ *
+ * Changing ANY wording = a new `version` (keep the old version's text in git history; each consent row stores the exact text it accepted).
+ * The wording should be reviewed by a lawyer before Production.
+ */
+export interface WasalyConsentGroup {
+  code: string;
+  titleEn: string;
+  titleAr: string;
+  textEn: string;
+  textAr: string;
+}
+
+export interface WasalyConsentText {
+  version: string;
+  introEn: string;
+  introAr: string;
+  groups: WasalyConsentGroup[];
+}
+
+export const WASALY_CONSENT: WasalyConsentText = {
+  version: 'wasaly-consent-v1',
+  introEn: 'Before we send your item, please confirm each of the following. We cannot carry any of these items.',
+  introAr: 'قبل ما نوصّل حاجتك، أكّد كل نقطة من دول. مش هنقدر ننقل أي حاجة منهم.',
+  groups: [
+    {
+      code: 'MONEY_VALUABLES',
+      titleEn: 'Money and valuables',
+      titleAr: 'الفلوس والأشياء الثمينة',
+      textEn: 'My item contains no cash or bank cards, and its value is not more than 1,000 EGP.',
+      textAr: 'الحاجة مفيهاش فلوس كاش ولا كروت بنكية، وقيمتها مش أكتر من 1,000 جنيه.',
+    },
+    {
+      code: 'DANGEROUS_ILLEGAL',
+      titleEn: 'Dangerous, illegal or not allowed',
+      titleAr: 'خطر أو ممنوع قانونًا أو غير مسموح',
+      textEn:
+        'My item contains no weapons, alcohol or drugs, no medicines listed in the controlled-drug tables, nothing illegal, nothing that carries legal liability, and nothing forbidden for religious reasons.',
+      textAr:
+        'الحاجة مفيهاش أسلحة، ولا كحوليات أو مخدرات، ولا أدوية من جداول الأدوية المخدرة، ولا أي حاجة مخالفة للقانون أو عليها مسؤولية قانونية، ولا حاجة ممنوعة لأسباب دينية.',
+    },
+    {
+      code: 'PEOPLE_ANIMALS',
+      titleEn: 'People and animals',
+      titleAr: 'أشخاص وحيوانات',
+      textEn: 'This request is not to transport a person, a child or a live animal.',
+      textAr: 'الطلب ده مش لنقل شخص أو طفل أو حيوان حي.',
+    },
+    {
+      code: 'OTHERS_DOCUMENTS',
+      titleEn: "Other people's documents",
+      titleAr: 'مستندات تخص حد تاني',
+      textEn: 'My item contains no official documents that belong to another person.',
+      textAr: 'الحاجة مفيهاش مستندات رسمية تخص شخص تاني.',
+    },
+    {
+      code: 'FRAGILE_LEAKING_COOLING',
+      titleEn: 'Fragile, leaking or needs cooling',
+      titleAr: 'قابل للكسر أو بيسرّب أو محتاج تبريد',
+      textEn: 'My item is not glass, pottery or anything else that breaks, does not leak, and does not need a fridge.',
+      textAr: 'الحاجة مش إزاز ولا فخار ولا أي حاجة بتتكسر، ومش بتسرّب، ومش محتاجة تلاجة.',
+    },
+    {
+      code: 'SIZE_WEIGHT',
+      titleEn: 'Size and weight',
+      titleAr: 'الحجم والوزن',
+      textEn: 'My item weighs no more than 50 kg and fits in the Hatly delivery box.',
+      textAr: 'وزن الحاجة مش أكتر من 50 كيلو، وبتدخل في صندوق توصيل هاتلي.',
+    },
+    {
+      code: 'UNKNOWN_CONTENTS',
+      titleEn: 'Known contents',
+      titleAr: 'محتوى معروف',
+      textEn: 'I know what my item contains, and the driver may look at it and photograph it when picking it up.',
+      textAr: 'أنا عارف الحاجة فيها إيه، ومن حق المندوب يشوفها ويصوّرها وقت الاستلام.',
+    },
+    {
+      code: 'RESPONSIBILITY',
+      titleEn: 'Responsibility',
+      titleAr: 'المسؤولية',
+      textEn:
+        'I am responsible for what I send and that it follows the list above. Hatly is not responsible for the goods transferred, and may refuse or return any item that breaks these rules.',
+      textAr:
+        'أنا المسؤول عن اللي ببعته وإنه ملتزم بالقايمة اللي فوق. هاتلي مش مسؤولة عن البضاعة اللي بتتنقل، ومن حقها ترفض أو ترجّع أي حاجة مخالفة للقواعد دي.',
+    },
+  ],
+};
+
+/** A stable hash of the exact text (key order fixed by the literal above). */
+export const WASALY_CONSENT_SHA256 = createHash('sha256').update(JSON.stringify(WASALY_CONSENT)).digest('hex');
+export const WASALY_CONSENT_CODES = WASALY_CONSENT.groups.map((g) => g.code);

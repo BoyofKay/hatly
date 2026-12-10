@@ -871,6 +871,14 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **E. Cancelled orders.** A transfer reviewed after the order was cancelled refunds exactly the amount Operations confirm (nothing if nothing arrived); nobody is asked to act. If the order is cancelled while "the rest" is under review, the part already confirmed is refunded at once and the rest is still reviewed: approved → refunded too; not arrived → nothing more (PD-004 kept).
 - **F. Manual handling (recorded):** more than expected; money arriving after a cancellation beyond what was reviewed; a switch to cash when what arrived already covers the order.
 
+### PD-030 — Owner decision of 2026-12-10: Wasaly conditions accepted by the customer, and a pickup photo (APPROVED; F-17)
+
+- **A. Customer consent.** Before a Wasaly ("وصّلي لمكان", DELIVER_TO_PLACE) request is placed, the customer reads the conditions — grouped, one checkbox per group — and must tick every group. The groups are: money and valuables; dangerous or illegal items; people and animals; other people's documents; fragile, leaking or refrigerated items; size and weight; unknown contents; responsibility ("Hatly is not responsible for the item; it may refuse or return an item that breaks these conditions"). The value (1,000 EGP) and weight (50 kg) limits are **text only** — the system does not measure or enforce them (owner answer: "No just text").
+- **B. What is kept.** The accepted version, the server's own copy of the text and its fingerprint, the time, the customer's name and phone at that moment, the app version, platform and language, and the connection's IP and device string. The record is permanent and can never be changed or deleted. The admin order page shows a summary (no IP or device string).
+- **C. Pickup photo (Wasaly only).** The driver takes at least one photo of the item before marking it picked up (at most 5 per item). Hatly "هاتلي من مكان" requests and store orders are unchanged. Orders already picked up when this was released are not affected.
+- **D. Emergency switches.** Settings → "Wasaly conditions required" and "Wasaly pickup photo required" (both on unless switched off). An older customer app (before 1.8.0) cannot place a Wasaly request while the first is on; an older driver app (before 1.5.0) cannot mark a Wasaly pickup while the second is on.
+- **E. Open (owner to decide):** an Operations override "picked up without a photo, with a reason"; how long the consent record keeps the customer's identity after an account is deleted; a lawyer's review of the wording.
+
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 
 These are consequences the locked decisions do not spell out. They are listed so nobody has to guess later;
