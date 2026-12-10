@@ -3481,4 +3481,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get logoutAllDevicesFailed => 'Couldn\'t sign out of all devices. Please try again.';
+
+  @override
+  String get itemUnavailableNothingLeft => 'None of the items left in your order can be prepared, so it can\'t continue. You can cancel it — if you already paid, the amount is refunded.';
+
+  @override
+  String get checkoutCreditNeedsVerification => 'can be used once your phone number is verified. Our team will call you to verify it.';
+
+  @override
+  String checkoutCreditAddMore(String amount) {
+    return 'add $amount more from the stores it covers to use it';
+  }
+
+  @override
+  String get checkoutCreditNotForOrder => 'can\'t be used on this order (it doesn\'t cover these stores, this area or this kind of order)';
+
+  @override
+  String get checkoutCreditNotAvailableNow => 'not available right now';
 }

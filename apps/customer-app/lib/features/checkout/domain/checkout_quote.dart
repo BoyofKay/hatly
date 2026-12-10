@@ -576,6 +576,42 @@ class QuotePayment {
   }
 }
 
+/// PD-024: the customer's Hatly credit on this order (owner QA 2026-12-11: say why it does not pay, never just leave it out).
+class QuoteCredit {
+  const QuoteCredit(
+      {required this.balanceMinor,
+      required this.appliedMinor,
+      this.blocked = const []});
+
+  final int balanceMinor;
+  final int appliedMinor;
+  final List<QuoteCreditBlock> blocked;
+
+  /// The customer holds credit and none of it pays this order.
+  bool get unused => balanceMinor > 0 && appliedMinor == 0;
+
+  factory QuoteCredit.fromJson(Map<String, dynamic> json) => QuoteCredit(
+        balanceMinor: (json['balanceMinor'] as num?)?.toInt() ?? 0,
+        appliedMinor: (json['appliedMinor'] as num?)?.toInt() ?? 0,
+        blocked: ((json['blocked'] as List?) ?? const [])
+            .map((e) => QuoteCreditBlock.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class QuoteCreditBlock {
+  const QuoteCreditBlock({required this.reason, this.shortByMinor});
+
+  final String reason;
+  final int? shortByMinor;
+
+  factory QuoteCreditBlock.fromJson(Map<String, dynamic> json) =>
+      QuoteCreditBlock(
+        reason: json['reason'] as String? ?? '',
+        shortByMinor: (json['shortByMinor'] as num?)?.toInt(),
+      );
+}
+
 class CheckoutQuote {
   const CheckoutQuote({
     required this.canPlaceOrder,
@@ -596,6 +632,7 @@ class CheckoutQuote {
     this.payment,
     this.quoteToken,
     this.expiresAt,
+    this.credit,
   });
 
   final bool canPlaceOrder;
@@ -649,6 +686,9 @@ class CheckoutQuote {
   final int savedMinor;
   final QuotePayment? payment;
 
+  /// PD-024 Hatly credit on this order: what the customer holds, what pays, and why a held voucher pays nothing.
+  final QuoteCredit? credit;
+
   /// Freezes the delivery fee for the inputs this quote was made for; sent back when the order is placed.
   final String? quoteToken;
   final DateTime? expiresAt;
@@ -700,6 +740,7 @@ class CheckoutQuote {
           .map(Deal.fromJson)
           .toList(),
       savedMinor: (json['savedMinor'] as num?)?.toInt() ?? 0,
+      credit: map('credit') == null ? null : QuoteCredit.fromJson(map('credit')!),
       coupon: map('coupon') == null
           ? const QuoteCoupon(status: 'NONE')
           : QuoteCoupon.fromJson(map('coupon')!),

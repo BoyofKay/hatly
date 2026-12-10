@@ -222,6 +222,18 @@ class CheckoutTotals extends StatelessWidget {
                 '-${formatMinorUnits(summary.creditAppliedMinor, context)}',
                 color: p.success,
                 valueKey: const Key('checkout-credit-applied')),
+          if (quote.credit?.unused ?? false)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Text(
+                  '${l10n.voucherCreditLeft(formatMinorUnits(quote.credit!.balanceMinor, context))} · ${creditBlockedMessage(l10n, quote.credit!, context)}',
+                  key: const Key('checkout-credit-not-used'),
+                  style: context.type.caption,
+                ),
+              ),
+            ),
           if (summary.walletAppliedMinor > 0)
             row(l10n.checkoutWalletApplied,
                 '-${formatMinorUnits(summary.walletAppliedMinor, context)}',
@@ -395,5 +407,23 @@ class _DiscountsBreakdown extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Why the customer's Hatly credit pays nothing on this order (the first held voucher's reason).
+String creditBlockedMessage(
+    AppLocalizations l10n, QuoteCredit credit, BuildContext context) {
+  final b = credit.blocked.isEmpty ? null : credit.blocked.first;
+  switch (b?.reason) {
+    case 'PROMO_VERIFICATION_REQUIRED':
+      return l10n.checkoutCreditNeedsVerification;
+    case 'PROMO_MIN_SUBTOTAL':
+      return b!.shortByMinor != null && b.shortByMinor! > 0
+          ? l10n.checkoutCreditAddMore(formatMinorUnits(b.shortByMinor!, context))
+          : l10n.checkoutCreditNotForOrder;
+    case 'PROMO_BUDGET_EXHAUSTED':
+      return l10n.checkoutCreditNotAvailableNow;
+    default:
+      return l10n.checkoutCreditNotForOrder;
   }
 }

@@ -102,6 +102,7 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
       const ex = expectData<any>(res, 201);
       expect(ex).toMatchObject({ type: 'ITEM_UNAVAILABLE', status: 'AWAITING_CUSTOMER', orderId: order.id, customerDecision: null });
       expect(ex.items).toHaveLength(1);
+      expect(ex.continueWithoutPossible).toBe(true); // item A stays, so "continue without" can be offered
       expect(ex.items[0]).toMatchObject({ orderItemId: itemB, quantity: 1, amountMinor: 5000 });
 
       const after = await orderRow(order.id);
@@ -335,15 +336,20 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
   });
 
   describe('cases the approved rules do not resolve are isolated, never guessed', () => {
-    it('an order that would become empty: the answer is not executed, nothing changes, Operations records a fresh documented decision and the existing cancellation runs', async () => {
+    it('an order that would become empty: "continue" is not offered and is refused up front (owner QA 2026-12-11); nothing changes, Operations records a documented decision and the existing cancellation runs', async () => {
       const { c, order } = await place([[pA, 1]], 'WALLET', 100000);
       const before = await orderRow(order.id);
       const seg = await segmentOf(order.id, v1);
       const ex = expectData<any>(await mark(v1, seg, [await itemIdOf(order.id, pA.id)]), 201);
+      expect(ex.continueWithoutPossible).toBe(false);
+      expect(expectData<any>(await world.api('get', `/orders/${order.id}/item-unavailability`, { token: c.accessToken })).continueWithoutPossible).toBe(false);
 
-      const r = expectData<any>(await respond(c, order.id, ex.id, 'CONTINUE_WITHOUT'), 201);
-      expect(r).toMatchObject({ executed: false, isolated: 'ORDER_WOULD_BE_EMPTY' });
-      expect(r.exception).toMatchObject({ status: 'AWAITING_OPERATIONS', priority: 'HIGH', customerDecision: null }); // the unexecutable answer is cleared
+      const refused = await respond(c, order.id, ex.id, 'CONTINUE_WITHOUT');
+      expect(refused.status).toBe(409);
+      expect(refused.body.error.details).toMatchObject({ code: 'CONTINUE_NOT_POSSIBLE' });
+      const after = expectData<any>(await world.api('get', `/orders/${order.id}/item-unavailability`, { token: c.accessToken }));
+      expect(after).toMatchObject({ customerDecision: null }); // nothing was recorded; the customer can still cancel
+      expect(after.status).not.toBe('RESOLVED');
       expect(num((await orderRow(order.id)).total_minor)).toBe(num(before.total_minor));
       expect((await world.ds.query('SELECT count(*)::int AS n FROM order_items WHERE removed_at IS NOT NULL AND removal_exception_id = $1', [ex.id]))[0].n).toBe(0);
       expect((await refunds(c)).length).toBe(0);

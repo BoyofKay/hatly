@@ -146,6 +146,14 @@ describe('E2E — distance fee hub, Hatly credit, zone-limited deals (PD-024)', 
     const qu = await quote(u);
     expect(qu.summary.creditAppliedMinor).toBe(0);
     expect(qu.credit.blocked[0].reason).toBe('PROMO_VERIFICATION_REQUIRED');
+
+    // owner QA 2026-12-11: on an order kind credit never pays (pickup), the credit held is still reported, with the reason
+    await world.api('patch', '/cart/fulfillment-type', { token: u.accessToken, body: { fulfillmentType: 'PICKUP' } });
+    const qp = await quote(u);
+    expect(qp.summary?.creditAppliedMinor ?? 0).toBe(0);
+    expect(qp.credit).toMatchObject({ appliedMinor: 0 });
+    expect(qp.credit.balanceMinor).toBeGreaterThan(0);
+    expect(qp.credit.blocked[0].reason).toBe('PROMO_CREDIT_NOT_FOR_ORDER');
   });
 
   it('C: a deal for chosen villages / a whole zone applies only to addresses there', async () => {

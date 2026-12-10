@@ -1598,5 +1598,11 @@
   "logoutAllDevicesTitle": "Sign out of all devices?",
   "logoutAllDevicesBody": "You'll be signed out of Hatly on every phone, including this one. Use this if you lost your phone or someone else used your account. Then sign in again with your password.",
   "logoutAllDevicesConfirm": "Sign out everywhere",
-  "logoutAllDevicesFailed": "Couldn't sign out of all devices. Please try again."
+  "logoutAllDevicesFailed": "Couldn't sign out of all devices. Please try again.",
+  "itemUnavailableNothingLeft": "None of the items left in your order can be prepared, so it can't continue. You can cancel it — if you already paid, the amount is refunded.",
+  "checkoutCreditNeedsVerification": "can be used once your phone number is verified. Our team will call you to verify it.",
+  "checkoutCreditAddMore": "add {amount} more from the stores it covers to use it",
+  "@checkoutCreditAddMore": {"placeholders": {"amount": {"type": "String"}}},
+  "checkoutCreditNotForOrder": "can't be used on this order (it doesn't cover these stores, this area or this kind of order)",
+  "checkoutCreditNotAvailableNow": "not available right now"
 }
