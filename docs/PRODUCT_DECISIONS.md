@@ -127,6 +127,8 @@ refund entitlement — and must not create a payable for money Hatly may never h
    `paid − owed − already refunded` (re-derived from the order, never from the stored value).
 6. On **rejection**, the entitlement is `VOIDED` and **nothing is paid** — Hatly never confirmed receipt. A cancellation after
    a rejection creates no entitlement.
+   *AMENDED by PD-029 (2026-12-10) for §4 and §6: a rejection with a reason may confirm that a smaller amount arrived; that amount is
+   real money (refunded on cancellation, kept on a switch to cash), and `Payment.amountMinor` is then set to the money actually settled.*
 7. **Already-`PAID`** transfers keep the immediate per-segment refund (PD-002). **COD / PAY_AT_DELIVERY** have no payment row and never
    get an entitlement or a refund event.
 8. Idempotent and concurrency-safe: the entitlement is a pure function of (paid, owed); conversion uses the fixed event key
@@ -225,6 +227,7 @@ internal/test callers that created delivery orders without first fetching a quot
 
 **E. Gating (enforced in the state machines, not in the UI)** — while a `MANUAL_TRANSFER` payment is not `PAID`, the order **and** the
 vendor segment cannot move to `PREPARING`, and the order cannot move to `ASSIGNED_TO_DRIVER`. "Order created" is never shown as "paid".
+*AMENDED by PD-029 (2026-12-10): the order and segment cannot be accepted (`CONFIRMED`) either — not by the store, Operations acting for it, or an admin.*
 
 **F. Coupons** — a coupon is a `SUBTOTAL_DISCOUNT` offer with a `coupon_code`; it is **never applied automatically** and applies only when the code is
 entered. The server validates it, scopes it to **that offer's vendor branch**, and freezes it on the order (order coupon snapshot + segment
@@ -854,6 +857,19 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **F. QA data is kept:** after each iteration QA gets the new app version on its own data (`ACTION=qa-update`); replacing QA data with a copy of Production (`ACTION=qa-refresh`) only when the owner asks.
 - **G. Store Excel sheet (owner choice: option B, 2026-12-09):** the store's stock and price sheet uses the same columns, names and order as Hatly's full menu template, with rows in menu order. A store can change only name, Arabic name, price, stock, quantity and available; the other columns (category, positions, description, unit, photo) are shown for reference and ignored. Price increases and name changes still go to Hatly for approval. Building the menu (new products, categories, choices, order) stays with Hatly. Sheets downloaded before this change are still accepted.
 - **Audit log follow-up (2026-12-09, from the staff-accountability plan the owner approved):** each audit entry reads in plain words ("Changed: products"), and a change to one record lists what changed, **before → after**. Business values (names, prices, fees, statuses, switches) are shown; personal and payment details (phone, e-mail, national id, addresses, locations, bank/wallet/payout details) show only "changed (value not kept)"; passwords, codes, tokens and keys are never listed. Store accounts' changes in the store panel are now on record too (`vendor.mutation`). This replaces the earlier rule that the generic audit kept only the names of the fields sent.
+
+### PD-029 — Owner decision of 2026-12-10: a short or missing Manual Transfer, and no acceptance before payment (APPROVED; F-06 / F-14)
+
+- **A. Rejecting with a reason.** Operations reject a transfer as either **"No transfer"** (nothing arrived) or **"Wrong amount"** with the amount that really arrived, which must be **less** than the amount expected. More than expected is handled manually: approve it and refund the excess through Refund Requests.
+- **B. The customer is told and chooses** (the order waits; nothing is accepted, prepared or sent meanwhile):
+  - **send the rest**: another transfer for exactly what is missing, reviewed as usual;
+  - **pay the rest in cash**: the order becomes cash on delivery for what is missing; the money that arrived stays counted (the driver collects only the rest) and the store sees the order at once;
+  - **cancel**: the money that arrived is refunded through Refund Requests.
+  Operations have the cash and cancel options too. "No transfer" gets the same choices (owner answer 1: yes).
+- **C. No answer** within the existing transfer-review window (counted from the rejection) cancels the order with the same refund (owner answer 2: yes).
+- **D. No acceptance before payment (F-14).** A Manual Transfer order cannot be accepted, prepared or sent to a driver — by the store, by Operations acting for it, or by an admin — until its payment is approved (amends PD-006.E). An order the Hatly credit pays in full has nothing to approve (PD-024).
+- **E. Cancelled orders.** A transfer reviewed after the order was cancelled refunds exactly the amount Operations confirm (nothing if nothing arrived); nobody is asked to act. If the order is cancelled while "the rest" is under review, the part already confirmed is refunded at once and the rest is still reviewed: approved → refunded too; not arrived → nothing more (PD-004 kept).
+- **F. Manual handling (recorded):** more than expected; money arriving after a cancellation beyond what was reviewed; a switch to cash when what arrived already covers the order.
 
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 

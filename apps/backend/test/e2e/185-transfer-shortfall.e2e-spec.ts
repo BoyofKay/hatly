@@ -182,6 +182,75 @@ describe('E2E — short or missing Manual Transfer (F-06) and acceptance gate (F
     expect((await opsAccept(order.id)).status).toBe(409);
   });
 
+  const cancelByCustomer = async (c: Actor, orderId: string) => expectData(await world.api('post', `/orders/${orderId}/cancel`, { token: c.accessToken, body: {} }), 201);
+  const recordRefund = (paymentId: string, amountMinor: number) =>
+    world.api('post', `/admin/manual-transfer-payments/${paymentId}/refund`, { token: reviewer.accessToken, body: { amountMinor, reason: 'overpaid excess' } });
+
+  it('a transfer reviewed AFTER the customer cancelled: a wrong amount refunds exactly what arrived, nobody is asked to act; nothing arrived refunds nothing', async () => {
+    const a = await underReview();
+    await cancelByCustomer(a.c, a.order.id);
+    expectData(await reject(a.payment.id, { code: 'WRONG_AMOUNT', receivedMinor: 2000 }), 201);
+    const pa = await paymentOf(a.order.id);
+    expect(pa.status).toBe('PAID');
+    expect(num(pa.amount_minor)).toBe(2000);
+    expect(pa.pending_refund_status).not.toBe('PENDING');
+    expect(await refunds(a.order.id)).toEqual([2000]);
+    expect(await q("SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_TRANSFER_ACTION_NEEDED'", [a.order.id])).toHaveLength(0);
+
+    const b = await underReview();
+    await cancelByCustomer(b.c, b.order.id);
+    expectData(await reject(b.payment.id, { code: 'NO_TRANSFER' }), 201);
+    expect((await paymentOf(b.order.id)).status).toBe('REJECTED');
+    expect(await refunds(b.order.id)).toEqual([]);
+  });
+
+  it('cancelled while "the rest" is under review: the confirmed part is refunded now; approving the rest later refunds the rest (PD-004)', async () => {
+    const { c, order, payment, due } = await underReview();
+    expectData(await reject(payment.id, { code: 'WRONG_AMOUNT', receivedMinor: 3000 }), 201);
+    expectData(await sendRest(c, order.id), 201);
+    expectData(await claim(c, order.id), 201);
+    await cancelByCustomer(c, order.id);
+    const p = await paymentOf(order.id);
+    expect(p.status).toBe('UNDER_REVIEW'); // still reviewed — never dropped
+    expect(p.pending_refund_status).toBe('PENDING');
+    expect(num(p.pending_refund_minor)).toBe(due - 3000);
+    expect(await refunds(order.id)).toEqual([3000]);
+    expectData(await approve(payment.id), 201);
+    expect((await refunds(order.id)).sort((x: number, y: number) => x - y)).toEqual([3000, due - 3000].sort((x: number, y: number) => x - y));
+  });
+
+  it('cancelled while "the rest" is under review, and the rest never arrived (even rejected by an older client without a reason): only the confirmed part is refunded', async () => {
+    const { c, order, payment } = await underReview();
+    expectData(await reject(payment.id, { code: 'WRONG_AMOUNT', receivedMinor: 3500 }), 201);
+    expectData(await sendRest(c, order.id), 201);
+    expectData(await claim(c, order.id), 201);
+    await cancelByCustomer(c, order.id);
+    expectData(await reject(payment.id, { reason: 'the rest did not arrive' }), 201); // no code: treated as "nothing more arrived"
+    const p = await paymentOf(order.id);
+    expect(p.status).toBe('PAID');
+    expect(num(p.amount_minor)).toBe(3500);
+    expect(await refunds(order.id)).toEqual([3500]);
+  });
+
+  it('an older client rejecting "the rest" of an open order without a reason never makes the confirmed money disappear', async () => {
+    const { c, order, payment } = await underReview();
+    expectData(await reject(payment.id, { code: 'WRONG_AMOUNT', receivedMinor: 2200 }), 201);
+    expectData(await sendRest(c, order.id), 201);
+    expectData(await claim(c, order.id), 201);
+    expectData(await reject(payment.id, { reason: 'nothing more' }), 201);
+    const p = await paymentOf(order.id);
+    expect(p.status).toBe('AWAITING_CUSTOMER');
+    expect(num(p.received_minor)).toBe(2200);
+  });
+
+  it('more than the total arrived (manual): approve, refund the excess; a later cancellation still refunds the rest of the transfer', async () => {
+    const { c, order, payment, due } = await underReview();
+    expectData(await approve(payment.id), 201);
+    expectData(await recordRefund(payment.id, 500), 201);
+    await cancelByCustomer(c, order.id);
+    expect((await refunds(order.id)).sort((x: number, y: number) => x - y)).toEqual([500, due - 500].sort((x: number, y: number) => x - y));
+  });
+
   it('another customer cannot act on the order', async () => {
     const { order, payment } = await underReview();
     expectData(await reject(payment.id, { code: 'NO_TRANSFER' }), 201);

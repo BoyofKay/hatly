@@ -60,6 +60,8 @@ export class ManualTransferRefundService {
       amountMinor: number;
       reason?: string;
       actorUserId: string | null;
+      /** Default: the one whole-payment key. A different key only where a second whole-order refund must not be taken for a replay. */
+      idempotencyKey?: string;
     },
     manager?: EntityManager,
   ): Promise<void> {
@@ -75,7 +77,7 @@ export class ManualTransferRefundService {
       });
     }
 
-    const idempotencyKey = `manual-transfer-refund:${params.paymentId}`;
+    const idempotencyKey = params.idempotencyKey ?? `manual-transfer-refund:${params.paymentId}`;
     // F-15 (owner 2026-12-10): never record more than the customer paid by this transfer minus what was already refunded from it
     // (earlier partial refunds). A replay of the same refund (same key) is left to the idempotent record below, unchanged.
     const em = manager ?? this.dataSource.manager;
@@ -249,8 +251,15 @@ export class ManualTransferRefundService {
     const remainingMinor = Number(payment.amountMinor) - (await this.getRefundedAmountMinor(payment.id, manager));
     if (remainingMinor <= 0) return 0;
 
+    // The whole-payment key may already hold an EARLIER, smaller refund (e.g. Operations refunded an overpaid excess, F-06): then this
+    // cancellation refund is new money, not a replay, and gets its own key. `remainingMinor` is already net of every earlier refund.
+    const wholeKey = ManualTransferRefundService.wholePaymentKey(payment.id);
+    const keyTaken = await manager.getRepository(FinancialEvent).findOne({ where: { idempotencyKey: wholeKey } });
     await this.recordRefund(
-      { paymentId: payment.id, amountMinor: remainingMinor, actorUserId: params.actorUserId, reason: params.reason },
+      {
+        paymentId: payment.id, amountMinor: remainingMinor, actorUserId: params.actorUserId, reason: params.reason,
+        idempotencyKey: keyTaken ? `${wholeKey}:remaining` : undefined,
+      },
       manager,
     );
     return remainingMinor;
@@ -308,7 +317,8 @@ export class ManualTransferRefundService {
       owedAfterMinor,
       await this.walletPaidMinor(payment.orderId, manager),
     );
-    const pendingMinor = Math.max(0, Number(payment.amountMinor) - externalOwedMinor);
+    // F-06: net of what was already refunded from this transfer (the confirmed part of a short transfer, refunded at cancellation).
+    const pendingMinor = Math.max(0, Number(payment.amountMinor) - externalOwedMinor - (await this.getRefundedAmountMinor(payment.id, manager)));
     payment.pendingRefundMinor = pendingMinor;
     payment.pendingRefundStatus = pendingMinor > 0 ? PendingRefundStatus.PENDING : PendingRefundStatus.NONE;
     await manager.save(Payment, payment);
@@ -364,18 +374,44 @@ export class ManualTransferRefundService {
   }
 
   /**
-   * F-06 (owner 2026-12-10). Called inside an order cancellation, under the payment lock, BEFORE the ordinary transfer refund. When
-   * Operations had confirmed part of a transfer (`receivedMinor > 0`) and the rest was never approved — the payment waits for the customer
-   * (AWAITING_CUSTOMER) or for the review of the rest — that confirmed money is real: the payment is settled as PAID for exactly that
-   * amount, so the ordinary refund that follows records it in Refund Requests. A rejected transfer where nothing arrived simply stays
-   * rejected. A rest that arrives after the cancellation is handled manually (owner: more than expected is manual).
+   * F-06 (owner 2026-12-10). Called inside an order cancellation, under the payment lock, BEFORE the ordinary transfer refund. Operations
+   * had confirmed part of a transfer (`receivedMinor`) and the rest was never approved:
+   *  - the payment waits for the customer's choice (AWAITING_CUSTOMER): nothing more is coming — the payment is settled as PAID for exactly
+   *    the confirmed amount (the ordinary refund that follows records it in Refund Requests), or stays REJECTED when nothing arrived;
+   *  - the customer said the rest was sent and it is not reviewed yet (PENDING / CLAIMED / UNDER_REVIEW): the confirmed part is refunded NOW
+   *    (its own key) and the payment STAYS in review — PD-004: approving the rest later refunds the rest, rejecting it refunds nothing more.
    */
-  async settleShortTransferOnCancel(orderId: string, manager: EntityManager): Promise<void> {
+  async settleShortTransferOnCancel(orderId: string, manager: EntityManager, actorUserId: string | null = null): Promise<void> {
     const payment = await this.lockPaymentByOrderId(orderId, manager);
     if (!payment) return;
     const received = Number(payment.receivedMinor ?? 0);
-    const waiting = payment.status === PaymentStatus.AWAITING_CUSTOMER;
-    if (!waiting && !(received > 0 && ManualTransferRefundService.isUnverified(payment.status))) return;
+    if (payment.status === PaymentStatus.AWAITING_CUSTOMER) {
+      await this.settleShortTransferAsFinal(payment, manager);
+      return;
+    }
+    if (received > 0 && ManualTransferRefundService.isUnverified(payment.status)) {
+      await this.financialEventService.record(
+        {
+          type: FinancialEventType.MANUAL_TRANSFER_REFUND_RECORDED,
+          direction: FinancialEventDirection.PAYABLE,
+          idempotencyKey: `${ManualTransferRefundService.wholePaymentKey(payment.id)}:confirmed-part`,
+          amountMinor: received,
+          orderId: payment.orderId,
+          paymentId: payment.id,
+          actorUserId,
+          reason: 'Order cancelled — the part of the transfer Operations confirmed is refunded; the rest is still under review.',
+        },
+        manager,
+      );
+    }
+  }
+
+  /**
+   * F-06: no more of this transfer is coming (the order was cancelled, or Operations rejected the rest of a cancelled order). PAID for
+   * exactly what Operations confirmed, else REJECTED; the PD-004 entitlement is closed. The caller records the refund of a PAID payment.
+   */
+  async settleShortTransferAsFinal(payment: Payment, manager: EntityManager): Promise<void> {
+    const received = Number(payment.receivedMinor ?? 0);
     if (received > 0) {
       payment.status = PaymentStatus.PAID;
       payment.amountMinor = received;

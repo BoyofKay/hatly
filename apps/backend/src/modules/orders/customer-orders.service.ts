@@ -338,7 +338,7 @@ export class CustomerOrdersService {
           fulfillmentType: order.fulfillmentType,
           estimatedTravelSeconds: order.estimatedTravelSeconds,
           segments: order.segments,
-          paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment),
+          paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment, order.amountDueMinor),
         }),
       });
     }
@@ -367,7 +367,7 @@ export class CustomerOrdersService {
       estimatedTravelSeconds: order.estimatedTravelSeconds,
       segments: order.segments,
       pickedUpAt: delivery?.pickedUpAt ?? null,
-      paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment),
+      paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment, order.amountDueMinor),
     });
 
     return {
@@ -479,7 +479,7 @@ export class CustomerOrdersService {
         estimatedTravelSeconds: order.estimatedTravelSeconds,
         segments: order.segments,
         pickedUpAt: delivery?.pickedUpAt ?? null,
-        paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment),
+        paymentBlocksFulfilment: paymentBlocksFulfilment(order.paymentMethod, payment, order.amountDueMinor),
       }),
       timeline: await this.loadTimeline(orderId),
       segments: order.segments.map((s) => ({

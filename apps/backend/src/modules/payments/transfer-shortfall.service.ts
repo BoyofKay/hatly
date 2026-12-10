@@ -11,6 +11,7 @@ import { CUSTOMER_NOTIFICATION_FALLBACK_TEXT, CustomerNotificationType, recordOr
 import { Payment } from './entities/payment.entity';
 import { PaymentStatus } from './payment-status.enum';
 import { PendingRefundStatus } from './pending-refund-status.enum';
+import { ManualTransferRefundService } from './manual-transfer-refund.service';
 
 export type TransferRejectionCode = 'NO_TRANSFER' | 'WRONG_AMOUNT';
 
@@ -39,6 +40,7 @@ export class TransferShortfallService {
 
   constructor(
     private readonly dataSource: DataSource,
+    private readonly refunds: ManualTransferRefundService,
     @Optional() private readonly staffAlerts?: StaffAlertsService,
     @Optional() private readonly opsAlerts?: OpsAlertsService,
     @Optional() private readonly outbox?: NotificationOutboxService,
@@ -76,6 +78,24 @@ export class TransferShortfallService {
         addedMinor = r;
       }
       const now = new Date();
+      if (order.status === OrderStatus.CANCELLED) {
+        // The order was cancelled while this transfer waited for review (PD-004): nobody is asked to act any more. What Operations confirm
+        // as received is refunded now (net of any confirmed part already refunded at cancellation); nothing arrived → nothing is owed.
+        payment.rejectionCode = input.code;
+        payment.rejectionReason = note || null;
+        payment.receivedMinor = Number(payment.receivedMinor ?? 0) + addedMinor;
+        payment.verifiedByUserId = adminUserId;
+        payment.verifiedAt = now;
+        await this.refunds.settleShortTransferAsFinal(payment, m);
+        if ((payment.status as PaymentStatus) === PaymentStatus.PAID) {
+          await this.refunds.recordRemainingRefund(
+            { paymentId: payment.id, actorUserId: adminUserId, reason: 'Cancelled order — refund of the transfer amount Operations confirmed as received.' },
+            m,
+          );
+        }
+        this.logger.log(`Transfer ${payment.id} of cancelled order ${order.id} rejected (${input.code}); confirmed ${payment.receivedMinor} settled.`);
+        return payment;
+      }
       payment.status = PaymentStatus.AWAITING_CUSTOMER;
       payment.rejectionCode = input.code;
       payment.rejectionReason = note || null;
@@ -99,6 +119,12 @@ export class TransferShortfallService {
       this.logger.log(`Transfer ${payment.id} rejected (${input.code}); received so far ${payment.receivedMinor}; waiting for the customer.`);
       return saved;
     });
+  }
+
+  /** What Operations have already confirmed as received for this transfer (0 for an ordinary transfer, or an unknown payment). */
+  async receivedSoFarMinor(paymentId: string): Promise<number> {
+    const p = await this.dataSource.getRepository(Payment).findOne({ where: { id: paymentId } });
+    return Number(p?.receivedMinor ?? 0);
   }
 
   /** The customer will send what is still missing: the payment goes back to PENDING for exactly that amount. */

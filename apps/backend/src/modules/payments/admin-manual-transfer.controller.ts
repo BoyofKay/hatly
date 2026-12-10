@@ -61,7 +61,7 @@ export class AdminManualTransferController {
 
   @Post(':paymentId/approve')
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
-  async approve(@CurrentUser() user: AuthenticatedUser, @Param('paymentId') paymentId: string) {
+  async approve(@CurrentUser() user: AuthenticatedUser, @Param('paymentId', ParseUUIDPipe) paymentId: string) {
     const payment = await this.adminManualTransferService.approve(paymentId, user.id);
     return { data: payment };
   }
@@ -70,12 +70,15 @@ export class AdminManualTransferController {
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
   async reject(
     @CurrentUser() user: AuthenticatedUser,
-    @Param('paymentId') paymentId: string,
+    @Param('paymentId', ParseUUIDPipe) paymentId: string,
     @Body() dto: RejectManualTransferDto,
   ) {
     // F-06: with a reason code the payment waits for the customer's choice; without one (older clients) it is the terminal rejection.
-    const payment = dto.code
-      ? await this.shortfall.reject(paymentId, user.id, { code: dto.code, receivedMinor: dto.receivedMinor, note: dto.reason })
+    // A payment that already holds a confirmed part (the review of "the rest") is never rejected terminally: that money is real and must
+    // stay refundable — an older client's plain reject means "the rest did not arrive".
+    const code = dto.code ?? ((await this.shortfall.receivedSoFarMinor(paymentId)) > 0 ? 'NO_TRANSFER' : undefined);
+    const payment = code
+      ? await this.shortfall.reject(paymentId, user.id, { code, receivedMinor: dto.receivedMinor, note: dto.reason })
       : await this.adminManualTransferService.reject(paymentId, user.id, dto.reason);
     return { data: payment };
   }

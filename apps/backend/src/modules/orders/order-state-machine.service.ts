@@ -399,7 +399,7 @@ export class OrderStateMachineService {
       // when a transfer may be marked PAID.
       // F-06: a transfer Operations confirmed only in part (waiting for the customer's choice, or for the review of the rest) is settled
       // first as PAID for the confirmed amount, so the refund below returns exactly the money that really arrived.
-      await this.manualTransferRefundService.settleShortTransferOnCancel(order.id, manager);
+      await this.manualTransferRefundService.settleShortTransferOnCancel(order.id, manager, params.actorUserId ?? null);
       const manualTransferPayment = await manager.getRepository(Payment).findOne({ where: { orderId: order.id } });
       // amountMinor can still be null here (PAID never backfills it —
       // see Payment.amountMinor's own comment): skip the automatic
