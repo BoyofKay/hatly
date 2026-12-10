@@ -60,9 +60,9 @@ Sources:
 | R20 | Approved methods: COD; gateway (cards and e-wallets, provider-agnostic, trusted webhooks, idempotent, success/failure/cancel/refund, transaction id + amount + status + time); InstaPay/Vodafone Cash with manual verification; Hatly Wallet; mixed per wallet rules. `PAY_AT_DELIVERY` (electronic at the door, unverified) is **not approved**: no new orders; historical rows kept | SPEC §5, G |
 | R21 | Unverified manual transfers auto-cancel after a configurable time and release stock. Money arriving later → review and refund; never auto-reactivate | SPEC §5 |
 | R22 | Refunds go to the original source: wallet portion to the wallet, card portion to the card or original method. Refunds are never redirected to the wallet automatically. Hatly bears non-refundable gateway fees on entitled refunds | SPEC §5, L |
-| R23 | Wallet: own ledger, separate from driver and vendor balances; no negative balance; no cash-out; customer-to-customer transfers allowed, final, non-reversible; no top-up of another customer's wallet. **Top-ups** need verified gateway payment or verified manual transfer. **Permitted non-top-up credits:** (a) documented adjustments for money owed to the customer — driver change, price differences, including weighted-product reductions; (b) Hatly goodwill credits through an authorised, audited Admin operation; (c) refunds of wallet-funded amounts. Each credit is typed by source and is never treated as a top-up | L, Q3 |
+| R23 | Wallet: own ledger, separate from driver and vendor balances; no negative balance; no cash-out; ~~customer-to-customer transfers allowed, final, non-reversible;~~ **OVERRIDDEN 2026-12-10 (owner): customer-to-customer wallet transfers are NOT allowed** (Central Bank of Egypt regulations; Hatly is not authorised) — the owner does not recall approving them; no top-up of another customer's wallet. **Top-ups** need verified gateway payment or verified manual transfer. **Permitted non-top-up credits:** (a) documented adjustments for money owed to the customer — driver change, price differences, including weighted-product reductions; (b) Hatly goodwill credits through an authorised, audited Admin operation; (c) refunds of wallet-funded amounts. Each credit is typed by source and is never treated as a top-up | L, Q3 |
 | R23a | **Monetary wallet balances never expire** | Q4 |
-| R24 | Loyalty is a separate balance; points never expire; earned only on eligible completed store orders, never on Hatly Service; redeemed **only as discounts** under the loyalty rules; **never converted into wallet money** | L, M, Q3, Q4 |
+| R24 | Loyalty is a separate balance; points never expire; earned only on eligible completed store orders, never on Hatly Service; ~~redeemed **only as discounts** under the loyalty rules; **never converted into wallet money**~~ **OVERRIDDEN 2026-12-10 (owner): the customer CAN convert loyalty points into wallet money and use it for orders** (the code is correct). Only vouchers / Hatly promotional credit (virtual money) can never be converted into wallet money, because vouchers expire and wallet money never does (R23a) | L, M, Q3, Q4 |
 
 ### Driver money
 | ID | Rule | Source |
@@ -125,7 +125,7 @@ These are needed for planning; **nothing was changed**.
 | R20 | `PAY_AT_DELIVERY` accepted at checkout; no gateway | `BE/orders/order-payment-method.ts`, `checkout-planner.service.ts:159,182` |
 | R21 | No auto-cancel of unverified transfers | — |
 | R23 | No top-up and no customer-to-customer transfer; credit types not separated into top-up vs adjustment vs goodwill | `BE/wallet/wallet-transaction-type.enum.ts` |
-| R24 | **Loyalty points are converted into wallet money** (`LOYALTY_REDEMPTION` wallet credit). Existing balances created this way are kept (R43 principle: no automatic adjustment) | `BE/loyalty/loyalty.service.ts:430-490` |
+| R24 | **Loyalty points are converted into wallet money** (`LOYALTY_REDEMPTION` wallet credit). Existing balances created this way are kept (R43 principle: no automatic adjustment). **Resolved 2026-12-10: this is the intended behaviour — R24 amended, no code change.** | `BE/loyalty/loyalty.service.ts:430-490` |
 | R28/R31/R40 | Driver % applied to the full `delivery_fee_minor`. Correct for normal orders (it already includes the additional-vendor charge); **wrong for Hatly Service**, where it covers the whole multiplied charge. The multiplier premium is never recorded as Hatly service revenue. `baseFeeMinor` is already frozen in the charge snapshot, so the split is computable for new orders | `order-financial-events.service.ts:153`; `HATLY_SERVICE_CHARGE_RECOGNIZED` unused |
 | R29/R30 | No DAILY frequency label; statement lacks goods principal and collections by source | `settlement-frequency.enum.ts` |
 | R32 | Vendor statement nets `earnings − commission + reimbursements` | `BE/finance/settlement.service.ts:188` |
@@ -173,7 +173,7 @@ No approved rule changes; these only bring the text in line with the answers.
    - add R23a: wallet money never expires
 5. **§6:** replace "The delivery fee belongs to the driver before deduction of Hatly's commission" with R28. Add R43.
 6. **§7:** add R33a, subscription billing.
-7. **§9:** add R24, loyalty as discounts only, never wallet money, never expiring.
+7. **§9:** add R24, loyalty as discounts only, never wallet money, never expiring. *(OVERRIDDEN 2026-12-10: points may be converted into wallet money; vouchers/promo credit never.)*
 8. **§13:** add "Hatly Service revenue" to the separate ledgers.
 9. **§3:** add R44 (hours, working days and closures by approved request; Admin direct changes; new orders only).
 10. **§6:** add R28's split (normal: fee incl. additional-vendor charge; Hatly Service: base fee to the driver, premium to Hatly) and R45 (cancellation compensation as a Hatly operational expense; no driver deduction).

@@ -1,6 +1,7 @@
 import { EntityManager } from 'typeorm';
 import { Order } from './entities/order.entity';
 import { OrderWalletRefundService } from './order-wallet-refund.service';
+import { transferPrepaidOnCashOrderMinor } from '../payments/transfer-prepaid';
 
 /**
  * After an order's total changed (final weight, a price entered later): the amount still to collect at the door is the total minus what the
@@ -16,7 +17,7 @@ export async function settleAmountDue(
   const fresh = await manager.findOne(Order, { where: { id: order.id } });
   if (!fresh || fresh.totalMinor == null) return;
   const total = Number(fresh.totalMinor);
-  let walletStillPaying = Number(fresh.walletAmountMinor ?? 0) + Number(fresh.creditAmountMinor ?? 0);
+  let walletStillPaying = Number(fresh.walletAmountMinor ?? 0) + Number(fresh.creditAmountMinor ?? 0) + (await transferPrepaidOnCashOrderMinor(manager, fresh));
   if (walletRefunds) {
     await walletRefunds.refundExcess(manager, { order: fresh, owedAfterMinor: total, idempotencyKey: refund.idempotencyKey, reason: refund.reason });
     walletStillPaying = await walletRefunds.prepaidStillPayingMinor(manager, fresh);

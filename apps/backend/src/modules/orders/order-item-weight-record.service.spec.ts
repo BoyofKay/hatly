@@ -22,6 +22,7 @@ function buildHarness(seed: { items: any[]; segments: any[]; orders: any[] }) {
   const weightRecords = new Map<string, any>();
 
   const manager = {
+    query: jest.fn(async () => []), // F-06: no confirmed short transfer on these orders
     findOne: async (EntityClass: any, opts: any) => {
       if (EntityClass === OrderItem) return items.get(opts.where.id) ?? null;
       if (EntityClass === OrderVendorSegment) return segments.get(opts.where.id) ?? null;

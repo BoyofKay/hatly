@@ -77,7 +77,7 @@ describe('PD-024: Hatly credit is returned LAST (external first, wallet second, 
 
   it('the amount still paying = wallet still paying + credit still paying', async () => {
     const h = withCredit(4000, 3000);
-    await expect(h.service.prepaidStillPayingMinor({} as any, h.order)).resolves.toBe(7000);
+    await expect(h.service.prepaidStillPayingMinor({ query: jest.fn(async () => []) } as any, h.order)).resolves.toBe(7000);
   });
 
   it('without the credit service an order paid with credit is never refunded on a guess (fails closed)', async () => {

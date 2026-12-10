@@ -4,6 +4,7 @@ import { EntityManager } from 'typeorm';
 import { Order } from './entities/order.entity';
 import { WalletService } from '../wallet/wallet.service';
 import { WalletTransactionType } from '../wallet/wallet-transaction-type.enum';
+import { transferPrepaidOnCashOrderMinor } from '../payments/transfer-prepaid';
 
 /**
  * Wallet-paid money goes back to the WALLET (never to another source). What the customer paid from the wallet is
@@ -71,7 +72,8 @@ export class OrderWalletRefundService {
   async prepaidStillPayingMinor(manager: EntityManager, order: Order): Promise<number> {
     if (Number(order.creditAmountMinor ?? 0) > 0 && !this.credit) throw new Error('HatlyCreditService is required for an order paid with Hatly credit.');
     const credit = Number(order.creditAmountMinor ?? 0) > 0 ? await this.credit!.stillPayingMinor(manager, order.id) : 0;
-    return (await this.effectiveWalletPaidMinor(manager, order)) + credit;
+    // F-06: a short transfer settled as cash on delivery keeps paying its confirmed part (0 for every other order).
+    return (await this.effectiveWalletPaidMinor(manager, order)) + credit + (await transferPrepaidOnCashOrderMinor(manager, order));
   }
 
   /** What the wallet still effectively pays for an order after any refunds — the basis of the cash/electronic amount still due. */

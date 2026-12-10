@@ -7,6 +7,7 @@ import 'package:hatly_customer/features/promotions/domain/deal.dart';
 import 'package:hatly_customer/features/promotions/presentation/deals_section.dart';
 import 'package:hatly_customer/features/promotions/presentation/vouchers_screen.dart';
 import 'package:hatly_customer/features/promotions/domain/voucher_qr.dart';
+import 'package:hatly_customer/features/promotions/domain/voucher_history.dart';
 
 import '../../support/test_app.dart';
 
@@ -64,6 +65,10 @@ class _FakePromotionsApi implements PromotionsApi {
 
   @override
   Future<List<Deal>> welcomeOffers() async => const [];
+
+  @override
+  Future<VoucherHistoryPage> voucherHistory({String? cursor}) async =>
+      const VoucherHistoryPage(items: [], nextCursor: null);
 }
 
 void main() {

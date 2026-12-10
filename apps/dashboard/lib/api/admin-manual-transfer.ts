@@ -27,6 +27,9 @@ export interface ManualTransferPayment {
   /** Owner UAT 2026-11-28: the app the customer chose and Hatly's number on it. */
   electronicPaymentMethod?: string | null;
   hatlyNumber?: string | null;
+  /** F-06: money already confirmed as received for this payment (a second transfer for the rest); the review checks amount − received. */
+  receivedMinor?: number;
+  rejectionCode?: 'NO_TRANSFER' | 'WRONG_AMOUNT' | null;
 }
 
 /** The Manual Transfer payment of an order, found by its number (HT-…). */
@@ -54,9 +57,15 @@ export async function approvePayment(paymentId: string): Promise<void> {
   await apiClient.post(`/admin/manual-transfer-payments/${paymentId}/approve`);
 }
 
-/** `reason` is optional on the backend — never required here either. */
-export async function rejectPayment(paymentId: string, reason?: string): Promise<void> {
-  await apiClient.post(`/admin/manual-transfer-payments/${paymentId}/reject`, reason ? { reason } : {});
+/** F-06 (owner 2026-12-10): a rejection always says why; a smaller amount carries what arrived. `note` stays optional. */
+export async function rejectPayment(paymentId: string, r: { code: 'NO_TRANSFER' | 'WRONG_AMOUNT'; receivedMinor?: number; note?: string }): Promise<void> {
+  await apiClient.post(`/admin/manual-transfer-payments/${paymentId}/reject`, { code: r.code, ...(r.receivedMinor != null ? { receivedMinor: r.receivedMinor } : {}), ...(r.note ? { reason: r.note } : {}) });
+}
+
+/** F-06: Operations settle a short transfer by collecting the rest in cash on delivery (the same as the customer's own choice). */
+export async function restAsCash(orderId: string): Promise<{ paymentMethod: 'COD'; receivedMinor: number; amountDueMinor: number | null }> {
+  const res = await apiClient.post(`/admin/manual-transfer-payments/orders/${orderId}/rest-as-cash`);
+  return res.data.data;
 }
 
 /**

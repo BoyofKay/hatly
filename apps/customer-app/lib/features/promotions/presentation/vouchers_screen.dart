@@ -10,6 +10,7 @@ import '../../../shared_widgets/ltr_text.dart';
 import '../../checkout/presentation/widgets/checkout_coupon_section.dart';
 import '../data/promotions_api.dart';
 import 'deals_section.dart';
+import 'voucher_history_screen.dart';
 import 'voucher_scanner_screen.dart';
 
 /// "My vouchers" (owner decisions 2026-12-04): the customer's own unique codes, plus a box to add one (typed, or from a
@@ -92,7 +93,21 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final vouchers = ref.watch(myVouchersProvider);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.vouchersTitle)),
+      appBar: AppBar(
+        title: Text(l10n.vouchersTitle),
+        actions: [
+          IconButton(
+            key: const Key('vouchers-history'),
+            icon: const Icon(Icons.history),
+            tooltip: l10n.voucherHistoryTitle,
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const VoucherHistoryScreen(),
+              ),
+            ),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () async => ref.invalidate(myVouchersProvider),
         child: ListView(

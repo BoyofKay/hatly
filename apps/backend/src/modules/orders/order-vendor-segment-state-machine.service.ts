@@ -189,9 +189,10 @@ export class OrderVendorSegmentStateMachineService {
       // both happen or neither does). Normal catalog-item segments
       // (no Custom Items at all) are completely unaffected — the
       // `some(...)` below is simply never true for them.
-      // PAYMENT GATING (PD-006): a vendor may accept (CONFIRMED) an order that awaits payment approval, but may not start
-      // PREPARING it until a MANUAL_TRANSFER payment is approved.
-      if (params.to === OrderVendorSegmentStatus.PREPARING && parentOrder) {
+      // PAYMENT GATING: a vendor may not start PREPARING a MANUAL_TRANSFER order until its payment is approved (PD-006) — and, since
+      // F-14 (owner 2026-12-10, overriding the PD-006 "may still accept" amendment), may not accept it either, nor may Operations
+      // accept it for the store, until the payment is settled (approved, or the rest converted to cash).
+      if ((params.to === OrderVendorSegmentStatus.CONFIRMED || params.to === OrderVendorSegmentStatus.PREPARING) && parentOrder) {
         await this.orderPaymentGateService.assertFulfilmentMayProceed(manager, parentOrder);
       }
       // VN-09: nothing moves forward until the customer accepted the price.

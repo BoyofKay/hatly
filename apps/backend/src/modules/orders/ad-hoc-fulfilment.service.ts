@@ -66,7 +66,7 @@ export class AdHocFulfilmentService implements OnModuleInit, OnModuleDestroy {
     if (!order || FINISHED_ORDER_STATUSES.includes(order.status)) return 0;
     if (priceHoldBlocks(order)) return 0; // VN-09: waits for the customer to accept the price
     const payment = await this.dataSource.getRepository(Payment).findOne({ where: { orderId } });
-    if (paymentBlocksFulfilment(order.paymentMethod, payment)) return 0; // Manual Transfer not approved yet: wait, never bypass
+    if (paymentBlocksFulfilment(order.paymentMethod, payment, order.amountDueMinor)) return 0; // Manual Transfer not approved yet: wait, never bypass
 
     const segments = await this.dataSource.getRepository(OrderVendorSegment).find({ where: { orderId, groupType: CartGroupType.AD_HOC_SERVICE } });
     let moved = 0;

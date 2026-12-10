@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { Payment } from './entities/payment.entity';
 import { PaymentStatus } from './payment-status.enum';
 import { PaymentStateMachineService } from './payment-state-machine.service';
+import { TransferShortfallService } from './transfer-shortfall.service';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { Role } from '../../common/enums/role.enum';
 
@@ -32,6 +33,7 @@ export class ManualTransferService {
     @Optional() private readonly staffAlerts?: StaffAlertsService,
     @Optional() private readonly dataSource?: DataSource,
     @Optional() private readonly opsAlerts?: OpsAlertsService,
+    @Optional() private readonly shortfall?: TransferShortfallService,
   ) {}
 
   /**
@@ -49,6 +51,14 @@ export class ManualTransferService {
         throw new ConflictException({ message: 'The payment method of this order can no longer be changed.', details: { code: 'PAYMENT_METHOD_LOCKED' } });
       }
       const payment = await m.findOne(Payment, { where: { orderId }, lock: { mode: 'pessimistic_write' } });
+      // F-06: after "send the rest" the payment is PENDING again but part of the money already arrived — switching to cash keeps it.
+      if (payment && payment.status === PaymentStatus.PENDING && Number(payment.receivedMinor ?? 0) > 0) {
+        if (input.paymentMethod === 'COD' && this.shortfall) {
+          const done = await this.shortfall.convertToCashInTransaction(m, order, payment);
+          return { paymentMethod: done.paymentMethod, electronicPaymentMethod: null };
+        }
+        if (input.paymentMethod === 'COD') throw new Error('TransferShortfallService unavailable');
+      }
       if (!payment || payment.status !== PaymentStatus.PENDING) {
         throw new ConflictException({ message: 'The transfer was already sent for review; the payment method cannot be changed.', details: { code: 'PAYMENT_ALREADY_SENT' } });
       }

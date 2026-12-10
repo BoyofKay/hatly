@@ -26,6 +26,7 @@ export const PAYMENT_STATUS: Record<string, Pair> = {
   UNDER_REVIEW: ['Under review', 'قيد المراجعة'],
   PAID: ['Paid', 'مدفوع'],
   REJECTED: ['Rejected', 'مرفوض'],
+  AWAITING_CUSTOMER: ['Rejected — waiting for the customer', 'مرفوض — بانتظار العميل'],
 };
 
 export const PAYMENT_METHOD: Record<string, Pair> = {

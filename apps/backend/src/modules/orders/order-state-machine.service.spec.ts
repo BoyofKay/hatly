@@ -105,7 +105,7 @@ function buildHarness(order: any, segmentItems: any[] = [], delivery?: { driverI
   const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
   const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -243,6 +243,7 @@ function buildInventoryHarness(params: {
     // through recordRefund on the same manager.
     // PD-004: an unverified transfer only gets a pending refund entitlement (no refund event).
     recordPendingRefundForCancelledOrder: jest.fn(async (_orderId: string, _manager?: unknown): Promise<number> => 0),
+    settleShortTransferOnCancel: jest.fn(async (_orderId: string, _manager?: unknown): Promise<void> => undefined),
     recordRemainingRefund: jest.fn(
       async (p: { paymentId: string; actorUserId: string; reason: string }, m?: unknown): Promise<number> => {
         if (!paymentStore || paymentStore.status !== 'PAID' || paymentStore.amountMinor == null) return 0;
@@ -518,7 +519,7 @@ describe('OrderStateMachineService — post-commit financial hook never blocks a
     const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -598,7 +599,7 @@ describe('OrderStateMachineService — Weighted Products PICKED_UP gate (Phase G
     const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -724,7 +725,7 @@ describe('OrderStateMachineService — Best Selling cache hook (Discovery & Rank
     const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -797,7 +798,7 @@ describe('OrderStateMachineService — Best Selling cache hook (Discovery & Rank
     };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -853,7 +854,7 @@ describe('OrderStateMachineService — Offers Final System: Flash Sale cancellat
       reverseSubtotalDiscountConsumptionForOrder: jest.fn(async (_manager: unknown, _orderId: string) => undefined),
     };
   const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -917,7 +918,7 @@ describe('OrderStateMachineService — Loyalty Earning (Chunk C) wiring', () => 
     const loyaltyService = {
       awardOrderEarning: jest.fn(async (_manager: unknown, _orderId: string) => undefined),
     };
-  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+  const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -1398,7 +1399,7 @@ describe('OrderStateMachineService — Failed Delivery Metadata (Chunk 1)', () =
     const dataSource = { transaction: async (cb: any) => cb(manager) };
     const ordersRepository = { findOne: async () => ({ ...store }) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
-    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
   const pushNotificationService = {
     sendOrderConfirmedNotification: jest.fn(async () => undefined),
     sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -1454,7 +1455,7 @@ describe('OrderStateMachineService — Failed Delivery Metadata (Chunk 1)', () =
       { recordDeliveredSales: jest.fn(async () => undefined) } as any,
       offerConsumptionService as any,
       { awardOrderEarning: jest.fn(async () => undefined) } as any,
-      { recordRefund: jest.fn(async () => undefined) } as any,
+      { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) } as any,
       { sendOrderCancelledNotification: jest.fn(async () => undefined) } as any,
       { getCorrelationId: () => 'corr-test' } as any,
       passGate,
@@ -1508,7 +1509,7 @@ describe('OrderStateMachineService — Customer Push Notifications (Chunk A)', (
     const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
     const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
     const pushNotificationService = {
       sendOrderConfirmedNotification: jest.fn(async () => undefined),
       sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -1631,7 +1632,7 @@ describe('OrderStateMachineService — structured business-event logging (Group 
     const bestSellingCacheService = { recordDeliveredSales: jest.fn(async () => undefined) };
     const offerConsumptionService = { reverseFlashSaleConsumptionForOrder: jest.fn(async () => undefined), reverseSubtotalDiscountConsumptionForOrder: jest.fn(async () => undefined) };
     const loyaltyService = { awardOrderEarning: jest.fn(async () => undefined) };
-    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined) };
+    const manualTransferRefundService = { recordRefund: jest.fn(async () => undefined), settleShortTransferOnCancel: jest.fn(async () => undefined) };
     const pushNotificationService = {
       sendOrderConfirmedNotification: jest.fn(async () => undefined),
       sendOrderCancelledNotification: jest.fn(async () => undefined),
@@ -1898,11 +1899,16 @@ describe('OrderStateMachineService — PD-006 payment gating, timeline and walle
     expect(noopStatusHistory.record).not.toHaveBeenCalled();
   });
 
+  it('F-14 (owner 2026-12-10): PENDING → CONFIRMED is gated too — nobody accepts an order whose payment is not settled', async () => {
+    const h = buildInventoryHarness({ orderStatus: OrderStatus.PENDING, segments: [], items: [], products: [] });
+    await h.service.transition({ orderId: 'order-1', to: OrderStatus.CONFIRMED, actorRole: Role.ADMIN, actorUserId: 'a1' });
+    expect(gateSpy()).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
-    [OrderStatus.PENDING, OrderStatus.CONFIRMED],
     [OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP],
     [OrderStatus.PENDING, OrderStatus.CANCELLED],
-  ])('%s → %s does NOT involve the payment gate (only PREPARING and dispatch are gated)', async (from, to) => {
+  ])('%s → %s does NOT involve the payment gate (acceptance, PREPARING and dispatch are gated)', async (from, to) => {
     const h = buildInventoryHarness({ orderStatus: from, segments: [], items: [], products: [] });
     await h.service.transition({ orderId: 'order-1', to, actorRole: Role.ADMIN, actorUserId: 'a1' });
     expect(gateSpy()).not.toHaveBeenCalled();

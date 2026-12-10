@@ -93,6 +93,22 @@ class ManualTransferApi {
     );
   }
 
+  /// F-06: the transfer was rejected — the customer will send what is still missing. Returns that amount (minor units).
+  Future<int> sendRest(String orderId) {
+    return _client.request<int>(
+      (dio) => dio.post('/payments/manual-transfer/orders/$orderId/send-rest'),
+      (data) => ((data['data'] as Map<String, dynamic>)['amountToSendMinor'] as num).toInt(),
+    );
+  }
+
+  /// F-06: …or pays what is still missing in cash on delivery (what arrived stays counted).
+  Future<void> restAsCash(String orderId) {
+    return _client.request<void>(
+      (dio) => dio.post('/payments/manual-transfer/orders/$orderId/rest-as-cash'),
+      (data) {},
+    );
+  }
+
   /// Owner UAT 2026-11-28: pay with another transfer app ([electronicMethod]), or switch to cash on delivery (null) — before sending.
   Future<void> changePaymentMethod(String orderId, String? electronicMethod) {
     return _client.request<void>(

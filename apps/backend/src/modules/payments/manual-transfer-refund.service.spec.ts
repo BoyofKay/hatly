@@ -14,11 +14,18 @@ import { PaymentStatus } from './payment-status.enum';
 function makeLoyaltyServiceMock() {
   return { reverseEarningForRefund: jest.fn(async () => undefined) };
 }
-function makeDataSourceMock() {
-  return { transaction: jest.fn(async (cb: any) => cb({})) };
+function makeDataSourceMock(priorRefunds: any[] = []) {
+  // F-15: the no-manager path reads earlier refunds of the payment through the data source's manager.
+  const manager = {
+    getRepository: () => ({
+      findOne: jest.fn(async ({ where }: any) => priorRefunds.find((e) => e.idempotencyKey === where.idempotencyKey) ?? null),
+      find: jest.fn(async () => priorRefunds),
+    }),
+  };
+  return { transaction: jest.fn(async (cb: any) => cb({})), manager };
 }
 
-function buildHarness(payment: any | null) {
+function buildHarness(payment: any | null, priorRefunds: any[] = []) {
   const paymentsRepository = {
     findOne: jest.fn(async () => (payment ? { ...payment } : null)),
     save: jest.fn(), // never expected to be called — see the test asserting this
@@ -35,7 +42,7 @@ function buildHarness(payment: any | null) {
     paymentsRepository as any,
     financialEventService as any,
     makeLoyaltyServiceMock() as any,
-    makeDataSourceMock() as any,
+    makeDataSourceMock(priorRefunds) as any,
   );
   return { service, paymentsRepository, recordedEvents };
 }
@@ -46,6 +53,7 @@ describe('ManualTransferRefundService', () => {
       id: 'payment-1',
       orderId: 'order-1',
       status: PaymentStatus.PAID,
+      amountMinor: 10000,
     });
 
     await service.recordRefund({ paymentId: 'payment-1', amountMinor: 5000, actorUserId: 'admin-1' });
@@ -59,11 +67,25 @@ describe('ManualTransferRefundService', () => {
       id: 'payment-1',
       orderId: 'order-1',
       status: PaymentStatus.PAID,
+      amountMinor: 10000,
     });
 
     await service.recordRefund({ paymentId: 'payment-1', amountMinor: 5000, actorUserId: 'admin-1' });
 
     expect(paymentsRepository.save).not.toHaveBeenCalled();
+  });
+
+  it('F-15: refuses more than what was paid minus what was already refunded; exactly the rest is accepted', async () => {
+    const paid = { id: 'payment-1', orderId: 'order-1', status: PaymentStatus.PAID, amountMinor: 10000 };
+    const prior = [{ idempotencyKey: 'manual-transfer-refund:payment-1:segment:s1', amountMinor: 4000 }];
+    const over = buildHarness(paid, prior);
+    await expect(over.service.recordRefund({ paymentId: 'payment-1', amountMinor: 6001, actorUserId: 'admin-1' })).rejects.toMatchObject({
+      response: { details: { code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT', refundableMinor: 6000 } },
+    });
+    expect(over.recordedEvents).toHaveLength(0);
+    const exact = buildHarness(paid, prior);
+    await exact.service.recordRefund({ paymentId: 'payment-1', amountMinor: 6000, actorUserId: 'admin-1' });
+    expect(exact.recordedEvents).toHaveLength(1);
   });
 
   it('rejects refunding a payment that is not PAID (e.g. still UNDER_REVIEW)', async () => {

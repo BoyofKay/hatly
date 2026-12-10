@@ -235,20 +235,43 @@ describe('E2E — cash remainder, failed delivery, wallet & loyalty, cancellatio
         expect(await q("SELECT amount_minor FROM financial_events WHERE order_id = $1 AND type = 'MANUAL_TRANSFER_REFUND_RECORDED'", [order.id])).toEqual([{ amount_minor: 6000 }]);
       });
 
+      it('a recorded refund that was not carried out stays open everywhere until it is (owner UAT 2026-12-10)', async () => {
+        const { order } = await failedManualOrder();
+        const queue = async () => expectData<any[]>(await world.api('get', '/admin/orders/failed-deliveries', { token: issuesAdmin.accessToken }));
+        const view = async () => expectData<any>(await world.api('get', `/admin/orders/${order.id}/failed-delivery-resolution`, { token: issuesAdmin.accessToken }));
+        expect(await view()).toEqual({ resolution: null, refundCarriedOut: false, refundPending: false });
+        expect((await queue()).find((r) => r.orderId === order.id)).toMatchObject({ stage: 'NEEDS_DECISION', recordedRefundMinor: null });
+
+        expectData(await resolve(order.id, { outcome: 'REFUND_CUSTOMER', refundAmountMinor: 3000 }), 201);
+        // Decision recorded, refund NOT carried out: still in the queue, marked, and the case page can see the decision.
+        expect((await queue()).find((r) => r.orderId === order.id)).toMatchObject({ stage: 'REFUND_NOT_CARRIED_OUT', recordedRefundMinor: 3000 });
+        expect(await view()).toMatchObject({ resolution: { outcome: 'REFUND_CUSTOMER', refundAmountMinor: 3000 }, refundCarriedOut: false, refundPending: true });
+
+        expectData(await refund(order.id), 201);
+        expect((await queue()).map((r) => r.orderId)).not.toContain(order.id);
+        expect(await view()).toMatchObject({ refundCarriedOut: true, refundPending: false });
+        const nobody = await s.admin([]);
+        expect((await world.api('get', `/admin/orders/${order.id}/failed-delivery-resolution`, { token: nobody.accessToken })).status).toBe(403);
+      });
+
       it('refuses a refund larger than what was paid, for a non-manual-transfer order, and on an order that is not failed', async () => {
         const { order } = await failedManualOrder();
         const paid = Number((await q('SELECT amount_minor FROM payments WHERE order_id = $1', [order.id]))[0].amount_minor);
-        expectData(await resolve(order.id, { outcome: 'REFUND_CUSTOMER', refundAmountMinor: paid + 1 }), 201);
-        const over = await refund(order.id);
+        // Owner UAT 2026-12-10: a refund decision that could never be carried out is refused when it is recorded, not later.
+        const over = await resolve(order.id, { outcome: 'REFUND_CUSTOMER', refundAmountMinor: paid + 1 });
         expect(over.status).toBe(400);
-        expect(over.body.error.details).toEqual({ code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT' });
+        expect(over.body.error.details).toEqual({ code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT', refundableMinor: paid });
+        expect(await q('SELECT id FROM failed_delivery_resolutions WHERE order_id = $1', [order.id])).toEqual([]);
         expect(await q("SELECT id FROM financial_events WHERE order_id = $1 AND type = 'MANUAL_TRANSFER_REFUND_RECORDED'", [order.id])).toEqual([]);
 
         const c = await s.customer();
         const cod = await orderThrough(c, 'ON_THE_WAY');
         expectData(await step(cod.delivery.id, 'FAILED_DELIVERY', { failureReason: DriverFailedDeliveryReason.CUSTOMER_REFUSED }));
-        expectData(await resolve(cod.order.id, { outcome: 'REFUND_CUSTOMER', refundAmountMinor: 100 }), 201);
-        expect((await refund(cod.order.id)).body.error.details.code).toBe('NO_MANUAL_TRANSFER_PAYMENT');
+        const codRefund = await resolve(cod.order.id, { outcome: 'REFUND_CUSTOMER', refundAmountMinor: 100 });
+        expect(codRefund.status).toBe(400);
+        expect(codRefund.body.error.details).toEqual({ code: 'NOTHING_TO_REFUND', refundableMinor: 0 });
+        expect((await refund(cod.order.id)).status).toBe(404); // still nothing recorded — "No refund" remains possible
+        expectData(await resolve(cod.order.id, { outcome: 'RESOLVED_NO_REFUND' }), 201);
 
         const delivered = await orderThrough(await s.customer(), 'DELIVERED');
         const notFailed = await resolve(delivered.order.id, { outcome: 'RESOLVED_NO_REFUND' });

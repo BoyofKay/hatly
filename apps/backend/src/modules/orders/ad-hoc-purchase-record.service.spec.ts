@@ -22,6 +22,7 @@ function buildHarness(seed: {
   const locks: string[] = [];
 
   const manager = {
+    query: jest.fn(async () => []), // F-06: no confirmed short transfer on these orders
     findOne: async (EntityClass: any, opts: any) => {
       if (opts?.lock) locks.push(EntityClass.name);
       if (EntityClass === OrderItem) return items.get(opts.where.id) ?? null;

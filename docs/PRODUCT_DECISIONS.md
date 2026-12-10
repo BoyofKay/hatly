@@ -127,6 +127,8 @@ refund entitlement — and must not create a payable for money Hatly may never h
    `paid − owed − already refunded` (re-derived from the order, never from the stored value).
 6. On **rejection**, the entitlement is `VOIDED` and **nothing is paid** — Hatly never confirmed receipt. A cancellation after
    a rejection creates no entitlement.
+   *AMENDED by PD-029 (2026-12-10) for §4 and §6: a rejection with a reason may confirm that a smaller amount arrived; that amount is
+   real money (refunded on cancellation, kept on a switch to cash), and `Payment.amountMinor` is then set to the money actually settled.*
 7. **Already-`PAID`** transfers keep the immediate per-segment refund (PD-002). **COD / PAY_AT_DELIVERY** have no payment row and never
    get an entitlement or a refund event.
 8. Idempotent and concurrency-safe: the entitlement is a pure function of (paid, owed); conversion uses the fixed event key
@@ -137,7 +139,9 @@ Not covered (would need a new decision): a refund on an order whose total is unk
 entitlement is left `PENDING` and nothing is refunded automatically.
 
 
-### PD-005 — Customer cancellation of an order
+### PD-005 — Customer cancellation of an order — OVERRIDDEN by R3/R40
+
+> **OVERRIDDEN by R3/R40 (final decision register 2026-11-06; marked 2026-12-10 on the owner's confirmation).** The customer may cancel a store order until the driver picks it up (any status up to `ASSIGNED_TO_DRIVER`), even after preparation started; a Hatly / Wasally order until the driver records the purchase. After that, Operations handle the case. The text below is kept as history.
 
 Status: **APPROVED — IMPLEMENTED** (backend: `POST /orders/:id/cancel`). Uses the PD-002 / PD-004 money handling unchanged.
 **Amended by PD-006 (below): the rule is now also blocked by any vendor segment that has started preparing.**
@@ -155,7 +159,7 @@ Status: **APPROVED — IMPLEMENTED** (backend: `POST /orders/:id/cancel`). Uses 
    (refunded on later approval, voided on rejection); COD / PAY_AT_DELIVERY create no refund event.
 7. Concurrent or repeated cancellations produce exactly one cancellation, one refund and one restoration.
 
-**Amendment (PD-006, approved and implemented) — resolves the note that used to end this section.** The order-level status only moves
+**Amendment (PD-006, approved and implemented) — resolves the note that used to end this section.** *(OVERRIDDEN by R3/R40 — see the note at the top of PD-005.)* The order-level status only moves
 to `CONFIRMED`/`PREPARING`/`READY_FOR_PICKUP` once every active vendor segment is ready, so a vendor can be preparing its segment
 while the order is still `PENDING`. The approved rule is therefore:
 
@@ -223,6 +227,7 @@ internal/test callers that created delivery orders without first fetching a quot
 
 **E. Gating (enforced in the state machines, not in the UI)** — while a `MANUAL_TRANSFER` payment is not `PAID`, the order **and** the
 vendor segment cannot move to `PREPARING`, and the order cannot move to `ASSIGNED_TO_DRIVER`. "Order created" is never shown as "paid".
+*AMENDED by PD-029 (2026-12-10): the order and segment cannot be accepted (`CONFIRMED`) either — not by the store, Operations acting for it, or an admin.*
 
 **F. Coupons** — a coupon is a `SUBTOTAL_DISCOUNT` offer with a `coupon_code`; it is **never applied automatically** and applies only when the code is
 entered. The server validates it, scopes it to **that offer's vendor branch**, and freezes it on the order (order coupon snapshot + segment
@@ -525,9 +530,9 @@ Status: **APPROVED by the owner 2026-10-30 — IMPLEMENTED LOCALLY, NOT DEPLOYED
 
 **Resolved by PD-014 B:** coupon / discount restoration on a rejected segment. **Left as before:** a driver becoming unavailable after assignment is handled by the existing timeout/hand-back flow and manual reassignment.
 
-### PD-014 — Customer cancellation of Hatly / Wasally orders, and discount / coupon restoration on rejection or cancellation (APPROVED 2026-10-30; implemented locally, NOT deployed)
+### PD-014 — Customer cancellation of Hatly / Wasally orders, and discount / coupon restoration on rejection or cancellation (APPROVED 2026-10-30; implemented locally, NOT deployed) — section A OVERRIDDEN by R3/R40
 
-**A. Customer cancellation of Hatly / Wasally orders (resolves the open point in PD-013 E).** A Hatly or Wasally order has no vendor: it is READY_FOR_PICKUP as soon as the payment gate passes (COD / pay-at-delivery / wallet at once; Manual Transfer after approval). The customer may cancel it **until a driver is assigned** — i.e. while the order is PENDING, CONFIRMED (e.g. a Manual Transfer awaiting approval — unchanged), or **READY_FOR_PICKUP and made only of service segments**. From ASSIGNED_TO_DRIVER on the customer is refused (`400 ORDER_NOT_CANCELLABLE_BY_CUSTOMER`). An order with a vendor part keeps the PD-005/006 rule (blocked once a vendor part is preparing/ready); a service segment's automatic "ready" never blocks a mixed order (carts cannot mix vendor and service items today, so this is defensive). One definition, `customerCancellationBlock`, serves the customer endpoint, the order-details `customerCanCancel` flag and — re-checked under the order lock — the state machine. Admin cancellation is unchanged (same transition table and permissions).
+**A. Customer cancellation of Hatly / Wasally orders (resolves the open point in PD-013 E).** *(OVERRIDDEN by R3/R40 (marked 2026-12-10): a Hatly / Wasally order is cancellable until the driver records the purchase; a store order until pickup. Section B onwards of PD-014 stays in force.)* A Hatly or Wasally order has no vendor: it is READY_FOR_PICKUP as soon as the payment gate passes (COD / pay-at-delivery / wallet at once; Manual Transfer after approval). The customer may cancel it **until a driver is assigned** — i.e. while the order is PENDING, CONFIRMED (e.g. a Manual Transfer awaiting approval — unchanged), or **READY_FOR_PICKUP and made only of service segments**. From ASSIGNED_TO_DRIVER on the customer is refused (`400 ORDER_NOT_CANCELLABLE_BY_CUSTOMER`). An order with a vendor part keeps the PD-005/006 rule (blocked once a vendor part is preparing/ready); a service segment's automatic "ready" never blocks a mixed order (carts cannot mix vendor and service items today, so this is defensive). One definition, `customerCancellationBlock`, serves the customer endpoint, the order-details `customerCanCancel` flag and — re-checked under the order lock — the state machine. Admin cancellation is unchanged (same transition table and permissions).
 **Money (existing whole-order cancellation, unchanged):** wallet → one idempotent `ORDER_REFUND` credit of what the wallet paid; COD → the amount due simply disappears (no refund event); Manual Transfer PAID → one `MANUAL_TRANSFER_REFUND_RECORDED` **obligation** of the amount paid, "sent" only when operations mark it; unverified transfer → the PD-004 pending entitlement. Open dispatch alerts of the cancelled order are resolved; a driver is freed only if one actually holds the order (a cancellation from READY_FOR_PICKUP frees nobody — a stale delivery row may name a driver who is on another order by now).
 **Race with driver assignment.** Both run in one transaction that takes the **order row lock first** and re-reads the status under it: the customer path (segments locked first, then order) re-checks READY_FOR_PICKUP-service-only → CANCELLED; the assignment (order lock, status must be READY_FOR_PICKUP, delivery row, driver, READY→ASSIGNED in the same transaction) re-checks the status. Whichever takes the lock second sees the other's result: a cancelled order cannot be assigned (`409 ORDER_NOT_ASSIGNABLE`, nothing written, driver stays free) and an assigned order cannot be cancelled by the customer (`400`). Repeated/concurrent cancellations: one wins, the rest are `400 ORDER_ALREADY_CANCELLED`, the refund is idempotency-keyed (`order-refund:<order>:cancel`; transfers: one refund per payment).
 
@@ -852,6 +857,19 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **F. QA data is kept:** after each iteration QA gets the new app version on its own data (`ACTION=qa-update`); replacing QA data with a copy of Production (`ACTION=qa-refresh`) only when the owner asks.
 - **G. Store Excel sheet (owner choice: option B, 2026-12-09):** the store's stock and price sheet uses the same columns, names and order as Hatly's full menu template, with rows in menu order. A store can change only name, Arabic name, price, stock, quantity and available; the other columns (category, positions, description, unit, photo) are shown for reference and ignored. Price increases and name changes still go to Hatly for approval. Building the menu (new products, categories, choices, order) stays with Hatly. Sheets downloaded before this change are still accepted.
 - **Audit log follow-up (2026-12-09, from the staff-accountability plan the owner approved):** each audit entry reads in plain words ("Changed: products"), and a change to one record lists what changed, **before → after**. Business values (names, prices, fees, statuses, switches) are shown; personal and payment details (phone, e-mail, national id, addresses, locations, bank/wallet/payout details) show only "changed (value not kept)"; passwords, codes, tokens and keys are never listed. Store accounts' changes in the store panel are now on record too (`vendor.mutation`). This replaces the earlier rule that the generic audit kept only the names of the fields sent.
+
+### PD-029 — Owner decision of 2026-12-10: a short or missing Manual Transfer, and no acceptance before payment (APPROVED; F-06 / F-14)
+
+- **A. Rejecting with a reason.** Operations reject a transfer as either **"No transfer"** (nothing arrived) or **"Wrong amount"** with the amount that really arrived, which must be **less** than the amount expected. More than expected is handled manually: approve it and refund the excess through Refund Requests.
+- **B. The customer is told and chooses** (the order waits; nothing is accepted, prepared or sent meanwhile):
+  - **send the rest**: another transfer for exactly what is missing, reviewed as usual;
+  - **pay the rest in cash**: the order becomes cash on delivery for what is missing; the money that arrived stays counted (the driver collects only the rest) and the store sees the order at once;
+  - **cancel**: the money that arrived is refunded through Refund Requests.
+  Operations have the cash and cancel options too. "No transfer" gets the same choices (owner answer 1: yes).
+- **C. No answer** within the existing transfer-review window (counted from the rejection) cancels the order with the same refund (owner answer 2: yes).
+- **D. No acceptance before payment (F-14).** A Manual Transfer order cannot be accepted, prepared or sent to a driver — by the store, by Operations acting for it, or by an admin — until its payment is approved (amends PD-006.E). An order the Hatly credit pays in full has nothing to approve (PD-024).
+- **E. Cancelled orders.** A transfer reviewed after the order was cancelled refunds exactly the amount Operations confirm (nothing if nothing arrived); nobody is asked to act. If the order is cancelled while "the rest" is under review, the part already confirmed is refunded at once and the rest is still reviewed: approved → refunded too; not arrived → nothing more (PD-004 kept).
+- **F. Manual handling (recorded):** more than expected; money arriving after a cancellation beyond what was reviewed; a switch to cash when what arrived already covers the order.
 
 ## Derived rules to CONFIRM before implementation (not part of the locked text above)
 

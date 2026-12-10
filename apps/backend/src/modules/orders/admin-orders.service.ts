@@ -214,6 +214,9 @@ export interface AdminOrderPaymentView {
   method: string;
   status: string;
   amountMinor: number | null;
+  rejectionCode: string | null;
+  rejectionReason: string | null;
+  receivedMinor: number;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -536,6 +539,10 @@ export class AdminOrdersService {
             method: payment.method,
             status: payment.status,
             amountMinor: payment.amountMinor ?? null,
+            // F-06: why the transfer was rejected and what Operations confirmed as received (AWAITING_CUSTOMER = the customer chooses).
+            rejectionCode: payment.rejectionCode ?? null,
+            rejectionReason: payment.rejectionReason ?? null,
+            receivedMinor: Number(payment.receivedMinor ?? 0),
             createdAt: (payment as any).createdAt,
             updatedAt: (payment as any).updatedAt,
           }

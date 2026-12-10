@@ -20,12 +20,14 @@ import { useLang } from '../../lib/ui/lang';
 import { HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
 import { walletWords } from './PaymentPill';
 import { OrderTotals } from '../../components/orders/OrderTotals';
+import { TransferShortfallPanel } from './TransferShortfallPanel';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { SegmentOperations } from '../../components/operations/SegmentOperations';
 import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
 import { DispatchAttemptsList, RefundSummaryCard } from '../../components/operations/OrderRefundsAndAttempts';
 import { MessageKey } from '../../lib/i18n/messages';
 import { StoreMessageButton } from './StoreMessageButton';
+import { AdminUnavailableItemsControl } from './AdminUnavailableItemsControl';
 import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/orders/store-message';
 import { resolveMediaUrl } from '../../lib/media-url';
 
@@ -65,6 +67,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
   const { t, locale } = useI18n();
   const { t: tl, money, dateTime } = useLang();
   const canConfirmPrices = useAdminPermission(MANAGE_HATLY_SERVICE_PRICING);
+  const canFulfil = useAdminPermission('MANAGE_ORDER_FULFILMENT') === true;
 
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -238,6 +241,9 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                       ))}
                     </ul>
                   )}
+                  {segment.groupType !== 'AD_HOC_SERVICE' && canFulfil && (
+                    <AdminUnavailableItemsControl segmentId={segment.id} segmentStatus={segment.status} orderStatus={detail.status} items={segment.items} onDone={refresh} />
+                  )}
                 </div>
               ))}
             </div>
@@ -290,11 +296,12 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               </Fact>
               {detail.status === 'FAILED_DELIVERY' && (
                 <Fact label={tl('Failed delivery', 'توصيل فاشل')}>
-                  <Link href={`/failed-deliveries/${detail.id}`} className="text-sm font-medium text-hatly-orangeDark hover:underline">{tl('Decide what happens next', 'قرّر الخطوة التالية')} <span aria-hidden className="rtl:rotate-180">→</span></Link>
+                  <Link href={`/failed-deliveries/${detail.id}`} className="text-sm font-medium text-hatly-orangeDark hover:underline">{tl('Open the failed-delivery case', 'فتح حالة التوصيل الفاشل')} <span aria-hidden className="rtl:rotate-180">→</span></Link>
                 </Fact>
               )}
             </dl>
           </Card>
+          {detail.payment && <TransferShortfallPanel orderId={detail.id} payment={detail.payment} onChanged={refresh} />}
           <OrderTotals detail={detail} />
           {detail.refundSummary && <RefundSummaryCard summary={detail.refundSummary} />}
           <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} />

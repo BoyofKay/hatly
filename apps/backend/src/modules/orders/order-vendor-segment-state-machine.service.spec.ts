@@ -519,10 +519,13 @@ describe('OrderVendorSegmentStateMachineService — payment gating (PD-006)', ()
     expect(h.stored.status).toBe(OrderVendorSegmentStatus.PREPARING);
   });
 
-  it('accepting (CONFIRMED) and cancelling are never gated — a vendor may accept an order awaiting payment', async () => {
+  it('F-14 (owner 2026-12-10): accepting (CONFIRMED) is gated too — nobody accepts an order whose payment is not settled', async () => {
     const h = buildHarness(baseSegment, ['branch-1']);
     await move(h, OrderVendorSegmentStatus.CONFIRMED);
-    expect(h.gate.assertFulfilmentMayProceed).not.toHaveBeenCalled();
+    expect(h.gate.assertFulfilmentMayProceed).toHaveBeenCalledTimes(1);
+  });
+
+  it('cancelling is never gated', async () => {
     const c = buildHarness(baseSegment, ['branch-1']);
     await move(c, OrderVendorSegmentStatus.CANCELLED);
     expect(c.gate.assertFulfilmentMayProceed).not.toHaveBeenCalled();
