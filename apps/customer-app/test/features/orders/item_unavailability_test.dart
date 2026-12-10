@@ -196,7 +196,11 @@ void main() {
           find.byKey(const Key('item-unavailable-continue')), findsOneWidget);
       expect(find.byKey(const Key('item-unavailable-store-part-dropped')),
           findsOneWidget);
-      await _pump(tester, _q());
+    });
+
+    testWidgets('no store-part note when no store would be left empty',
+        (tester) async {
+      await _pump(tester, _q(), locale: const Locale('en'));
       expect(find.byKey(const Key('item-unavailable-store-part-dropped')),
           findsNothing);
     });
