@@ -1,3 +1,3 @@
-ACTION=deploy
+ACTION=qa-update
 ARG=""
-NOTE=Production release of 84ec4fc (approved-2026-12-10): one add/edit form on five admin screens + PD-028 items; 3 pending migrations
+NOTE=QA update for 135cc9e (keep QA data): failed-delivery fixes, short transfer F-06/F-14, voucher history; 1 pending migration (1700012900000)
