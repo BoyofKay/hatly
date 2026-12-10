@@ -329,15 +329,16 @@ describe('E2E — wallet, snapshots, ETA, tracking, order list (PD-006)', () => 
       try {
         const c = await cartFor([p1, p2]);
         const order = expectData<any>(await place(c, { paymentMethod: 'MANUAL_TRANSFER', electronicPaymentMethod: 'ORANGE_CASH' }), 201);
-        // R2: the vendor cannot see it before verification — Operations accept on its behalf.
-        expectData(await world.api('patch', `/admin/orders/segments/${await segmentOf(order.id, v1)}/status`, { token: (await s.superAdmin()).accessToken, body: { status: 'CONFIRMED' } }));
+        // R2: the vendor cannot see it before verification; F-14 (owner 2026-12-10): nor may Operations accept on its behalf.
+        const early = await world.api('patch', `/admin/orders/segments/${await segmentOf(order.id, v1)}/status`, { token: (await s.superAdmin()).accessToken, body: { status: 'CONFIRMED' } });
+        expect(early.status).toBe(409);
         const t = expectData<any>(await world.api('get', `/orders/${order.id}/tracking`, { token: c.accessToken }));
         expect(t).toMatchObject({ orderId: order.id, status: 'PENDING', fulfillmentType: 'DELIVERY', customerCanCancel: true });
         // Updated by the ETA/Manual Transfer timing fix (production-readiness slice, see 69-eta-payment-review.e2e-spec.ts):
         // preparation is gated on payment approval, so a still-PENDING transfer reports UNAVAILABLE/PAYMENT_NOT_APPROVED here
         // — never a countdown that implies preparation already started.
         expect(t.eta).toMatchObject({ state: 'UNAVAILABLE', reason: 'PAYMENT_NOT_APPROVED' });
-        expect(t.segments.map((x: any) => [x.vendorName, x.status, x.preparationEstimateMinutes])).toEqual(expect.arrayContaining([['WT 1', 'CONFIRMED', 10], ['WT 2', 'PENDING', 30]]));
+        expect(t.segments.map((x: any) => [x.vendorName, x.status, x.preparationEstimateMinutes])).toEqual(expect.arrayContaining([['WT 1', 'PENDING', 10], ['WT 2', 'PENDING', 30]]));
         expect(t.payment).toMatchObject({ method: 'MANUAL_TRANSFER', electronicMethod: 'ORANGE_CASH', status: 'PENDING', awaitingApproval: true });
         expect(t.timeline[0]).toMatchObject({ status: 'PENDING' });
         const json = JSON.stringify(t);

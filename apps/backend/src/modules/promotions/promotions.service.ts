@@ -845,6 +845,78 @@ export class PromotionsService {
   }
 
   /**
+   * Voucher history (owner 2026-12-10): every voucher ever given to / taken by the customer, newest first, 10 per page (keyset on
+   * when it was taken, then id — stable while new vouchers arrive). Status, from the real ledgers:
+   *  - USED: a discount voucher redeemed on an order, or a credit voucher spent to zero;
+   *  - PARTIALLY_USED: a credit voucher partly spent and still valid;
+   *  - EXPIRED: past its end (or withdrawn by Hatly) and not fully used — a partly spent credit shows what was used before it expired;
+   *  - AVAILABLE: still usable and untouched.
+   */
+  async customerVoucherHistory(customerId: string, opts: { cursor?: string | null; limit?: number } = {}) {
+    const limit = Math.min(Math.max(Math.trunc(Number(opts.limit) || 10), 1), 50);
+    let after: { at: string; id: string } | null = null;
+    if (opts.cursor) {
+      try {
+        const parsed = JSON.parse(Buffer.from(String(opts.cursor), 'base64url').toString('utf8'));
+        // `at` is the database's own text of the timestamp (microseconds kept — a JS Date would drop them and skip rows).
+        if (typeof parsed?.at === 'string' && typeof parsed?.id === 'string' && /^[0-9a-f-]{36}$/i.test(parsed.id) && /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)$/.test(parsed.at)) after = parsed;
+      } catch {
+        after = null;
+      }
+      if (!after) throw new BadRequestException({ message: 'Invalid cursor.', details: { code: 'INVALID_CURSOR' } });
+    }
+    const rows = await this.ds.query(
+      `SELECT c.id, c.code, coalesce(c.assigned_at, c.created_at) AS taken_at, coalesce(c.assigned_at, c.created_at)::text AS taken_key, c.redeemed_at, c.redeemed_order_id,
+              (c.disabled_at IS NOT NULL OR b.disabled_at IS NOT NULL) AS withdrawn,
+              p.name, p.name_ar, p.benefit, p.discount_type, p.discount_value, p.max_discount_minor,
+              CASE WHEN p.benefit = 'CREDIT' THEN c.expires_at ELSE least(p.ends_at, coalesce(c.expires_at, p.ends_at)) END AS ends_at,
+              CASE WHEN p.benefit = 'CREDIT'
+                   THEN coalesce((SELECT -sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) END AS credit_used,
+              o.order_number AS redeemed_order_number
+         FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
+         LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
+         LEFT JOIN orders o ON o.id = c.redeemed_order_id
+        WHERE c.assigned_customer_id = $1
+          AND ($2::timestamptz IS NULL OR (coalesce(c.assigned_at, c.created_at), c.id) < ($2::timestamptz, $3::uuid))
+        ORDER BY coalesce(c.assigned_at, c.created_at) DESC, c.id DESC
+        LIMIT $4`,
+      [customerId, after?.at ?? null, after?.id ?? null, limit + 1],
+    );
+    const page = rows.slice(0, limit);
+    const now = Date.now();
+    const items = page.map((v: any) => {
+      const credit = v.benefit === 'CREDIT';
+      const ended = v.withdrawn === true || (v.ends_at != null && new Date(v.ends_at).getTime() <= now);
+      const valueMinor = num(v.discount_value);
+      const usedMinor = credit ? Math.min(Math.max(num(v.credit_used), 0), valueMinor) : null;
+      let status: 'USED' | 'PARTIALLY_USED' | 'EXPIRED' | 'AVAILABLE';
+      if (credit) status = usedMinor! >= valueMinor ? 'USED' : ended ? 'EXPIRED' : usedMinor! > 0 ? 'PARTIALLY_USED' : 'AVAILABLE';
+      else status = v.redeemed_order_id ? 'USED' : ended ? 'EXPIRED' : 'AVAILABLE';
+      return {
+        code: v.code,
+        name: v.name,
+        nameAr: v.name_ar,
+        benefit: credit ? 'CREDIT' : 'DISCOUNT',
+        discountType: v.discount_type,
+        discountValue: valueMinor,
+        maxDiscountMinor: v.max_discount_minor == null ? null : num(v.max_discount_minor),
+        status,
+        takenAt: v.taken_at,
+        endsAt: v.ends_at,
+        usedAt: credit ? null : v.redeemed_at,
+        usedOnOrderNumber: credit ? null : (v.redeemed_order_number ?? null),
+        creditUsedMinor: usedMinor,
+        creditLeftMinor: credit ? (ended ? 0 : valueMinor - usedMinor!) : null,
+      };
+    });
+    const last = page[page.length - 1];
+    const nextCursor = rows.length > limit && last
+      ? Buffer.from(JSON.stringify({ at: last.taken_key, id: last.id }), 'utf8').toString('base64url')
+      : null;
+    return { items, nextCursor };
+  }
+
+  /**
    * Whether this customer may take an unassigned (shown) code of a voucher pool: not a second code of the same deal, not when another
    * account on the same phone already holds one (unless Operations allowed this phone), and — for a welcome pool (PD-022 C) — only a
    * new customer (no delivered order yet). Shared by "Scan / add" in My vouchers and by typing the code at checkout.

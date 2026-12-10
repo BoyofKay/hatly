@@ -10,6 +10,7 @@ import {
   createFailedDeliveryResolution,
   executeFailedDeliveryRefund,
   getAdminOrderDetail,
+  getFailedDeliveryResolution,
 } from '../../../../lib/api/admin-failed-deliveries';
 import { apiErrorMessage } from '../../../../lib/api/errors';
 import { parseEgpToMinor } from '../../../../lib/money';
@@ -22,9 +23,9 @@ import { Badge, Button, Card, ConfirmDialog, ErrorState, LabeledInput, LabeledTe
  * `POST …/failed-delivery-resolution` (no edit/delete once recorded) and, as a separate deliberate step, `POST …/failed-delivery-refund`
  * (never combined with recording the resolution). Both are confirmed in a dialog first.
  *
- * KNOWN LIMITATION (backend boundary, unchanged): the order detail does not include the resolution record itself, so for an already-resolved order
- * opened by direct URL the page cannot know a resolution exists. It relies on the queue only listing unresolved cases, on the financial-event list
- * to show an executed refund, and on the backend's own 409 if a second resolution is attempted.
+ * Owner UAT 2026-12-10: the page loads the recorded decision (`GET …/failed-delivery-resolution`) every time it opens, so a case reopened from the
+ * queue, the order page or a link shows the decision instead of a new form, and a "refund the customer" decision whose refund was not carried
+ * out yet offers "Carry out the refund" again. Such a case also stays in the queue until the refund is carried out.
  */
 
 const egpToMinor = (input: string): number | null => { const r = parseEgpToMinor(input); return r.ok ? r.minor : null; };
@@ -48,6 +49,8 @@ export default function FailedDeliveryDetailPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [refundResult, setRefundResult] = useState<'REFUNDED' | 'ALREADY_REFUNDED' | null>(null);
+  const [refundCarriedOut, setRefundCarriedOut] = useState(false);
+  const [resolutionLoaded, setResolutionLoaded] = useState(false);
   const [refundError, setRefundError] = useState<string | null>(null);
   const [confirmRefund, setConfirmRefund] = useState(false);
   const [executingRefund, setExecutingRefund] = useState(false);
@@ -55,7 +58,11 @@ export default function FailedDeliveryDetailPage() {
   const refresh = useCallback(async () => {
     setDetailError(null);
     try {
-      setDetail(await getAdminOrderDetail(orderId));
+      const [d, view] = await Promise.all([getAdminOrderDetail(orderId), getFailedDeliveryResolution(orderId)]);
+      setDetail(d);
+      setResolution(view.resolution);
+      setRefundCarriedOut(view.refundCarriedOut);
+      setResolutionLoaded(true);
     } catch (err: any) {
       setDetailError(apiErrorMessage(err, t('Failed to load order.', 'تعذّر تحميل الطلب.')));
     }
@@ -68,10 +75,9 @@ export default function FailedDeliveryDetailPage() {
 
   const back = <Link href="/failed-deliveries" className="mb-3 inline-flex min-h-[36px] items-center gap-1 text-sm font-medium text-gray-600 hover:text-gray-900"><span aria-hidden className="rtl:rotate-180">←</span> {t('Failed Deliveries', 'التوصيلات الفاشلة')}</Link>;
   if (detailError) return <div className="max-w-6xl">{back}<ErrorState message={detailError} onRetry={refresh} /></div>;
-  if (!detail) return <div className="max-w-6xl space-y-4" aria-busy="true">{back}<Skeleton className="h-9 w-72" /><div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div></div>;
+  if (!detail || !resolutionLoaded) return <div className="max-w-6xl space-y-4" aria-busy="true">{back}<Skeleton className="h-9 w-72" /><div className="grid grid-cols-1 gap-4 lg:grid-cols-3"><Skeleton className="h-64 lg:col-span-2" /><Skeleton className="h-64" /></div></div>;
 
-  const existingRefundEvent = detail.financialEvents.find((e) => e.type === 'MANUAL_TRANSFER_REFUND_RECORDED');
-  const alreadyRefunded = refundResult === 'ALREADY_REFUNDED' || refundResult === 'REFUNDED' || !!existingRefundEvent;
+  const alreadyRefunded = refundResult === 'ALREADY_REFUNDED' || refundResult === 'REFUNDED' || refundCarriedOut;
   const showRefundButton = resolution?.outcome === 'REFUND_CUSTOMER' && !alreadyRefunded;
   const refundMinor = egpToMinor(refundAmount);
 
@@ -96,7 +102,7 @@ export default function FailedDeliveryDetailPage() {
         driverReviewNotes: driverReviewNeeded ? driverReviewNotes || undefined : undefined,
         notes: notes || undefined,
       };
-      setResolution(await createFailedDeliveryResolution(orderId, input));
+      await createFailedDeliveryResolution(orderId, input);
       setConfirmResolution(false);
       await refresh();
     } catch (err: any) {
@@ -191,7 +197,11 @@ export default function FailedDeliveryDetailPage() {
         </div>
 
         <aside className="lg:sticky lg:top-4 lg:self-start">
-          {!resolution ? (
+          {!resolution && detail.status !== 'FAILED_DELIVERY' ? (
+            <Card title={t('Nothing to decide', 'لا يوجد قرار مطلوب')}>
+              <p className="text-sm text-gray-600">{t('This order is not a failed delivery.', 'هذا الطلب ليس توصيلًا فاشلًا.')}</p>
+            </Card>
+          ) : !resolution ? (
             <Card title={t('Decide what happens next', 'قرّر الخطوة التالية')}>
               <div className="space-y-3 text-sm">
                 <p className="text-xs text-gray-500">{t('A resolution is final: it cannot be edited or deleted once recorded.', 'القرار نهائي: لا يمكن تعديله أو حذفه بعد تسجيله.')}</p>
@@ -220,7 +230,8 @@ export default function FailedDeliveryDetailPage() {
               </dl>
               {showRefundButton && (
                 <div className="mt-4 border-t border-gray-100 pt-3">
-                  <Button variant="primary" className="min-h-[44px] w-full" onClick={() => { setRefundError(null); setConfirmRefund(true); }}>{t('Execute refund', 'تنفيذ الاسترداد')}</Button>
+                  <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{t('The refund is decided but not carried out yet. The customer has not received anything. Carry it out now.', 'الاسترداد اتقرر لكن لسه ما اتنفذش، والعميل ما استلمش أي حاجة. نفّذه دلوقتي.')}</p>
+                  <Button variant="primary" className="min-h-[44px] w-full" onClick={() => { setRefundError(null); setConfirmRefund(true); }}>{t('Carry out the refund', 'تنفيذ الاسترداد')}</Button>
                   {refundError && <p role="alert" className="mt-2 text-sm text-red-600">{refundError}</p>}
                 </div>
               )}

@@ -9,6 +9,7 @@ import { OrderVendorSegmentStatus } from '../../orders/order-vendor-segment-stat
 import { OrderStateMachineService } from '../../orders/order-state-machine.service';
 import { Role } from '../../../common/enums/role.enum';
 import { assertUuid, num } from '../common/platform-sql';
+import { DriverFailedDeliveryReason } from '../../delivery/driver-failed-delivery-reason.enum';
 
 export const ADMIN_CANCEL_REASONS = ['CUSTOMER_REQUEST', 'VENDOR_UNAVAILABLE', 'OUT_OF_STOCK', 'PAYMENT_ISSUE', 'FRAUD_SUSPECTED', 'OPERATIONAL_ISSUE', 'OTHER', 'PAYMENT_NOT_VERIFIED', 'PRICE_NOT_CONFIRMED', 'PRICE_DECLINED'] as const;
 export type AdminCancelReason = (typeof ADMIN_CANCEL_REASONS)[number];
@@ -18,6 +19,9 @@ export type AdminCancelReason = (typeof ADMIN_CANCEL_REASONS)[number];
  * ASSIGNED_TO_DRIVER (the driver is freed and Operations alerted). After pickup the failed-delivery / return-to-office flow applies.
  */
 export const ADMIN_CANCELLABLE_STATUSES: string[] = [OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP, OrderStatus.ASSIGNED_TO_DRIVER];
+
+/** F-07 (owner 2026-12-10): Operations may record a failed delivery for the driver — only once the goods are with the driver. */
+export const ADMIN_FAILABLE_STATUSES: string[] = [OrderStatus.PICKED_UP, OrderStatus.ON_THE_WAY];
 
 @Injectable()
 export class AdminOrderExtrasService {
@@ -71,6 +75,51 @@ export class AdminOrderExtrasService {
     });
     await afterCommit!();
     return this.cancellationOutcome(orderId);
+  }
+
+  /**
+   * F-07 (owner 2026-12-10): record a failed delivery on the driver's behalf (the driver's phone is off, the app fails…). The SAME state
+   * machine transition the driver uses — same metadata (reason, failedAt), same driver release and Operations alert — and the same
+   * controlled reason list as the driver app, with an optional note. No money moves here: the refund decision stays on the Failed
+   * Deliveries page (failed-delivery-resolution), exactly as for a driver-reported failure.
+   */
+  async failDelivery(orderId: string, actor: { id: string | null; role: string }, reasonCode: DriverFailedDeliveryReason, note?: string) {
+    assertUuid(orderId, 'orderId');
+    if (!Object.values(DriverFailedDeliveryReason).includes(reasonCode)) {
+      throw new BadRequestException({ message: 'Choose why the delivery failed.', details: { code: 'INVALID_FAILURE_REASON', allowed: Object.values(DriverFailedDeliveryReason) } });
+    }
+    const text = typeof note === 'string' ? note.trim() : '';
+    if (text.length > 500) throw new BadRequestException({ message: 'The note is limited to 500 characters.', details: { code: 'VALIDATION_FAILED' } });
+    if (reasonCode === DriverFailedDeliveryReason.OTHER && !text) {
+      throw new BadRequestException({ message: 'Write what happened when the reason is "Other".', details: { code: 'NOTE_REQUIRED' } });
+    }
+    let afterCommit: (() => Promise<void>) | undefined;
+    await this.ds.transaction(async (manager) => {
+      const order = await manager.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+      if (!order) throw new NotFoundException('Order not found.');
+      if (!ADMIN_FAILABLE_STATUSES.includes(order.status)) {
+        throw new ConflictException({
+          message: `This order is ${order.status}. A failed delivery can be recorded only after the driver picked the order up and before it is delivered.`,
+          details: { code: 'STATE_CONFLICT', status: order.status },
+        });
+      }
+      const failed = await this.stateMachine.transitionInTransaction(manager, {
+        orderId,
+        to: OrderStatus.FAILED_DELIVERY,
+        actorRole: actor.role as Role,
+        actorUserId: actor.id ?? undefined,
+        failureReason: text ? `${reasonCode}: ${text}` : reasonCode,
+      });
+      afterCommit = failed.afterCommit;
+    });
+    await afterCommit!();
+    const [o] = await this.ds.query(`SELECT id, order_number, status, failure_reason, failed_at FROM orders WHERE id = $1`, [orderId]);
+    return { orderId, orderNumber: o.order_number as string, status: o.status as string, failureReason: o.failure_reason as string | null, failedAt: o.failed_at ? new Date(o.failed_at).toISOString() : null };
+  }
+
+  async adminCanFail(orderId: string): Promise<boolean> {
+    const [o] = await this.ds.query(`SELECT status FROM orders WHERE id = $1`, [orderId]);
+    return Boolean(o && ADMIN_FAILABLE_STATUSES.includes(o.status));
   }
 
   /** What the cancellation did to the money — read back from the ledgers, never computed here. */

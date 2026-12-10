@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { OrderStatus } from '../orders/order-status.enum';
 import { BusinessConfigService } from '../business-config/business-config.service';
+import { failedDeliveryHandledSql } from '../failed-delivery-resolution/failed-delivery-handled.sql';
 
 /** The order statuses that are still "in operation" (everything before DELIVERED / CANCELLED / FAILED_DELIVERY). */
 export const ACTIVE_ORDER_STATUSES: OrderStatus[] = [
@@ -206,8 +207,7 @@ export class AdminControlTowerService {
              SELECT 1 FROM dispatch_alerts a WHERE a.order_id = o.id AND a.resolved_at IS NULL AND a.deleted_at IS NULL))::int AS "awaitingWithOpenNoDriverAlert",
            count(*) FILTER (WHERE o.status = 'ASSIGNED_TO_DRIVER' AND EXISTS (
              SELECT 1 FROM deliveries dl WHERE dl.order_id = o.id AND dl.accept_deadline_at < now() AND dl.acknowledged_at IS NULL))::int AS "assignedPastAcceptDeadline",
-           count(*) FILTER (WHERE o.status = 'FAILED_DELIVERY' AND NOT EXISTS (
-             SELECT 1 FROM failed_delivery_resolutions r WHERE r.order_id = o.id))::int AS "failedDeliveriesUnresolved",
+           count(*) FILTER (WHERE o.status = 'FAILED_DELIVERY' AND NOT ${failedDeliveryHandledSql('o')})::int AS "failedDeliveriesUnresolved",
            count(*) FILTER (WHERE o.status = 'READY_FOR_PICKUP' AND o.fulfillment_type = 'PICKUP')::int AS "readyForCustomerPickup",
            count(*) FILTER (WHERE o.status = 'READY_FOR_PICKUP' AND o.fulfillment_type = 'DELIVERY'
              AND (${LATEST_READY_EVENT_SQL}).from_status = 'ASSIGNED_TO_DRIVER'

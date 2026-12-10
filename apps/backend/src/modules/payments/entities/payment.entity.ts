@@ -66,6 +66,18 @@ export class Payment extends BaseEntity {
   @Column({ name: 'rejection_reason', type: 'varchar', nullable: true })
   rejectionReason?: string | null;
 
+  /** F-06: why Operations rejected the transfer — NO_TRANSFER or WRONG_AMOUNT (null for older rejections). */
+  @Column({ name: 'rejection_code', type: 'varchar', length: 20, nullable: true })
+  rejectionCode?: 'NO_TRANSFER' | 'WRONG_AMOUNT' | null;
+
+  /** F-06: money Operations confirmed as received so far for this payment (0 = nothing). */
+  @Column({ name: 'received_minor', type: 'bigint', default: 0, transformer: { to: (v: number) => v, from: (v: string | null) => (v == null ? 0 : Number(v)) } })
+  receivedMinor: number;
+
+  /** F-06: when the current wait started (rejection or "send the rest"); the automatic cancellation counts from here when set. */
+  @Column({ name: 'window_started_at', type: 'timestamptz', nullable: true })
+  windowStartedAt?: Date | null;
+
   /**
    * PD-004 — the customer's pending refund entitlement while this transfer is not yet verified. An explicit persisted
    * state (never inferred): see PendingRefundStatus. `amountMinor` above stays what the customer was asked to pay (the

@@ -5851,6 +5851,144 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'الإصدار {version}'**
   String appVersionLabel(String version);
+
+  /// No description provided for @voucherHistoryTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سجل القسائم'**
+  String get voucherHistoryTitle;
+
+  /// No description provided for @voucherHistoryEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد قسائم بعد.'**
+  String get voucherHistoryEmpty;
+
+  /// No description provided for @voucherStatusUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستخدمة'**
+  String get voucherStatusUsed;
+
+  /// No description provided for @voucherStatusPartlyUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستخدمة جزئيًا'**
+  String get voucherStatusPartlyUsed;
+
+  /// No description provided for @voucherStatusExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'منتهية'**
+  String get voucherStatusExpired;
+
+  /// No description provided for @voucherStatusAvailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاحة'**
+  String get voucherStatusAvailable;
+
+  /// No description provided for @voucherHistoryUsedOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'استُخدمت في الطلب {order}'**
+  String voucherHistoryUsedOn(String order);
+
+  /// No description provided for @voucherHistoryCreditUsed.
+  ///
+  /// In ar, this message translates to:
+  /// **'استُخدم {used} من {total}'**
+  String voucherHistoryCreditUsed(String used, String total);
+
+  /// No description provided for @voucherHistoryValidUntil.
+  ///
+  /// In ar, this message translates to:
+  /// **'صالحة حتى {date}'**
+  String voucherHistoryValidUntil(String date);
+
+  /// No description provided for @voucherHistoryExpiredOn.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت في {date}'**
+  String voucherHistoryExpiredOn(String date);
+
+  /// No description provided for @orderTransferShortTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحويلك محتاج قرار منك'**
+  String get orderTransferShortTitle;
+
+  /// No description provided for @orderTransferNothingArrivedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'مالقيناش التحويل. حوّله تاني، أو ادفع كاش عند الاستلام، أو الغِ الطلب.'**
+  String get orderTransferNothingArrivedBody;
+
+  /// No description provided for @orderTransferShortBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'وصلنا {received} من {total}. حوّل الباقي ({rest})، أو ادفع الباقي كاش عند الاستلام، أو الغِ الطلب واسترد اللي حوّلته.'**
+  String orderTransferShortBody(String received, String total, String rest);
+
+  /// No description provided for @orderTransferSendRest.
+  ///
+  /// In ar, this message translates to:
+  /// **'حوّل الباقي'**
+  String get orderTransferSendRest;
+
+  /// No description provided for @orderTransferSendAgain.
+  ///
+  /// In ar, this message translates to:
+  /// **'حوّل تاني'**
+  String get orderTransferSendAgain;
+
+  /// No description provided for @orderTransferRestCash.
+  ///
+  /// In ar, this message translates to:
+  /// **'ادفع الباقي كاش'**
+  String get orderTransferRestCash;
+
+  /// No description provided for @orderTransferAllCash.
+  ///
+  /// In ar, this message translates to:
+  /// **'ادفع كاش عند الاستلام'**
+  String get orderTransferAllCash;
+
+  /// No description provided for @orderTransferRestCashConfirm.
+  ///
+  /// In ar, this message translates to:
+  /// **'هتدفع {amount} كاش للمندوب. الطلب هيروح للمتجر دلوقتي.'**
+  String orderTransferRestCashConfirm(String amount);
+
+  /// No description provided for @orderTransferCancelHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'أو الغِ الطلب من تحت، واللي حوّلته بيرجعلك.'**
+  String get orderTransferCancelHint;
+
+  /// No description provided for @orderPaymentStatusAwaitingCustomer.
+  ///
+  /// In ar, this message translates to:
+  /// **'مستني قرارك'**
+  String get orderPaymentStatusAwaitingCustomer;
+
+  /// No description provided for @orderPaidByTransfer.
+  ///
+  /// In ar, this message translates to:
+  /// **'مدفوع بالتحويل'**
+  String get orderPaidByTransfer;
+
+  /// No description provided for @notificationTransferActionTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحويلك محتاج قرار منك'**
+  String get notificationTransferActionTitle;
+
+  /// No description provided for @notificationTransferActionBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'الطلب {order}: افتحه علشان تحوّل الباقي، أو تدفع كاش، أو تلغي.'**
+  String notificationTransferActionBody(String order);
 }
 
 class _AppLocalizationsDelegate

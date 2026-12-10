@@ -8,6 +8,7 @@ import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/curre
 import { AdminAuditAction, AdminAuditService } from '../../audit/admin-audit.service';
 import { ExplicitlyAudited } from '../../audit/admin-mutation-audit.interceptor';
 import { AdminOrderExtrasService, AdminCancelReason } from './admin-order-extras.service';
+import { DriverFailedDeliveryReason } from '../../delivery/driver-failed-delivery-reason.enum';
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
@@ -24,7 +25,7 @@ export class AdminOrderExtrasController {
   @Get(`:id(${UUID})/capabilities`)
   @RequiresPermission(Permission.VIEW_ORDERS)
   async capabilities(@Param('id') id: string) {
-    return { data: { adminCanCancel: await this.extras.adminCanCancel(id) } };
+    return { data: { adminCanCancel: await this.extras.adminCanCancel(id), adminCanFailDelivery: await this.extras.adminCanFail(id) } };
   }
 
   @Post(`:id(${UUID})/cancel`)
@@ -36,6 +37,20 @@ export class AdminOrderExtrasController {
     await this.audit.record({
       actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_ADMIN_CANCELLED, targetType: 'order', targetId: id,
       metadata: { reasonCode: body.reasonCode, orderNumber: result.orderNumber, walletRefundedMinor: result.money.walletRefundedMinor, transferRefundRecordedMinor: result.money.transferRefundRecordedMinor },
+    });
+    return { data: result };
+  }
+
+  /** F-07: Operations record a failed delivery for the driver (same reasons as the driver app). The refund decision stays separate. */
+  @Post(`:id(${UUID})/failed-delivery`)
+  @RequiresPermission(Permission.MANAGE_ORDER_ISSUES)
+  @ExplicitlyAudited()
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  async failDelivery(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { reasonCode: DriverFailedDeliveryReason; note?: string }) {
+    const result = await this.extras.failDelivery(id, actor, body?.reasonCode, body?.note);
+    await this.audit.record({
+      actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_ADMIN_FAILED_DELIVERY, targetType: 'order', targetId: id,
+      metadata: { reasonCode: body.reasonCode, orderNumber: result.orderNumber },
     });
     return { data: result };
   }

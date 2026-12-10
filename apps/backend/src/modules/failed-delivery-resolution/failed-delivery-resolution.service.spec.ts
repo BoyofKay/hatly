@@ -67,7 +67,12 @@ function buildHarness(seed: {
       if (EntityClass === Delivery) return makeQb(seed.deliveries ?? [], 'orderId');
       if (EntityClass === Driver) return makeQb(seed.drivers ?? [], 'id');
       if (EntityClass === User) return makeQb(seed.users ?? [], 'id');
+      if (EntityClass === FailedDeliveryResolution) return makeQb([...resolutionStore.values()], 'orderId');
       throw new Error(`unhandled createQueryBuilder ${EntityClass.name}`);
+    },
+    getRepository: (EntityClass: any) => {
+      if (EntityClass === Payment) return { findOne: async (opts: any) => (seed.payments ?? []).find((p) => p.orderId === opts.where.orderId) ?? null };
+      throw new Error(`unhandled getRepository ${EntityClass.name}`);
     },
   };
   const dataSource = { manager, transaction: async (cb: any) => cb(manager) };
@@ -92,13 +97,13 @@ describe('FailedDeliveryResolutionService.resolve — validation', () => {
   });
 
   it('REFUND_CUSTOMER with a positive refund amount succeeds', async () => {
-    const { service } = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY' } });
+    const { service } = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY' }, payments: [{ id: 'payment-1', orderId: 'order-1', method: 'MANUAL_TRANSFER', status: 'PAID', amountMinor: 10000 }] });
     const resolution = await service.resolve('order-1', { outcome: FailedDeliveryOutcome.REFUND_CUSTOMER, refundAmountMinor: 5000 }, 'admin-1');
     expect(resolution.refundAmountMinor).toBe(5000);
   });
 
   it('B (Group 4): a successful resolve() logs failed_delivery.resolved with safe identifiers, post-commit', async () => {
-    const { service } = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY' } });
+    const { service } = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY' }, payments: [{ id: 'payment-1', orderId: 'order-1', method: 'MANUAL_TRANSFER', status: 'PAID', amountMinor: 10000 }] });
     const logSpy = jest.spyOn((service as any).logger, 'log').mockImplementation(() => undefined);
 
     const resolution = await service.resolve(
@@ -118,6 +123,19 @@ describe('FailedDeliveryResolutionService.resolve — validation', () => {
       refundAmountMinor: 5000,
       resolvedByUserId: 'admin-1',
     });
+  });
+
+  it('owner UAT 2026-12-10: REFUND_CUSTOMER is refused when nothing was paid electronically, or for more than was paid', async () => {
+    const cod = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY', walletAmountMinor: 0 } });
+    await expect(cod.service.resolve('order-1', { outcome: FailedDeliveryOutcome.REFUND_CUSTOMER, refundAmountMinor: 100 }, 'admin-1')).rejects.toMatchObject({
+      response: { details: { code: 'NOTHING_TO_REFUND', refundableMinor: 0 } },
+    });
+    expect(cod.resolutionStore.size).toBe(0);
+    const over = buildHarness({ order: { id: 'order-1', status: 'FAILED_DELIVERY' }, payments: [{ id: 'payment-1', orderId: 'order-1', method: 'MANUAL_TRANSFER', status: 'PAID', amountMinor: 10000 }] });
+    await expect(over.service.resolve('order-1', { outcome: FailedDeliveryOutcome.REFUND_CUSTOMER, refundAmountMinor: 10001 }, 'admin-1')).rejects.toMatchObject({
+      response: { details: { code: 'REFUND_EXCEEDS_PAYMENT_AMOUNT', refundableMinor: 10000 } },
+    });
+    expect(over.resolutionStore.size).toBe(0);
   });
 
   it('REFUND_CUSTOMER without a refund amount is rejected', async () => {
@@ -244,7 +262,7 @@ describe('FailedDeliveryResolutionService.listQueue', () => {
     const { service } = buildHarness({ order: { id: 'order-1', orderNumber: 'HT-100001', status: 'FAILED_DELIVERY', paymentMethod: 'COD', failureReason: 'x', failedAt: new Date(), customerId: 'customer-1', totalMinor: 5000 } });
     const queue = await service.listQueue();
     expect(Object.keys(queue[0]).sort()).toEqual(
-      ['orderId', 'orderNumber', 'failedAt', 'failureReason', 'customerId', 'customerName', 'driverId', 'driverName', 'totalMinor', 'paymentMethod', 'paymentStatus', 'createdAt'].sort(),
+      ['orderId', 'orderNumber', 'failedAt', 'failureReason', 'customerId', 'customerName', 'driverId', 'driverName', 'totalMinor', 'paymentMethod', 'paymentStatus', 'createdAt', 'stage', 'recordedRefundMinor'].sort(),
     );
     expect(queue[0].orderNumber).toBe('HT-100001');
   });

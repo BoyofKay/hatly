@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
 import { RolesGuard } from '../../common/guards/roles.guard';
@@ -28,6 +28,13 @@ export class CustomerVouchersController {
   @Get('vouchers')
   async vouchers(@CurrentUser() user: AuthenticatedUser) {
     return { data: await this.promotions.customerVouchers(user.id) };
+  }
+
+  /** Voucher history (owner 2026-12-10): newest first, 10 per page; pass `nextCursor` back as `cursor` for the next 10. */
+  @Get('vouchers/history')
+  async voucherHistory(@CurrentUser() user: AuthenticatedUser, @Query('cursor') cursor?: string, @Query('limit') limit?: string) {
+    const { items, nextCursor } = await this.promotions.customerVoucherHistory(user.id, { cursor: cursor ?? null, limit: limit ? Number(limit) : 10 });
+    return { data: items, meta: { nextCursor } };
   }
 
   /** The festive welcome card (owner 2026-12-05): deals for newly joined customers and their welcome vouchers. */

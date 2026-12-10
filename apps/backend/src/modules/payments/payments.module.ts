@@ -8,6 +8,7 @@ import { PaymentStateMachineService } from './payment-state-machine.service';
 import { ManualTransferService } from './manual-transfer.service';
 import { AdminManualTransferService } from './admin-manual-transfer.service';
 import { ManualTransferRefundService } from './manual-transfer-refund.service';
+import { TransferShortfallService } from './transfer-shortfall.service';
 import { ManualTransferController } from './manual-transfer.controller';
 import { AdminManualTransferController } from './admin-manual-transfer.controller';
 import { BusinessConfigModule } from '../business-config/business-config.module';
@@ -37,6 +38,7 @@ import { LoyaltyModule } from '../loyalty/loyalty.module';
     ManualTransferService,
     AdminManualTransferService,
     ManualTransferRefundService,
+    TransferShortfallService,
   ],
   exports: [CodPaymentProvider, ManualTransferRefundService],
 })

@@ -43,6 +43,7 @@ const approvedOrderNotificationTypes = {
   'ORDER_ITEM_UNAVAILABLE',
   'ORDER_PRICE_READY',
   'ORDER_REFUND_SENT',
+  'ORDER_TRANSFER_ACTION_NEEDED',
 };
 
 /// Backend order ids are Postgres `uuid` primary keys (see

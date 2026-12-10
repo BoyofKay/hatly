@@ -12,4 +12,11 @@ export enum PaymentStatus {
   UNDER_REVIEW = 'UNDER_REVIEW',
   PAID = 'PAID',
   REJECTED = 'REJECTED',
+  /**
+   * F-06 (owner 2026-12-10): Operations rejected the transfer WITH a reason (no transfer arrived, or a smaller amount arrived —
+   * `receivedMinor` holds what did arrive). Not terminal: the customer sends the rest (→ PENDING), pays the rest in cash (→ PAID for
+   * the received amount, or REJECTED when nothing arrived, and the order becomes cash on delivery) or cancels (the received money is
+   * refunded). Operations may also convert to cash or cancel. Fulfilment stays blocked, exactly as before approval.
+   */
+  AWAITING_CUSTOMER = 'AWAITING_CUSTOMER',
 }

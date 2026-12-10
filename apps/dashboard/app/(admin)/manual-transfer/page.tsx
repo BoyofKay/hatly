@@ -17,6 +17,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { ago } from '../../../lib/ui/time';
 import { methodWords, walletWords } from '../../../components/orders/PaymentPill';
 import { RefundRequests } from '../../../components/operations/RefundRequests';
+import { RejectTransferDialog, TransferRejection } from '../../../components/operations/RejectTransferDialog';
 import { useShellFacts } from '../../../components/shell/ops-shell-context';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, KpiCard, LabeledInput, PageHeader, Skeleton, StatusPill, Tabs, useToast } from '../../../components/ui';
 
@@ -91,13 +92,14 @@ export default function ManualTransferPage() {
     document.querySelector(`[data-testid="transfer-${CSS.escape(focusOrder)}"]`)?.scrollIntoView({ block: 'center' });
   }, [focusOrder, payments]);
 
-  async function decide(reason: string) {
+  async function decide(rejection?: TransferRejection) {
     if (!action || busy) return;
     setBusy(true);
     setActionError(null);
     try {
       if (action.kind === 'approve') await approvePayment(action.payment.id);
-      else await rejectPayment(action.payment.id, reason || undefined);
+      else if (rejection) await rejectPayment(action.payment.id, rejection);
+      else return;
       toast.push('success', action.kind === 'approve' ? t('Transfer approved as paid.', 'تمت الموافقة على التحويل كمدفوع.') : t('Transfer rejected.', 'تم رفض التحويل.'));
       setAction(null);
       await refresh();
@@ -109,6 +111,9 @@ export default function ManualTransferPage() {
       setBusy(false);
     }
   }
+
+  /** F-06: what this transfer must bring — the amount minus what already arrived in an earlier, short transfer. */
+  const expectedOf = (p: ManualTransferPayment): number | null => (p.amountMinor == null ? null : Number(p.amountMinor) - Number(p.receivedMinor ?? 0));
 
   const refundMinor = (() => { const r = parseEgpToMinor(refundAmount); return r.ok ? r.minor : null; })();
 
@@ -170,6 +175,8 @@ export default function ManualTransferPage() {
               ? t('no bank transfer was found for this order.', 'لا يوجد تحويل بنكي لهذا الطلب.')
               : focusInfo.status === 'PAID'
                 ? t('the transfer is already approved as paid; the order was released.', 'التحويل معتمد كمدفوع بالفعل؛ تم الإفراج عن الطلب.')
+                : focusInfo.status === 'AWAITING_CUSTOMER'
+                  ? t('the transfer was rejected; waiting for the customer to send the rest, pay it in cash, or cancel.', 'التحويل اترفض؛ مستنيين العميل يحوّل الباقي أو يدفعه كاش أو يلغي.')
                 : focusInfo.status === 'REJECTED'
                   ? t('the transfer was rejected.', 'تم رفض التحويل.')
                   : focusInfo.status === 'UNDER_REVIEW'
@@ -216,7 +223,8 @@ export default function ManualTransferPage() {
               </p>
               <div className="mt-1 flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-2xl font-semibold tabular-nums text-gray-900">{p.amountMinor != null ? money(p.amountMinor) : t('Amount not yet available', 'المبلغ غير متاح بعد')}</p>
+                  <p className="text-2xl font-semibold tabular-nums text-gray-900">{p.amountMinor != null ? money(expectedOf(p)!) : t('Amount not yet available', 'المبلغ غير متاح بعد')}</p>
+                  {(p.receivedMinor ?? 0) > 0 && <p className="mt-0.5 text-xs font-medium text-amber-800" data-testid="transfer-rest">{t(`The rest of the order: ${money(p.receivedMinor!)} already arrived earlier.`, `باقي الطلب: ${money(p.receivedMinor!)} وصلوا قبل كده.`)}</p>}
                   {p.claimedAt && <p className="mt-0.5 text-xs text-gray-500">{t('Customer says sent', 'يقول العميل إنه أرسل')} {ago(p.claimedAt, locale)} · {dateTime(p.claimedAt)}</p>}
                 </div>
                 <StatusPill status={p.status} label={p.status === 'UNDER_REVIEW' ? t('Under review', 'قيد المراجعة') : undefined} />
@@ -242,16 +250,24 @@ export default function ManualTransferPage() {
       </>
       )}
 
-      <ConfirmDialog
-        open={!!action}
-        title={action?.kind === 'approve' ? t('Approve this transfer as paid?', 'الموافقة على التحويل كمدفوع؟') : t('Reject this transfer claim?', 'رفض مطالبة التحويل؟')}
-        message={action?.kind === 'approve' ? t(`Confirm Hatly received ${action.payment.amountMinor != null ? money(action.payment.amountMinor) : 'the money'}${action.payment.customerName ? ` from ${action.payment.customerName}` : ''} for ${action.payment.orderNumber ?? 'this order'}. The order is released to the store. This cannot be undone.`, `تأكيد أن هاتلي استلمت ${action.payment.amountMinor != null ? money(action.payment.amountMinor) : 'المبلغ'}${action.payment.customerName ? ` من ${action.payment.customerName}` : ''} للطلب ${action.payment.orderNumber ?? ''}. يُرسل الطلب إلى المتجر. لا يمكن التراجع.`) : t('The claim will be rejected. This cannot be undone.', 'ستُرفض المطالبة ولا يمكن التراجع عن ذلك.')}
-        confirmLabel={action?.kind === 'approve' ? t('Approve', 'موافقة') : t('Reject', 'رفض')}
-        danger={action?.kind === 'reject'}
-        reasonLabel={action?.kind === 'reject' ? t('Rejection reason (optional)', 'سبب الرفض (اختياري)') : undefined}
+      <RejectTransferDialog
+        open={action?.kind === 'reject'}
+        expectedMinor={action ? expectedOf(action.payment) : null}
+        orderNumber={action?.payment.orderNumber}
         busy={busy}
         error={actionError}
-        onConfirm={(reason) => void decide(reason)}
+        onConfirm={(r) => void decide(r)}
+        onClose={() => setAction(null)}
+      />
+      <ConfirmDialog
+        open={action?.kind === 'approve'}
+        title={action?.kind === 'approve' ? t('Approve this transfer as paid?', 'الموافقة على التحويل كمدفوع؟') : t('Reject this transfer claim?', 'رفض مطالبة التحويل؟')}
+        message={action?.kind === 'approve' ? t(`Confirm Hatly received ${action.payment.amountMinor != null ? money(expectedOf(action.payment)!) : 'the money'}${action.payment.customerName ? ` from ${action.payment.customerName}` : ''} for ${action.payment.orderNumber ?? 'this order'}. The order is released to the store. This cannot be undone.`, `تأكيد أن هاتلي استلمت ${action.payment.amountMinor != null ? money(expectedOf(action.payment)!) : 'المبلغ'}${action.payment.customerName ? ` من ${action.payment.customerName}` : ''} للطلب ${action.payment.orderNumber ?? ''}. يُرسل الطلب إلى المتجر. لا يمكن التراجع.`) : ''}
+        confirmLabel={action?.kind === 'approve' ? t('Approve', 'موافقة') : t('Reject', 'رفض')}
+        danger={action?.kind === 'reject'}
+        busy={busy}
+        error={actionError}
+        onConfirm={() => void decide()}
         onClose={() => setAction(null)}
       />
       <ConfirmDialog open={confirmRefund} title={t('Record this refund?', 'تسجيل هذا الاسترداد؟')} message={t(`Record a refund of ${money(refundMinor)} for ${found?.orderNumber ?? 'this order'}. This cannot be undone.`, `تسجيل استرداد بقيمة ${money(refundMinor)} للطلب ${found?.orderNumber ?? ''}. لا يمكن التراجع.`)} confirmLabel={t('Record Refund', 'تسجيل الاسترداد')} busy={isRefunding} onConfirm={() => void recordRefund()} onClose={() => setConfirmRefund(false)} />

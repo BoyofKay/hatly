@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
@@ -23,6 +23,14 @@ export class FailedDeliveryResolutionController {
   @RequiresPermission(Permission.MANAGE_ORDER_ISSUES)
   async listQueue() {
     const data = await this.failedDeliveryResolutionService.listQueue();
+    return { data };
+  }
+
+  /** Owner UAT 2026-12-10: the recorded decision (or null) so the case page can show it and finish a refund not yet carried out. */
+  @Get(':id/failed-delivery-resolution')
+  @RequiresPermission(Permission.MANAGE_ORDER_ISSUES)
+  async getResolution(@Param('id', new ParseUUIDPipe()) id: string) {
+    const data = await this.failedDeliveryResolutionService.getResolution(id);
     return { data };
   }
 
