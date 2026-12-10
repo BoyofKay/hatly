@@ -44,6 +44,8 @@ void main() {
       (tester) async {
     await _pump(tester, const HatlyServiceEntryCard(), _hatlyOff);
     expect(find.text('Closed now'), findsNothing);
+    // A fresh app, so the new switch values are read (provider overrides are fixed for one scope).
+    await tester.pumpWidget(const SizedBox());
     await _pump(tester, const HatlyServiceEntryCard(), _bothOff);
     expect(find.text('Closed now'), findsOneWidget);
     await tester.tap(find.byKey(const Key('home-hatly-service-entry')));
