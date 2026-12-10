@@ -198,6 +198,34 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets(
+        'one store left with nothing: the two answers are "cancel this store only" and "cancel the whole order"',
+        (tester) async {
+      await _pump(tester, _q(continueDropsStorePart: true),
+          locale: const Locale('en'));
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l10n.itemUnavailableDropStore), findsOneWidget);
+      expect(find.text(l10n.itemUnavailableCancel), findsOneWidget);
+    });
+
+    testWidgets(
+        'nothing left: cancelling says it happens now, and afterwards that the order was cancelled',
+        (tester) async {
+      final api =
+          await _pump(tester, _q(continueWithoutPossible: false),
+              locale: const Locale('en'));
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.byKey(const Key('item-unavailable-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.itemUnavailableCancelNowBody), findsOneWidget);
+      await tester
+          .tap(find.byKey(const Key('item-unavailable-confirm-cancel')));
+      await tester.pumpAndSettle();
+      expect(api.answers,
+          [(orderId: 'o1', exceptionId: 'ex1', decision: 'CANCEL_ORDER')]);
+      expect(find.text(l10n.itemUnavailableCancelledNow), findsOneWidget);
+    });
+
     testWidgets('no store-part note when no store would be left empty',
         (tester) async {
       await _pump(tester, _q(), locale: const Locale('en'));

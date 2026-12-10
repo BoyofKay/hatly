@@ -36,7 +36,10 @@ class _ItemUnavailabilityCardState
       await ref
           .read(ordersApiProvider)
           .respondToItemUnavailability(widget.orderId, q.id, decision);
-      _doneMessageKey = decision == 'CANCEL_ORDER' ? 'cancel' : 'continue';
+      // Owner decision 2026-12-11: with nothing left, a cancel is carried out at once (not a request to the team).
+      _doneMessageKey = decision == 'CANCEL_ORDER'
+          ? (q.continueWithoutPossible ? 'cancel' : 'cancelled')
+          : 'continue';
       ref.invalidate(itemUnavailabilityProvider(widget.orderId));
       ref.invalidate(orderDetailsProvider(widget.orderId));
     } on ApiException {
@@ -60,7 +63,9 @@ class _ItemUnavailabilityCardState
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.itemUnavailableCancelConfirmTitle),
-        content: Text(l10n.itemUnavailableCancelConfirmBody),
+        content: Text(q.continueWithoutPossible
+            ? l10n.itemUnavailableCancelConfirmBody
+            : l10n.itemUnavailableCancelNowBody),
         actions: [
           TextButton(
               key: const Key('item-unavailable-keep'),
@@ -83,7 +88,10 @@ class _ItemUnavailabilityCardState
     if (q == null) return const SizedBox.shrink();
 
     String? status;
-    if (q.cancellationRequested || _doneMessageKey == 'cancel') {
+    if (_doneMessageKey == 'cancelled' ||
+        (q.isClosed && q.customerDecision == 'CANCEL_ORDER')) {
+      status = l10n.itemUnavailableCancelledNow;
+    } else if (q.cancellationRequested || _doneMessageKey == 'cancel') {
       status = l10n.itemUnavailableCancelRequested;
     } else if (q.operationsHandling) {
       status = l10n.itemUnavailableTeamContact;
@@ -142,7 +150,9 @@ class _ItemUnavailabilityCardState
                     key: const Key('item-unavailable-continue'),
                     onPressed:
                         _busy ? null : () => _answer(q, 'CONTINUE_WITHOUT'),
-                    child: Text(l10n.itemUnavailableContinue)),
+                    child: Text(q.continueDropsStorePart
+                        ? l10n.itemUnavailableDropStore
+                        : l10n.itemUnavailableContinue)),
                 const SizedBox(height: HatlySpacing.sm),
               ],
               OutlinedButton(
