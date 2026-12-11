@@ -208,7 +208,8 @@ export enum BusinessConfigKey {
 
   /**
    * Owner decision 2026-12-06: the newest customer app build (the number after "+" in the version, e.g. 42 for 1.5.0+42). A customer
-   * app with an older build shows "Update now / Remind me later" on opening. Blank = no prompt. Never blocks anyone.
+   * app with an older build shows "Update now / Remind me later" on opening. Blank = no prompt. Never blocks anyone. Only Android
+   * apps up to build 51 read it: from build 53 the app asks Google Play / the App Store itself (owner 2026-12-11). Ops-only.
    */
   CUSTOMER_APP_LATEST_BUILD = 'CUSTOMER_APP_LATEST_BUILD',
   /** Where "Update now" sends the customer (an https link: the Google Play page or a direct download). Blank = the Google Play page. */
@@ -216,8 +217,8 @@ export enum BusinessConfigKey {
 
   /**
    * Owner 2026-12-11 (iOS through a publishing provider, IOS_RELEASE_TRACK.md §C): each customer app channel can be switched
-   * remotely, without a new app version. The app shows the matching full screen, and the server refuses every request from a
-   * channel that is not ACTIVE / MIGRATION_RECOMMENDED (except the status endpoint itself). Admin, driver app and store staff are
+   * remotely, without a new app version — only by the operations command ACTION=app-status, never from Admin (OPS_ONLY_KEYS). The app shows the matching full screen, and the server refuses every request from a
+   * channel that is not ACTIVE / MIGRATION_RECOMMENDED (except the status endpoint and the calls that finish orders already placed). Admin, driver app and store staff are
    * never affected. ACTIVE | MAINTENANCE | MIGRATION_RECOMMENDED | MIGRATION_REQUIRED | REVOKED. Unset = ACTIVE.
    */
   CUSTOMER_ANDROID_APP_STATUS = 'CUSTOMER_ANDROID_APP_STATUS',
@@ -225,9 +226,6 @@ export enum BusinessConfigKey {
   /** Oldest build still allowed to work (the number after "+"); an older one must update first. Unset = no minimum. */
   CUSTOMER_ANDROID_MIN_BUILD = 'CUSTOMER_ANDROID_MIN_BUILD',
   CUSTOMER_IOS_MIN_BUILD = 'CUSTOMER_IOS_MIN_BUILD',
-  /** iPhone app: newest build ("Update now / Remind me later") and its App Store link. Unset = no iPhone update prompt. */
-  CUSTOMER_IOS_LATEST_BUILD = 'CUSTOMER_IOS_LATEST_BUILD',
-  CUSTOMER_IOS_UPDATE_URL = 'CUSTOMER_IOS_UPDATE_URL',
   /** Where customers of the current iPhone app download its replacement (App Store / Google Play / hatly.dev link only). */
   CUSTOMER_IOS_REPLACEMENT_URL = 'CUSTOMER_IOS_REPLACEMENT_URL',
   /** Optional message on the maintenance / move-to-new-app screens, English and Arabic. Unset = the app's built-in text. */

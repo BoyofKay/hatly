@@ -72,6 +72,23 @@ export interface CustomerAppStatusInfo {
   supportWhatsapp: string | null;
 }
 
+/**
+ * Owner decision 2026-12-11: the app-channel switches and the update-prompt settings are NOT editable from the admin panel (a mistaken
+ * click would switch off an app). They are changed only by the operations command `ACTION=app-status` (deploy/production/remote-ops.sh),
+ * which the engineering agent runs on the owner's request. The admin API refuses to write or clear them.
+ */
+export const OPS_ONLY_KEYS: ReadonlySet<string> = new Set([
+  BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS,
+  BusinessConfigKey.CUSTOMER_IOS_APP_STATUS,
+  BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD,
+  BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD,
+  BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL,
+  BusinessConfigKey.CUSTOMER_APP_NOTICE_EN,
+  BusinessConfigKey.CUSTOMER_APP_NOTICE_AR,
+  BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD,
+  BusinessConfigKey.CUSTOMER_APP_UPDATE_URL,
+]);
+
 /** The statuses whose requests the server refuses (the app shows the matching full screen). */
 export const BLOCKING_APP_STATUSES: ReadonlySet<CustomerAppStatus> = new Set(['MAINTENANCE', 'UPDATE_REQUIRED', 'MIGRATION_REQUIRED', 'REVOKED']);
 
@@ -84,13 +101,11 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.VOICE_NOTE_MAX_SECONDS,
   BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD, // unset = no update prompt
   BusinessConfigKey.CUSTOMER_APP_UPDATE_URL, // unset = the Google Play page
-  // Owner 2026-12-11, customer app channels: unset = ACTIVE / no minimum / no iPhone prompt / no replacement / built-in text.
+  // Owner 2026-12-11, customer app channels: unset = ACTIVE / no minimum / no replacement / built-in text.
   BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS,
   BusinessConfigKey.CUSTOMER_IOS_APP_STATUS,
   BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD,
   BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD,
-  BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD,
-  BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL,
   BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL,
   BusinessConfigKey.CUSTOMER_APP_NOTICE_EN,
   BusinessConfigKey.CUSTOMER_APP_NOTICE_AR,
@@ -158,8 +173,6 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.CUSTOMER_IOS_APP_STATUS]: { valid: isCustomerAppStatus, message: `The app status must be one of ${CUSTOMER_APP_STATUSES.join(', ')}.` },
   [BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD]: { valid: isBuildNumber, message: 'The minimum build must be a whole number (the number after "+" in the version).' },
   [BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD]: { valid: isBuildNumber, message: 'The minimum build must be a whole number (the number after "+" in the version).' },
-  [BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD]: { valid: isBuildNumber, message: 'The latest iPhone build must be a whole number (the number after "+" in the version).' },
-  [BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL]: { valid: isAppStoreLink, message: 'The iPhone update link must be an https link to apps.apple.com or hatly.dev.' },
   [BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL]: { valid: isAppStoreLink, message: 'The replacement app link must be an https link to apps.apple.com, play.google.com or hatly.dev.' },
   [BusinessConfigKey.CUSTOMER_APP_NOTICE_EN]: { valid: isNotice, message: 'The message must be 1 to 400 characters.' },
   [BusinessConfigKey.CUSTOMER_APP_NOTICE_AR]: { valid: isNotice, message: 'The message must be 1 to 400 characters.' },
@@ -642,9 +655,10 @@ export class BusinessConfigService {
     return {
       platform,
       status,
-      latestBuild: ios ? num(await read(BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD)) : android!.latestBuild,
+      // Builds 53+ ask the phone's own store for updates (owner 2026-12-11); these two only feed Android apps up to build 51.
+      latestBuild: ios ? null : android!.latestBuild,
       minBuild,
-      updateUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL)) : android!.updateUrl,
+      updateUrl: ios ? null : android!.updateUrl,
       // Android has no own replacement key: the update link doubles as it, but only when it is a store page or our own site.
       replacementUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL)) : link(android!.updateUrl),
       message: en && ar ? { en, ar } : null,
@@ -652,11 +666,16 @@ export class BusinessConfigService {
     };
   }
 
+  /** Forget the cached channel states (after a write; tests use it to see an operations-command change at once). */
+  clearChannelCache(): void {
+    this.channelCache.clear();
+  }
+
   private channelCache = new Map<CustomerAppPlatform, { at: number; status: string | null; minBuild: number | null }>();
 
   /**
    * The server-side gate's view of a channel, cached for 30 seconds per server process (it runs on every customer request).
-   * A change in Admin → Settings therefore takes effect within 30 seconds.
+   * A change made by the operations command (ACTION=app-status) therefore takes effect within 30 seconds.
    */
   async getCustomerAppChannelPolicy(platform: CustomerAppPlatform): Promise<{ status: string | null; minBuild: number | null }> {
     const hit = this.channelCache.get(platform);
