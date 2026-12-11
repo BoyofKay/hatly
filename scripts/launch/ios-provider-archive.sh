@@ -46,6 +46,9 @@ else
   ENT=""
 fi
 
+# 1b. Framework headers and module maps are only needed to compile against a framework, never at run time (they are Flutter's
+#     own open-source headers): leave them out of what we hand over.
+find "$APP/Frameworks" -maxdepth 2 -type d \( -name Headers -o -name PrivateHeaders -o -name Modules \) -prune -exec rm -rf {} +
 # 2. Ad-hoc signature (no Apple identity), inside-out, the app with its entitlements.
 while IFS= read -r -d '' f; do codesign --force --sign - --timestamp=none "$f"; done < <(find "$APP/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) -print0 2>/dev/null)
 while IFS= read -r -d '' f; do codesign --force --sign - --timestamp=none "$f"; done < <(find "$APP/PlugIns" -maxdepth 1 -name '*.appex' -print0 2>/dev/null)
