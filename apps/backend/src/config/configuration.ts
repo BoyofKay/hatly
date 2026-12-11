@@ -131,6 +131,11 @@ export default () => ({
     unifonicSenderId: process.env.UNIFONIC_SENDER_ID,
   },
 
+  /** PD-034: the Firebase project whose SMS sign-in proofs Hatly accepts. Usually the same project as push. Not a secret. */
+  firebaseAuth: {
+    projectId: process.env.FIREBASE_AUTH_PROJECT_ID || process.env.FCM_PROJECT_ID,
+  },
+
   fcm: {
     projectId: process.env.FCM_PROJECT_ID,
     clientEmail: process.env.FCM_CLIENT_EMAIL,

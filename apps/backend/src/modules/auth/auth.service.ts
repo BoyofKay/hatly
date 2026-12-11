@@ -14,6 +14,10 @@ import { BusinessConfigService } from '../business-config/business-config.servic
 import { LoginAttemptLimiter } from './login-attempt-limiter';
 import { MFA_ROLES, StaffMfaService } from './mfa/staff-mfa.service';
 import { assertStrongStaffPassword } from '../admin-platform/staff/staff-password-policy';
+import { DataSource } from 'typeorm';
+import { PromotionsService } from '../promotions/promotions.service';
+import { PhoneProofService } from './sms/phone-proof.service';
+import { toEgyptE164 } from '../../common/phone/egypt-phone';
 
 export interface TokenPair {
   accessToken: string;
@@ -41,7 +45,34 @@ export class AuthService {
     private readonly businessConfigService: BusinessConfigService,
     private readonly loginAttemptLimiter: LoginAttemptLimiter,
     @Optional() private readonly staffMfa?: StaffMfaService,
+    @Optional() private readonly phoneProofs?: PhoneProofService,
+    @Optional() private readonly promotions?: PromotionsService,
+    @Optional() private readonly ds?: DataSource,
   ) {}
+
+  /**
+   * PD-034 V1 + V2: a phone just verified by a code gets its welcome vouchers — the same checks as Operations' "Verified" (running
+   * welcome-voucher promotion within its dates and limit, joined after it started, no delivered order, one per phone and device).
+   * The device the request came from (the app's `x-hatly-device`) is recorded FIRST, so "one per device" cannot be skipped by
+   * signing up with several SIM cards. Best effort: the verification itself already stands, so a failure here is only logged.
+   */
+  private async rewardVerifiedPhone(userId: string): Promise<number> {
+    if (!this.promotions || !this.ds) return 0;
+    try {
+      return await this.ds.transaction(async (m) => {
+        await this.promotions!.recordDevice(m, userId);
+        return (await this.promotions!.issueWelcomeVouchers(m, userId)).length;
+      });
+    } catch (error) {
+      this.logger.error(`Welcome vouchers after phone verification failed: ${(error as Error).message}`);
+      return 0;
+    }
+  }
+
+  private phoneProofsOrFail(): PhoneProofService {
+    if (!this.phoneProofs) throw new BadRequestException({ message: 'Phone verification is currently unavailable.', details: { code: 'SMS_VERIFICATION_OFF' } });
+    return this.phoneProofs;
+  }
 
   /**
    * THE CUSTOMER AUTH CONTRACT (do not weaken):
@@ -176,7 +207,8 @@ export class AuthService {
     await this.loginAttemptLimiter.assertAllowed(phone);
 
     // A phone may hold one account per type (customer, driver, dashboard): look only at the type this sign-in is for.
-    const user = await this.usersService.findByPhoneWithPasswordHash(phone, accountKindOf(allowedRoles[0]));
+    // PD-034: the account is found whatever form its number was stored in ("010…" / "+2010…").
+    const user = await this.usersService.findByPhoneWithPasswordHash(phone, accountKindOf(allowedRoles[0]), true);
     if (!user || !allowedRoles.includes(user.role) || !user.isActive || !user.passwordHash) {
       await this.loginAttemptLimiter.recordFailure(phone); // unknown phones count too: the 429 must not reveal account existence
       throw new UnauthorizedException('Invalid credentials.');
@@ -277,13 +309,27 @@ export class AuthService {
    * never received a session for. After the insert only local work (signing the JWTs) remains. If the insert itself loses a
    * race (unique phone), the jti stored for the never-created id is revoked best-effort and otherwise expires with its TTL.
    */
-  async registerCustomerWithPassword(phone: string, fullName: string, password: string, code?: string): Promise<TokenPair> {
+  async registerCustomerWithPassword(rawPhone: string, fullName: string, password: string, code?: string, firebaseIdToken?: string): Promise<TokenPair> {
     if (typeof password !== 'string' || password.length < MIN_CUSTOMER_PASSWORD_LENGTH) {
       throw new BadRequestException({ message: 'A password of at least 8 characters is required.', details: { code: 'PASSWORD_REQUIRED' } });
     }
+    // PD-034: one form for every new account (+20…), whatever form the app sent.
+    const phone = toEgyptE164(rawPhone) ?? rawPhone;
 
     let phoneVerified = false;
-    if (await this.businessConfigService.isCustomerOtpEnabled()) {
+    let verifiedByFirebase = false;
+    if ((await this.businessConfigService.smsFlows()).customerSignup) {
+      // PD-034: Google's SMS proof (Firebase) for THIS number, spent before anything is written. The client's `code` is ignored.
+      if (typeof firebaseIdToken !== 'string' || firebaseIdToken.length === 0) {
+        throw new BadRequestException({
+          message: 'Verify your phone number to register: request a code and enter it.',
+          details: { code: 'PHONE_VERIFICATION_REQUIRED' },
+        });
+      }
+      await this.phoneProofsOrFail().consume(firebaseIdToken, 'SIGNUP', phone);
+      phoneVerified = true;
+      verifiedByFirebase = true;
+    } else if (await this.businessConfigService.isCustomerOtpEnabled()) {
       if (typeof code !== 'string' || code.length === 0) {
         throw new BadRequestException({
           message: 'Verify your phone number to register: request a code and enter it.',
@@ -297,8 +343,8 @@ export class AuthService {
     }
 
     // Only another CUSTOMER account blocks this: the same phone may already be a driver or staff account (owner decision 2026-12-04).
-    const existing = await this.usersService.findByPhoneWithPasswordHash(phone, 'CUSTOMER');
-    if (existing) {
+    // Any stored form of the same number counts ("010…" and "+2010…" are one number).
+    if (await this.usersService.anyPhoneFormTaken(phone, 'CUSTOMER')) {
       throw new UnauthorizedException('Unable to complete registration.');
     }
     const passwordHash = await bcrypt.hash(password, 10);
@@ -307,7 +353,10 @@ export class AuthService {
     const session = await this.refreshTokenStore.issueSession(id, this.refreshTtlSeconds(Role.CUSTOMER)); // Redis: before the irreversible write
     try {
       const user = await this.usersService.createCustomer({ id, phone, fullName, passwordHash, phoneVerified });
-      return await this.issueTokens(user, session);
+      const tokens = await this.issueTokens(user, session);
+      // V1/V2 (PD-034): the Firebase flow gives the welcome vouchers; the older Unifonic code (switched off) keeps its behaviour.
+      if (verifiedByFirebase) await this.rewardVerifiedPhone(user.id); // never fails the registration
+      return tokens;
     } catch (error) {
       await this.refreshTokenStore.revoke(id).catch(() => undefined); // nobody holds this session: no account was created
       // Two simultaneous registrations of the same phone: the unique index lets exactly one win; the other gets the same
@@ -454,8 +503,28 @@ export class AuthService {
       throw new UnauthorizedException('Invalid code.');
     }
     if (!user.isPhoneVerified) {
-      await this.usersService.markPhoneVerified(user.id);
+      await this.usersService.markPhoneVerified(user.id, 'SMS');
     }
+  }
+
+  /**
+   * PD-034: "Verify your phone" with Google's SMS proof (Firebase). The number proven must be the caller's OWN account number (any
+   * stored form); the proof is spent once, for this purpose only. Allowed while the customer sign-up SMS switch is on. Gives the
+   * welcome vouchers on the first verification (V1: existing customers too, when the promotion allows it).
+   */
+  async verifyPhoneWithFirebase(userId: string, idToken: unknown): Promise<{ isPhoneVerified: true; welcomeVouchers: number }> {
+    if (!(await this.businessConfigService.smsFlows()).customerSignup) {
+      throw new BadRequestException({ message: 'Phone verification is currently unavailable.', details: { code: 'SMS_VERIFICATION_OFF' } });
+    }
+    const user = await this.usersService.findById(userId);
+    if (!user || user.role !== Role.CUSTOMER || !user.isActive) throw new UnauthorizedException('Unable to verify phone.');
+    await this.phoneProofsOrFail().consume(idToken, 'PHONE_CHECK', user.phone);
+    let welcomeVouchers = 0;
+    if (!user.isPhoneVerified) {
+      await this.usersService.markPhoneVerified(user.id, 'SMS');
+      welcomeVouchers = await this.rewardVerifiedPhone(user.id);
+    }
+    return { isPhoneVerified: true, welcomeVouchers };
   }
 
   /**
@@ -491,9 +560,17 @@ export class AuthService {
     return this.usersService.updateCustomerName(userId, fullName.trim());
   }
 
-  async getPhoneVerificationStatus(userId: string): Promise<{ isPhoneVerified: boolean; phoneVerificationAvailable: boolean }> {
+  /**
+   * `phoneVerificationAvailable` stays the older (Unifonic code) switch, for apps that only know that flow. `smsVerificationAvailable`
+   * (PD-034) says whether the Firebase SMS check is on: newer apps use it to show "Verify your phone number" and the code screen.
+   */
+  async getPhoneVerificationStatus(userId: string): Promise<{ isPhoneVerified: boolean; phoneVerificationAvailable: boolean; smsVerificationAvailable: boolean }> {
     const isPhoneVerified = await this.getIsPhoneVerified(userId);
-    return { isPhoneVerified, phoneVerificationAvailable: await this.businessConfigService.isCustomerOtpEnabled() };
+    return {
+      isPhoneVerified,
+      phoneVerificationAvailable: await this.businessConfigService.isCustomerOtpEnabled(),
+      smsVerificationAvailable: (await this.businessConfigService.smsFlows()).customerSignup,
+    };
   }
 
   /** PD-032: customers stay signed in 180 days after their last use (sliding); staff and drivers keep the shorter setting. */

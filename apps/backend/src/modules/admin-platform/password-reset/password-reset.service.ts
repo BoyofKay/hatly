@@ -1,5 +1,7 @@
+import { egyptPhoneVariants } from '../../../common/phone/egypt-phone';
+import { AccountBlocksService } from '../../auth/sms/account-blocks.service';
 import { AccountKind } from '../../../common/enums/account-kind';
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { randomInt } from 'crypto';
 import { DataSource } from 'typeorm';
@@ -10,6 +12,11 @@ import { PermissionsService } from '../../permissions/permissions.service';
 import { assertStrongStaffPassword } from '../staff/staff-password-policy';
 
 export const TEMP_PASSWORD_VALID_MINUTES = 60;
+
+/** PD-034: every stored form of the number ("010…", "+2010…"), so a request finds the account whatever form it holds. */
+function phoneForms(phone: string): string[] {
+  return [...new Set([phone.trim(), ...egyptPhoneVariants(phone)])];
+}
 export const TEMP_PASSWORD_MAX_ATTEMPTS = 5;
 
 const RANK: Record<string, number> = { SUPER_ADMIN: 4, ADMIN: 3, OPS_SUPERVISOR: 2, OPS_TEAM: 1 };
@@ -51,6 +58,7 @@ export class PasswordResetService {
     private readonly ds: DataSource,
     private readonly permissions: PermissionsService,
     private readonly sessions: RefreshTokenStore,
+    @Optional() private readonly blocks?: AccountBlocksService,
   ) {}
 
   /** Public: records a request for an active account (one open per account). Silent for unknown phones (never reveals accounts). */
@@ -58,9 +66,9 @@ export class PasswordResetService {
     // A phone may hold one account per type: the app says which (customer / driver / dashboard). An older mobile app that does not
     // say asks for its customer or driver account, never a dashboard one (the dashboard is released with the backend and always says).
     const users = await this.ds.query(
-      `SELECT id FROM users WHERE phone = $1 AND is_active AND deleted_at IS NULL
+      `SELECT id FROM users WHERE phone = ANY($1) AND is_active AND deleted_at IS NULL
           AND (account_kind = $2 OR ($2::text IS NULL AND account_kind <> 'DASHBOARD'))`,
-      [phone.trim(), kind ?? null],
+      [phoneForms(phone), kind ?? null],
     );
     for (const u of users) await this.ds.query(`INSERT INTO password_reset_requests (user_id) VALUES ($1) ON CONFLICT DO NOTHING`, [u.id]);
   }
@@ -71,10 +79,10 @@ export class PasswordResetService {
       new BadRequestException({ message: 'The temporary password is not correct, or none has been issued yet.', details: { code: 'TEMP_PASSWORD_INVALID', ...extra } });
     const [r] = await this.ds.query(
       `SELECT r.*, u.role::text AS role FROM password_reset_requests r JOIN users u ON u.id = r.user_id
-        WHERE u.phone = $1 AND u.is_active AND u.deleted_at IS NULL AND r.resolved_at IS NULL AND r.temp_password_hash IS NOT NULL
+        WHERE u.phone = ANY($1) AND u.is_active AND u.deleted_at IS NULL AND r.resolved_at IS NULL AND r.temp_password_hash IS NOT NULL
           AND (u.account_kind = $2 OR ($2::text IS NULL AND u.account_kind <> 'DASHBOARD'))
         ORDER BY r.temp_issued_at DESC NULLS LAST LIMIT 1`,
-      [phone.trim(), kind ?? null],
+      [phoneForms(phone), kind ?? null],
     );
     if (!r) throw invalid();
     if (new Date(r.temp_expires_at).getTime() <= Date.now()) {
@@ -104,6 +112,9 @@ export class PasswordResetService {
       await m.query(`UPDATE password_reset_requests SET resolved_at = now(), resolution = 'COMPLETED', temp_password_hash = NULL WHERE id = $1`, [r.id]);
     });
     await this.sessions.revoke(r.user_id);
+    // PD-034 §6: the new password works at once, even if wrong guesses had blocked sign-in.
+    const [u] = await this.ds.query(`SELECT phone FROM users WHERE id = $1`, [r.user_id]);
+    if (u?.phone) await this.blocks?.clearLoginBlock(u.phone);
   }
 
   /** Admin: open requests, each marked with whether the caller may answer it. `onlyActionable` drops the rest (the yellow notice). */
@@ -153,6 +164,9 @@ export class PasswordResetService {
       `UPDATE password_reset_requests SET temp_password_hash = $2, temp_issued_at = now(), temp_expires_at = $3, temp_issued_by_user_id = $4, failed_attempts = 0 WHERE id = $1`,
       [requestId, await bcrypt.hash(tempPassword, 10), expiresAt, actor.id],
     );
+    // PD-034 §6: an admin reset also clears Hatly's own blocks (wrong-password block and today's SMS-reset count).
+    const [u] = await this.ds.query(`SELECT phone FROM users WHERE id = $1`, [x.user_id]);
+    if (u?.phone) await this.blocks?.clearAll(u.phone);
     return { tempPassword, expiresAt: expiresAt.toISOString() };
   }
 

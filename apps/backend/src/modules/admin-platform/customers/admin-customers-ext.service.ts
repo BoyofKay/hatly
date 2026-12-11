@@ -126,8 +126,10 @@ export class AdminCustomersExtService {
 
   /** Block = the existing `is_active` flag (already refused at login) + the customer's refresh session is revoked. */
   /**
-   * Promotions verification (owner decision 2026-12-04, PD-020). SMS is off, so operations call a new sign-up and mark it verified;
-   * only verified customers get deals meant for new accounts. The list shows how many OTHER accounts used the same phone (device).
+   * Promotions verification (owner decision 2026-12-04, PD-020; PD-034 2026-12-11). A new sign-up is verified by an SMS code or by our
+   * team (Operations call it, or meet the customer); only verified customers get deals meant for new accounts. With SMS on, this
+   * "To verify" list holds only those who did not verify by code — the exceptions. Each row says how the person was verified and
+   * whether "Remove verification" works for them, and how many OTHER accounts used the same phone (device).
    */
   async promoVerificationQueue(q: { status?: string; page?: string | number; limit?: string | number }) {
     const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
@@ -136,6 +138,7 @@ export class AdminCustomersExtService {
     const where = `u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND ${pending ? 'u.promo_verified_at IS NULL AND NOT u.is_phone_verified' : '(u.promo_verified_at IS NOT NULL OR u.is_phone_verified)'}`;
     const items = await this.ds.query(
       `SELECT u.id, u.full_name, u.phone, u.created_at, u.is_active, u.promo_verified_at, u.promo_verification_method, u.promo_device_check_waived,
+              u.is_phone_verified, u.phone_verified_via,
               (SELECT count(DISTINCT d2.user_id)::int FROM customer_devices d JOIN customer_devices d2 ON d2.device_hash = d.device_hash AND d2.user_id <> d.user_id
                 WHERE d.user_id = u.id) AS accounts_on_same_device,
               (SELECT count(*)::int FROM orders o WHERE o.customer_id = u.id AND o.deleted_at IS NULL) AS orders
@@ -145,28 +148,87 @@ export class AdminCustomersExtService {
     const [{ total }] = await this.ds.query(`SELECT count(*)::int AS total FROM users u WHERE ${where}`);
     return {
       page, limit, total,
-      items: items.map((r: any) => ({
-        id: r.id, fullName: r.full_name, phone: r.phone, createdAt: r.created_at, isActive: r.is_active, orders: r.orders,
-        promoVerifiedAt: r.promo_verified_at, promoVerificationMethod: r.promo_verification_method, deviceCheckWaived: r.promo_device_check_waived,
-        accountsOnSameDevice: r.accounts_on_same_device,
-      })),
+      items: items.map((r: any) => {
+        const verifiedBy = verifiedByOf(r);
+        return {
+          id: r.id, fullName: r.full_name, phone: r.phone, createdAt: r.created_at, isActive: r.is_active, orders: r.orders,
+          promoVerifiedAt: r.promo_verified_at, promoVerificationMethod: r.promo_verification_method, deviceCheckWaived: r.promo_device_check_waived,
+          accountsOnSameDevice: r.accounts_on_same_device,
+          // V6: how the person was verified, and whether "Remove verification" can undo it (an SMS code cannot be undone by us).
+          verifiedBy,
+          canRemoveVerification: verifiedBy === 'OPS_CALL' || verifiedBy === 'FIELD_SALES' || verifiedBy === 'HISTORY',
+        };
+      }),
     };
   }
 
-  /** Verifying a new sign-up also gives them any running welcome voucher (same transaction: both happen or neither). */
+  /**
+   * Verifying a new sign-up also gives them any running welcome voucher (same transaction: both happen or neither).
+   * V4 (PD-034): "Verified (called)" (OPS_CALL) also marks the PHONE verified — Operations reached this exact number. "Verified (met in
+   * person)" (FIELD_SALES) gives deals only. Removing works only for our team's own marks; a phone verified by SMS code stays verified
+   * (V6: 409 VERIFIED_BY_SMS). Removing an OPS_CALL also clears the phone mark that it set. Vouchers already given stay.
+   */
   async setPromoVerified(id: string, verified: boolean, method: string | undefined, actorId: string): Promise<{ verified: boolean; welcomeVouchers: string[] }> {
     await this.customer(id);
     const m = ['OPS_CALL', 'FIELD_SALES'].includes(String(method)) ? method : 'OPS_CALL';
     return this.ds.transaction(async (tx) => {
+      // One verification of this customer at a time (two staff, or the same row in a bulk run and a single click).
+      await tx.query(`SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, [id]);
+      if (!verified) {
+        const [u] = await tx.query(`SELECT is_phone_verified, phone_verified_via, promo_verified_at FROM users WHERE id = $1`, [id]);
+        if (u?.is_phone_verified && u.phone_verified_via !== 'OPS_CALL') {
+          throw new ConflictException({ message: 'This customer verified their phone by SMS code; that cannot be removed.', details: { code: 'VERIFIED_BY_SMS' } });
+        }
+        await tx.query(
+          `UPDATE users SET promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL,
+                  is_phone_verified = CASE WHEN phone_verified_via = 'OPS_CALL' THEN false ELSE is_phone_verified END,
+                  phone_verified_at = CASE WHEN phone_verified_via = 'OPS_CALL' THEN NULL ELSE phone_verified_at END,
+                  phone_verified_via = CASE WHEN phone_verified_via = 'OPS_CALL' THEN NULL ELSE phone_verified_via END,
+                  updated_at = now() WHERE id = $1`,
+          [id],
+        );
+        return { verified: false, welcomeVouchers: [] };
+      }
       await tx.query(
-        verified
-          ? `UPDATE users SET promo_verified_at = coalesce(promo_verified_at, now()), promo_verification_method = coalesce(promo_verification_method, $2), promo_verified_by_user_id = coalesce(promo_verified_by_user_id, $3), updated_at = now() WHERE id = $1`
-          : `UPDATE users SET promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL, updated_at = now() WHERE id = $1`,
-        verified ? [id, m, actorId] : [id],
+        `UPDATE users SET promo_verified_at = coalesce(promo_verified_at, now()), promo_verification_method = coalesce(promo_verification_method, $2), promo_verified_by_user_id = coalesce(promo_verified_by_user_id, $3), updated_at = now() WHERE id = $1`,
+        [id, m, actorId],
       );
-      const welcomeVouchers = verified ? await this.promotions.issueWelcomeVouchers(tx, id) : [];
-      return { verified, welcomeVouchers };
+      if (m === 'OPS_CALL') {
+        await tx.query(
+          `UPDATE users SET is_phone_verified = true, phone_verified_via = 'OPS_CALL', phone_verified_at = now(), updated_at = now() WHERE id = $1 AND NOT is_phone_verified`,
+          [id],
+        );
+      }
+      const welcomeVouchers = await this.promotions.issueWelcomeVouchers(tx, id);
+      return { verified: true, welcomeVouchers };
     });
+  }
+
+  /**
+   * V7 (PD-034): verify several ticked customers at once (at most 100, one page). Each customer is handled on its own — its own
+   * transaction, the same rules and welcome voucher as a single verification — so one failure (already verified, deleted meanwhile…)
+   * never stops the rest. Returns a summary. The caller audits every verification with the staff member's name.
+   */
+  async bulkPromoVerify(ids: string[], method: string | undefined, actorId: string) {
+    const unique = [...new Set(ids)].slice(0, 100);
+    const results: Array<{ id: string; ok: boolean; vouchers: number; skippedReason?: string }> = [];
+    for (const id of unique) {
+      try {
+        const [u] = await this.ds.query(`SELECT promo_verified_at, is_phone_verified FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL`, [id]);
+        if (!u) { results.push({ id, ok: false, vouchers: 0, skippedReason: 'NOT_FOUND' }); continue; }
+        if (u.promo_verified_at || u.is_phone_verified) { results.push({ id, ok: false, vouchers: 0, skippedReason: 'ALREADY_VERIFIED' }); continue; }
+        const r = await this.setPromoVerified(id, true, method, actorId);
+        results.push({ id, ok: true, vouchers: r.welcomeVouchers.length });
+      } catch (error) {
+        results.push({ id, ok: false, vouchers: 0, skippedReason: 'ERROR' });
+      }
+    }
+    return {
+      verified: results.filter((r) => r.ok).length,
+      vouchersGiven: results.reduce((n, r) => n + r.vouchers, 0),
+      skipped: results.filter((r) => !r.ok).map((r) => ({ id: r.id, reason: r.skippedReason! })),
+      results,
+    };
   }
 
   async setDeviceCheckWaived(id: string, waived: boolean): Promise<{ waived: boolean }> {
@@ -340,4 +402,15 @@ export class AdminCustomersExtService {
   masked(u: { full_name: string | null; phone: string; email: string | null }) {
     return { fullName: maskName(u.full_name), phone: maskPhone(u.phone), email: maskEmail(u.email) };
   }
+}
+
+/** V6: how a customer was verified — an SMS code, our team's call, a meeting in person, or the one-off history mark. Null = not verified. */
+export function verifiedByOf(r: { is_phone_verified?: boolean; phone_verified_via?: string | null; promo_verified_at?: unknown; promo_verification_method?: string | null }):
+  'SMS' | 'OPS_CALL' | 'FIELD_SALES' | 'HISTORY' | null {
+  if (r.is_phone_verified && r.phone_verified_via !== 'OPS_CALL') return 'SMS';
+  if (r.promo_verified_at) {
+    const m = r.promo_verification_method;
+    return m === 'FIELD_SALES' || m === 'HISTORY' ? m : 'OPS_CALL';
+  }
+  return r.is_phone_verified ? 'OPS_CALL' : null;
 }
