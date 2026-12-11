@@ -23,12 +23,15 @@ class _Api implements OrdersApi {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
+  bool cancelNow = true;
+
   @override
-  Future<void> respondToItemUnavailability(
+  Future<bool> respondToItemUnavailability(
       String orderId, String exceptionId, String decision) async {
     if (failure != null) throw failure!;
     answers
         .add((orderId: orderId, exceptionId: exceptionId, decision: decision));
+    return decision == 'CANCEL_ORDER' && cancelNow;
   }
 }
 
@@ -259,6 +262,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.answers,
           [(orderId: 'o1', exceptionId: 'ex1', decision: 'CANCEL_ORDER')]);
+    });
+
+    testWidgets(
+        'when the cancellation rules make it a request (e.g. after pickup), the card says the team will handle it',
+        (tester) async {
+      final api = _Api()..cancelNow = false;
+      await _pump(tester, _q(), api: api, locale: const Locale('en'));
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      await tester.tap(find.byKey(const Key('item-unavailable-cancel')));
+      await tester.pumpAndSettle();
+      await tester
+          .tap(find.byKey(const Key('item-unavailable-confirm-cancel')));
+      await tester.pumpAndSettle();
+      expect(find.text(l10n.itemUnavailableCancelRequested), findsOneWidget);
+      expect(find.text(l10n.itemUnavailableCancelledNow), findsNothing);
     });
 
     testWidgets(
