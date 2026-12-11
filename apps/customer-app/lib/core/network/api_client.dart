@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import 'device_id.dart';
+import '../update/app_identity.dart';
 import 'api_exception.dart';
 import '../storage/token_storage.dart';
 
@@ -42,7 +43,8 @@ class ApiClient {
       {required this.baseUrl,
       required this.tokenStorage,
       this.onSessionExpired,
-      this.onPasswordChangeRequired}) {
+      this.onPasswordChangeRequired,
+      this.onAppBlocked}) {
     _dio = Dio(BaseOptions(
         baseUrl: baseUrl,
         connectTimeout: const Duration(seconds: 10),
@@ -60,6 +62,9 @@ class ApiClient {
           }
           final device = await DeviceId.value();
           if (device != null) options.headers['x-hatly-device'] = device;
+          // Owner 2026-12-11: which app channel and build is calling (core/update/app_identity.dart).
+          final app = AppIdentity.headerNow;
+          if (app != null) options.headers['x-hatly-app'] = app;
           handler.next(options);
         },
         onError: (error, handler) async {
@@ -74,6 +79,17 @@ class ApiClient {
           // Signed in with a temporary password set by Hatly (owner decision 2026-11-23): the server refuses everything except
           // the password change until the customer chooses a new one — send them to that screen.
           final body = error.response?.data;
+          // Owner 2026-12-11: this app channel is under maintenance / must update / moved / switched off — show the full screen.
+          // Never a sign-out: the session and the account stay as they are.
+          final httpStatus = error.response?.statusCode;
+          if ((httpStatus == 426 || httpStatus == 503) &&
+              body is Map &&
+              body['error'] is Map &&
+              '${((body['error'] as Map)['details'] as Map?)?['code']}'
+                  .startsWith('APP_')) {
+            onAppBlocked?.call();
+            return handler.next(error);
+          }
           // Blocking is authoritative even for a still-unexpired access token.
           if (error.response?.statusCode == 401 &&
               body is Map &&
@@ -128,6 +144,9 @@ class ApiClient {
 
   /// Called when the server answers PASSWORD_CHANGE_REQUIRED (temporary password still in force).
   final void Function()? onPasswordChangeRequired;
+
+  /// Called when the server refuses this app channel (APP_MAINTENANCE / APP_UPDATE_REQUIRED / APP_MIGRATION_REQUIRED / APP_REVOKED).
+  final void Function()? onAppBlocked;
   late final Dio _dio;
 
   Dio get dio => _dio;

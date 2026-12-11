@@ -1608,5 +1608,17 @@
   "checkoutCreditAddMore": "add {amount} more from the stores it covers to use it",
   "@checkoutCreditAddMore": {"placeholders": {"amount": {"type": "String"}}},
   "checkoutCreditNotForOrder": "can't be used on this order (it doesn't cover these stores, this area or this kind of order)",
-  "checkoutCreditNotAvailableNow": "not available right now"
+  "checkoutCreditNotAvailableNow": "not available right now",
+  "appStatusTryAgain": "Try again",
+  "appStatusContactUs": "Contact us",
+  "appStatusMaintenanceTitle": "Hatly is under maintenance",
+  "appStatusMaintenanceBody": "We're making some improvements. Please try again in a little while.",
+  "appStatusUpdateTitle": "Please update Hatly",
+  "appStatusUpdateBody": "This version of the app is no longer supported. Update it to continue — your account, orders, wallet and points are safe.",
+  "appStatusNewAppTitle": "Hatly has a new app",
+  "appStatusNewAppBody": "Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.",
+  "appStatusNewAppLater": "You can keep using this app for now.",
+  "appStatusGetNewApp": "Get the new app",
+  "appStatusUnavailableTitle": "This app is no longer available",
+  "appStatusUnavailableBody": "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe."
 }

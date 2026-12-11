@@ -801,7 +801,7 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **Option values have an order.** Existing menus (QA and Production) were arranged once: cheapest first; values of the same price follow the order the item's description names them (Arabic description first, then English); values the description does not name follow the order the same value has on the store's other items, so a store's "Extras" read the same on every item. New values go last (the order they are entered); admins drag them (grip, Ctrl/⌘+click for several) or use ▲ / ▼. Display only — prices, rules, carts and orders unchanged.
 - **Villages of a delivery zone** are arranged like menu items: drag grip plus ▲ / ▼; Ctrl/⌘+click (Shift+click for a range) selects several to move together.
 - **Photo count** on every item in the admin store page; items without photos are marked red and counted next to "Products".
-- **Customer app update prompt** (1.5.0+42 on): "Update now / Remind me later" when a newer build exists (Admin → Settings → Latest customer app build); "later" = 24 h for that version; never blocks.
+- **Customer app update prompt** (1.5.0+42 on): "Update now / Remind me later" when a newer build exists (Admin → Settings → Latest customer app build); "later" = 24 h for that version; never blocks. **"Never blocks" AMENDED by PD-033 (2026-12-11):** the prompt itself still never blocks, but each customer app can now be blocked on purpose from Admin.
 
 ### PD-026 — Owner decision of 2026-12-06: a lower rate for long distances (option A) (APPROVED; `iteration/2026-12-06-long-distance-rate`)
 
@@ -954,3 +954,11 @@ none of them changes what is locked above.
 | Delivery fee "may be recalculated" | Forbidden → **PD-003** |
 | 20 — no customer wallet endpoint | Still true today; a wallet balance/history endpoint is a prerequisite of PD-001 (see audit) |
 | All other Group 8 open items | Unchanged and still open |
+
+### PD-033 — Owner decision of 2026-12-11: iPhone through a publishing provider, and remote control of each customer app (APPROVED; owner brief "Secure iOS Publishing", 2026-12-11)
+
+- **iPhone app:** one Production app `com.hatly.customer`, published from a provider's Apple account. He receives a compiled archive, never source code. There is no TestFlight and no iOS QA app. Runbooks: `docs/launch/IOS_RELEASE_TRACK.md` §0.
+- **Each customer app is controlled on its own** (Admin → Settings → Customers). The iPhone app and the Android app can each be set to: ACTIVE, MAINTENANCE, MIGRATION_RECOMMENDED, MIGRATION_REQUIRED or REVOKED. Each also has its own oldest-allowed build. This **amends PD-025** ("never blocks") and the "no minimum-supported-version gate" line in RELEASE_VERSIONING.md.
+- **A blocked app shows a full-screen notice and is not signed out.** The server refuses that app's requests, sign-in included. Accounts, orders, wallets and points are never changed. Drivers, stores, the admin panel and the other app keep working.
+- **Only apps from 1.12.0+52 onwards can be blocked.** Those apps say which app they are; older Android builds don't, so they are never blocked.
+- **Open question for the owner:** whether a blocked app may still finish orders the customer already placed (price acceptance, item answers, transfer receipt, cancelling). Until decided, Operations check for orders waiting on a customer before blocking an app.

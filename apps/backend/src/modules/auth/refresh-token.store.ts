@@ -68,7 +68,10 @@ if cur and cur == ARGV[1] then
     -- A per-device session stays listed in the account's index (scored by last use), and the index outlives every session it lists
     -- (never shortened here), so "all devices" revocation always finds it.
     if ARGV[6] ~= '' then
-      redis.call('ZADD', KEYS[4], tonumber(ARGV[7]), ARGV[6])
+      local score = tonumber(ARGV[7])
+      local newest = redis.call('ZREVRANGE', KEYS[4], 0, 0, 'WITHSCORES')
+      if newest[2] and newest[1] ~= ARGV[6] and tonumber(newest[2]) >= score then score = tonumber(newest[2]) + 1 end
+      redis.call('ZADD', KEYS[4], score, ARGV[6])
       if redis.call('TTL', KEYS[4]) < tonumber(ARGV[3]) then
         redis.call('EXPIRE', KEYS[4], tonumber(ARGV[3]))
       end
@@ -138,7 +141,10 @@ export class RefreshTokenStore {
     const sid = randomUUID();
     const jti = randomUUID();
     const index = this.sessionsKey(userId);
-    await this.redis.multi().set(this.key(userId, sid), jti, 'EX', ttlSeconds).zadd(index, Date.now(), sid).exec();
+    // Strictly later than the newest listed session: two sign-ins in the same millisecond must still have a clear "oldest".
+    const newest = await this.redis.zrevrange(index, 0, 0, 'WITHSCORES');
+    const score = Math.max(Date.now(), newest.length === 2 ? Number(newest[1]) + 1 : 0);
+    await this.redis.multi().set(this.key(userId, sid), jti, 'EX', ttlSeconds).zadd(index, score, sid).exec();
     // The index must outlive every session it lists, or "sign out of all devices" could miss one: extend it, never shorten it.
     if ((await this.redis.ttl(index)) < ttlSeconds) await this.redis.expire(index, ttlSeconds);
     // Forget sessions that expired on their own, then end the oldest beyond the cap.

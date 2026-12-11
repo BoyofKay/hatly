@@ -102,6 +102,8 @@ export class FirebasePushNotificationProvider implements PushNotificationProvide
         tokens: params.tokens,
         notification: { title: params.title, body: params.body },
         data: params.data,
+        // iPhone (2026-12-11): play the standard alert sound like Android does; the alert itself comes from `notification`.
+        apns: { payload: { aps: { sound: 'default' } } },
       });
 
       const invalidTokens: string[] = [];
