@@ -1,3 +1,3 @@
 ACTION=app-status
-ARG="qa ios MAINTENANCE"
-NOTE="Test of the new app-status command on QA (no iPhone QA app exists; affects nobody)"
+ARG="qa ios ACTIVE"
+NOTE="Undo the QA test: iPhone channel back to ACTIVE"
