@@ -4559,7 +4559,7 @@ abstract class AppLocalizations {
   /// No description provided for @tempPasswordExplanation.
   ///
   /// In ar, this message translates to:
-  /// **'دخلت بكلمة مرور مؤقتة من هتلي. اختر كلمة مرور خاصة بك للمتابعة.'**
+  /// **'دخلت بكلمة مرور مؤقتة من هاتلي. اختر كلمة مرور خاصة بك للمتابعة.'**
   String get tempPasswordExplanation;
 
   /// No description provided for @tempPasswordCurrentLabel.
@@ -4613,7 +4613,7 @@ abstract class AppLocalizations {
   /// No description provided for @forgotExplain.
   ///
   /// In ar, this message translates to:
-  /// **'أرسل طلبًا إلى هتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).'**
+  /// **'أرسل طلبًا إلى هاتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).'**
   String get forgotExplain;
 
   /// No description provided for @forgotSend.
@@ -4631,7 +4631,7 @@ abstract class AppLocalizations {
   /// No description provided for @forgotSent.
   ///
   /// In ar, this message translates to:
-  /// **'تم إرسال الطلب. عندما تعطيك هتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.'**
+  /// **'تم إرسال الطلب. عندما تعطيك هاتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.'**
   String get forgotSent;
 
   /// No description provided for @forgotTempLabel.
@@ -5807,7 +5807,7 @@ abstract class AppLocalizations {
   /// No description provided for @appUpdateBody.
   ///
   /// In ar, this message translates to:
-  /// **'حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.'**
+  /// **'حدّث التطبيق الآن لتستمتع بأحدث العروض والتحسينات وتجربة أسهل.'**
   String get appUpdateBody;
 
   /// No description provided for @appUpdateNow.
@@ -6215,7 +6215,7 @@ abstract class AppLocalizations {
   /// No description provided for @appStatusOrdersOnlyBanner.
   ///
   /// In ar, this message translates to:
-  /// **'هذا التطبيق متوقف مؤقتًا. ما زال بإمكانك متابعة طلباتك الحالية وإتمامها.'**
+  /// **'لا يمكن تقديم طلبات جديدة من هذا التطبيق حاليًا. يمكنك متابعة طلباتك الجارية وإتمامها.'**
   String get appStatusOrdersOnlyBanner;
 
   /// No description provided for @appStatusBack.

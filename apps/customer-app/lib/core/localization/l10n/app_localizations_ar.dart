@@ -2546,7 +2546,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get tempPasswordExplanation =>
-      'دخلت بكلمة مرور مؤقتة من هتلي. اختر كلمة مرور خاصة بك للمتابعة.';
+      'دخلت بكلمة مرور مؤقتة من هاتلي. اختر كلمة مرور خاصة بك للمتابعة.';
 
   @override
   String get tempPasswordCurrentLabel => 'كلمة المرور المؤقتة';
@@ -2574,7 +2574,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotExplain =>
-      'أرسل طلبًا إلى هتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).';
+      'أرسل طلبًا إلى هاتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).';
 
   @override
   String get forgotSend => 'إرسال الطلب';
@@ -2584,7 +2584,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotSent =>
-      'تم إرسال الطلب. عندما تعطيك هتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.';
+      'تم إرسال الطلب. عندما تعطيك هاتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.';
 
   @override
   String get forgotTempLabel => 'كلمة المرور المؤقتة';
@@ -3279,7 +3279,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appUpdateBody =>
-      'حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.';
+      'حدّث التطبيق الآن لتستمتع بأحدث العروض والتحسينات وتجربة أسهل.';
 
   @override
   String get appUpdateNow => 'حدّث الآن';
@@ -3536,7 +3536,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appStatusOrdersOnlyBanner =>
-      'هذا التطبيق متوقف مؤقتًا. ما زال بإمكانك متابعة طلباتك الحالية وإتمامها.';
+      'لا يمكن تقديم طلبات جديدة من هذا التطبيق حاليًا. يمكنك متابعة طلباتك الجارية وإتمامها.';
 
   @override
   String get appStatusBack => 'رجوع';

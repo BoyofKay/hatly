@@ -3574,7 +3574,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appStatusOrdersOnlyBanner =>
-      'This app is paused. You can still follow and finish your current orders.';
+      'New orders aren\'t available in this app right now. You can still follow and finish your ongoing orders.';
 
   @override
   String get appStatusBack => 'Back';
