@@ -989,3 +989,7 @@ none of them changes what is locked above.
 - **Wording:** "verified by SMS code or by our team" on Verify sign-ups and on the promotions screens.
 - **Admin reset (section 6):** an admin password reset also clears Hatly's blocks — the 15-minute wrong-password block and the day's reset count.
 - **Go-live order** (one flow a day, after QA with Firebase test numbers and App Check enforcement): customer sign-up → customer reset → driver reset → store staff reset → Ops reset. Watch each for 48 hours, and switch it off below 75% success.
+- **Owner answers of 2026-12-11 (after the PR):**
+  - **Old apps before SMS sign-up goes on:** customer apps 1.12.0 and older do not know the code step, so before `SMS_CUSTOMER_SIGNUP_ENABLED` is turned on, those versions are sent to the store with the PD-033 operations command (`ACTION=app-status`, "update required"). Old apps do not keep signing up without a code.
+  - **V1 for existing customers:** parked by the owner ("I will deal with the existing customer later"). Until then the PD-024 rules stand: no voucher on a "new customers only" promotion for accounts older than the promotion, and none after a delivered order.
+  - **A stopped customer app** (PD-033 maintenance / update required) still lets customers see their wallet and points and reach support. Approved; not built yet (next iteration).

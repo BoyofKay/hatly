@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-11 09:40 UTC — PRODUCTION RELEASE of `8106113` (PR #85), QA on `95f454b` (PR #86, SMS codes by Firebase, all switches OFF), by Claude
+- **Production (owner-approved):** `ACTION=deploy`, run 48755992796 (ops-request `523da561`, identical to `81061135` except `ops/REQUEST`; log `logs/20261211T094109Z-deploy-48755992796.log` on `ops-log`). Release **`20261211T093838Z-da5b41402c2d`**. Rollback target: `20261211T002209Z-cd8e65a46675` (fc9e681). Backup `hatly-prod-20261211T094028Z.dump` + uploads; restore drill OK (125 tables, 131 migrations, 191 users). No pending migrations. Health 200. Off-site backup still NOT CONFIGURED.
+- **PR #86 merged** as `95f454b5` (all CI green). Production does NOT have it yet: pending Production migration `1700013100000-PhoneVerifiedVia`.
+- **QA:** `ACTION=qa-update` run 48755373155 on `95f454b`. QA APKs run 48755377570: customer QA `1.13.0+54`, driver QA `1.6.0+36`.
+- **Production app files from `95f454b`** (work with the Production server above; SMS shows as off): customer `1.13.0+54` AAB run 48755418369, driver `1.6.0+36` AAB run 48755422274. Not uploaded to Play.
+- **iOS provider package** customer `1.13.0+54`, run 48755381956 (artifact expires 2026-12-18).
+- **Owner answers:** old customer apps are forced to update before SMS sign-up goes on; V1 for existing customers parked; a stopped app keeps wallet, points and support (to build).
+
 ### 2026-12-11 00:24 UTC — PRODUCTION RELEASE of `fc9e681` (PRs #73–#82: admin panel, server, customer and driver apps), by Claude
 - **Owner authorization:** "implement to the production, for the admin panel, driver, customer" (2026-12-11), after the QA candidate `fc9e681` (qa-update run 48678549655, customer QA APK 1.11.3+51).
 - **Deployed:** `ACTION=deploy`, run 48680921262 (ops-request commit `3b75e7a`, identical to `fc9e681` except `ops/REQUEST`; log `logs/20261211T002447Z-deploy-48680921262.log` on `ops-log`). Production release **`20261211T002209Z-cd8e65a46675`**. Rollback target: `20261210T092710Z-8879dc7c3a66` (84ec4fc).
