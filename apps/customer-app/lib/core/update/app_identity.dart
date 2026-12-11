@@ -27,11 +27,21 @@ class AppIdentity {
         try {
           final info = await PackageInfo.fromPlatform();
           final b = int.tryParse(info.buildNumber);
-          return b != null && b > 0 ? b : null;
+          _known = b != null && b > 0 ? b : null;
+          return _known;
         } catch (_) {
           return null;
         }
       }();
+
+  static int? _known;
+
+  /// The header value once the build is known, without waiting (requests never wait on it; the read starts at the first call).
+  /// Null until then, so the very first requests of a launch go without it and are never blocked.
+  static String? get headerNow {
+    build();
+    return _known == null ? null : '$channel/$_known';
+  }
 
   /// The header value, or null when the build is unknown (then nothing is sent and nothing is blocked).
   static Future<String?> header() async {

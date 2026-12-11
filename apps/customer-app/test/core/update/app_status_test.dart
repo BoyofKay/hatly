@@ -105,7 +105,7 @@ void main() {
       expect(find.text('Get the new app'), findsOneWidget);
       expect(find.byKey(const Key('app-status-support')), findsOneWidget);
       await t.pumpWidget(_wrap(AppStatusScreen(info: info, onRetry: () {}), locale: const Locale('ar')));
-      expect(find.text('لهاتلي تطبيق جديد'), findsOneWidget);
+      expect(find.text('تطبيق هاتلي الجديد متاح'), findsOneWidget);
       expect(Directionality.of(t.element(find.byKey(const Key('app-status-body')))), TextDirection.rtl);
     });
 
@@ -118,13 +118,15 @@ void main() {
   });
 
   group('AppStatusBarrier', () {
-    testWidgets('a blocking state replaces the app; ACTIVE shows it', (t) async {
+    testWidgets('a blocking state replaces the app', (t) async {
       await t.pumpWidget(_wrap(const AppStatusBarrier(child: Text('the app')),
           overrides: [appUpdateInfoProvider.overrideWith((ref) async => _info('REVOKED'))]));
       await t.pumpAndSettle();
       expect(find.text('the app'), findsNothing);
       expect(find.byKey(const Key('app-status-REVOKED')), findsOneWidget);
+    });
 
+    testWidgets('ACTIVE shows the app', (t) async {
       await t.pumpWidget(_wrap(const AppStatusBarrier(child: Text('the app')),
           overrides: [appUpdateInfoProvider.overrideWith((ref) async => _info('ACTIVE'))]));
       await t.pumpAndSettle();

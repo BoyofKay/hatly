@@ -63,7 +63,7 @@ class ApiClient {
           final device = await DeviceId.value();
           if (device != null) options.headers['x-hatly-device'] = device;
           // Owner 2026-12-11: which app channel and build is calling (core/update/app_identity.dart).
-          final app = await AppIdentity.header();
+          final app = AppIdentity.headerNow;
           if (app != null) options.headers['x-hatly-app'] = app;
           handler.next(options);
         },
