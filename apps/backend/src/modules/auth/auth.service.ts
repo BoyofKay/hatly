@@ -401,7 +401,7 @@ export class AuthService {
    * request per account. The caller is told the same thing whatever the phone is, so the endpoint never reveals which numbers exist.
    */
   async requestDriverPasswordReset(phone: string): Promise<void> {
-    const user = await this.usersService.findByPhoneWithPasswordHash(phone, 'DRIVER');
+    const user = await this.usersService.findByPhoneWithPasswordHash(phone, 'DRIVER', true); // any stored form
     if (!user || !user.isActive) return; // 2026-11-23: every user type may ask (request-based reset)
     await this.usersService.recordPasswordResetRequest(user.id);
   }
