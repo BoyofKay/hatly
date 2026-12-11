@@ -1,7 +1,7 @@
 // Google Maps SDK key (production-readiness slice — see docs/PRODUCT_DECISIONS.md "Google Maps key architecture").
 // Copy this file to `Local.xcconfig` (same directory, already gitignored) and fill in a RESTRICTED MOBILE key: an iOS key
 // restricted to this app's bundle identifier ($(PRODUCT_BUNDLE_IDENTIFIER) in Runner.xcodeproj, currently
-// com.hatly.customer / com.hatly.customer.dev per scheme). Never the backend's own GOOGLE_MAPS_API_KEY — that one is
+// dev.hatly.customer in every configuration; owner decision 2026-12-11, Apple refused com.hatly.customer). Never the backend's own GOOGLE_MAPS_API_KEY — that one is
 // server-side only (apps/backend/.env) and is never shipped in this app.
 //
 // Leave this file absent (the default) to build with no key: Info.plist's GMSApiKey is then empty, AppDelegate does not

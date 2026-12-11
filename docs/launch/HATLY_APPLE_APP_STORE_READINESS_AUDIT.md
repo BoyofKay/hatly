@@ -1,5 +1,7 @@
 # Hatly Customer App — Apple App Store & TestFlight Readiness Audit
 
+> **Superseded on the bundle id (2026-12-11):** Apple refused `com.hatly.customer`; the iPhone app is now `dev.hatly.customer`. Current steps: `IOS_RELEASE_TRACK.md` §0. This audit is kept as history.
+
 **Date:** 2026-11-13 (updated the same day after the app-side fixes — §4 and §13) · **Scope:** audit and planning, then the approved small iOS fixes. Nothing was created, bought, signed, uploaded or submitted, and no source file, bundle id
 or signing setting was changed. The only thing produced besides this report is an unsigned local build in `build/` (evidence that the app compiles
 for a real iPhone).
