@@ -7,32 +7,24 @@ import '../localization/l10n/app_localizations.dart';
 import '../network/providers.dart';
 import '../theme/hatly_theme.dart';
 import 'app_identity.dart';
+import 'store_update.dart';
 
 /// What the server says about this customer app channel (GET /app-updates/customer?platform=&build=).
-/// Owner 2026-12-06: newest build + update link. Owner 2026-12-11: the channel's state — ACTIVE, MAINTENANCE, UPDATE_REQUIRED,
+/// Owner 2026-12-11: the channel's state — ACTIVE, MAINTENANCE, UPDATE_REQUIRED,
 /// MIGRATION_RECOMMENDED, MIGRATION_REQUIRED or REVOKED — with the replacement app link, an optional message and the support number.
 class AppUpdateInfo {
   const AppUpdateInfo({
-    required this.latestBuild,
-    required this.updateUrl,
     this.status = 'ACTIVE',
     this.replacementUrl,
     this.messageEn,
     this.messageAr,
     this.supportWhatsapp,
   });
-  final int? latestBuild;
-
-  /// Null on iPhone until an App Store link is configured (then there is no update prompt).
-  final String? updateUrl;
   final String status;
   final String? replacementUrl;
   final String? messageEn;
   final String? messageAr;
   final String? supportWhatsapp;
-
-  static const playUrl =
-      'https://play.google.com/store/apps/details?id=dev.hatly.customer';
 
   static const blockingStatuses = {
     'MAINTENANCE',
@@ -49,14 +41,10 @@ class AppUpdateInfo {
 
   factory AppUpdateInfo.fromJson(Map<String, dynamic>? json,
       {String platform = 'android'}) {
-    final build = json?['latestBuild'];
     final status = json?['status'];
     final message = json?['message'];
     final support = json?['supportWhatsapp'];
     return AppUpdateInfo(
-      latestBuild: build is int && build > 0 ? build : null,
-      updateUrl: _https(json?['updateUrl']) ??
-          (platform == 'ios' ? null : playUrl),
       status: status is String && status.isNotEmpty ? status : 'ACTIVE',
       replacementUrl: _https(json?['replacementUrl']),
       messageEn: message is Map && message['en'] is String
@@ -93,14 +81,13 @@ final FutureProvider<AppUpdateInfo> appUpdateInfoProvider =
           platform: platform));
 });
 
-/// This app's own build number (the number after "+"); replaceable in tests.
-final installedBuildProvider = FutureProvider<int>((ref) async {
-  return await AppIdentity.build() ?? 0;
-});
+/// Asks the phone's own store (Google Play / App Store) whether a newer version of this app is waiting; replaceable in tests.
+final storeUpdateCheckerProvider =
+    Provider<StoreUpdateChecker>((ref) => StoreUpdateChecker.forPlatform());
 
-/// Owner decision 2026-12-06: when a newer customer app exists, opening the app shows "Update now / Remind me later".
-/// "Remind me later" hides it for [snooze] for that version; a newer version asks again at once. Never blocks the app, and
-/// any failure (offline, old server) shows nothing.
+/// Owner decision 2026-12-11 (replaces the server-set build number of 2026-12-06): whenever the store has a newer version of this
+/// app, opening the app shows "Update now / Remind me later". "Remind me later" hides it for [snooze] for that version; a newer
+/// version asks again at once. Nothing is configured per release. Never blocks the app; any failure shows nothing.
 class AppUpdateGate extends ConsumerStatefulWidget {
   const AppUpdateGate({super.key});
 
@@ -135,15 +122,13 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
         await _offerNewApp(info);
         return;
       }
-      final latest = info.latestBuild;
-      final url = info.updateUrl;
-      if (latest == null || url == null) return;
-      final installed = await ref.read(installedBuildProvider.future);
-      if (installed >= latest || !mounted) return;
+      final checker = ref.read(storeUpdateCheckerProvider);
+      final waiting = await checker.check();
+      if (waiting == null || !mounted) return;
       final prefs = await SharedPreferences.getInstance();
-      // Stored as "<build>@<epoch ms>": the snooze only applies to the version it was given for.
+      // Stored as "<store version>@<epoch ms>": the snooze only applies to the version it was given for.
       final saved = (prefs.getString(AppUpdateGate.snoozeKey) ?? '').split('@');
-      if (saved.length == 2 && saved[0] == '$latest') {
+      if (saved.length == 2 && saved[0] == waiting.version) {
         final at = DateTime.fromMillisecondsSinceEpoch(int.tryParse(saved[1]) ?? 0);
         if (DateTime.now().difference(at) < AppUpdateGate.snooze) return;
       }
@@ -153,10 +138,10 @@ class _AppUpdateGateState extends ConsumerState<AppUpdateGate> {
           barrierDismissible: false,
           builder: (_) => const AppUpdateDialog());
       if (update == true) {
-        await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+        await checker.update(waiting);
       } else {
         await prefs.setString(AppUpdateGate.snoozeKey,
-            '$latest@${DateTime.now().millisecondsSinceEpoch}');
+            '${waiting.version}@${DateTime.now().millisecondsSinceEpoch}');
       }
     } catch (_) {
       // An update reminder is a nicety: never an error on Home.

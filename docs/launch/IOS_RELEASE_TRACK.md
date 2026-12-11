@@ -70,26 +70,38 @@ result (source mode), adds `BUILD.md`, `MANIFEST.json` and the SHA-256, and zips
 needs no other folder of the repository. Use it only if Plan A fails. It is a snapshot: never developed further, never kept.
 
 ### C. Remote control of each customer app (in the first iPhone version)
-Later iPhone updates depend on the provider, so the first iPhone version (1.12.0+52) already contains the screens and the server
-check. **Admin → Settings → Customers:**
+Later iPhone updates depend on the provider, so the first iPhone version (1.12.0+53) already contains the screens and the server
+check. **Owner decision 2026-12-11: these are NOT in the admin panel** (a mistaken click must never switch an app off). The owner asks
+the engineering agent, who runs the operations command `ACTION=app-status` (`deploy/production/remote-ops.sh`); the admin API refuses
+these keys (403 `BUSINESS_CONFIG_OPS_ONLY`). Production needs the owner's explicit request each time; QA first when there is time.
 
-| Setting | Effect (only that app; drivers, stores, the admin panel and the other phone app are never affected) |
+| Command (`ARG=`) | Effect (only that app; drivers, stores, the admin panel and the other phone app are never affected) |
 |---|---|
-| `CUSTOMER_IOS_APP_STATUS` / `CUSTOMER_ANDROID_APP_STATUS` | ACTIVE · MAINTENANCE (full screen "under maintenance") · MIGRATION_RECOMMENDED ("Hatly has a new app", can postpone 24 h) · MIGRATION_REQUIRED (only the new-app link) · REVOKED (switched off). Asks for confirmation; audited; applies within 30 s. |
-| `CUSTOMER_IOS_MIN_BUILD` / `CUSTOMER_ANDROID_MIN_BUILD` | Older builds must update first (full screen). |
-| `CUSTOMER_IOS_LATEST_BUILD` + `CUSTOMER_IOS_UPDATE_URL` | iPhone "Update now / Remind me later" (an iPhone no longer opens Google Play). |
-| `CUSTOMER_IOS_REPLACEMENT_URL` | The new app's link. Only `apps.apple.com`, `play.google.com` or `hatly.dev`. |
-| `CUSTOMER_APP_NOTICE_EN` / `_AR` | Optional own text on those screens (both languages needed). |
+| `prod ios MAINTENANCE` · `prod ios ACTIVE` (same for `android`, and `qa …`) | ACTIVE · MAINTENANCE (full screen "under maintenance") · MIGRATION_RECOMMENDED ("Hatly has a new app", can postpone 24 h) · MIGRATION_REQUIRED (only the new-app link) · REVOKED (switched off). Applies within 30 s; the log keeps the value before. |
+| `prod ios min 53` · `prod ios min off` | Older builds must update first (full screen with "Update now" → the phone's store). |
+| `prod ios replace <App Store number>` · `prod android replace <Play package>` · `… replace off` | The new app's link (built by the command: `apps.apple.com/app/id…` / `play.google.com/…?id=…` only). |
+| `prod android latest 53` · `… latest off` | Update prompt for Android apps up to build 51 only (newer apps ask the phone's store). |
+| `prod show` | Shows the current switches; changes nothing. |
 
-The app sends `x-hatly-app: customer-ios/52`. The server (`CustomerAppChannelGuard`) refuses every other request from a blocked
-channel with 426 or 503, including signed-in sessions, so no data is reachable through it. The status call
-`/app-updates/customer?platform=ios&build=52` always answers, with public information only. Accounts, orders, wallets and points are
+**Option A (owner decision 2026-12-11):** a switched-off app can still finish orders already placed. A signed-in customer sees
+"My orders" on the full screen and can follow an order, answer the price and item questions, pay by transfer, cancel and rate. The
+server lets only those calls through (`isFinishExistingOrderCall` in `customer-app-channel.guard.ts`); cart, checkout, new orders and
+browsing stay refused. Operations therefore never has to check orders by hand before switching an app off.
+
+**Update prompt (owner decision 2026-12-11):** from build 53 the app asks the phone's own store — Google Play's in-app update on
+Android, Apple's public lookup on iPhone — and shows "A new version of Hatly is here — Update now / Remind me later" (24 h, per
+version). Nothing is set per release. Side-loaded QA apps never see it. Android apps up to build 51 still read
+`CUSTOMER_APP_LATEST_BUILD` (ops-only now).
+
+The app sends `x-hatly-app: customer-ios/53`. The server (`CustomerAppChannelGuard`) refuses every other request from a blocked
+channel with 426 or 503, including signed-in sessions (except the Option A order calls above). The status call
+`/app-updates/customer?platform=ios&build=53` always answers, with public information only. Accounts, orders, wallets and points are
 never touched.
 
 **Limit:** the header is sent by the app, so this stops genuine copies of an app, not a deliberately modified one. Proof of which app
 is calling needs App Attest (iPhone) and Play Integrity (Android). That is a post-launch item: it needs an App Attest capability from
 the provider and a new build, and a mistake there would lock real customers out. Android builds before 1.12.0 send no header, so they
-are never blocked by these settings (old installs keep working). Set `CUSTOMER_ANDROID_MIN_BUILD` once most customers are on 1.12+.
+are never blocked by these settings (old installs keep working). Ask for `prod android min 53` once most customers are on 1.12+.
 
 ### D. Moving the app to Hatly's own Apple account (preferred future)
 1. Hatly enrols; the provider transfers the app (App Store Connect → App Information → Transfer App). Apple requires:

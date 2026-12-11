@@ -1277,7 +1277,7 @@
     }
   },
   "tempPasswordTitle": "اختر كلمة مرور جديدة",
-  "tempPasswordExplanation": "دخلت بكلمة مرور مؤقتة من هتلي. اختر كلمة مرور خاصة بك للمتابعة.",
+  "tempPasswordExplanation": "دخلت بكلمة مرور مؤقتة من هاتلي. اختر كلمة مرور خاصة بك للمتابعة.",
   "tempPasswordCurrentLabel": "كلمة المرور المؤقتة",
   "tempPasswordConfirmLabel": "أعد كتابة كلمة المرور الجديدة",
   "tempPasswordSave": "حفظ ومتابعة",
@@ -1286,10 +1286,10 @@
   "tempPasswordSameAsTemporary": "اختر كلمة مرور مختلفة عن المؤقتة.",
   "forgotPasswordLink": "نسيت كلمة المرور؟",
   "forgotTitle": "نسيت كلمة المرور؟",
-  "forgotExplain": "أرسل طلبًا إلى هتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).",
+  "forgotExplain": "أرسل طلبًا إلى هاتلي. سنتصل بك للتأكد أنك أنت ونعطيك كلمة مرور مؤقتة (صالحة 60 دقيقة).",
   "forgotSend": "إرسال الطلب",
   "forgotHaveTemp": "لدي كلمة مرور مؤقتة",
-  "forgotSent": "تم إرسال الطلب. عندما تعطيك هتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.",
+  "forgotSent": "تم إرسال الطلب. عندما تعطيك هاتلي كلمة مرور مؤقتة، اكتبها هنا مع كلمة مرورك الجديدة.",
   "forgotTempLabel": "كلمة المرور المؤقتة",
   "forgotNewLabel": "كلمة المرور الجديدة",
   "forgotConfirmLabel": "أعد كتابة كلمة المرور الجديدة",
@@ -1555,7 +1555,7 @@
   "checkoutDiscountOnDelivery": "على رسوم التوصيل",
   "checkoutDiscountsTotal": "إجمالي الخصومات",
   "appUpdateTitle": "إصدار جديد من هاتلي متاح",
-  "appUpdateBody": "حدّث التطبيق دلوقتي علشان تستمتع بأحدث العروض والتحسينات وتجربة أسهل.",
+  "appUpdateBody": "حدّث التطبيق الآن لتستمتع بأحدث العروض والتحسينات وتجربة أسهل.",
   "appUpdateNow": "حدّث الآن",
   "appUpdateLater": "ذكّرني لاحقًا",
   "offerBuyXGetYFree": "اشتري {buy} وخد {get} مجانًا",
@@ -1634,5 +1634,8 @@
   "appStatusNewAppLater": "يمكنك مواصلة استخدام هذا التطبيق حاليًا.",
   "appStatusGetNewApp": "حمّل التطبيق الجديد",
   "appStatusUnavailableTitle": "هذا التطبيق لم يعد متاحًا",
-  "appStatusUnavailableBody": "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة."
+  "appStatusUnavailableBody": "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.",
+  "appStatusMyOrders": "طلباتي",
+  "appStatusOrdersOnlyBanner": "لا يمكن تقديم طلبات جديدة من هذا التطبيق حاليًا. يمكنك متابعة طلباتك الجارية وإتمامها.",
+  "appStatusBack": "رجوع"
 }

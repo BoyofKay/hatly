@@ -12,7 +12,8 @@ import 'package:hatly_customer/core/update/app_update_gate.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Owner 2026-12-11: each customer app channel can be put under maintenance, required to update, moved to a replacement app or
-/// switched off from Admin → Settings; the app shows one full screen and never signs the customer out.
+/// switched off (by the operations team, not from Admin); the app shows one full screen and never signs the customer out. A
+/// signed-in customer can still open "My orders" to finish orders already placed (Option A).
 
 Widget _wrap(Widget child, {Locale locale = const Locale('en'), List<Override> overrides = const []}) => ProviderScope(
       overrides: overrides,
@@ -25,8 +26,6 @@ Widget _wrap(Widget child, {Locale locale = const Locale('en'), List<Override> o
     );
 
 AppUpdateInfo _info(String status, {String? replacementUrl, String? en, String? ar, String? support}) => AppUpdateInfo(
-      latestBuild: null,
-      updateUrl: 'https://apps.apple.com/app/id1',
       status: status,
       replacementUrl: replacementUrl,
       messageEn: en,
@@ -63,15 +62,10 @@ void main() {
   });
 
   group('AppUpdateInfo.fromJson', () {
-    test('iPhone without an App Store link: no update link (no Google Play on an iPhone)', () {
-      final i = AppUpdateInfo.fromJson({'latestBuild': 60, 'status': 'ACTIVE'}, platform: 'ios');
-      expect(i.updateUrl, isNull);
-      expect(i.blocking, isFalse);
-    });
-    test('Android keeps the Google Play page; older servers (no status) mean ACTIVE', () {
+    test('older servers (no status) mean ACTIVE', () {
       final i = AppUpdateInfo.fromJson({'latestBuild': 60});
-      expect(i.updateUrl, AppUpdateInfo.playUrl);
       expect(i.status, 'ACTIVE');
+      expect(i.blocking, isFalse);
     });
     test('blocking states, links only over https, message only when both languages are set', () {
       final i = AppUpdateInfo.fromJson({
@@ -90,6 +84,23 @@ void main() {
   });
 
   group('AppStatusScreen', () {
+    testWidgets('update required: "Update now" opens the phone store', (t) async {
+      var opened = 0;
+      await t.pumpWidget(_wrap(AppStatusScreen(info: _info('UPDATE_REQUIRED'), onRetry: () {}, onOpenStore: () => opened++)));
+      await t.tap(find.byKey(const Key('app-status-link')));
+      expect(opened, 1);
+    });
+
+    testWidgets('signed in: "My orders" is offered; Arabic "طلباتي"', (t) async {
+      var opened = 0;
+      await t.pumpWidget(_wrap(AppStatusScreen(info: _info('MAINTENANCE'), onRetry: () {}, onMyOrders: () => opened++)));
+      await t.tap(find.byKey(const Key('app-status-my-orders')));
+      expect(opened, 1);
+      await t.pumpWidget(_wrap(AppStatusScreen(info: _info('MAINTENANCE'), onRetry: () {}, onMyOrders: () {}),
+          locale: const Locale('ar')));
+      expect(find.text('طلباتي'), findsOneWidget);
+    });
+
     testWidgets('maintenance: title, body, Try again — no store link', (t) async {
       await t.pumpWidget(_wrap(AppStatusScreen(info: _info('MAINTENANCE'), onRetry: () {})));
       expect(find.text('Hatly is under maintenance'), findsOneWidget);
@@ -133,6 +144,37 @@ void main() {
       expect(find.text('the app'), findsOneWidget);
     });
 
+    testWidgets('Option A: "My orders" shows the orders under a banner; leaving the orders brings the screen back', (t) async {
+      var inOrders = false;
+      final route = ValueNotifier(0);
+      await t.pumpWidget(_wrap(
+          AppStatusBarrier(
+            signedIn: true,
+            routeChanges: route,
+            inOrders: () => inOrders,
+            openOrders: () => inOrders = true,
+            child: const Text('the app'),
+          ),
+          overrides: [appUpdateInfoProvider.overrideWith((ref) async => _info('MAINTENANCE'))]));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('app-status-my-orders')));
+      await t.pumpAndSettle();
+      expect(find.text('the app'), findsOneWidget);
+      expect(find.byKey(const Key('app-status-orders-banner')), findsOneWidget);
+      inOrders = false;
+      route.value++;
+      await t.pumpAndSettle();
+      expect(find.text('the app'), findsNothing);
+      expect(find.byKey(const Key('app-status-MAINTENANCE')), findsOneWidget);
+    });
+
+    testWidgets('signed out: no "My orders"', (t) async {
+      await t.pumpWidget(_wrap(AppStatusBarrier(openOrders: () {}, child: const Text('the app')),
+          overrides: [appUpdateInfoProvider.overrideWith((ref) async => _info('REVOKED'))]));
+      await t.pumpAndSettle();
+      expect(find.byKey(const Key('app-status-my-orders')), findsNothing);
+    });
+
     testWidgets('the status call failing (offline, older server) shows the app normally', (t) async {
       await t.pumpWidget(_wrap(const AppStatusBarrier(child: Text('the app')),
           overrides: [appUpdateInfoProvider.overrideWith((ref) async => throw Exception('offline'))]));
@@ -145,7 +187,6 @@ void main() {
     await t.pumpWidget(_wrap(const Scaffold(body: AppUpdateGate()), overrides: [
       appUpdateInfoProvider.overrideWith((ref) async =>
           _info('MIGRATION_RECOMMENDED', replacementUrl: 'https://apps.apple.com/app/id2')),
-      installedBuildProvider.overrideWith((ref) async => 52),
     ]));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('app-new-app-dialog')), findsOneWidget);

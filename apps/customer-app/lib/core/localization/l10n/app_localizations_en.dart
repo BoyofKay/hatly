@@ -3396,7 +3396,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orderTransferShortTitle => 'Your transfer needs your action';
 
   @override
-  String get orderTransferNothingArrivedBody => 'We could not find your transfer. Send it again, pay in cash on delivery, or cancel the order.';
+  String get orderTransferNothingArrivedBody =>
+      'We could not find your transfer. Send it again, pay in cash on delivery, or cancel the order.';
 
   @override
   String orderTransferShortBody(String received, String total, String rest) {
@@ -3421,7 +3422,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get orderTransferCancelHint => 'Or cancel the order below. What you sent is refunded to you.';
+  String get orderTransferCancelHint =>
+      'Or cancel the order below. What you sent is refunded to you.';
 
   @override
   String get orderPaymentStatusAwaitingCustomer => 'Waiting for your choice';
@@ -3430,7 +3432,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get orderPaidByTransfer => 'Paid by transfer';
 
   @override
-  String get notificationTransferActionTitle => 'Your transfer needs your action';
+  String get notificationTransferActionTitle =>
+      'Your transfer needs your action';
 
   @override
   String notificationTransferActionBody(String order) {
@@ -3447,25 +3450,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wasalyConsentTickAll => 'Tick every box to continue.';
 
   @override
-  String get wasalyConsentLoadError => 'Couldn\'t load the conditions. Try again.';
+  String get wasalyConsentLoadError =>
+      'Couldn\'t load the conditions. Try again.';
 
   @override
-  String get checkoutErrorWasalyConsent => 'The Wasaly conditions were updated. Please read and accept them again.';
+  String get checkoutErrorWasalyConsent =>
+      'The Wasaly conditions were updated. Please read and accept them again.';
 
   @override
   String get serviceClosedBadge => 'Closed now';
 
   @override
-  String get serviceClosedHatly => 'Hatly (Buy from a place) is closed now. Please try again later.';
+  String get serviceClosedHatly =>
+      'Hatly (Buy from a place) is closed now. Please try again later.';
 
   @override
-  String get serviceClosedWasaly => 'Wasaly (Deliver to a place) is closed now. Please try again later.';
+  String get serviceClosedWasaly =>
+      'Wasaly (Deliver to a place) is closed now. Please try again later.';
 
   @override
-  String get serviceClosedStoreRequests => 'Asking a store for items not on its menu is closed now. You can still order from the store\'s menu.';
+  String get serviceClosedStoreRequests =>
+      'Asking a store for items not on its menu is closed now. You can still order from the store\'s menu.';
 
   @override
-  String get serviceClosedAll => 'Hatly Service is closed now. Please try again later.';
+  String get serviceClosedAll =>
+      'Hatly Service is closed now. Please try again later.';
 
   @override
   String get logoutAllDevices => 'Sign out of all devices';
@@ -3474,31 +3483,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get logoutAllDevicesTitle => 'Sign out of all devices?';
 
   @override
-  String get logoutAllDevicesBody => 'You\'ll be signed out of Hatly on every phone, including this one. Use this if you lost your phone or someone else used your account. Then sign in again with your password.';
+  String get logoutAllDevicesBody =>
+      'You\'ll be signed out of Hatly on every phone, including this one. Use this if you lost your phone or someone else used your account. Then sign in again with your password.';
 
   @override
   String get logoutAllDevicesConfirm => 'Sign out everywhere';
 
   @override
-  String get logoutAllDevicesFailed => 'Couldn\'t sign out of all devices. Please try again.';
+  String get logoutAllDevicesFailed =>
+      'Couldn\'t sign out of all devices. Please try again.';
 
   @override
-  String get itemUnavailableNothingLeft => 'Without these items nothing would be left of your order, so it can\'t continue. You can cancel it — money you paid in advance is returned under our usual rules.';
+  String get itemUnavailableNothingLeft =>
+      'Without these items nothing would be left of your order, so it can\'t continue. You can cancel it — money you paid in advance is returned under our usual rules.';
 
   @override
-  String get itemUnavailableStorePartDropped => 'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.';
+  String get itemUnavailableStorePartDropped =>
+      'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.';
 
   @override
-  String get itemUnavailableDropStore => 'Cancel this store only, keep the rest';
+  String get itemUnavailableDropStore =>
+      'Cancel this store only, keep the rest';
 
   @override
-  String get itemUnavailableCancelNowBody => 'Your order will be cancelled now. Money you paid in advance is returned under our usual rules.';
+  String get itemUnavailableCancelNowBody =>
+      'Your order will be cancelled now. Money you paid in advance is returned under our usual rules.';
 
   @override
-  String get itemUnavailableCancelledNow => 'Your order was cancelled. Money you paid in advance is returned under our usual rules.';
+  String get itemUnavailableCancelledNow =>
+      'Your order was cancelled. Money you paid in advance is returned under our usual rules.';
 
   @override
-  String get checkoutCreditNeedsVerification => 'can be used once your phone number is verified. Our team will call you to verify it.';
+  String get checkoutCreditNeedsVerification =>
+      'can be used once your phone number is verified. Our team will call you to verify it.';
 
   @override
   String checkoutCreditAddMore(String amount) {
@@ -3506,44 +3523,59 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get checkoutCreditNotForOrder => 'can\'t be used on this order (it doesn\'t cover these stores, this area or this kind of order)';
+  String get checkoutCreditNotForOrder =>
+      'can\'t be used on this order (it doesn\'t cover these stores, this area or this kind of order)';
 
   @override
   String get checkoutCreditNotAvailableNow => 'not available right now';
 
   @override
-  String get appStatusTryAgain => "Try again";
+  String get appStatusTryAgain => 'Try again';
 
   @override
-  String get appStatusContactUs => "Contact us";
+  String get appStatusContactUs => 'Contact us';
 
   @override
-  String get appStatusMaintenanceTitle => "Hatly is under maintenance";
+  String get appStatusMaintenanceTitle => 'Hatly is under maintenance';
 
   @override
-  String get appStatusMaintenanceBody => "We're making some improvements. Please try again in a little while.";
+  String get appStatusMaintenanceBody =>
+      'We\'re making some improvements. Please try again in a little while.';
 
   @override
-  String get appStatusUpdateTitle => "Please update Hatly";
+  String get appStatusUpdateTitle => 'Please update Hatly';
 
   @override
-  String get appStatusUpdateBody => "This version of the app is no longer supported. Update it to continue — your account, orders, wallet and points are safe.";
+  String get appStatusUpdateBody =>
+      'This version of the app is no longer supported. Update it to continue — your account, orders, wallet and points are safe.';
 
   @override
-  String get appStatusNewAppTitle => "Hatly has a new app";
+  String get appStatusNewAppTitle => 'Hatly has a new app';
 
   @override
-  String get appStatusNewAppBody => "Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.";
+  String get appStatusNewAppBody =>
+      'Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.';
 
   @override
-  String get appStatusNewAppLater => "You can keep using this app for now.";
+  String get appStatusNewAppLater => 'You can keep using this app for now.';
 
   @override
-  String get appStatusGetNewApp => "Get the new app";
+  String get appStatusGetNewApp => 'Get the new app';
 
   @override
-  String get appStatusUnavailableTitle => "This app is no longer available";
+  String get appStatusUnavailableTitle => 'This app is no longer available';
 
   @override
-  String get appStatusUnavailableBody => "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe.";
+  String get appStatusUnavailableBody =>
+      'Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe.';
+
+  @override
+  String get appStatusMyOrders => 'My orders';
+
+  @override
+  String get appStatusOrdersOnlyBanner =>
+      'New orders aren\'t available in this app right now. You can still follow and finish your ongoing orders.';
+
+  @override
+  String get appStatusBack => 'Back';
 }

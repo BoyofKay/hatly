@@ -13,6 +13,10 @@
 #   remote-ops.sh menus "<words>"                (read-only: stores, and the full menus of stores whose name has one of the words)
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
+#   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
+#                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
+#                 | "<qa|prod> android latest <build|off>" (update prompt of Android apps up to build 51) | "<qa|prod> show"
+#                                                (customer app switches — owner decision 2026-12-11: run by the agent on the owner's request only)
 #   remote-ops.sh cleanup                        (removes old releases/images/build cache; keeps the 3 newest releases + live)
 # Same order and guards as docs/launch/RELEASE_ADMIN_VENDOR_MAINTENANCE_RUNBOOK.md: verify → build → env-check → plan → backup + restore drill →
 # guarded migrate (only when the plan shows pending migrations; prod.sh migrate takes its own backup again) → switch → status → health.
@@ -168,6 +172,66 @@ case "$action" in
     "$PD/current/deploy/production/prod.sh" status
     ;;
 
+  app-status)
+    # Owner decision 2026-12-11 (PD-033, IOS_RELEASE_TRACK.md §C): the customer app switches are NOT in the admin panel. The owner asks
+    # the engineering agent, who runs this. Production needs the owner's explicit request each time. A switched-off app still finishes
+    # orders already placed (Option A); nothing else in Production changes, no restart (the servers re-read it within 30 seconds).
+    read -r env plat what val extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1; BE=hatly-prod-backend-1 ;;
+      qa)   PG=hatly-staging-postgres-1; BE=hatly-staging-backend-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    bc() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    show() {
+      bc -c "SELECT key, value, updated_at FROM business_config WHERE key IN ('CUSTOMER_ANDROID_APP_STATUS','CUSTOMER_IOS_APP_STATUS','CUSTOMER_ANDROID_MIN_BUILD','CUSTOMER_IOS_MIN_BUILD','CUSTOMER_IOS_REPLACEMENT_URL','CUSTOMER_APP_LATEST_BUILD','CUSTOMER_APP_UPDATE_URL','CUSTOMER_APP_NOTICE_EN','CUSTOMER_APP_NOTICE_AR') ORDER BY key" </dev/null
+    }
+    if [ "$plat" = show ]; then step "customer app switches ($env)"; show; exit 0; fi
+    case "$plat" in android) P=ANDROID ;; ios) P=IOS ;; *) echo "second word must be android or ios"; exit 2 ;; esac
+    key=""; json=""
+    case "$what" in
+      ACTIVE) key="CUSTOMER_${P}_APP_STATUS"; json="" ;;
+      MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED) key="CUSTOMER_${P}_APP_STATUS"; json="\"$what\"" ;;
+      min)
+        key="CUSTOMER_${P}_MIN_BUILD"
+        if [ "$val" = off ]; then json=""; elif [[ "$val" =~ ^[1-9][0-9]{0,8}$ ]]; then json="$val"; else echo "min needs a build number or off"; exit 2; fi ;;
+      latest)
+        # Only Android apps up to build 51 read this (newer apps ask the phone's store).
+        [ "$plat" = android ] || { echo "latest is for android only (older Android apps)"; exit 2; }
+        key=CUSTOMER_APP_LATEST_BUILD
+        if [ "$val" = off ]; then json=""; elif [[ "$val" =~ ^[1-9][0-9]{0,8}$ ]]; then json="$val"; else echo "latest needs a build number or off"; exit 2; fi ;;
+      replace)
+        if [ "$plat" = ios ]; then
+          key=CUSTOMER_IOS_REPLACEMENT_URL
+          if [ "$val" = off ]; then json=""; elif [[ "$val" =~ ^[0-9]{6,12}$ ]]; then json="\"https://apps.apple.com/app/id$val\""; else echo "iPhone replace needs the App Store number (id…) or off"; exit 2; fi
+        else
+          # Android has no own replacement key: the update link doubles as it (business-config.service.ts).
+          key=CUSTOMER_APP_UPDATE_URL
+          if [ "$val" = off ]; then json=""; elif [[ "$val" =~ ^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$ ]]; then json="\"https://play.google.com/store/apps/details?id=$val\""; else echo "Android replace needs the Play package name or off"; exit 2; fi
+        fi ;;
+      *) echo "third word must be ACTIVE, MAINTENANCE, MIGRATION_RECOMMENDED, MIGRATION_REQUIRED, REVOKED, min, replace or latest"; exit 2 ;;
+    esac
+    case "$what" in min|replace|latest) ;; *) [ -z "${val:-}" ] || { echo "too many words"; exit 2; } ;; esac
+    step "before ($env) — kept in this log so it can be put back"; show
+    step "change: $key -> ${json:-cleared}"
+    if [ -z "$json" ]; then
+      bc -v k="$key" <<'SQL'
+DELETE FROM business_config WHERE key = :'k';
+SQL
+    else
+      bc -v k="$key" -v v="$json" <<'SQL'
+INSERT INTO business_config (key, value, description) VALUES (:'k', (:'v')::jsonb, 'set by ACTION=app-status')
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, description = EXCLUDED.description, updated_by_user_id = NULL, updated_at = now();
+SQL
+    fi
+    step "after"; show
+    step "what the $plat app is told now (after the 30-second server cache)"
+    sleep 32
+    $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
+    echo
+    $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
   service-areas)
     # Read-only: the service areas, and how the 10 most recently saved addresses relate to them (mode, zone or not, distance in km
     # from each active area's centre vs its radius). No names, phones or address text are printed.

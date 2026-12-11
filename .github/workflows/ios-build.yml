@@ -239,7 +239,7 @@ jobs:
         run: |
           {
             echo "### $APP_NAME ($BUNDLE_ID) iOS $VERSION — $OUTPUT — ${{ job.status }}"
-            echo "push: ${{ steps.push.outputs.state }} · in-app Google map: ${{ steps.maps.outputs.state }} · $(tr '\n' ' ' < "$RUNNER_TEMP/xcode-version.txt" 2>/dev/null)"
+            echo "push: ${{ steps.push.outputs.state }} · map (OpenStreetMap, no key): on · extra small Google map: ${{ steps.maps.outputs.state }} · $(tr '\n' ' ' < "$RUNNER_TEMP/xcode-version.txt" 2>/dev/null)"
             echo "App code: $SRC · workflow: $GITHUB_SHA"
             if [ "$OUTPUT" = provider-archive ]; then
               echo "Provider package sha256: $SHA. Nothing was uploaded; the owner decides when to hand it over. Keep the INTERNAL dSYMs artifact."

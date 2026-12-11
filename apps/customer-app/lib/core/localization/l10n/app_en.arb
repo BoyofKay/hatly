@@ -1620,5 +1620,8 @@
   "appStatusNewAppLater": "You can keep using this app for now.",
   "appStatusGetNewApp": "Get the new app",
   "appStatusUnavailableTitle": "This app is no longer available",
-  "appStatusUnavailableBody": "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe."
+  "appStatusUnavailableBody": "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe.",
+  "appStatusMyOrders": "My orders",
+  "appStatusOrdersOnlyBanner": "New orders aren't available in this app right now. You can still follow and finish your ongoing orders.",
+  "appStatusBack": "Back"
 }
