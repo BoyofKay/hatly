@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-11 10:15 UTC — PRODUCTION RELEASES of `95f454b` (PR #86) and `6d66663` (PR #88), by Claude (owner-approved)
+- `95f454b` (SMS codes by Firebase, switches OFF): run 48759878056, release `20261211T100259Z-0a100a652d74`; migration `1700013100000-PhoneVerifiedVia` applied (131 → 132); backup + drill OK.
+- `6d66663` (phone numbers accepted without the country code — 010… / 10… / Arabic digits become +20… on the server): QA run 48761004205, Production run 48761613855, release **`20261211T101348Z-a0ee249ef796`**. Rollback target `20261211T100259Z-0a100a652d74`. Drill OK (132 migrations, 191 users). Health 200.
+- Owner note: the customer SMS reset switch was seen ON in Production before Firebase is configured; advised OFF until the Firebase console steps and QA test. The old Unifonic "Customer Authentication — OTP" switch stays OFF (the Firebase switch overrides it for sign-up).
+
 ### 2026-12-11 09:40 UTC — PRODUCTION RELEASE of `8106113` (PR #85), QA on `95f454b` (PR #86, SMS codes by Firebase, all switches OFF), by Claude
 - **Production (owner-approved):** `ACTION=deploy`, run 48755992796 (ops-request `523da561`, identical to `81061135` except `ops/REQUEST`; log `logs/20261211T094109Z-deploy-48755992796.log` on `ops-log`). Release **`20261211T093838Z-da5b41402c2d`**. Rollback target: `20261211T002209Z-cd8e65a46675` (fc9e681). Backup `hatly-prod-20261211T094028Z.dump` + uploads; restore drill OK (125 tables, 131 migrations, 191 users). No pending migrations. Health 200. Off-site backup still NOT CONFIGURED.
 - **PR #86 merged** as `95f454b5` (all CI green). Production does NOT have it yet: pending Production migration `1700013100000-PhoneVerifiedVia`.
