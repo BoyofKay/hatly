@@ -1,1 +1,2 @@
-ACTION=qa-update
+ACTION=deploy
+NOTE="Production: main 6d66663 (PR #88 phone without country code; owner-approved 2026-12-11)"
