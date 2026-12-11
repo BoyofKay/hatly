@@ -1,2 +1,1 @@
-ACTION=deploy
-NOTE="Production: main 95f454b (PR #86, SMS switches OFF; owner-approved 2026-12-11)"
+ACTION=qa-update
