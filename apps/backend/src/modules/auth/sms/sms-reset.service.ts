@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config';
 import { BadRequestException, ForbiddenException, HttpException, HttpStatus, Inject, Injectable, Logger, NotFoundException, Optional, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHash, randomBytes } from 'crypto';
 import type Redis from 'ioredis';
@@ -42,6 +43,8 @@ function requestFormOnly(reason: string): ForbiddenException {
  *  complete: the pass and a new password. The pass works once, for 10 minutes, for this account only. Afterwards the person is signed
  *         out everywhere, the wrong-password counter is cleared, the reset is audited and a "your password was changed" push is sent.
  */
+export interface FirebaseWebConfig { apiKey: string; appId: string; projectId: string; authDomain: string }
+
 @Injectable()
 export class SmsResetService {
   private readonly logger = new Logger(SmsResetService.name);
@@ -56,11 +59,21 @@ export class SmsResetService {
     @Inject(REDIS_CLIENT) private readonly redis: Redis,
     @Optional() private readonly mfa?: StaffMfaService,
     @Optional() private readonly outbox?: NotificationOutboxService,
+    @Optional() private readonly env?: ConfigService,
   ) {}
 
   /** Which flows use an SMS code right now; the rest show the request form. Public: says nothing about any account. */
-  async options(): Promise<SmsFlows> {
-    return this.config.smsFlows();
+  async options(): Promise<SmsFlows & { web: FirebaseWebConfig | null }> {
+    return { ...(await this.config.smsFlows()), web: this.webConfig() };
+  }
+
+  /** The admin panel's Firebase web settings (public identifiers), or null while they are not set. */
+  private webConfig(): FirebaseWebConfig | null {
+    const projectId = this.env?.get<string>('firebaseAuth.projectId');
+    const apiKey = this.env?.get<string>('firebaseAuth.webApiKey');
+    const appId = this.env?.get<string>('firebaseAuth.webAppId');
+    if (!projectId || !apiKey || !appId) return null;
+    return { apiKey, appId, projectId, authDomain: this.env?.get<string>('firebaseAuth.webAuthDomain') || `${projectId}.firebaseapp.com` };
   }
 
   async start(input: { accountType: SmsResetAccountType; idToken: unknown; mfaCode?: string; ip?: string }): Promise<{ resetToken: string; expiresInSeconds: number; passwordRule: 'STAFF' | 'BASIC' }> {

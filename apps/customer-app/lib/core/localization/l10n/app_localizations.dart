@@ -6223,6 +6223,102 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'رجوع'**
   String get appStatusBack;
+
+  /// No description provided for @verifyPhoneNow.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحقق الآن'**
+  String get verifyPhoneNow;
+
+  /// No description provided for @checkoutPromoVerificationRequiredSms.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا العرض للعملاء الجدد بعد التحقق. تحقق من رقم هاتفك.'**
+  String get checkoutPromoVerificationRequiredSms;
+
+  /// No description provided for @checkoutCreditNeedsVerificationSms.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكن استخدامه بعد التحقق من رقم هاتفك. تحقق من رقم هاتفك.'**
+  String get checkoutCreditNeedsVerificationSms;
+
+  /// No description provided for @smsCodeWrong.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكود غير صحيح. راجع الرسالة وحاول مرة أخرى.'**
+  String get smsCodeWrong;
+
+  /// No description provided for @smsCodeExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت صلاحية الكود. اطلب كودًا جديدًا.'**
+  String get smsCodeExpired;
+
+  /// No description provided for @smsTooMany.
+  ///
+  /// In ar, this message translates to:
+  /// **'محاولات كثيرة من هذا الهاتف. حاول لاحقًا.'**
+  String get smsTooMany;
+
+  /// No description provided for @smsUnavailable.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكننا إرسال كود برسالة SMS الآن. حاول لاحقًا.'**
+  String get smsUnavailable;
+
+  /// No description provided for @smsProofInvalid.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم يكتمل التحقق من الرقم. اطلب كودًا جديدًا وحاول مرة أخرى.'**
+  String get smsProofInvalid;
+
+  /// No description provided for @forgotSmsExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'اكتب رقم هاتفك وسنرسل لك كودًا برسالة SMS.'**
+  String get forgotSmsExplain;
+
+  /// No description provided for @forgotSmsSend.
+  ///
+  /// In ar, this message translates to:
+  /// **'أرسل الكود'**
+  String get forgotSmsSend;
+
+  /// No description provided for @forgotSmsNewExplain.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم التأكد من رقمك. اختر كلمة مرور جديدة (8 أحرف على الأقل). سيتم تسجيل خروجك من كل أجهزتك.'**
+  String get forgotSmsNewExplain;
+
+  /// No description provided for @forgotSmsNoAccount.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يوجد حساب في هاتلي بهذا الرقم.'**
+  String get forgotSmsNoAccount;
+
+  /// No description provided for @forgotSmsPassExpired.
+  ///
+  /// In ar, this message translates to:
+  /// **'انتهت مهلة هذه الخطوة (10 دقائق). ابدأ من جديد.'**
+  String get forgotSmsPassExpired;
+
+  /// No description provided for @forgotSmsUseForm.
+  ///
+  /// In ar, this message translates to:
+  /// **'من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريقنا.'**
+  String get forgotSmsUseForm;
+
+  /// No description provided for @forgotSmsFailedUseForm.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم نتمكن من إرسال كود SMS. من فضلك استخدم نموذج الطلب بالأسفل.'**
+  String get forgotSmsFailedUseForm;
+
+  /// No description provided for @forgotNoAccess.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا يمكنك استخدام هذا الهاتف؟'**
+  String get forgotNoAccess;
 }
 
 class _AppLocalizationsDelegate

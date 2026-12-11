@@ -55,7 +55,7 @@ describe('E2E — SMS codes by Firebase (PD-034)', () => {
   afterEach(allOff);
 
   it('every switch is OFF by default: options say so, and a reset by code points to the request form', async () => {
-    expect(expectData<any>(await api('get', '/auth/sms/options'))).toEqual({ customerSignup: false, customerReset: false, driverReset: false, storeStaffReset: false, opsStaffReset: false });
+    expect(expectData<any>(await api('get', '/auth/sms/options'))).toEqual({ customerSignup: false, customerReset: false, driverReset: false, storeStaffReset: false, opsStaffReset: false, web: null });
     const c = await s.customer('Switch Off');
     const r = await api('post', '/auth/password-reset/sms/start', { accountType: 'CUSTOMER', firebaseIdToken: proof(c.phone) });
     expect(r.status).toBe(403);
@@ -201,7 +201,7 @@ describe('E2E — SMS codes by Firebase (PD-034)', () => {
     const c = await s.unverifiedCustomer('Verify Later');
     await s.setConfig('SMS_CUSTOMER_SIGNUP_ENABLED', true);
     const me = expectData<any>(await api('get', '/auth/customer/me', undefined, c.accessToken));
-    expect(me).toMatchObject({ isPhoneVerified: false, smsVerificationAvailable: true });
+    expect(me).toMatchObject({ isPhoneVerified: false, smsVerificationAvailable: true, phone: expect.stringMatching(/^\+20/) });
     const other = await api('post', '/auth/customer/verify-phone/firebase', { firebaseIdToken: proof(nextPhone()) }, c.accessToken);
     expect(reason(other)).toBe('OTHER_NUMBER');
     const ok = expectData<any>(await api('post', '/auth/customer/verify-phone/firebase', { firebaseIdToken: proof(c.phone) }, c.accessToken));

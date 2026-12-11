@@ -564,13 +564,20 @@ export class AuthService {
    * `phoneVerificationAvailable` stays the older (Unifonic code) switch, for apps that only know that flow. `smsVerificationAvailable`
    * (PD-034) says whether the Firebase SMS check is on: newer apps use it to show "Verify your phone number" and the code screen.
    */
-  async getPhoneVerificationStatus(userId: string): Promise<{ isPhoneVerified: boolean; phoneVerificationAvailable: boolean; smsVerificationAvailable: boolean }> {
+  async getPhoneVerificationStatus(userId: string): Promise<{ isPhoneVerified: boolean; phoneVerificationAvailable: boolean; smsVerificationAvailable: boolean; phone?: string }> {
     const isPhoneVerified = await this.getIsPhoneVerified(userId);
-    return {
+    const smsVerificationAvailable = (await this.businessConfigService.smsFlows()).customerSignup;
+    const status: { isPhoneVerified: boolean; phoneVerificationAvailable: boolean; smsVerificationAvailable: boolean; phone?: string } = {
       isPhoneVerified,
       phoneVerificationAvailable: await this.businessConfigService.isCustomerOtpEnabled(),
-      smsVerificationAvailable: (await this.businessConfigService.smsFlows()).customerSignup,
+      smsVerificationAvailable,
     };
+    // PD-034: the app needs the caller's OWN number to ask Firebase for the code; only sent while that can be used.
+    if (smsVerificationAvailable && !isPhoneVerified) {
+      const phone = toEgyptE164((await this.usersService.findById(userId))?.phone ?? '');
+      if (phone) status.phone = phone;
+    }
+    return status;
   }
 
   /** PD-032: customers stay signed in 180 days after their last use (sliding); staff and drivers keep the shorter setting. */

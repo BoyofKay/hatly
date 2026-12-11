@@ -1,7 +1,7 @@
 name: hatly_customer
 description: Hatly customer application — browse vendors, order, and track deliveries.
 publish_to: "none"
-version: 1.12.0+53
+version: 1.13.0+54
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -40,6 +40,9 @@ dependencies:
   # Push notifications
   firebase_core: ^3.4.0
   firebase_messaging: ^15.1.0
+  # PD-034: SMS codes sent by Google Firebase (phone sign-in), and App Check (only our genuine app may ask for a code).
+  firebase_auth: ^5.7.0
+  firebase_app_check: ^0.3.2
 
   # Utilities
   intl: ^0.20.3

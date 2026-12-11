@@ -340,7 +340,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
 
     it('status tells newer apps whether the SMS check is on', async () => {
       const h = buildCustomerHarness({ smsSignup: true, otpEnabled: false, users: [{ id: 'c1', phone: '+201000000555', role: Role.CUSTOMER, isActive: true, isPhoneVerified: false, passwordHash: 'h' }] });
-      expect(await h.service.getPhoneVerificationStatus('c1')).toEqual({ isPhoneVerified: false, phoneVerificationAvailable: false, smsVerificationAvailable: true });
+      expect(await h.service.getPhoneVerificationStatus('c1')).toEqual({ isPhoneVerified: false, phoneVerificationAvailable: false, smsVerificationAvailable: true, phone: '+201000000555' });
     });
   });
 

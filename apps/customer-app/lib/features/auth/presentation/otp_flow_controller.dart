@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/localization/locale_provider.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/phone/phone_code_service.dart';
 import '../data/auth_providers.dart';
 import 'session_controller.dart';
 
@@ -67,10 +69,23 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
   Timer? _cooldownTimer;
 
   /// The registration waiting for its code (in memory only — see the class comment).
-  ({String phone, String fullName, String password})? _pendingRegistration;
+  ({
+    String phone,
+    String fullName,
+    String password,
+    String? website
+  })? _pendingRegistration;
 
   static const _resendCooldownSeconds =
       60; // mirrors the backend's OTP_RESEND_COOLDOWN_SECONDS default
+
+  /// PD-034: set while the code came from Firebase (the "Customer sign-up by SMS code" switch is on). Null = the older server code.
+  String? _firebaseVerificationId;
+  int? _firebaseResendToken;
+  int _firebaseCodesSent = 0;
+
+  PhoneCodeService get _phoneCodes => _ref.read(phoneCodeServiceProvider);
+  String get _languageCode => _ref.read(localeProvider).languageCode;
 
   @override
   void dispose() {
@@ -111,9 +126,22 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
     required String normalizedPhone,
     required String fullName,
     required String password,
+    String? website,
   }) async {
     if (state.isSubmitting) return false;
     state = state.copyWith(isSubmitting: true, clearError: true);
+    final options = await _ref.read(authRepositoryProvider).getSmsOptions();
+    if (options.customerSignup) {
+      _pendingRegistration = (
+        phone: normalizedPhone,
+        fullName: fullName,
+        password: password,
+        website: website
+      );
+      _firebaseCodesSent = 0;
+      _firebaseResendToken = null;
+      return _sendFirebaseCode();
+    }
     try {
       await _ref
           .read(authRepositoryProvider)
@@ -125,13 +153,19 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
             phone: normalizedPhone,
             fullName: fullName,
             password: password,
-            code: null);
+            code: null,
+            website: website);
       }
       state = state.copyWith(isSubmitting: false, errorCode: code);
       return false;
     }
-    _pendingRegistration =
-        (phone: normalizedPhone, fullName: fullName, password: password);
+    _firebaseVerificationId = null;
+    _pendingRegistration = (
+      phone: normalizedPhone,
+      fullName: fullName,
+      password: password,
+      website: website
+    );
     state = state.copyWith(
       step: OtpFlowStep.otpSent,
       phone: normalizedPhone,
@@ -142,12 +176,49 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
     return true;
   }
 
-  /// Creates the account (with [code] when OTP is on) and signs the new customer in.
+  /// PD-034: asks Firebase to text the code (first time or again). Android may read the SMS by itself, which completes at once.
+  Future<bool> _sendFirebaseCode() async {
+    final pending = _pendingRegistration;
+    if (pending == null) return false;
+    final PhoneCodeStart start;
+    try {
+      start = await _phoneCodes.sendCode(pending.phone,
+          languageCode: _languageCode, resendToken: _firebaseResendToken);
+    } on PhoneCodeException catch (e) {
+      state = state.copyWith(isSubmitting: false, errorCode: e.code);
+      return false;
+    }
+    if (start is PhoneCodeAutoVerified) {
+      return _completeRegistration(
+          phone: pending.phone,
+          fullName: pending.fullName,
+          password: pending.password,
+          code: null,
+          firebaseIdToken: start.idToken,
+          website: pending.website);
+    }
+    final sent = start as PhoneCodeSent;
+    _firebaseVerificationId = sent.verificationId;
+    _firebaseResendToken = sent.resendToken ?? _firebaseResendToken;
+    _firebaseCodesSent++;
+    state = state.copyWith(
+      step: OtpFlowStep.otpSent,
+      phone: pending.phone,
+      isSubmitting: false,
+      resendCooldownSeconds: resendWaitSeconds(_firebaseCodesSent),
+    );
+    _startCooldown();
+    return true;
+  }
+
+  /// Creates the account (with [code] when OTP is on, or Google's proof when the Firebase switch is on) and signs the customer in.
   Future<bool> _completeRegistration({
     required String phone,
     required String fullName,
     required String password,
     required String? code,
+    String? firebaseIdToken,
+    String? website,
   }) async {
     try {
       await _ref.read(authRepositoryProvider).passwordRegisterAndPersistSession(
@@ -155,6 +226,8 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
             fullName: fullName,
             password: password,
             code: code,
+            firebaseIdToken: firebaseIdToken,
+            website: website,
           );
     } on ApiException catch (e) {
       state = state.copyWith(
@@ -163,6 +236,7 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
     }
     _cooldownTimer?.cancel();
     _pendingRegistration = null;
+    _firebaseVerificationId = null;
     state = state.copyWith(isSubmitting: false);
     _ref.read(sessionControllerProvider.notifier).markAuthenticated();
     return true;
@@ -179,11 +253,29 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
       return false;
     }
     state = state.copyWith(isSubmitting: true, clearError: true);
+    final verificationId = _firebaseVerificationId;
+    if (verificationId != null) {
+      final String idToken;
+      try {
+        idToken = await _phoneCodes.confirm(verificationId, code);
+      } on PhoneCodeException catch (e) {
+        state = state.copyWith(isSubmitting: false, errorCode: e.code);
+        return false;
+      }
+      return _completeRegistration(
+          phone: pending.phone,
+          fullName: pending.fullName,
+          password: pending.password,
+          code: null,
+          firebaseIdToken: idToken,
+          website: pending.website);
+    }
     return _completeRegistration(
         phone: pending.phone,
         fullName: pending.fullName,
         password: pending.password,
-        code: code);
+        code: code,
+        website: pending.website);
   }
 
   /// Sends a new code to the phone being registered. If the Admin switched OTP off in the meantime there is nothing left to
@@ -197,6 +289,10 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
       return;
     }
     state = state.copyWith(isSubmitting: true, clearError: true);
+    if (_firebaseVerificationId != null) {
+      await _sendFirebaseCode();
+      return;
+    }
     try {
       await _ref
           .read(authRepositoryProvider)
@@ -211,7 +307,8 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
             phone: pending.phone,
             fullName: pending.fullName,
             password: pending.password,
-            code: null);
+            code: null,
+            website: pending.website);
         return;
       }
       state = state.copyWith(isSubmitting: false, errorCode: code);
@@ -225,6 +322,9 @@ class OtpFlowController extends StateNotifier<OtpFlowState> {
   void _resetToForm() {
     _cooldownTimer?.cancel();
     _pendingRegistration = null;
+    _firebaseVerificationId = null;
+    _firebaseResendToken = null;
+    _firebaseCodesSent = 0;
     state = const OtpFlowState();
   }
 

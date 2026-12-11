@@ -24,6 +24,18 @@ class AuthRepository {
     return tokens.mustChangePassword;
   }
 
+  /// PD-034: never cached. A failure to read the switches counts as "all off" (the existing flows keep working).
+  Future<SmsOptions> getSmsOptions() async {
+    try {
+      return await _authApi.getSmsOptions();
+    } catch (_) {
+      return SmsOptions.off;
+    }
+  }
+
+  Future<void> verifyPhoneWithFirebase({required String firebaseIdToken}) =>
+      _authApi.verifyPhoneWithFirebase(firebaseIdToken: firebaseIdToken);
+
   Future<void> requestRegistrationCode({required String phone}) =>
       _authApi.requestRegistrationCode(phone: phone);
 
@@ -33,9 +45,16 @@ class AuthRepository {
     required String fullName,
     required String password,
     String? code,
+    String? firebaseIdToken,
+    String? website,
   }) async {
     final tokens = await _authApi.passwordRegister(
-        phone: phone, fullName: fullName, password: password, code: code);
+        phone: phone,
+        fullName: fullName,
+        password: password,
+        code: code,
+        firebaseIdToken: firebaseIdToken,
+        website: website);
     await _tokenStorage.saveTokens(
         accessToken: tokens.accessToken, refreshToken: tokens.refreshToken);
     await _tokenStorage.saveDisplayName(fullName);

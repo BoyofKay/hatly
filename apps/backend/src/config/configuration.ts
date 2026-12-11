@@ -134,6 +134,11 @@ export default () => ({
   /** PD-034: the Firebase project whose SMS sign-in proofs Hatly accepts. Usually the same project as push. Not a secret. */
   firebaseAuth: {
     projectId: process.env.FIREBASE_AUTH_PROJECT_ID || process.env.FCM_PROJECT_ID,
+    // PD-034: the admin panel's Firebase web app (public identifiers, not secrets: Google's docs say so). Both unset = the panel
+    // shows the request form only.
+    webApiKey: process.env.FIREBASE_WEB_API_KEY,
+    webAppId: process.env.FIREBASE_WEB_APP_ID,
+    webAuthDomain: process.env.FIREBASE_WEB_AUTH_DOMAIN,
   },
 
   fcm: {
