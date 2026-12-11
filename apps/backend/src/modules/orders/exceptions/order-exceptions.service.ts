@@ -16,6 +16,7 @@ import { OrderItemRemovalService, orderItemGrossAmountMinor } from './order-item
 import { OrderVendorSegmentStateMachineService } from '../order-vendor-segment-state-machine.service';
 import { OrderStateMachineService } from '../order-state-machine.service';
 import { OrderStatus } from '../order-status.enum';
+import { customerCancellationBlock, servicePurchaseRecordedFor } from '../customer-cancellation-rule';
 import { Role } from '../../../common/enums/role.enum';
 import {
   CLOSED_EXCEPTION_STATUSES,
@@ -61,9 +62,6 @@ export interface Actor {
  * No substitution of any kind exists. Cancelling goes through the existing authorized cancellation path (the admin controller calls it);
  * this service never cancels an order itself.
  */
-/** Owner decision 2026-12-11: states in which a customer's cancel of an order with nothing left is carried out at once (before pickup). */
-const CANCEL_NOW_ORDER_STATUSES: string[] = ITEM_REMOVAL_ORDER_STATUSES;
-
 @Injectable()
 export class OrderExceptionsService {
   constructor(
@@ -191,15 +189,22 @@ export class OrderExceptionsService {
       await this.event(m, ex.id, 'CUSTOMER_DECISION_RECORDED', actor, null, { decision: params.decision, channel: 'APP' });
       await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_EXCEPTION_DECISION_RECORDED, targetType: 'order', targetId: order.id, metadata: { exceptionId: ex.id, decision: params.decision, channel: 'APP' } }, m);
 
-      if (params.decision === 'CANCEL_ORDER' && this.orderStateMachine && CANCEL_NOW_ORDER_STATUSES.includes(order.status) && !(await this.continueWithoutCheck((sql, p) => m.query(sql, p), ex)).possible) {
-        // Owner decision 2026-12-11: nothing of the order can be prepared, so the customer's cancel is carried out at once through the
-        // ordinary cancellation (same refunds, stock and discount restoration as any cancellation) — no Operations step.
+      const cancelSegments = params.decision === 'CANCEL_ORDER' ? await m.query(`SELECT status, group_type AS "groupType" FROM order_vendor_segments WHERE order_id = $1`, [order.id]) : [];
+      if (
+        params.decision === 'CANCEL_ORDER' &&
+        this.orderStateMachine &&
+        customerCancellationBlock(order.status, cancelSegments, (await servicePurchaseRecordedFor((sql, v) => m.query(sql, v), [order.id])).has(order.id)) === null
+      ) {
+        // Owner decisions 2026-12-11: the customer's cancel follows the ordinary customer cancellation rules (R3/R40) — while the customer may
+        // cancel the order in the app, it is cancelled at once (same refunds, stock and discount restoration); only otherwise is it a request
+        // for Operations, as before.
         const cancelled = await this.orderStateMachine.transitionInTransaction(m, {
           orderId: order.id,
           to: OrderStatus.CANCELLED,
-          actorRole: Role.ADMIN,
-          actorUserId: undefined,
-          cancellationReason: `OUT_OF_STOCK: nothing of the order was available; the customer chose to cancel (case ${ex.id}).`,
+          actorRole: Role.CUSTOMER,
+          actorUserId: params.customerId,
+          cancellationReason: `Items were unavailable; the customer chose to cancel the order (case ${ex.id}).`,
+          customerCancellation: true,
         });
         await m.query(`UPDATE order_vendor_segments SET status = 'CANCELLED' WHERE order_id = $1 AND status::text <> 'CANCELLED'`, [order.id]);
         afterCancel = cancelled.afterCommit;

@@ -462,25 +462,21 @@ describe('E2E — unavailable products after ordering (PD-016)', () => {
       expect((await respond(c, order.id, ex.id, 'CANCEL_ORDER')).status).toBe(409);
     });
 
-    it('a cancel request left in the app waits for authorized Operations; Operations may only execute that answer, not another', async () => {
+    it('the customer\'s cancel follows the ordinary cancellation rules: before pickup it is carried out at once, once (owner decision 2026-12-11)', async () => {
       const { c, order } = await place([[pA, 1], [pB, 1]], 'WALLET', 100000);
       const before = await orderRow(order.id);
       const seg = await segmentOf(order.id, v1);
       const ex = expectData<any>(await mark(v1, seg, [await itemIdOf(order.id, pB.id)]), 201);
+      expect(ex.continueWithoutPossible).toBe(true); // items would remain — the cancel is still the customer's to make
 
       const r = expectData<any>(await respond(c, order.id, ex.id, 'CANCEL_ORDER'), 201);
-      expect(r).toMatchObject({ executed: false });
-      expect(r.exception).toMatchObject({ status: 'AWAITING_OPERATIONS', customerDecision: 'CANCEL_ORDER', decisionChannel: 'APP' });
-      expect((await orderRow(order.id)).status).toBe(before.status); // customer cancellation permissions are unchanged: nothing is cancelled by the answer itself
-
-      expect((await decide(supervisor, ex.id, { decision: 'CONTINUE_WITHOUT', channel: 'PHONE', note: 'trying to override the customer' })).status).toBe(409);
-      expect((await decide(ops, ex.id, { decision: 'CANCEL_ORDER' })).status).toBe(403); // no supervisor authority
-      const done = expectData<any>(await decide(supervisor, ex.id, { decision: 'CANCEL_ORDER' }), 201); // no channel/note needed: the customer's own answer is being executed
-      expect(done.cancelled).toBe(true);
+      expect(r).toMatchObject({ executed: true, cancelled: true });
+      expect(r.exception).toMatchObject({ status: 'RESOLVED', resolution: 'ORDER_CANCELLED', customerDecision: 'CANCEL_ORDER', decisionChannel: 'APP' });
       expect((await orderRow(order.id)).status).toBe('CANCELLED');
       expect((await refunds(c)).map((x: any) => num(x.amount_delta_minor))).toEqual([num(before.total_minor)]);
-      // Running it again is harmless.
+      // Nothing more for Operations to do, and nothing runs twice.
       expect((await decide(supervisor, ex.id, { decision: 'CANCEL_ORDER' })).status).toBe(409); // the case is closed
+      expect((await respond(c, order.id, ex.id, 'CANCEL_ORDER')).status).toBe(201); // a repeated answer changes nothing
       expect((await refunds(c)).length).toBe(1);
     });
   });
