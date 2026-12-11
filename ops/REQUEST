@@ -1,3 +1,1 @@
 ACTION=qa-update
-ARG=""
-NOTE="QA update to main 7672818 (PR 84: customer app status controls, iOS provider build, session fix)"
