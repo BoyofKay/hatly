@@ -1,0 +1,39 @@
+action=fee-matrix arg=qa orders last commit=5fdc895db078b0e09f6eced9e8f584577e510314 run=48835044109 started=2026-12-11T17:20:06Z
+uploaded the reviewed read-only fee test
+
+==== order fees (qa): last  (17:20:10 UTC)
+== orders: how each delivery fee was worked out (EGP, km) — from what was frozen on the order
+order|placed (Cairo)|status|stores / service|address method|neighborhood|neighborhood fee|pin|pin -> neighborhood centre km|priced from|distance method|legs km|km priced|distance fee|far-store surcharge|extra stores|multiplier|delivery fee|fee discount
+HT-100160|12-11 19:09|PENDING|Hema Crepe|MANUAL|كفر إبراهيم العايدي / الكفر القديم|40.00|yes|3.37|neighborhood centre|ROAD|4.90|4.90|37.60|0.00|0.00|-|37.60|0.00
+HT-100159|12-11 19:08|PENDING|Hema Crepe|MANUAL|مدينة بلبيس - الجنوب الغربي / خلف جامع أنس (رب العالمين)|20.00|no|-|neighborhood centre|ROAD|0.35|0.40|15.00|0.00|0.00|-|15.00|0.00
+HT-100158|12-11 19:08|PENDING|Hema Crepe|MANUAL|مدينة بلبيس - الجنوب الغربي / المدينة الصناعية|20.00|yes|13.87|neighborhood centre|ROAD|0.65|0.70|15.00|0.00|0.00|-|15.00|0.00
+HT-100157|12-11 19:07|PENDING|Hema Crepe|MANUAL|مدينة بلبيس - الجنوب الغربي / المدينة الصناعية|20.00|yes|13.87|neighborhood centre|ROAD|0.65|0.70|15.00|0.00|0.00|-|15.00|0.00
+HT-100156|12-11 19:06|PENDING|Hema Crepe|MANUAL|طريق العاشر من رمضان / الطيارة|46.00|yes|5.94|neighborhood centre|ROAD|4.60|4.60|36.40|0.00|0.00|-|36.40|0.00
+HT-100155|12-11 19:06|PENDING|Hema Crepe|MANUAL|سعدون / خلف مصنع الجوت|25.00|no|-|neighborhood centre|ROAD|1.62|1.60|16.00|0.00|0.00|-|16.00|0.00
+HT-100154|12-11 19:03|PENDING|Hema Crepe|MANUAL|البلاشون / منشأة السلام|15.00|yes|-|neighborhood fee|-|-|-|15.00|0.00|0.00|-|15.00|0.00
+HT-100153|12-11 19:02|PENDING|Hema Crepe|MANUAL|طريق عبد المنعم رياض / مساكن الشيخ عمر|25.00|yes|0.02|neighborhood centre|ROAD|1.59|1.60|16.00|0.00|0.00|-|16.00|0.00
+HT-100152|12-11 19:02|PENDING|Hema Crepe|MANUAL|البلاشون / منشأة السلام|15.00|yes|-|neighborhood fee|-|-|-|15.00|0.00|0.00|-|7.50|7.50
+HT-100151|12-11 02:18|PENDING|Mama crepe + Emad mourad grills|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.84 + 0.44|2.30|23.00|1.50|5.00|-|24.50|0.00
+HT-100150|12-11 02:04|PENDING|Koshary sobhy + Crispo|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.05 + 0.70|1.80|18.00|2.50|5.00|-|20.50|0.00
+HT-100149|12-11 02:04|CANCELLED|Hema Crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.13|1.20|15.00|0.00|0.00|-|0.00|0.00
+HT-100148|12-11 01:43|PENDING|Mama crepe + Emad mourad grills|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.84 + 0.44|2.30|23.00|1.50|5.00|-|29.50|0.00
+HT-100147|12-11 01:39|PENDING|Hema Crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.13|1.20|15.00|0.00|0.00|-|15.00|0.00
+HT-100146|12-11 01:28|PENDING|Yasin grills|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|0.63|0.70|15.00|1.50|0.00|-|16.50|0.00
+HT-100145|12-11 01:28|CANCELLED|Koshary sobhy|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.25|1.30|15.00|2.50|0.00|-|0.00|0.00
+HT-100144|12-11 01:27|PENDING|Tarweqa|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|0.76|0.80|15.00|0.00|0.00|-|15.00|0.00
+HT-100143|12-11 01:03|DELIVERED|DELIVER_TO_PLACE|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|From -> To route|ROAD|1.90|1.90|19.00|0.00|0.00|1.5|28.50|0.00
+HT-100142|12-11 00:54|PENDING|Hema Crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.13|1.20|15.00|0.00|0.00|-|15.00|0.00
+HT-100141|12-10 21:48|DELIVERED|DELIVER_TO_PLACE|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|From -> To route|ROAD|1.90|1.90|19.00|0.00|0.00|1.5|28.50|0.00
+HT-100140|12-10 20:23|DELIVERED|Hema Crepe + Emad mourad grills|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.46 + 0.44|1.90|19.00|0.00|5.00|-|24.00|0.00
+HT-100139|12-10 19:14|DELIVERED|DELIVER_TO_PLACE|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|From -> To route|ROAD|1.90|1.90|19.00|0.00|0.00|1.5|28.50|0.00
+HT-100138|12-10 18:33|FAILED_DELIVERY|Hema Crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.13|1.20|15.00|0.00|0.00|-|15.00|0.00
+HT-100137|12-10 18:28|CANCELLED|Mama crepe + Emad mourad grills|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.84 + 0.44|2.30|23.00|1.50|5.00|-|0.00|0.00
+HT-100136|12-10 18:16|DELIVERED|DELIVER_TO_PLACE|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|From -> To route|ROAD|1.90|1.90|19.00|0.00|0.00|1.5|28.50|0.00
+HT-100135|12-10 18:10|DELIVERED|Koshary sobhy|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.25|1.30|15.00|2.50|0.00|-|17.50|0.00
+HT-100134|12-10 14:14|DELIVERED|Crispo|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|0.70|0.70|15.00|2.00|0.00|-|17.00|0.00
+HT-100133|12-10 14:12|CANCELLED|Crispo|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|0.70|0.70|15.00|2.00|0.00|-|0.00|0.00
+HT-100132|12-10 13:14|FAILED_DELIVERY|Crispo|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|0.70|0.70|15.00|2.00|0.00|-|17.00|0.00
+HT-100131|12-10 13:07|CANCELLED|Mama crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / خلف الشيخ عبد العظيم|15.00|yes|1.14|neighborhood centre|ROAD|1.49|1.50|15.00|1.50|0.00|-|0.00|0.00
+(30 orders)
+== done: read-only, nothing was saved
+job status: success
