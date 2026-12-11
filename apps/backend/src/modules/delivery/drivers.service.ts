@@ -1,3 +1,4 @@
+import { egyptPhoneVariants } from '../../common/phone/egypt-phone';
 import { ACTIVE_DRIVER_ORDER_STATUSES, recomputeDriverAvailability } from './driver-capacity';
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -70,7 +71,7 @@ export class DriversService {
 
     return this.dataSource.transaction(async (manager) => {
       // One account per type per phone (owner decision 2026-12-04): the same number may also be a customer.
-      const existingUser = await manager.findOne(User, { where: { phone: params.phone, role: In(rolesOfKind('DRIVER')) } });
+      const existingUser = await manager.findOne(User, { where: { phone: In([...new Set([params.phone, ...egyptPhoneVariants(params.phone)])]), role: In(rolesOfKind('DRIVER')) } });
       if (existingUser) {
         throw new ConflictException({
           message: 'This phone number already has an account of this type.',

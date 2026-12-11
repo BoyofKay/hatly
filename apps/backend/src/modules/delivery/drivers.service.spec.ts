@@ -11,7 +11,7 @@ function buildHarness(seed: { users?: any[] } = {}) {
 
   const manager = {
     findOne: async (EntityClass: any, opts: any) => {
-      if (EntityClass === User) return users.get(opts.where.phone) ?? null;
+      if (EntityClass === User) { const p = opts.where.phone; const forms: string[] = Array.isArray(p?._value) ? p._value : [p]; for (const f of forms) if (users.has(f)) return users.get(f); return null; }
       throw new Error(`unhandled findOne ${EntityClass.name}`);
     },
     create: (_EntityClass: any, data: any) => ({ ...data }),

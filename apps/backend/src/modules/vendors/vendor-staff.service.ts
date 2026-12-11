@@ -1,3 +1,4 @@
+import { egyptPhoneVariants } from '../../common/phone/egypt-phone';
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource, In } from 'typeorm';
 import * as bcrypt from 'bcrypt';
@@ -59,7 +60,7 @@ export class VendorStaffService {
       }
 
       // One account per type per phone (owner decision 2026-12-04): the same number may also be a customer.
-      const existingUser = await manager.findOne(User, { where: { phone: params.phone, role: In(rolesOfKind('DASHBOARD')) } });
+      const existingUser = await manager.findOne(User, { where: { phone: In([...new Set([params.phone, ...egyptPhoneVariants(params.phone)])]), role: In(rolesOfKind('DASHBOARD')) } });
       if (existingUser) {
         throw new ConflictException({
           message: 'This phone number already has an account of this type.',

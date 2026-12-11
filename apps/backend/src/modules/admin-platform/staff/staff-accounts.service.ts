@@ -1,3 +1,4 @@
+import { egyptPhoneVariants } from '../../../common/phone/egypt-phone';
 import { AccountBlocksService } from '../../auth/sms/account-blocks.service';
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -285,7 +286,7 @@ export class StaffAccountsService {
 
   private async assertPhoneFree(phone: string): Promise<void> {
     // One dashboard account per phone (Hatly staff or store staff); the same number may also be a customer or a driver (2026-12-04).
-    const [row] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND account_kind = 'DASHBOARD' LIMIT 1`, [phone]);
+    const [row] = await this.ds.query(`SELECT 1 FROM users WHERE phone = ANY($1) AND account_kind = 'DASHBOARD' LIMIT 1`, [[...new Set([phone, ...egyptPhoneVariants(phone)])]]);
     if (row) throw new ConflictException({ message: 'This phone number already has a dashboard account (Hatly staff or store staff).', details: { code: 'PHONE_IN_USE' } });
   }
 
