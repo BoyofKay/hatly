@@ -1,4 +1,6 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { egyptPhoneVariants, sameEgyptPhone, toEgyptE164 } from '../../../common/phone/egypt-phone';
+import { AccountBlocksService } from '../../auth/sms/account-blocks.service';
+import { BadRequestException, ConflictException, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { DataSource, EntityManager } from 'typeorm';
 import { RefreshTokenStore } from '../../auth/refresh-token.store';
@@ -48,6 +50,7 @@ export class AdminRecordsService {
   constructor(
     private readonly ds: DataSource,
     private readonly sessions: RefreshTokenStore,
+    @Optional() private readonly blocks?: AccountBlocksService,
   ) {}
 
   async remove(kind: DeletableKind, id: string): Promise<DeleteResult> {
@@ -274,6 +277,9 @@ export class AdminRecordsService {
     // A "forgot password" request from the app is answered by this reset.
     await this.ds.query(`UPDATE password_reset_requests SET resolved_at = now(), resolution = 'RESET' WHERE user_id = $1 AND resolved_at IS NULL`, [row.user_id]);
     await this.sessions.revoke(row.user_id);
+    // PD-034 §6: also clears Hatly's own blocks (the 15-minute wrong-password block and today's SMS-reset count), so it works at once.
+    const [u] = await this.ds.query(`SELECT phone FROM users WHERE id = $1`, [row.user_id]);
+    if (u?.phone) await this.blocks?.clearAll(u.phone);
   }
 
   /** Open "forgot password" requests from the driver app, oldest first (for the Drivers page). */
@@ -302,7 +308,12 @@ export class AdminRecordsService {
     if (!u) throw new NotFoundException('Customer not found.');
     // check the phone before anything is saved, so a refused edit changes nothing
     if (input.phone) {
-      const [takenPhone] = await this.ds.query(`SELECT 1 FROM users WHERE phone = $1 AND id <> $2 AND account_kind = (SELECT account_kind FROM users WHERE id = $2) LIMIT 1`, [input.phone, id]);
+      // PD-034: customer numbers are kept in one form (+20…); another account with ANY form of this number already has it.
+      input = { ...input, phone: toEgyptE164(input.phone) ?? input.phone };
+      const [takenPhone] = await this.ds.query(
+        `SELECT 1 FROM users WHERE phone = ANY($1) AND id <> $2 AND account_kind = (SELECT account_kind FROM users WHERE id = $2) LIMIT 1`,
+        [[...new Set([input.phone, ...egyptPhoneVariants(input.phone)])], id],
+      );
       if (takenPhone) blocked('Another account of this type already uses this phone number.', 'PHONE_IN_USE');
     }
     if (input.email !== undefined) {
@@ -312,6 +323,16 @@ export class AdminRecordsService {
         if (taken) blocked('Another account already uses this email.', 'EMAIL_IN_USE');
       }
       await this.ds.query(`UPDATE users SET email = $2, updated_at = now() WHERE id = $1`, [id, email]);
+    }
+    const [before] = await this.ds.query(`SELECT phone FROM users WHERE id = $1`, [id]);
+    // V5 (PD-034): a NEW sign-in number has not been verified by anyone: both verification marks are cleared (vouchers already given stay).
+    // Cleared BEFORE the number is saved, so a failure in between can never leave a new number carrying the old verification.
+    if (input.phone && !sameEgyptPhone(input.phone, before?.phone) && input.phone !== before?.phone) {
+      await this.ds.query(
+        `UPDATE users SET is_phone_verified = false, phone_verified_via = NULL, phone_verified_at = NULL,
+                promo_verified_at = NULL, promo_verification_method = NULL, promo_verified_by_user_id = NULL, updated_at = now() WHERE id = $1`,
+        [id],
+      );
     }
     const person = input.fullName !== undefined || input.phone !== undefined ? await this.editPerson(id, input, id) : null;
     const [row] = await this.ds.query(`SELECT full_name, phone, email FROM users WHERE id = $1`, [id]);

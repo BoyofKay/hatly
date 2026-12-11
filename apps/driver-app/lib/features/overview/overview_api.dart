@@ -302,10 +302,37 @@ class OverviewApi {
   }
 
   /// "Forgot password?" — asks Hatly operations for a temporary password. The server answers the same for any phone.
-  Future<void> requestPasswordReset(String phone) async {
-    await _client.dio
-        .post('/auth/password-reset/request',
-            data: {'phone': phone, 'accountType': 'DRIVER'});
+  Future<void> requestPasswordReset(String phone, {String? website}) async {
+    await _client.dio.post('/auth/password-reset/request', data: {
+      'phone': phone,
+      'accountType': 'DRIVER',
+      if (website != null && website.isNotEmpty) 'website': website,
+    });
+  }
+
+  /// PD-034: is "Forgot password?" by SMS code switched on for drivers? Never cached; any failure counts as off (the request form).
+  Future<bool> smsDriverResetOn() async {
+    try {
+      final res = await _client.dio.get('/auth/sms/options');
+      final data = (res.data as Map)['data'];
+      return data is Map && data['driverReset'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// PD-034 step 1: Google's proof for the number -> a reset pass (10 minutes, once). Throws [DioException]; refusals:
+  /// USE_REQUEST_FORM (switch off or 5 resets today), SMS_PROOF_INVALID, NO_ACCOUNT.
+  Future<String> smsResetStart(String firebaseIdToken) async {
+    final res = await _client.dio.post('/auth/password-reset/sms/start',
+        data: {'accountType': 'DRIVER', 'firebaseIdToken': firebaseIdToken});
+    return ((res.data as Map)['data'] as Map)['resetToken'] as String;
+  }
+
+  /// PD-034 step 2: the reset pass and the new password; signs the driver out everywhere. Refusals: RESET_PASS_INVALID, WEAK_PASSWORD.
+  Future<void> smsResetComplete(String resetToken, String newPassword) async {
+    await _client.dio.post('/auth/password-reset/sms/complete',
+        data: {'resetToken': resetToken, 'newPassword': newPassword});
   }
 
   /// Completes it (owner decision 2026-11-23): the temporary password Operations gave + a new password, on the same screen.

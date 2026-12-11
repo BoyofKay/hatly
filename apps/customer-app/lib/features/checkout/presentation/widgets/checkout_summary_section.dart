@@ -134,9 +134,15 @@ class _ItemRow extends StatelessWidget {
 /// The server's totals: subtotal, discount, delivery fee, wallet, total and what is still due.
 class CheckoutTotals extends StatelessWidget {
   const CheckoutTotals(
-      {super.key, required this.quote, this.deliveryOnly = false});
+      {super.key,
+      required this.quote,
+      this.deliveryOnly = false,
+      this.smsVerify = false});
 
   final CheckoutQuote quote;
+
+  /// PD-034 (V3): see CheckoutCouponSection.smsVerify.
+  final bool smsVerify;
 
   /// Wasally: no merchandise, so no subtotal line — just the delivery fee and the total.
   final bool deliveryOnly;
@@ -228,7 +234,7 @@ class CheckoutTotals extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 2),
                 child: Text(
-                  '${l10n.voucherCreditLeft(formatMinorUnits(quote.credit!.balanceMinor, context))} · ${creditBlockedMessage(l10n, quote.credit!, context)}',
+                  '${l10n.voucherCreditLeft(formatMinorUnits(quote.credit!.balanceMinor, context))} · ${creditBlockedMessage(l10n, quote.credit!, context, smsVerify: smsVerify)}',
                   key: const Key('checkout-credit-not-used'),
                   style: context.type.caption,
                 ),
@@ -412,14 +418,18 @@ class _DiscountsBreakdown extends StatelessWidget {
 
 /// Why the customer's Hatly credit pays nothing on this order (the first held voucher's reason).
 String creditBlockedMessage(
-    AppLocalizations l10n, QuoteCredit credit, BuildContext context) {
+    AppLocalizations l10n, QuoteCredit credit, BuildContext context,
+    {bool smsVerify = false}) {
   final b = credit.blocked.isEmpty ? null : credit.blocked.first;
   switch (b?.reason) {
     case 'PROMO_VERIFICATION_REQUIRED':
-      return l10n.checkoutCreditNeedsVerification;
+      return smsVerify
+          ? l10n.checkoutCreditNeedsVerificationSms
+          : l10n.checkoutCreditNeedsVerification;
     case 'PROMO_MIN_SUBTOTAL':
       return b!.shortByMinor != null && b.shortByMinor! > 0
-          ? l10n.checkoutCreditAddMore(formatMinorUnits(b.shortByMinor!, context))
+          ? l10n
+              .checkoutCreditAddMore(formatMinorUnits(b.shortByMinor!, context))
           : l10n.checkoutCreditNotForOrder;
     case 'PROMO_BUDGET_EXHAUSTED':
       return l10n.checkoutCreditNotAvailableNow;

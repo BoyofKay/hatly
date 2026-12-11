@@ -60,7 +60,8 @@ class FcmService {
     if (_initialized) return;
     _initialized = true;
 
-    await Firebase.initializeApp();
+    // PD-034: the SMS code may have started Firebase already.
+    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
 
     // iOS requires explicit permission; most Android versions grant
     // by default (a no-op there), so this call is safe on both.
