@@ -11,7 +11,7 @@ import '../../features/notifications/data/device_token_api.dart';
 
 final tokenStorageProvider = Provider<TokenStorage>((ref) => TokenStorage());
 
-final apiClientProvider = Provider<ApiClient>((ref) {
+final Provider<ApiClient> apiClientProvider = Provider<ApiClient>((ref) {
   return ApiClient(
     baseUrl: kApiBaseUrl,
     tokenStorage: ref.watch(tokenStorageProvider),

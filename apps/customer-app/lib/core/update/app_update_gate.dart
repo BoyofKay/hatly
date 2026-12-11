@@ -79,7 +79,8 @@ class AppUpdateInfo {
 }
 
 /// Reads the server's update info; replaceable in tests.
-final appUpdateInfoProvider = FutureProvider<AppUpdateInfo>((ref) async {
+final FutureProvider<AppUpdateInfo> appUpdateInfoProvider =
+    FutureProvider<AppUpdateInfo>((ref) async {
   final platform = AppIdentity.platform;
   final build = await AppIdentity.build();
   return ref.read(apiClientProvider).request(
