@@ -416,8 +416,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   },
   {
     "key": "CUSTOMER_APP_LATEST_BUILD",
-    "label": "Latest customer app build",
-    "labelAr": "أحدث إصدار من تطبيق العملاء",
+    "label": "Android customer app — latest build",
+    "labelAr": "تطبيق العملاء على Android — أحدث إصدار",
     "type": "integer",
     "help": "The number after \"+\" in the newest customer app version (e.g. 42 for 1.5.0+42). Customers on an older build see \"Update now / Remind me later\" when they open the app. Raise it after every new release. Blank = no prompt.",
     "helpAr": "الرقم بعد علامة \"+\" في أحدث إصدار من تطبيق العملاء (مثلًا 42 للإصدار 1.5.0+42). العملاء على إصدار أقدم يرون \"حدّث الآن / ذكّرني لاحقًا\" عند فتح التطبيق. ارفعه بعد كل إصدار جديد. عدم التحديد = لا تذكير.",
@@ -425,8 +425,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   },
   {
     "key": "CUSTOMER_APP_UPDATE_URL",
-    "label": "Customer app update link",
-    "labelAr": "رابط تحديث تطبيق العملاء",
+    "label": "Android customer app — update link",
+    "labelAr": "تطبيق العملاء على Android — رابط التحديث",
     "type": "string",
     "help": "Where \"Update now\" sends the customer: the Google Play page or a direct download (https://). Blank = the Google Play page of the Hatly app.",
     "helpAr": "المكان الذي يفتحه زر \"حدّث الآن\": صفحة التطبيق على Google Play أو رابط تحميل مباشر (https://). عدم التحديد = صفحة تطبيق هاتلي على Google Play.",
@@ -444,8 +444,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
       "MIGRATION_REQUIRED",
       "REVOKED"
     ],
-    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the other phone app, drivers, stores and this admin panel keep working. Takes effect within 30 seconds. Blank = ACTIVE.",
-    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل التطبيق الآخر والمندوبين والمتاجر ولوحة الإدارة. يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
+    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the customer app on the other phone type (iPhone/Android), drivers, stores and this admin panel keep working. Takes effect within 30 seconds. Blank = ACTIVE.",
+    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل تطبيق العملاء على النوع الآخر من الهواتف (iPhone/Android) والمندوبين والمتاجر ولوحة الإدارة. يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
     "clearable": true
   },
   {
@@ -460,8 +460,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
       "MIGRATION_REQUIRED",
       "REVOKED"
     ],
-    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the other phone app, drivers, stores and this admin panel keep working. Takes effect within 30 seconds. Blank = ACTIVE.",
-    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل التطبيق الآخر والمندوبين والمتاجر ولوحة الإدارة. يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
+    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the customer app on the other phone type (iPhone/Android), drivers, stores and this admin panel keep working. On Android the replacement link is the \"Android customer app — update link\" setting. Takes effect within 30 seconds. Blank = ACTIVE.",
+    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل تطبيق العملاء على النوع الآخر من الهواتف (iPhone/Android) والمندوبين والمتاجر ولوحة الإدارة. على Android رابط التطبيق البديل هو إعداد «تطبيق العملاء على Android — رابط التحديث». يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
     "clearable": true
   },
   {
@@ -470,7 +470,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "labelAr": "تطبيق العملاء على iPhone — أقدم إصدار مسموح",
     "type": "integer",
     "help": "Customers on an older iPhone build (the number after \"+\") must update before they can continue. Blank = no minimum.",
-    "helpAr": "العملاء على إصدار أقدم على iPhone (الرقم بعد \"+\") يجب أن يحدّثوا قبل المتابعة. عدم التحديد = لا حد أدنى.",
+    "helpAr": "يجب على العملاء الذين يستخدمون إصدارًا أقدم على iPhone (الرقم بعد \"+\") التحديث قبل المتابعة. عدم التحديد = لا حد أدنى.",
     "clearable": true
   },
   {
@@ -479,7 +479,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "labelAr": "تطبيق العملاء على Android — أقدم إصدار مسموح",
     "type": "integer",
     "help": "Customers on an older Android build must update before they can continue. Only apps from version 1.12 onwards are checked. Blank = no minimum.",
-    "helpAr": "العملاء على إصدار أقدم على Android يجب أن يحدّثوا قبل المتابعة. يُفحص فقط من الإصدار 1.12 فما بعد. عدم التحديد = لا حد أدنى.",
+    "helpAr": "يجب على العملاء الذين يستخدمون إصدارًا أقدم على Android التحديث قبل المتابعة. يُفحص فقط من الإصدار 1.12 فما بعد. عدم التحديد = لا حد أدنى.",
     "clearable": true
   },
   {
@@ -514,8 +514,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "label": "Customer app notice (English)",
     "labelAr": "رسالة تطبيق العملاء (بالإنجليزية)",
     "type": "string",
-    "help": "Optional text on the maintenance / new-app screens. Shown only when both English and Arabic are filled in. Blank = the app's own text.",
-    "helpAr": "نص اختياري على شاشات الصيانة / التطبيق الجديد. يظهر فقط عند تعبئة الإنجليزية والعربية معًا. عدم التحديد = نص التطبيق نفسه.",
+    "help": "Optional text shown on the app status screens (maintenance, update required, new app, switched off). Shown only when both English and Arabic are filled in. Blank = the app's own text.",
+    "helpAr": "نص اختياري يظهر على شاشات حالة التطبيق (الصيانة، التحديث الإجباري، التطبيق الجديد، الإيقاف). يظهر فقط عند تعبئة الإنجليزية والعربية معًا. عدم التحديد = نص التطبيق نفسه.",
     "clearable": true
   },
   {
@@ -628,9 +628,15 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
     // Owner 2026-12-11: switching a customer app off is high-impact — say what it does and ask again.
     if (field.key.endsWith('_APP_STATUS') && parsed !== 'ACTIVE' && parsed !== 'MIGRATION_RECOMMENDED') {
       const app = field.key.includes('IOS') ? 'iPhone' : 'Android';
+      const names: Record<string, [string, string]> = {
+        MAINTENANCE: ['under maintenance', 'تحت الصيانة'],
+        MIGRATION_REQUIRED: ['must move to the new app', 'الانتقال الإجباري للتطبيق الجديد'],
+        REVOKED: ['switched off', 'إيقاف التطبيق'],
+      };
+      const [label, labelAr] = names[String(parsed)] ?? [String(parsed), String(parsed)];
       if (!window.confirm(t(
-        `Set the ${app} customer app to ${String(parsed)}? Every customer using it will be stopped within 30 seconds (signed-in customers too) and shown only the matching screen. Orders, wallets and accounts are not deleted. Continue?`,
-        `ضبط تطبيق العملاء على ${app} إلى ${String(parsed)}؟ سيتوقف كل عميل يستخدمه خلال 30 ثانية (حتى المسجّلين) ولن يرى إلا الشاشة المناسبة. لا تُحذف الطلبات ولا المحافظ ولا الحسابات. متابعة؟`,
+        `Set the ${app} customer app to "${label}"? Every customer using it, including signed-in customers, will be stopped within 30 seconds and will only see the screen for this status. Orders, wallets and accounts are not deleted. Continue?`,
+        `تغيير حالة تطبيق العملاء على ${app} إلى «${labelAr}»؟ سيتوقف التطبيق خلال 30 ثانية لدى كل من يستخدمه، بمن فيهم من سجّلوا الدخول، ولن يرى إلا شاشة هذه الحالة. لا تُحذف الطلبات ولا المحافظ ولا الحسابات. متابعة؟`,
       ))) return;
     }
     setIsSaving(true);

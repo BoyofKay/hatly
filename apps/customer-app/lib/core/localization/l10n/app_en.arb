@@ -1614,11 +1614,11 @@
   "appStatusMaintenanceTitle": "Hatly is under maintenance",
   "appStatusMaintenanceBody": "We're making some improvements. Please try again in a little while.",
   "appStatusUpdateTitle": "Please update Hatly",
-  "appStatusUpdateBody": "This version of the app is no longer supported. Update it to continue — your account, orders and wallet are safe.",
+  "appStatusUpdateBody": "This version of the app is no longer supported. Update it to continue — your account, orders, wallet and points are safe.",
   "appStatusNewAppTitle": "Hatly has a new app",
   "appStatusNewAppBody": "Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.",
   "appStatusNewAppLater": "You can keep using this app for now.",
   "appStatusGetNewApp": "Get the new app",
   "appStatusUnavailableTitle": "This app is no longer available",
-  "appStatusUnavailableBody": "Please install Hatly from the official store or contact us. Your account, orders and wallet are safe."
+  "appStatusUnavailableBody": "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe."
 }

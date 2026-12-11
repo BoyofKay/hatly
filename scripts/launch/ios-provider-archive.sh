@@ -102,7 +102,6 @@ cat > "$STAGE/MANIFEST.json" <<EOF
   "entitlements": { "aps-environment": "$APS" },
   "team_id_in_archive": "${TEAM_ID:-not set — add it (PROVIDER_GUIDE.md step 3)}",
   "uses_non_exempt_encryption": false,
-  "build_workflow": "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}",
   "toolchain": "$(tr '\n' ' ' < "$RUNNER_TEMP/xcode-version.txt" | sed 's/  */ /g') · Flutter $(flutter --version --machine 2>/dev/null | plutil -extract frameworkVersion raw -o - - 2>/dev/null || echo 3.47.3)",
   "content_fingerprint_sha256": "$FP"
 }

@@ -36,7 +36,8 @@ export class CustomerAppChannelGuard implements CanActivate {
     const m = HEADER.exec(raw.trim());
     if (!m) return true;
     const path = (req.originalUrl ?? req.url ?? '').split('?')[0];
-    if (/\/app-updates\//.test(path) || /\/health(\/|$)/.test(path)) return true;
+    // Anchored to the API prefix (api/v1 by default), so no other route can borrow the bypass.
+    if (/^\/(?:api\/v\d+\/)?(?:app-updates\/|health(?:\/|$))/.test(path)) return true;
     const platform = m[1] as CustomerAppPlatform;
     const build = Number(m[2]);
     const policy = await this.config.getCustomerAppChannelPolicy(platform);

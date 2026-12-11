@@ -84,6 +84,8 @@ jobs:
           # packaging scripts come from this workflow's commit.
           [[ "$SRC" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_ref must be a full 40-character commit id"; exit 1; }
           git merge-base --is-ancestor "$SRC" origin/main || { echo "::error::$SRC is not on main"; exit 1; }
+          # The scripts and native project below run with the build secrets, so they must come from reviewed code too.
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::run this workflow from main"; exit 1; }
           git checkout "$GITHUB_SHA" -- apps/customer-app/ios scripts/launch/ios-provider-archive.sh scripts/launch/scan-release-artifact.sh docs/launch/IOS_PROVIDER_GUIDE.md deploy/ios
           echo "App code: $SRC ($(git log -1 --format=%s "$SRC"))"
           echo "src=$SRC" >> "$GITHUB_OUTPUT"

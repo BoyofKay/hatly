@@ -57,7 +57,7 @@ export function isAppStoreLink(v: unknown): boolean {
   try { u = new URL(v.trim()); } catch { return false; }
   const host = u.hostname.toLowerCase();
   return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
-    (['apps.apple.com', 'play.google.com', 'hatly.dev'].includes(host) || host.endsWith('.hatly.dev'));
+    ['apps.apple.com', 'play.google.com', 'hatly.dev', 'www.hatly.dev'].includes(host);
 }
 
 /** What the customer app is told about its own channel (public; no customer data). */
@@ -632,7 +632,8 @@ export class BusinessConfigService {
       latestBuild: ios ? num(await read(BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD)) : android!.latestBuild,
       minBuild,
       updateUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL)) : android!.updateUrl,
-      replacementUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL)) : android!.updateUrl,
+      // Android has no own replacement key: the update link doubles as it, but only when it is a store page or our own site.
+      replacementUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL)) : link(android!.updateUrl),
       message: en && ar ? { en, ar } : null,
       supportWhatsapp: await this.getCustomerSupportWhatsappNumber(),
     };

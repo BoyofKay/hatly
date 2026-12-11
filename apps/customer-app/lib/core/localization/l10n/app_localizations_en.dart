@@ -3527,7 +3527,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appStatusUpdateTitle => "Please update Hatly";
 
   @override
-  String get appStatusUpdateBody => "This version of the app is no longer supported. Update it to continue — your account, orders and wallet are safe.";
+  String get appStatusUpdateBody => "This version of the app is no longer supported. Update it to continue — your account, orders, wallet and points are safe.";
 
   @override
   String get appStatusNewAppTitle => "Hatly has a new app";
@@ -3545,5 +3545,5 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appStatusUnavailableTitle => "This app is no longer available";
 
   @override
-  String get appStatusUnavailableBody => "Please install Hatly from the official store or contact us. Your account, orders and wallet are safe.";
+  String get appStatusUnavailableBody => "Please install Hatly from the official store or contact us. Your account, orders, wallet and points are safe.";
 }

@@ -3493,23 +3493,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get appStatusUpdateTitle => "يرجى تحديث هاتلي";
 
   @override
-  String get appStatusUpdateBody => "هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك في أمان.";
+  String get appStatusUpdateBody => "هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك ونقاطك محفوظة.";
 
   @override
-  String get appStatusNewAppTitle => "لهاتلي تطبيق جديد";
+  String get appStatusNewAppTitle => "تطبيق هاتلي الجديد متاح";
 
   @override
-  String get appStatusNewAppBody => "يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. حسابك وطلباتك ومحفظتك ونقاطك كلها موجودة.";
+  String get appStatusNewAppBody => "يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. ستجد حسابك وطلباتك ومحفظتك ونقاطك كما هي.";
 
   @override
   String get appStatusNewAppLater => "يمكنك مواصلة استخدام هذا التطبيق حاليًا.";
 
   @override
-  String get appStatusGetNewApp => "تحميل التطبيق الجديد";
+  String get appStatusGetNewApp => "حمّل التطبيق الجديد";
 
   @override
   String get appStatusUnavailableTitle => "هذا التطبيق لم يعد متاحًا";
 
   @override
-  String get appStatusUnavailableBody => "يرجى تثبيت هاتلي من المتجر الرسمي أو التواصل معنا. حسابك وطلباتك ومحفظتك في أمان.";
+  String get appStatusUnavailableBody => "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.";
 }
