@@ -1,6 +1,7 @@
 name: Customer app iOS build
 
-# App Store build of the customer app "Hatly" (com.hatly.customer, Production API). No iOS QA app (owner decision 2026-12-09) and
+# App Store build of the customer app "Hatly" (dev.hatly.customer, Production API; owner 2026-12-11: Apple refused
+# com.hatly.customer, so the iPhone app uses the same id as the Android app). No iOS QA app (owner decision 2026-12-09) and
 # no TestFlight (owner decision 2026-12-11): the build goes straight to App Review. Manual only (Actions → Customer app iOS build →
 # Run workflow); never on a push. Merging never builds or publishes. Owner steps: docs/launch/IOS_RELEASE_TRACK.md.
 #
@@ -24,7 +25,7 @@ on:
         options: [provider-archive, signed-ipa]
         default: provider-archive
       team_id:
-        description: 'provider-archive: the provider''s Apple Team ID (10 characters, not secret). Empty = he adds it on his Mac.'
+        description: 'provider-archive: the provider''s Apple Team ID (10 characters, not secret). REQUIRED: without it Xcode says "No Team Found in Archive".'
         type: string
         default: ''
       source_ref:
@@ -51,7 +52,7 @@ jobs:
       run:
         working-directory: apps/customer-app
     env:
-      BUNDLE_ID: com.hatly.customer
+      BUNDLE_ID: dev.hatly.customer
       APP_NAME: Hatly
       API_BASE_URL: https://api.hatly.dev/api/v1
       OUTPUT: ${{ inputs.output }}
@@ -110,7 +111,10 @@ jobs:
         run: |
           # Android Production has push on (google-services.json). On iOS it needs: the Firebase iOS app's GoogleService-Info.plist
           # (secret; public client configuration, it ships inside every copy of the app), the Push Notifications capability on
-          # com.hatly.customer in the publishing Apple account, and that account's APNs key uploaded to Firebase.
+          # dev.hatly.customer in the publishing Apple account, and that account's APNs key uploaded to Firebase.
+          # SMS codes (Firebase phone sign-in, PD-034) also need: App Attest on the App ID (App Check, only our genuine app may
+          # ask for a code) and the app's "encoded app ID" URL scheme (Firebase's reCAPTCHA fallback when silent push is not
+          # available; without it Firebase stops the app). Both are added here from the same plist.
           if [ -z "$GSI" ]; then echo "state=off (no GOOGLE_SERVICE_INFO_PLIST)" >> "$GITHUB_OUTPUT"; exit 0; fi
           printf '%s' "$GSI" > ios/Runner/GoogleService-Info.plist
           GOT="$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/Runner/GoogleService-Info.plist)"
@@ -118,10 +122,18 @@ jobs:
           cat > ios/Runner/Runner.entitlements <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict><key>aps-environment</key><string>production</string></dict></plist>
+          <plist version="1.0"><dict>
+            <key>aps-environment</key><string>production</string>
+            <key>com.apple.developer.devicecheck.appattest-environment</key><string>production</string>
+          </dict></plist>
           EOF
           plutil -lint ios/Runner/Runner.entitlements
           plutil -replace UIBackgroundModes -json '["remote-notification"]' ios/Runner/Info.plist
+          GAPP="$(/usr/libexec/PlistBuddy -c 'Print :GOOGLE_APP_ID' ios/Runner/GoogleService-Info.plist)"
+          [[ "$GAPP" =~ ^1:[0-9]+:ios:[0-9a-f]+$ ]] || { echo "::error::GOOGLE_APP_ID in the plist is not an iOS app id"; exit 1; }
+          SCHEME="app-${GAPP//:/-}"
+          plutil -replace CFBundleURLTypes -json "[{\"CFBundleTypeRole\":\"Editor\",\"CFBundleURLSchemes\":[\"$SCHEME\"]}]" ios/Runner/Info.plist
+          plutil -lint ios/Runner/Info.plist
           gem list -i xcodeproj >/dev/null || gem install xcodeproj --no-document --user-install
           ruby -e '
             require "xcodeproj"
@@ -151,7 +163,7 @@ jobs:
           IOS_MAPS_KEY: ${{ secrets.CUSTOMER_IOS_MAPS_API_KEY }}
         run: |
           # The full-screen "select a location on the map" (OpenStreetMap) needs no key and is always on. The small Google map in
-          # the address picker needs a Google key restricted to com.hatly.customer (public client key, ships inside the app).
+          # the address picker needs a Google key restricted to dev.hatly.customer (public client key, ships inside the app).
           if [ -n "$IOS_MAPS_KEY" ]; then
             printf 'GOOGLE_MAPS_API_KEY = %s\n' "$IOS_MAPS_KEY" > ios/Flutter/Local.xcconfig
             echo "flag=--dart-define=HATLY_MAPS_ENABLED=true" >> "$GITHUB_OUTPUT"; echo "state=on" >> "$GITHUB_OUTPUT"

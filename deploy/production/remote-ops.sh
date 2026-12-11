@@ -282,6 +282,24 @@ SELECT to_char(ad.created_at, 'YYYY-MM-DD HH24:MI') AS saved, coalesce(ad.mode, 
 SQL
     ;;
 
+  fee-matrix)
+    # Read-only (owner request 2026-12-11): prices every store branch x every neighborhood / village (store order, Hatly, Wasally) with the
+    # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]".
+    # A READ ONLY database transaction; the map cache is kept in memory (Redis is not touched); no customer details are printed.
+    # Cap 0 (default) = straight line x 1.3 for every distance (no map cost); a cap >= the number of pairs uses real road distances.
+    read -r env cap extra <<<"$arg"
+    case "$env" in
+      prod) BE=hatly-prod-backend-1 ;;
+      qa)   BE=hatly-staging-backend-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    cap="${cap:-0}"; [[ "$cap" =~ ^[0-9]{1,4}$ ]] || { echo "second word must be a number of road calls (0-9999)"; exit 2; }
+    F="$PD/incoming/fee-matrix.js"; [ -s "$F" ] || { echo "fee-matrix.js was not uploaded"; exit 2; }
+    step "fee test ($env, road-call cap $cap) on release $($SUDO docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$BE" 2>/dev/null || true)"
+    $SUDO docker exec -i -e FM_ROAD_CAP="$cap" "$BE" node - < "$F"
+    ;;
+
   menus)
     # Read-only (owner 2026-12-06, new menus): every store with its branches and item counts, then the full menu (categories, items,
     # option groups and choices, in their sort order) of the stores whose English name contains one of the words in ARG

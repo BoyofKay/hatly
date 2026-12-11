@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Fallback for the publishing provider (PROVIDER_GUIDE.md step 4c) when Xcode's Organizer / xcodebuild -exportArchive will not
 # export Hatly.xcarchive. Signs the compiled app with YOUR Apple Distribution certificate and YOUR App Store provisioning profile
-# for com.hatly.customer, and writes Hatly.ipa for Transporter. Needs only the archive, never source code.
+# for dev.hatly.customer, and writes Hatly.ipa for Transporter. Needs only the archive, never source code.
 #
 # Usage:  ./resign-and-package.sh "Apple Distribution: Your Name (TEAMID1234)" /path/to/Hatly_AppStore.mobileprovision
 #   - certificate name: run  security find-identity -v -p codesigning  and copy the "Apple Distribution: …" text.
-#   - profile: App Store distribution profile for com.hatly.customer, with Push Notifications (download it from
+#   - profile: App Store distribution profile for dev.hatly.customer, with Push Notifications and App Attest (download it from
 #     developer.apple.com → Profiles).
 set -euo pipefail
 IDENTITY="${1:?Apple Distribution certificate name}"; PROFILE="${2:?path to the .mobileprovision}"
+BUNDLE_ID="dev.hatly.customer"  # owner 2026-12-11: Apple refused com.hatly.customer
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ARCH="$HERE/Hatly.xcarchive"; WORK="$(mktemp -d)"; OUT="$HERE/signed"
 APP_SRC="$(ls -d "$ARCH"/Products/Applications/*.app | head -1)"
@@ -18,11 +19,12 @@ security cms -D -i "$PROFILE" > "$WORK/profile.plist"
 PB() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
 APPID="$(PB Entitlements:application-identifier "$WORK/profile.plist")"
 TEAM="$(PB Entitlements:com.apple.developer.team-identifier "$WORK/profile.plist")"
-[ "$APPID" = "$TEAM.com.hatly.customer" ] || { echo "profile is for $APPID, expected $TEAM.com.hatly.customer"; exit 1; }
+[ "$APPID" = "$TEAM.$BUNDLE_ID" ] || { echo "profile is for $APPID, expected $TEAM.$BUNDLE_ID"; exit 1; }
 PB Entitlements:aps-environment "$WORK/profile.plist" >/dev/null 2>&1 || { echo "profile has no Push Notifications: enable it on the App ID and regenerate the profile"; exit 1; }
+PB Entitlements:com.apple.developer.devicecheck.appattest-environment "$WORK/profile.plist" >/dev/null 2>&1 || { echo "profile has no App Attest: enable it on the App ID and regenerate the profile"; exit 1; }
 if PB ProvisionedDevices "$WORK/profile.plist" >/dev/null 2>&1; then echo "this is a development/ad-hoc profile; use an App Store profile"; exit 1; fi
 
-# Entitlements: only what Hatly needs (identity + push), nothing broader than the profile allows.
+# Entitlements: only what Hatly needs (identity + push + App Attest), nothing broader than the profile allows.
 cat > "$WORK/ent.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -30,6 +32,7 @@ cat > "$WORK/ent.plist" <<EOF
   <key>application-identifier</key><string>$APPID</string>
   <key>com.apple.developer.team-identifier</key><string>$TEAM</string>
   <key>aps-environment</key><string>production</string>
+  <key>com.apple.developer.devicecheck.appattest-environment</key><string>production</string>
   <key>get-task-allow</key><false/>
   <key>keychain-access-groups</key><array><string>$APPID</string></array>
 </dict></plist>

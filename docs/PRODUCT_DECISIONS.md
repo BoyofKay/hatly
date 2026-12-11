@@ -957,7 +957,7 @@ none of them changes what is locked above.
 
 ### PD-033 — Owner decision of 2026-12-11: iPhone through a publishing provider, and remote control of each customer app (APPROVED; owner brief "Secure iOS Publishing", 2026-12-11)
 
-- **iPhone app:** one Production app `com.hatly.customer`, published from a provider's Apple account. He receives a compiled archive, never source code. There is no TestFlight and no iOS QA app. Runbooks: `docs/launch/IOS_RELEASE_TRACK.md` §0.
+- **iPhone app:** one Production app **`dev.hatly.customer`** (amended 2026-12-11: Apple refused to register `com.hatly.customer` as unavailable; the iPhone app now uses the same id as the Android app, Android package ids unchanged), published from a provider's Apple account. He receives a compiled archive, never source code. There is no TestFlight and no iOS QA app. Runbooks: `docs/launch/IOS_RELEASE_TRACK.md` §0.
 - **Each customer app is controlled on its own** (~~Admin → Settings → Customers~~ — the admin-panel place is **OVERRIDDEN by the 2026-12-11 amendment below**). The iPhone app and the Android app can each be set to: ACTIVE, MAINTENANCE, MIGRATION_RECOMMENDED, MIGRATION_REQUIRED or REVOKED. Each also has its own oldest-allowed build. This **amends PD-025** ("never blocks") and the "no minimum-supported-version gate" line in RELEASE_VERSIONING.md.
 - **A blocked app shows a full-screen notice and is not signed out.** The server refuses that app's requests, sign-in included. Accounts, orders, wallets and points are never changed. Drivers, stores, the admin panel and the other app keep working.
 - **Only apps from 1.12.0+52 onwards can be blocked.** Those apps say which app they are; older Android builds don't, so they are never blocked.
