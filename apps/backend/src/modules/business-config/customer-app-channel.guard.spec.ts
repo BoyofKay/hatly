@@ -34,6 +34,9 @@ describe('isFinishExistingOrderCall (owner decision 2026-12-11, Option A)', () =
     ['GET', '/api/v1/orders/not-a-uuid'],
     ['GET', '/api/v1/admin/orders'],
     ['GET', `/api/v1/ordersx/${id}`],
+    ['PATCH', `/api/v1/orders/${id}/status`],
+    ['POST', `/api/v1/orders/${id}/reorder`],
+    ['POST', `/api/v1/payments/manual-transfer/orders/${id}/anything`],
   ])('%s %s stays blocked', (method, path) => {
     expect(isFinishExistingOrderCall(method, path)).toBe(false);
   });

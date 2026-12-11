@@ -106,7 +106,7 @@ class AppStoreChecker implements StoreUpdateChecker {
       final found = await _lookup();
       final latest = found?['version'];
       final url = found?['trackViewUrl'];
-      if (latest is! String || url is! String || !url.startsWith('https://')) {
+      if (latest is! String || url is! String || !isAppStorePage(url)) {
         return null;
       }
       _pageUrl = url;
@@ -122,18 +122,28 @@ class AppStoreChecker implements StoreUpdateChecker {
   @override
   Future<void> update(StoreUpdate update) async {
     final url = update.storeUrl ?? _pageUrl;
-    if (url != null) {
-      await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+    if (isAppStorePage(url)) {
+      await launchUrl(Uri.parse(url!), mode: LaunchMode.externalApplication);
     }
   }
 
   @override
   Future<void> openStore() async {
     final url = _pageUrl ?? (await _lookup())?['trackViewUrl'];
-    if (url is String && url.startsWith('https://')) {
+    if (url is String && isAppStorePage(url)) {
       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
     }
   }
+}
+
+/// Only Apple's own app pages are opened (a tampered lookup answer must not send customers anywhere else).
+bool isAppStorePage(Object? url) {
+  if (url is! String) return false;
+  final u = Uri.tryParse(url);
+  return u != null &&
+      u.scheme == 'https' &&
+      (u.host == 'apps.apple.com' || u.host == 'itunes.apple.com') &&
+      RegExp(r'/id\d+').hasMatch(u.path);
 }
 
 /// "1.12.1" > "1.12.0"; parts compared as numbers, missing parts count as 0, anything unreadable is "not newer".

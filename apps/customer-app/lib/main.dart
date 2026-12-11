@@ -139,6 +139,7 @@ class HatlyCustomerApp extends ConsumerWidget {
               final path =
                   router.routerDelegate.currentConfiguration.uri.path;
               return path.startsWith('/orders/') ||
+                  path.startsWith('/checkout/transfer/') ||
                   (path == '/' &&
                       ref.read(shellTabIndexProvider) == ShellTab.orders);
             },

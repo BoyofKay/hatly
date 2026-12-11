@@ -12,11 +12,14 @@ const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-
  */
 const FINISH_EXISTING_ORDERS: ReadonlyArray<{ methods: ReadonlySet<string> | null; path: RegExp }> = [
   { methods: new Set(['GET']), path: /^orders$/ },
-  { methods: null, path: new RegExp(`^orders/${UUID}(?:/[A-Za-z0-9/_-]*)?$`) },
+  // Exact calls only: a future order action (e.g. "reorder") stays blocked until someone decides otherwise.
+  { methods: new Set(['GET']), path: new RegExp(`^orders/${UUID}(?:/(?:tracking|rating-state|item-unavailability))?$`) },
+  { methods: new Set(['POST']), path: new RegExp(`^orders/${UUID}/(?:cancel|price/(?:accept|decline)|item-unavailability/${UUID}/respond)$`) },
   { methods: new Set(['GET']), path: /^payments\/manual-transfer\/config$/ },
-  { methods: new Set(['POST']), path: new RegExp(`^payments/manual-transfer/orders/${UUID}/[a-z-]+$`) },
+  { methods: new Set(['POST']), path: new RegExp(`^payments/manual-transfer/orders/${UUID}/(?:claim|payment-method|send-rest|rest-as-cash)$`) },
+  // The transfer receipt / item-answer photo is uploaded first, then attached to the existing order.
   { methods: new Set(['POST']), path: /^uploads(?:\/audio)?$/ },
-  { methods: new Set(['POST']), path: /^ratings\/(?:vendor|product|driver|order)$/ },
+  { methods: new Set(['POST']), path: /^ratings\/(?:vendor|product)$/ },
   { methods: new Set(['POST']), path: /^auth\/(?:refresh|logout|customer\/logout-all)$/ },
   { methods: null, path: /^customer\/(?:device-token|notifications(?:\/[A-Za-z0-9-]+)*)$/ },
 ];
