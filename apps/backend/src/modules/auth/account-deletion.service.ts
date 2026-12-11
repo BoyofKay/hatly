@@ -95,7 +95,7 @@ export class AccountDeletionService {
     const invalid = () => new UnauthorizedException({ message: 'Invalid phone number or password.', details: { code: 'INVALID_CREDENTIALS' } });
     if (!phone || !password) throw invalid();
     await this.loginAttemptLimiter.assertAllowed(phone);
-    const user = await this.usersService.findByPhoneWithPasswordHash(phone, 'CUSTOMER');
+    const user = await this.usersService.findByPhoneWithPasswordHash(phone, 'CUSTOMER', true); // any form: numbers are kept as +20… (PD-034)
     if (!user || user.role !== Role.CUSTOMER || !user.isActive || !user.passwordHash || !(await bcrypt.compare(password, user.passwordHash))) {
       await this.loginAttemptLimiter.recordFailure(phone);
       throw invalid();

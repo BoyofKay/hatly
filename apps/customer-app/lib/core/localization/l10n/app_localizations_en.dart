@@ -3578,4 +3578,63 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appStatusBack => 'Back';
+
+  @override
+  String get verifyPhoneNow => 'Verify now';
+
+  @override
+  String get checkoutPromoVerificationRequiredSms =>
+      'This deal is for verified new customers. Verify your phone number.';
+
+  @override
+  String get checkoutCreditNeedsVerificationSms =>
+      'can be used after phone verification. Verify your phone number.';
+
+  @override
+  String get smsCodeWrong =>
+      'The code is not correct. Check the SMS and try again.';
+
+  @override
+  String get smsCodeExpired => 'The code has expired. Send a new code.';
+
+  @override
+  String get smsTooMany => 'Too many tries from this phone. Try again later.';
+
+  @override
+  String get smsUnavailable =>
+      'We cannot send an SMS code right now. Please try again later.';
+
+  @override
+  String get smsProofInvalid =>
+      'We could not confirm your number. Send a new code and try again.';
+
+  @override
+  String get forgotSmsExplain =>
+      'Type your phone number. We will send you a code by SMS.';
+
+  @override
+  String get forgotSmsSend => 'Send code';
+
+  @override
+  String get forgotSmsNewExplain =>
+      'Your number is confirmed. Choose a new password (at least 8 characters). You will be signed out on all your devices.';
+
+  @override
+  String get forgotSmsNoAccount =>
+      'There is no Hatly account with this number.';
+
+  @override
+  String get forgotSmsPassExpired =>
+      'This step has expired (10 minutes). Start again.';
+
+  @override
+  String get forgotSmsUseForm =>
+      'Please use the request form below. Our team will help you.';
+
+  @override
+  String get forgotSmsFailedUseForm =>
+      'We could not send the SMS code. Please use the request form below.';
+
+  @override
+  String get forgotNoAccess => 'Can\'t get the SMS on this number?';
 }

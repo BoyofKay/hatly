@@ -705,7 +705,7 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
 - Not changed by design: money records (settlements, wallet adjustments, loans, transfers) are corrected through their approval flows; customer reviews are hidden, not rewritten.
 
 ### PD-020 — Owner decisions of 2026-12-04: promotions, promo codes and vouchers hardened against abuse (APPROVED; `iteration/2026-12-04-promotions-hardening`)
-- **Verification (no SMS yet):** Operations verify each new sign-up (call / met in person) on Admin › Customers › Verify sign-ups. Only verified customers get "new account" deals (new customers only, first N orders, welcome vouchers). Backfill: customers with a verified phone or a DELIVERED/COLLECTED order count as verified.
+- **Verification (no SMS yet):** (*amended by PD-034, 2026-12-11: customers can now also be verified by an SMS code from Google Firebase when its switch is on; Operations verification stays.*) Operations verify each new sign-up (call / met in person) on Admin › Customers › Verify sign-ups. Only verified customers get "new account" deals (new customers only, first N orders, welcome vouchers). Backfill: customers with a verified phone or a DELIVERED/COLLECTED order count as verified.
 - **One per phone (promos only):** the Android app sends a per-app device id; the server keeps only a hash. A new-account deal is used once per phone; Ops can "allow this phone" when it changed hands. Old app versions do not get these deals ("update the app"). The id is sent by the app, so a tampered app can fake it: Ops verification remains the real gate.
 - **Guessing limits:** wrong codes per hour — 10 per customer, 10 per phone, 100 per network address (many phones share one address on mobile networks; needs `TRUST_PROXY` set behind the proxy). New public codes ≥ 6 characters; existing shorter codes keep working.
 - **Concurrency:** a customer's (and a phone's) orders are placed one at a time; campaign counters only count while room is left — a deal that ran out between quote and order refuses the order (`PROMO_JUST_RAN_OUT`), never overspends.
@@ -966,3 +966,26 @@ none of them changes what is locked above.
   - **Not in the admin panel.** "I would never use it or let anyone mistakenly use it." The app switches, minimum builds, replacement links, notices and the old update-prompt settings are removed from Admin → Settings, and the admin API refuses them (403 `BUSINESS_CONFIG_OPS_ONLY`). The owner asks the engineering agent, who runs the operations command `ACTION=app-status` (IOS_RELEASE_TRACK.md §C). Production needs the owner's explicit request each time.
   - **Option A:** a switched-off app still lets a signed-in customer finish orders already placed — follow them, accept or decline a price, answer item questions, pay by transfer, cancel, rate. Cart, checkout and new orders stay refused. No manual check by Operations is needed.
   - **Update prompt from the phone's store.** "With each update, encourage the users to update … I don't have to define which version, and the link." From 1.12.0+53 the app asks Google Play (in-app update) / the App Store (public lookup) whether a newer version is waiting and shows "Update now / Remind me later" (24 h per version). This **replaces** the server-set build number of PD-025 for new apps; Android apps up to build 51 still read it.
+
+### PD-034 — Owner decisions of 2026-12-11: SMS codes by Google Firebase (APPROVED; owner brief "SMS code (OTP) readiness for Hatly, using Firebase", branch `claude/otp-firebase-1796977722`)
+
+- **Provider: Google Firebase**, not Unifonic. The Unifonic code stays in place, switched off. The privacy page names Google Firebase.
+- **Who uses what:** customer sign-up and "Verify your phone number" use the Firebase code. "Forgot password?" by code then a new password: customers, drivers, store staff, and the Ops team / Ops supervisors (they also enter their authenticator code). Admins and the Super Admin use the request form only.
+- **The request form stays for everyone.** It opens by itself when a switch is off or the SMS fails, and from "No access to this phone?".
+- **The server accepts Google's proof only if:** Google signed it for our project; it is at most 5 minutes old; it came from a phone sign-in; its number matches after normalising to +20…; and it is used once, for one purpose.
+- **Limits:** 5 resets a day per number, then the request form. The reset pass works once, for 10 minutes, for that account only. After a reset: signed out everywhere, wrong-password counter cleared, an audit entry, and a "password changed" notification.
+- **The same answer before the code** for known and unknown numbers. After the code it may say "no account".
+- **A hidden bot-trap field** on the request forms and on sign-up.
+- **Settings: one switch per flow, all OFF by default** — customer sign-up / verify, customer reset, driver reset, store staff reset, Ops reset.
+- **Apps:** the resend button waits 60 s, then 120 s, then 300 s. The SMS is in the app's language (Arabic by default). App Check (Play Integrity / App Attest). reCAPTCHA on the panel (Google's hosts are allowed on the sign-in page only).
+- **Alerts and cost:** about $0.14 per SMS on the Blaze plan. A notice at 500 SMS a day (≈ $70) and a warning at 1,000 a day (≈ $140). Switch a flow off if fewer than 75% of codes succeed. Google budget alert $3,000 a month, with emails at 50 / 90 / 100%.
+- **V1:** the welcome voucher is given on SMS verification — to new customers, and to existing customers too when the promotion is active.
+- **V2:** the device is recorded first, then the voucher is given.
+- **V3:** the checkout and wallet text "Our team will call you to verify your number" becomes "Verify your phone number" with a button while SMS is on. While it is off the current text stays.
+- **V4:** "Verified (called)" also marks the phone verified. "Met in person" gives deals only.
+- **V5:** when an admin changes a customer's phone, both marks are cleared. Vouchers already given stay.
+- **V6:** the panel shows how each person was verified. "Remove verification" is shown only where it works (not for an SMS code).
+- **V7:** tick boxes and "Select all on this page" (up to 100). Rows that share a phone are left out of "select all". Each customer is handled on its own and a summary follows. Every verification is audited. Permission: Manage customers.
+- **Wording:** "verified by SMS code or by our team" on Verify sign-ups and on the promotions screens.
+- **Admin reset (section 6):** an admin password reset also clears Hatly's blocks — the 15-minute wrong-password block and the day's reset count.
+- **Go-live order** (one flow a day, after QA with Firebase test numbers and App Check enforcement): customer sign-up → customer reset → driver reset → store staff reset → Ops reset. Watch each for 48 hours, and switch it off below 75% success.

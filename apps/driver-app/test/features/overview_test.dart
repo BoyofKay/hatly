@@ -112,7 +112,13 @@ class _Api implements OverviewApi {
   }
 
   @override
-  Future<void> requestPasswordReset(String phone) async {}
+  Future<void> requestPasswordReset(String phone, {String? website}) async {}
+  @override
+  Future<bool> smsDriverResetOn() async => false;
+  @override
+  Future<String> smsResetStart(String firebaseIdToken) async => 'pass';
+  @override
+  Future<void> smsResetComplete(String resetToken, String newPassword) async {}
   @override
   Future<void> completePasswordReset(
       String phone, String tempPassword, String newPassword) async {}
