@@ -1,3 +1,3 @@
 ACTION=qa-update
 ARG=""
-NOTE="PR 81 cancel at once when nothing left at f542d24"
+NOTE="PR 82 cancel follows the cancellation rules at fc9e681"
