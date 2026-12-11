@@ -1,0 +1,27 @@
+action=app-status arg=qa ios MAINTENANCE commit=fdeeb81f51082ec9187f0e0adb2579449e47e7ba run=48741085701 started=2026-12-11T08:01:07Z
+
+==== before (qa) — kept in this log so it can be put back  (08:01:10 UTC)
+            key            |                                          value                                           |          updated_at           
+---------------------------+------------------------------------------------------------------------------------------+-------------------------------
+ CUSTOMER_APP_LATEST_BUILD | 42                                                                                       | 2026-12-06 20:35:08.719376+00
+ CUSTOMER_APP_UPDATE_URL   | "https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share" | 2026-12-06 12:39:43.286864+00
+(2 rows)
+
+
+==== change: CUSTOMER_IOS_APP_STATUS -> "MAINTENANCE"  (08:01:10 UTC)
+
+==== after  (08:01:10 UTC)
+            key            |                                          value                                           |          updated_at           
+---------------------------+------------------------------------------------------------------------------------------+-------------------------------
+ CUSTOMER_APP_LATEST_BUILD | 42                                                                                       | 2026-12-06 20:35:08.719376+00
+ CUSTOMER_APP_UPDATE_URL   | "https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share" | 2026-12-06 12:39:43.286864+00
+ CUSTOMER_IOS_APP_STATUS   | "MAINTENANCE"                                                                            | 2026-12-11 08:01:10.977082+00
+(3 rows)
+
+
+==== what the ios app is told now (after the 30-second server cache)  (08:01:11 UTC)
+{"data":{"platform":"ios","status":"MAINTENANCE","latestBuild":null,"minBuild":null,"updateUrl":null,"replacementUrl":null,"message":null,"supportWhatsapp":"201104949903+"}}
+health 200
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
