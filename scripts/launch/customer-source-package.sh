@@ -45,7 +45,7 @@ Snapshot of commit \`${SHA}\`. Do not change the code: report problems to Hatly,
 2. \`flutter pub get\`
 3. Push notifications: ${PUSH}.
 4. \`flutter build ipa --release --dart-define=API_BASE_URL=https://api.hatly.dev/api/v1 --dart-define=HATLY_APP_ID=customer-ios\`
-   (sign with your Apple Distribution certificate; bundle ID \`com.hatly.customer\`, version ${V}).
+   (sign with your Apple Distribution certificate; bundle ID \`dev.hatly.customer\`, version ${V}).
 5. Continue with PROVIDER_GUIDE.md from step 5 (check, upload, submit only when Hatly says so).
 EOF
 cp "$ROOT/docs/launch/IOS_PROVIDER_GUIDE.md" "$P/PROVIDER_GUIDE.md"
@@ -53,10 +53,10 @@ cp "$ROOT/docs/launch/IOS_PROVIDER_GUIDE.md" "$P/PROVIDER_GUIDE.md"
 bash "$ROOT/scripts/launch/scan-release-artifact.sh" "$P" source
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 cat > "$P/MANIFEST.json" <<EOF
-{ "application": "Hatly customer app — source snapshot (Plan B)", "environment": "production", "bundle_id": "com.hatly.customer",
+{ "application": "Hatly customer app — source snapshot (Plan B)", "environment": "production", "bundle_id": "dev.hatly.customer",
   "version": "${V%+*}", "build": "${V#*+}", "git_commit": "$SHA", "generated_utc": "$NOW",
   "contents_allowlist": "$(IFS=,; echo "${ALLOW[*]}")", "push": "$PUSH",
-  "required_entitlements": { "aps-environment": "production" } }
+  "required_entitlements": { "aps-environment": "production", "com.apple.developer.devicecheck.appattest-environment": "production" } }
 EOF
 (cd "$WORK" && zip -qry "$OUT/$PKG.zip" "$PKG")
 (cd "$OUT" && shasum -a 256 "$PKG.zip" | tee "$PKG.zip.sha256")

@@ -2,13 +2,19 @@
 
 ## 0. Current plan — iPhone app through a publishing provider (owner decisions 2026-12-11)
 
+> **Bundle ID change (owner, 2026-12-11):** Apple refused to register `com.hatly.customer` ("unavailable"), so the iPhone app is
+> **`dev.hatly.customer`**, the same id as the Android app. Android package ids are unchanged. Redo with the new id: the App ID
+> (Push Notifications + App Attest), the topic-specific APNs key and its upload to Firebase, the Firebase iOS app and the secret
+> `GOOGLE_SERVICE_INFO_PLIST`, the App Store Connect record, and the iOS Google Maps key restriction if that key is used.
+> The provider's Team ID is now **required** for every archive (it caused "No Team Found in Archive" on run 48755381956).
+
 **This section overrides everything below where they differ.** Hatly cannot enrol in the Apple Developer Program yet, so a publishing
-provider publishes the customer app `com.hatly.customer` from **his** Apple account. He receives a **compiled archive, never source
+provider publishes the customer app `dev.hatly.customer` from **his** Apple account. He receives a **compiled archive, never source
 code**, and signs, uploads and submits it on his Mac.
 
 | Decision (2026-12-11) | Consequence |
 |---|---|
-| One iPhone app only: Production `com.hatly.customer`, one App Store Connect record. No iOS QA app, no iOS QA bundle ID. | QA stays Android + admin panel. iPhone checks: CI compile, automated tests, the archive checks below, then App Review. |
+| One iPhone app only: Production `dev.hatly.customer`, one App Store Connect record. No iOS QA app, no iOS QA bundle ID. | QA stays Android + admin panel. iPhone checks: CI compile, automated tests, the archive checks below, then App Review. |
 | **No TestFlight**, no testers, no beta period. | Overrides §1.4 and §2a G–H. Main → GitHub Actions → archive + checks → provider signs → upload → App Review → manual public release. |
 | The main repository stays the only source. | The archive and the Plan B snapshot are throw-away release outputs; a fix is made on `main` and a new archive is built. |
 | The provider is a publisher only. | No access to GitHub, Firebase administration, the server or any Hatly key. He gets the package + `IOS_PROVIDER_GUIDE.md`. |
@@ -16,16 +22,16 @@ code**, and signs, uploads and submits it on his Mac.
 ### A. Plan A — compiled archive (preferred, done)
 
 **Build:** GitHub → Actions → **Customer app iOS build** → Run workflow → `output` = **provider-archive**, `team_id` = the provider's
-Team ID if known (10 characters, not a secret; otherwise he adds it, guide step 4), commit empty (= `main`). About 20 minutes on a
+Team ID (**required**, 10 characters, not a secret; the run stops without it), commit empty (= `main`). About 20 minutes on a
 macOS runner (free only while the repository is public).
 
 **What the run does** (`scripts/launch/ios-provider-archive.sh`):
 1. Builds the Production app (API `https://api.hatly.dev/api/v1`, channel `customer-ios`) as an Xcode archive **without any Apple
    key**: `flutter build ipa --no-codesign`. Fails unless it uses the iOS 26 SDK or newer.
 2. Checks bundle ID, home-screen name, version, `ITSAppUsesNonExemptEncryption = NO`, the privacy manifest, and the Firebase file
-   (`GoogleService-Info.plist` for `com.hatly.customer`).
+   (`GoogleService-Info.plist` for `dev.hatly.customer`).
 3. Removes framework headers, then signs the app **to run locally only** (ad-hoc, no Apple identity) **with the push entitlement**
-   `aps-environment = production`. Why: an unsigned archive carries no entitlements, so after the provider's re-signing the app would
+   `aps-environment = production` and the App Attest entitlement (App Check for SMS codes), plus Firebase's URL scheme. Why: an unsigned archive carries no entitlements, so after the provider's re-signing the app would
    have no push. Xcode keeps an archive's entitlements when it re-signs it with the provider's distribution certificate.
 4. Moves debug symbols (dSYMs) into a separate **INTERNAL** artifact (kept 30 days). They never go to the provider.
 5. Scans the package (`scripts/launch/scan-release-artifact.sh`). The run fails on source files, keys, environment files, dumps, cloud
@@ -112,14 +118,14 @@ are never blocked by these settings (old installs keep working). Ask for `prod a
    updates.
 3. What does not move:
    - Certificates and profiles. We make our own; the `signed-ipa` output of the same workflow uses our App Store Connect key.
-   - The APNs key. Create our own topic key for `com.hatly.customer`, upload it in Firebase, then ask the provider to revoke his.
+   - The APNs key. Create our own topic key for `dev.hatly.customer`, upload it in Firebase, then ask the provider to revoke his.
 4. **Team ID change.** Keychain items belong to the old Team ID, so after the first update from our account customers are signed out
    **once** and sign in again with the same phone. Nothing on the server changes.
 5. Not used by Hatly (nothing to migrate): App Groups, Sign in with Apple, Associated Domains, iCloud, App Attest.
 6. After the transfer: the provider archive and Plan B are retired. Build with `output = signed-ipa` from `main`.
 
 ### E. Emergency: a replacement app if the transfer is impossible
-1. Our own account: new bundle ID (e.g. `dev.hatly.customer`). It is a **new app**: no listing, reviews or installs carry over.
+1. Our own account: a new bundle ID (e.g. `dev.hatly.customer.app`; `dev.hatly.customer` stays with the provider's app). It is a **new app**: no listing, reviews or installs carry over.
 2. Build from `main` with `--dart-define=HATLY_APP_ID=customer-ios` (same backend, same accounts) and our own push key. Publish it
    after App Review.
 3. Set `CUSTOMER_IOS_REPLACEMENT_URL` to its App Store link, then `CUSTOMER_IOS_APP_STATUS = MIGRATION_RECOMMENDED`. After a
@@ -136,12 +142,12 @@ are never blocked by these settings (old installs keep working). Ask for `prod a
 
 | Item | Status 2026-12-11 |
 |---|---|
-| Firebase iOS app for `com.hatly.customer` + `GoogleService-Info.plist` | **Done** (owner). Secret `GOOGLE_SERVICE_INFO_PLIST` is used by the build; the run checks it is for `com.hatly.customer`. |
+| Firebase iOS app for `dev.hatly.customer` + `GoogleService-Info.plist` | **To redo (owner, 2026-12-11).** The earlier iOS app was registered for `com.hatly.customer`, which Apple refused. Add a new iOS app `dev.hatly.customer` in the same Firebase project, download its plist and replace the secret `GOOGLE_SERVICE_INFO_PLIST` (never paste it in chat). The run refuses a plist for any other bundle id. |
 | Code: Firebase start, permission prompt, token, token refresh, background handler, tap to open the order | In the app. **Fixed today:** on an iPhone the token request could fail before Apple's token arrived, which skipped the registration. It now waits up to 10 s and never skips the listeners. |
 | Server registers iPhone tokens (`platform = ios`) and sends through FCM | Yes. Alerts now also play the default sound on iPhone. |
 | Push entitlement `aps-environment = production` in the archive | Yes, checked by the build. |
 | Push Notifications capability on the App ID | **Provider**, guide step 1. |
-| APNs key in Firebase | **Missing.** The provider makes a **topic-specific** key for `com.hatly.customer` (guide step 2) and gives the `.p8` file, its Key ID and his Team ID to the owner only. The owner uploads it: Firebase → Project settings → Cloud Messaging → Apple app configuration → APNs Authentication Key → Upload. |
+| APNs key in Firebase | **Missing.** The provider makes a **topic-specific** key for `dev.hatly.customer` (guide step 2) and gives the `.p8` file, its Key ID and his Team ID to the owner only. The owner uploads it: Firebase → Project settings → Cloud Messaging → Apple app configuration → APNs Authentication Key → Upload. |
 | End-to-end delivery | **Not verified.** It needs the App Store build on a real iPhone. Check after release: sign in → allow notifications → place an order → the "order confirmed" alert arrives with the app closed. |
 
 ### G. Meeting checklist (Friday 2026-12-11, after Friday prayers, screen sharing)
@@ -160,10 +166,10 @@ The provider never needs remote control of the owner's computer.
 
 | # | Who | Where | Step | Check now? |
 |---|---|---|---|---|
-| 1 | Provider | developer.apple.com | App ID `com.hatly.customer` with **Push Notifications** only (guide 1) | yes, on screen |
-| 2 | Provider | developer.apple.com → Keys | Topic-specific APNs key for `com.hatly.customer`, Production (guide 2). He shows the owner the `.p8`, the Key ID and the Team ID | yes |
+| 1 | Provider | developer.apple.com | App ID `dev.hatly.customer` with **Push Notifications** and **App Attest** (guide 1) | yes, on screen |
+| 2 | Provider | developer.apple.com → Keys | Topic-specific APNs key for `dev.hatly.customer`, Production (guide 2). He shows the owner the `.p8`, the Key ID and the Team ID | yes |
 | 3 | Owner | Firebase console | Upload that `.p8` with its Key ID and Team ID (§F). The provider then deletes his copy | yes (Firebase shows the key) |
-| 4 | Provider | App Store Connect | New app "Hatly – Order & Delivery", bundle `com.hatly.customer`, SKU `hatly-customer`; invite the owner as **App Manager for this app only** (guide 3) | yes |
+| 4 | Provider | App Store Connect | New app "Hatly – Order & Delivery", bundle `dev.hatly.customer`, SKU `hatly-customer`; invite the owner as **App Manager for this app only** (guide 3) | yes |
 | 5 | Owner | email / file share | Send the zip; read out the SHA-256 on the call. The provider runs `shasum -a 256` | yes |
 | 6 | Provider | his Mac / Xcode 26 | Open `Hatly.xcarchive` → Distribute App → App Store Connect → **Export** (guide 4a; 4b or 4c if it fails) | yes |
 | 7 | Provider | his Mac | Guide step 5: Team ID, Apple Distribution, aps-environment = production. Send the owner the `.ipa` or its SHA-256 | yes |
@@ -240,7 +246,7 @@ checked against Apple or GitHub today.
 2. **Same version and build number.** Both platforms read `version:` in each app's `pubspec.yaml` (`1.1.0+22` means version 1.1.0, build 22).
    No separate iOS number is kept. Every upload to TestFlight or Play needs a build number higher than any earlier upload of that app, so the
    build number is raised once per release, before the Android build **[Repo: RELEASE_VERSIONING.md]**.
-3. **Apps stay independent.** The customer app (`com.hatly.customer` on iOS, `dev.hatly.customer` on Android) and the driver app (`com.hatly.driver`)
+3. **Apps stay independent.** The customer app (`dev.hatly.customer` on both iOS and Android since 2026-12-11) and the driver app (`com.hatly.driver`)
    keep their own versions. Only the app that changed is built for iOS **[Repo]**.
 4. ~~**TestFlight before the App Store.**~~ **OVERRIDDEN by §0 (2026-12-11): no TestFlight.** Every iOS build goes to internal TestFlight testers first. App Store submission is a separate owner
    decision, like Play production.
@@ -252,9 +258,9 @@ checked against Apple or GitHub today.
 |---|---|---|---|
 | P1 | Apple Developer Program, Individual enrolment (US$99/year) | **Pending** in the last handoff. Not confirmed since. | **[Owner]** |
 | P2 | Team ID set as `DEVELOPMENT_TEAM` for both iOS projects (automatic signing) | Not set; projects have no team **[Repo]** | Owner gives the Team ID, which is not a secret; agent sets it |
-| P3 | App Store Connect records: Hatly (`com.hatly.customer`) and Hatly Driver (`com.hatly.driver`) | Not created | **[Owner]** |
+| P3 | App Store Connect records: Hatly (`dev.hatly.customer`) and Hatly Driver (`com.hatly.driver`) | Not created | **[Owner]** |
 | P4 | Internal TestFlight testers (owner, Operations, 1–2 drivers) | Not created | **[Owner]** |
-| P5 | iOS Google Maps key restricted to the bundle id `com.hatly.customer`, only if the in-app map is wanted on iOS (`HATLY_MAPS_ENABLED`) | Not created; the map stays off without it, and map-link paste works without a key | **[Owner]** |
+| P5 | iOS Google Maps key restricted to the bundle id `dev.hatly.customer`, only if the in-app map is wanted on iOS (`HATLY_MAPS_ENABLED`) | Not created; the map stays off without it, and map-link paste works without a key | **[Owner]** |
 | P6 | Push on iOS (APNs key in Firebase): **deferred** with item 3 (notifications, Google sign-in and password saving, before go-live) | Off | Later |
 | P7 | Driver app on iOS: TestFlight only (recommended in `APPLE_INDIVIDUAL_ENROLLMENT_CHECKLIST.md` §6), with no public listing | Decision stands unless the owner changes it | **[Owner]** |
 
@@ -263,7 +269,7 @@ Until P1–P4 exist, the per-release steps below stop at step 3, an unsigned bui
 ## 2a. Signed builds on GitHub (owner decisions 2026-12-09) — overrides the "option A" default in §3
 
 Option C (GitHub macOS runner while the repository is temporarily public), **customer app only**, one app: **Hatly**
-(`com.hatly.customer`, Production API). Signed with **another person's approved Apple Developer account** (the account holder).
+(`dev.hatly.customer`, Production API). Signed with **another person's approved Apple Developer account** (the account holder).
 **No iOS QA app** (owner, 2026-12-09: no iPhone to test it on). Driver iOS out of scope.
 
 **App code:** `main` (input `source_ref` can pick an older commit on `main`). For the first build that is Android Production
@@ -282,10 +288,10 @@ for the transfer apps (owner 2026-12-09). Same version number, screens, rules, A
 
 **A. Account holder (Apple account), once**
 1. developer.apple.com → Certificates, Identifiers & Profiles → Identifiers → **+** → App IDs → App → description "Hatly", Bundle
-   ID *Explicit* `com.hatly.customer`, tick **Push Notifications** → Register. (If it already exists: open it, tick Push
+   ID *Explicit* `dev.hatly.customer`, tick **Push Notifications** and **App Attest** → Register. (If it already exists: open it, tick Push
    Notifications, Save.)
 2. App Store Connect → Apps → **+ New App**: iOS, name "Hatly" (or the store name), primary language Arabic or English, bundle id
-   `com.hatly.customer`, SKU `hatly-customer`, Full Access.
+   `dev.hatly.customer`, SKU `hatly-customer`, Full Access.
 3. developer.apple.com → Keys → **+** → name "Hatly push", tick **Apple Push Notifications service (APNs)** → Continue → Register
    → **Download** the `.p8` (only once). Note its **Key ID** and the account's **Team ID** (top right / Membership).
 4. App Store Connect → Users and Access → Integrations → App Store Connect API → **Team Keys → +**, name "Hatly GitHub",
@@ -298,7 +304,7 @@ one without an extension is the key (its first line starts with five dashes and 
 to copy it into the secret (step E). Keep the file offline as a backup; never send it to anyone.
 
 **C. Owner, Firebase (the same project as Android push), once**
-1. console.firebase.google.com → the Hatly project → Project settings → **Add app → iOS**: bundle id `com.hatly.customer`,
+1. console.firebase.google.com → the Hatly project → Project settings → **Add app → iOS**: bundle id `dev.hatly.customer`,
    nickname "Hatly iOS" → Register → **Download GoogleService-Info.plist** → skip the remaining steps (the build does them).
 2. Firebase console → gear icon next to "Project Overview" → **Project settings** → **Cloud Messaging** tab → scroll to **Apple app
    configuration** (shown once the iOS app exists) → **APNs Authentication Key → Upload**: the push `.p8` from A3, its Key ID and the

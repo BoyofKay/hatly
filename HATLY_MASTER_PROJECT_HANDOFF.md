@@ -52,6 +52,13 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-11 — iPhone bundle id `com.hatly.customer` → `dev.hatly.customer` (urgent, owner), by Claude
+- **Why:** Apple refused to register `com.hatly.customer` ("unavailable") during the meeting with the publishing provider. Owner decision: the iPhone app uses `dev.hatly.customer` (same id as Android). **Android package ids unchanged; no backend change.**
+- **Changed:** Xcode project (app + tests), `ios-build.yml` (`BUNDLE_ID`), provider archive script, fallback re-sign script, Plan B source script, provider guide, release track, Firebase/signing docs, PD-033, the config test.
+- **"No Team Found in Archive" fixed:** run 48755381956 had an empty `team_id`. The Team ID is now **required**; it is set as `DEVELOPMENT_TEAM` before the build, written into the archive and `ExportOptions.plist`, and checked.
+- **SMS codes on iPhone (PD-034) fixed at the same time:** the archive now carries the App Attest entitlement (App Check uses App Attest in release) and Firebase's encoded-app-id URL scheme (reCAPTCHA fallback; Firebase stops the app without it). The App ID needs **Push Notifications + App Attest**.
+- **Owner / provider to redo for the new id:** App ID; topic-specific APNs key → Firebase; Firebase iOS app `dev.hatly.customer` → replace secret `GOOGLE_SERVICE_INFO_PLIST`; App Store Connect record; iOS Maps key restriction if used. Then run the provider archive with the provider's Team ID.
+
 ### 2026-12-11 10:15 UTC — PRODUCTION RELEASES of `95f454b` (PR #86) and `6d66663` (PR #88), by Claude (owner-approved)
 - `95f454b` (SMS codes by Firebase, switches OFF): run 48759878056, release `20261211T100259Z-0a100a652d74`; migration `1700013100000-PhoneVerifiedVia` applied (131 → 132); backup + drill OK.
 - `6d66663` (phone numbers accepted without the country code — 010… / 10… / Arabic digits become +20… on the server): QA run 48761004205, Production run 48761613855, release **`20261211T101348Z-a0ee249ef796`**. Rollback target `20261211T100259Z-0a100a652d74`. Drill OK (132 migrations, 191 users). Health 200.

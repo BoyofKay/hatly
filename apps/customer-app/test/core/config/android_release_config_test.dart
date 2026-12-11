@@ -94,11 +94,19 @@ void main() {
     expect(manifest, contains('android:name=".MainActivity"'));
   });
 
-  test('the iOS bundle id was NOT part of the Android application-id change',
+  test(
+      'the iOS bundle id is dev.hatly.customer (owner 2026-12-11: Apple refused com.hatly.customer), without the Android QA suffix',
       () {
     final pbx = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
-    expect(pbx, contains('PRODUCT_BUNDLE_IDENTIFIER = com.hatly.customer;'));
-    expect(pbx, isNot(contains('dev.hatly')));
+    final ids = RegExp(r'PRODUCT_BUNDLE_IDENTIFIER = ([^;]+);')
+        .allMatches(pbx)
+        .map((m) => m.group(1)!)
+        .toSet();
+    expect(ids, {'dev.hatly.customer', 'dev.hatly.customer.RunnerTests'});
+    expect(pbx, isNot(contains('com.hatly.customer')));
+    // The iOS workflow checks the built app and the Firebase plist against the same id.
+    final wf = File('../../.github/workflows/ios-build.yml').readAsStringSync();
+    expect(wf, contains('BUNDLE_ID: dev.hatly.customer'));
   });
 
   test(
