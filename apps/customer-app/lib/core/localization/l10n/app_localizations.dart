@@ -6239,19 +6239,19 @@ abstract class AppLocalizations {
   /// No description provided for @checkoutCreditNeedsVerificationSms.
   ///
   /// In ar, this message translates to:
-  /// **'يمكن استخدامه بعد التحقق من رقم هاتفك. تحقق من رقم هاتفك.'**
+  /// **'يُستخدم بعد التحقق من الهاتف. تحقق من رقم هاتفك.'**
   String get checkoutCreditNeedsVerificationSms;
 
   /// No description provided for @smsCodeWrong.
   ///
   /// In ar, this message translates to:
-  /// **'الكود غير صحيح. راجع الرسالة وحاول مرة أخرى.'**
+  /// **'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.'**
   String get smsCodeWrong;
 
   /// No description provided for @smsCodeExpired.
   ///
   /// In ar, this message translates to:
-  /// **'انتهت صلاحية الكود. اطلب كودًا جديدًا.'**
+  /// **'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.'**
   String get smsCodeExpired;
 
   /// No description provided for @smsTooMany.
@@ -6263,25 +6263,25 @@ abstract class AppLocalizations {
   /// No description provided for @smsUnavailable.
   ///
   /// In ar, this message translates to:
-  /// **'لا يمكننا إرسال كود برسالة SMS الآن. حاول لاحقًا.'**
+  /// **'لا يمكننا إرسال رمز برسالة SMS الآن. حاول لاحقًا.'**
   String get smsUnavailable;
 
   /// No description provided for @smsProofInvalid.
   ///
   /// In ar, this message translates to:
-  /// **'لم يكتمل التحقق من الرقم. اطلب كودًا جديدًا وحاول مرة أخرى.'**
+  /// **'لم نتمكن من تأكيد رقمك. اطلب رمزًا جديدًا وحاول مرة أخرى.'**
   String get smsProofInvalid;
 
   /// No description provided for @forgotSmsExplain.
   ///
   /// In ar, this message translates to:
-  /// **'اكتب رقم هاتفك وسنرسل لك كودًا برسالة SMS.'**
+  /// **'اكتب رقم هاتفك وسنرسل لك رمزًا برسالة SMS.'**
   String get forgotSmsExplain;
 
   /// No description provided for @forgotSmsSend.
   ///
   /// In ar, this message translates to:
-  /// **'أرسل الكود'**
+  /// **'إرسال الرمز'**
   String get forgotSmsSend;
 
   /// No description provided for @forgotSmsNewExplain.
@@ -6311,13 +6311,13 @@ abstract class AppLocalizations {
   /// No description provided for @forgotSmsFailedUseForm.
   ///
   /// In ar, this message translates to:
-  /// **'لم نتمكن من إرسال كود SMS. من فضلك استخدم نموذج الطلب بالأسفل.'**
+  /// **'لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.'**
   String get forgotSmsFailedUseForm;
 
   /// No description provided for @forgotNoAccess.
   ///
   /// In ar, this message translates to:
-  /// **'لا يمكنك استخدام هذا الهاتف؟'**
+  /// **'لا تصلك الرسالة على هذا الرقم؟'**
   String get forgotNoAccess;
 }
 

@@ -1626,12 +1626,12 @@
   "appStatusBack": "Back",
   "verifyPhoneNow": "Verify now",
   "checkoutPromoVerificationRequiredSms": "This deal is for verified new customers. Verify your phone number.",
-  "checkoutCreditNeedsVerificationSms": "can be used once your phone number is verified. Verify your phone number.",
+  "checkoutCreditNeedsVerificationSms": "can be used after phone verification. Verify your phone number.",
   "smsCodeWrong": "The code is not correct. Check the SMS and try again.",
   "smsCodeExpired": "The code has expired. Send a new code.",
   "smsTooMany": "Too many tries from this phone. Try again later.",
   "smsUnavailable": "We cannot send an SMS code right now. Please try again later.",
-  "smsProofInvalid": "The phone check did not work. Send a new code and try again.",
+  "smsProofInvalid": "We could not confirm your number. Send a new code and try again.",
   "forgotSmsExplain": "Type your phone number. We will send you a code by SMS.",
   "forgotSmsSend": "Send code",
   "forgotSmsNewExplain": "Your number is confirmed. Choose a new password (at least 8 characters). You will be signed out on all your devices.",
@@ -1639,5 +1639,5 @@
   "forgotSmsPassExpired": "This step has expired (10 minutes). Start again.",
   "forgotSmsUseForm": "Please use the request form below. Our team will help you.",
   "forgotSmsFailedUseForm": "We could not send the SMS code. Please use the request form below.",
-  "forgotNoAccess": "No access to this phone?"
+  "forgotNoAccess": "Can't get the SMS on this number?"
 }

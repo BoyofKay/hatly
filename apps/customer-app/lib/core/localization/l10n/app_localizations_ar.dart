@@ -3550,30 +3550,30 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkoutCreditNeedsVerificationSms =>
-      'يمكن استخدامه بعد التحقق من رقم هاتفك. تحقق من رقم هاتفك.';
+      'يُستخدم بعد التحقق من الهاتف. تحقق من رقم هاتفك.';
 
   @override
-  String get smsCodeWrong => 'الكود غير صحيح. راجع الرسالة وحاول مرة أخرى.';
+  String get smsCodeWrong => 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.';
 
   @override
-  String get smsCodeExpired => 'انتهت صلاحية الكود. اطلب كودًا جديدًا.';
+  String get smsCodeExpired => 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.';
 
   @override
   String get smsTooMany => 'محاولات كثيرة من هذا الهاتف. حاول لاحقًا.';
 
   @override
   String get smsUnavailable =>
-      'لا يمكننا إرسال كود برسالة SMS الآن. حاول لاحقًا.';
+      'لا يمكننا إرسال رمز برسالة SMS الآن. حاول لاحقًا.';
 
   @override
   String get smsProofInvalid =>
-      'لم يكتمل التحقق من الرقم. اطلب كودًا جديدًا وحاول مرة أخرى.';
+      'لم نتمكن من تأكيد رقمك. اطلب رمزًا جديدًا وحاول مرة أخرى.';
 
   @override
-  String get forgotSmsExplain => 'اكتب رقم هاتفك وسنرسل لك كودًا برسالة SMS.';
+  String get forgotSmsExplain => 'اكتب رقم هاتفك وسنرسل لك رمزًا برسالة SMS.';
 
   @override
-  String get forgotSmsSend => 'أرسل الكود';
+  String get forgotSmsSend => 'إرسال الرمز';
 
   @override
   String get forgotSmsNewExplain =>
@@ -3592,8 +3592,8 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotSmsFailedUseForm =>
-      'لم نتمكن من إرسال كود SMS. من فضلك استخدم نموذج الطلب بالأسفل.';
+      'لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.';
 
   @override
-  String get forgotNoAccess => 'لا يمكنك استخدام هذا الهاتف؟';
+  String get forgotNoAccess => 'لا تصلك الرسالة على هذا الرقم؟';
 }

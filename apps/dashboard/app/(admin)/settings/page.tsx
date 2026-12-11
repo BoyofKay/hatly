@@ -57,46 +57,46 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   {
     "key": "SMS_CUSTOMER_SIGNUP_ENABLED",
     "label": "SMS code: customer sign-up and \"Verify your phone number\"",
-    "labelAr": "كود SMS: تسجيل العملاء و«تحقق من رقم هاتفك»",
+    "labelAr": "رمز SMS: تسجيل العملاء و«تحقق من رقم هاتفك»",
     "type": "boolean",
     "help": "On: new customers confirm their number with an SMS code sent by Google Firebase, and existing customers can verify from the app (the welcome voucher is given when a promotion is on). Off: sign-up works as before. About $0.14 per SMS.",
-    "helpAr": "عند التشغيل يؤكد العملاء الجدد رقمهم بكود SMS ترسله Google Firebase، ويمكن للعملاء الحاليين التحقق من التطبيق (وتُمنح قسيمة الترحيب عند وجود عرض فعّال). عند الإيقاف يعمل التسجيل كما كان. التكلفة نحو 0.14 دولار لكل رسالة.",
+    "helpAr": "عند التشغيل يؤكد العملاء الجدد رقمهم برمز SMS ترسله Google Firebase، ويمكن للعملاء الحاليين التحقق من التطبيق (وتُمنح قسيمة الترحيب عند وجود عرض فعّال). عند الإيقاف يعمل التسجيل كما كان. التكلفة نحو 0.14 دولار لكل رسالة.",
     "booleanDefault": false
   },
   {
     "key": "SMS_CUSTOMER_RESET_ENABLED",
     "label": "SMS code: customer \"Forgot password?\"",
-    "labelAr": "كود SMS: «نسيت كلمة المرور» للعملاء",
+    "labelAr": "رمز SMS: «نسيت كلمة المرور» للعملاء",
     "type": "boolean",
     "help": "On: customers reset their password with an SMS code (5 a day per number, then the request form). Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد العملاء تعيين كلمة المرور بكود SMS (5 مرات يوميًا لكل رقم ثم نموذج الطلب). عند الإيقاف نموذج الطلب فقط.",
+    "helpAr": "عند التشغيل يعيد العملاء تعيين كلمة المرور برمز SMS (5 مرات يوميًا لكل رقم ثم نموذج الطلب). عند الإيقاف نموذج الطلب فقط.",
     "booleanDefault": false
   },
   {
     "key": "SMS_DRIVER_RESET_ENABLED",
     "label": "SMS code: driver \"Forgot password?\"",
-    "labelAr": "كود SMS: «نسيت كلمة المرور» للمندوبين",
+    "labelAr": "رمز SMS: «نسيت كلمة المرور» للمندوبين",
     "type": "boolean",
     "help": "On: drivers reset their password with an SMS code. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد المندوبون تعيين كلمة المرور بكود SMS. عند الإيقاف نموذج الطلب فقط.",
+    "helpAr": "عند التشغيل يعيد المندوبون تعيين كلمة المرور برمز SMS. عند الإيقاف نموذج الطلب فقط.",
     "booleanDefault": false
   },
   {
     "key": "SMS_STORE_STAFF_RESET_ENABLED",
     "label": "SMS code: store staff \"Forgot password?\"",
-    "labelAr": "كود SMS: «نسيت كلمة المرور» لموظفي المتاجر",
+    "labelAr": "رمز SMS: «نسيت كلمة المرور» لموظفي المتاجر",
     "type": "boolean",
     "help": "On: store staff reset their panel password with an SMS code. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد موظفو المتاجر تعيين كلمة مرور اللوحة بكود SMS. عند الإيقاف نموذج الطلب فقط.",
+    "helpAr": "عند التشغيل يعيد موظفو المتاجر تعيين كلمة مرور اللوحة برمز SMS. عند الإيقاف نموذج الطلب فقط.",
     "booleanDefault": false
   },
   {
     "key": "SMS_OPS_STAFF_RESET_ENABLED",
     "label": "SMS code: Ops team \"Forgot password?\"",
-    "labelAr": "كود SMS: «نسيت كلمة المرور» لفريق التشغيل",
+    "labelAr": "رمز SMS: «نسيت كلمة المرور» لفريق التشغيل",
     "type": "boolean",
     "help": "On: the Ops team and Ops supervisors reset their password with an SMS code AND their authenticator code. Admins and the Super Admin always use the request form. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد فريق التشغيل ومشرفوه تعيين كلمة المرور بكود SMS مع كود تطبيق المصادقة. المسؤولون والمسؤول الأعلى يستخدمون نموذج الطلب دائمًا. عند الإيقاف نموذج الطلب فقط.",
+    "helpAr": "عند التشغيل يعيد فريق التشغيل ومشرفوه تعيين كلمة المرور برمز SMS مع رمز تطبيق المصادقة. المسؤولون والمسؤول الأعلى يستخدمون نموذج الطلب دائمًا. عند الإيقاف نموذج الطلب فقط.",
     "booleanDefault": false
   },
   {

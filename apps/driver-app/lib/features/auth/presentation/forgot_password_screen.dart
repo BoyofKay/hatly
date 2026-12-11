@@ -79,20 +79,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       case 'SMS_CODE_WRONG':
         return context.t(
             'The code is not correct. Check the SMS and try again.',
-            'الكود غير صحيح. راجع الرسالة وحاول مرة أخرى.');
+            'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.');
       case 'SMS_CODE_EXPIRED':
         return context.t('The code has expired. Send a new code.',
-            'انتهت صلاحية الكود. اطلب كودًا جديدًا.');
+            'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.');
       default:
         return context.t(
-            'The phone check did not work. Send a new code and try again.',
-            'لم يكتمل التحقق من الرقم. اطلب كودًا جديدًا وحاول مرة أخرى.');
+            'We could not confirm your number. Send a new code and try again.',
+            'لم نتمكن من تأكيد رقمك. اطلب رمزًا جديدًا وحاول مرة أخرى.');
     }
   }
 
   String get _smsFailedUseForm => context.t(
       'We could not send the SMS code. Please use the request form below.',
-      'لم نتمكن من إرسال كود SMS. من فضلك استخدم نموذج الطلب بالأسفل.');
+      'لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.');
 
   Future<void> _sendCode() async {
     _touched = true;
@@ -188,7 +188,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         _verificationId = null;
         _error = code == 'NO_ACCOUNT'
             ? context.t('There is no driver account with this number.',
-                'لا يوجد حساب سائق بهذا الرقم.')
+                'لا يوجد حساب مندوب بهذا الرقم.')
             : _smsText('$code');
       });
     }
@@ -404,15 +404,20 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ? context.t(
                         'Your number is confirmed. Choose a new password (at least 8 characters). You will be signed out on all your devices.',
                         'تم التأكد من رقمك. اختر كلمة مرور جديدة (8 أحرف على الأقل). سيتم تسجيل خروجك من كل أجهزتك.')
-                    : context.t(
-                        'Type your phone number. We will send you a code by SMS.',
-                        'اكتب رقم هاتفك وسنرسل لك كودًا برسالة SMS.'),
+                    : _step == _Step.smsCode
+                        ? context.t(
+                            'We sent a 6-digit code to \u2066${_phone.text.trim()}\u2069',
+                            'أرسلنا رمزًا من 6 أرقام إلى \u2066${_phone.text.trim()}\u2069')
+                        : context.t(
+                            'Type your phone number. We will send you a code by SMS.',
+                            'اكتب رقم هاتفك وسنرسل لك رمزًا برسالة SMS.'),
                 key: const Key('forgot-sms-explain')),
             const SizedBox(height: 16),
             if (_step != _Step.smsNew) ...[
               TextField(
                   key: const Key('forgot-phone'),
                   controller: _phone,
+                  textDirection: TextDirection.ltr,
                   enabled: _step == _Step.smsPhone,
                   keyboardType: TextInputType.phone,
                   decoration:
@@ -423,7 +428,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               FilledButton(
                   key: const Key('forgot-sms-send'),
                   onPressed: _busy ? null : _sendCode,
-                  child: Text(context.t('Send code', 'أرسل الكود'))),
+                  child: Text(context.t('Send code', 'إرسال الرمز'))),
             if (_step == _Step.smsCode) ...[
               TextField(
                 key: const Key('forgot-sms-code'),
@@ -438,7 +443,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 ],
                 textDirection: TextDirection.ltr,
                 decoration: deco(context.t(
-                    '6-digit code from the SMS', 'الكود من الرسالة (6 أرقام)')),
+                    '6-digit code from the SMS', 'الرمز من الرسالة (6 أرقام)')),
                 onChanged: (v) {
                   if (v.length == 6) _confirmCode(v);
                 },
@@ -451,13 +456,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                 child: _wait > 0
                     ? Padding(
                         padding: const EdgeInsets.all(8),
-                        child: Text(context.t('Send the code again in $_wait s',
-                            'إعادة إرسال الكود بعد $_wait ث')))
+                        child: Text(context.t('Resend code in ${_wait}s',
+                            'يمكنك إعادة الإرسال بعد $_wait ثانية')))
                     : TextButton(
                         key: const Key('forgot-sms-resend'),
                         onPressed: _busy ? null : _sendCode,
-                        child: Text(context.t(
-                            'Send the code again', 'أعد إرسال الكود'))),
+                        child: Text(
+                            context.t('Resend code', 'إعادة إرسال الرمز'))),
               ),
             ],
             if (_step == _Step.smsNew) ...[
@@ -495,8 +500,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               TextButton(
                   key: const Key('forgot-no-access'),
                   onPressed: () => _useRequestForm(),
-                  child: Text(context.t('No access to this phone?',
-                      'لا يمكنك استخدام هذا الهاتف؟'))),
+                  child: Text(context.t("Can't get the SMS on this number?",
+                      'لا تصلك الرسالة على هذا الرقم؟'))),
             TextButton(
                 key: const Key('forgot-cancel'),
                 onPressed: () => Navigator.of(context).pop(),
@@ -522,6 +527,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             TextField(
                 key: const Key('forgot-phone'),
                 controller: _phone,
+                textDirection: TextDirection.ltr,
                 keyboardType: TextInputType.phone,
                 decoration: deco(context.t('Your phone number', 'رقم هاتفك'))),
             const SizedBox(height: 12),

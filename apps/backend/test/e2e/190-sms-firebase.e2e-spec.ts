@@ -79,8 +79,8 @@ describe('E2E — SMS codes by Firebase (PD-034)', () => {
     expect([again.status, code(again), reason(again)]).toEqual([401, 'SMS_PROOF_INVALID', 'ALREADY_USED']);
 
     expect(code(await api('post', '/auth/password-reset/sms/complete', { resetToken: started.resetToken, newPassword: 'short' }))).toBe('WEAK_PASSWORD');
-    // a refused password spends the pass too (one use): start again
-    const second = expectData<any>(await api('post', '/auth/password-reset/sms/start', { accountType: 'CUSTOMER', firebaseIdToken: proof(c.phone) }));
+    // a refused password does NOT use up the pass: the same pass works with a good password, then never again
+    const second = started;
     expect((await api('post', '/auth/password-reset/sms/complete', { resetToken: second.resetToken, newPassword: 'Brand-New-1' })).status).toBe(200);
     expect(code(await api('post', '/auth/password-reset/sms/complete', { resetToken: second.resetToken, newPassword: 'Brand-New-2' }))).toBe('RESET_PASS_INVALID');
 

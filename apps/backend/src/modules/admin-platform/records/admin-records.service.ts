@@ -325,8 +325,8 @@ export class AdminRecordsService {
       await this.ds.query(`UPDATE users SET email = $2, updated_at = now() WHERE id = $1`, [id, email]);
     }
     const [before] = await this.ds.query(`SELECT phone FROM users WHERE id = $1`, [id]);
-    const person = input.fullName !== undefined || input.phone !== undefined ? await this.editPerson(id, input, id) : null;
     // V5 (PD-034): a NEW sign-in number has not been verified by anyone: both verification marks are cleared (vouchers already given stay).
+    // Cleared BEFORE the number is saved, so a failure in between can never leave a new number carrying the old verification.
     if (input.phone && !sameEgyptPhone(input.phone, before?.phone) && input.phone !== before?.phone) {
       await this.ds.query(
         `UPDATE users SET is_phone_verified = false, phone_verified_via = NULL, phone_verified_at = NULL,
@@ -334,6 +334,7 @@ export class AdminRecordsService {
         [id],
       );
     }
+    const person = input.fullName !== undefined || input.phone !== undefined ? await this.editPerson(id, input, id) : null;
     const [row] = await this.ds.query(`SELECT full_name, phone, email FROM users WHERE id = $1`, [id]);
     return { id, fullName: person?.fullName ?? row.full_name, phone: person?.phone ?? row.phone, email: row.email };
   }

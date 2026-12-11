@@ -59,7 +59,7 @@ export default function VerifySignupsPage() {
     try {
       const res = await send<BulkResult>('post', '/admin/customers/promo-verification/bulk', { ids, method });
       const reasons = Object.entries((res?.skipped ?? []).reduce<Record<string, number>>((m, x) => ({ ...m, [x.reason]: (m[x.reason] ?? 0) + 1 }), {}))
-        .map(([r, n]) => `${n} ${skipText(r)}`).join(', ');
+        .map(([r, n]) => `${n} ${skipText(r)}`).join(t(', ', '، '));
       const skippedN = res?.skipped?.length ?? 0;
       setSummary(t(
         `${res?.verified ?? 0} verified, ${res?.vouchersGiven ?? 0} welcome vouchers given, ${skippedN} skipped${skippedN ? ` (${reasons})` : ''}.`,
@@ -74,7 +74,7 @@ export default function VerifySignupsPage() {
   const verifiedByText = (r: Row) => {
     switch (r.verifiedBy ?? (r.promoVerificationMethod === 'FIELD_SALES' ? 'FIELD_SALES' : r.promoVerifiedAt ? 'OPS_CALL' : null)) {
       case 'SMS': return t('by SMS code', 'بكود SMS');
-      case 'OPS_CALL': return t('by call', 'باتصال');
+      case 'OPS_CALL': return t('by call', 'باتصال هاتفي');
       case 'FIELD_SALES': return t('in person (deals only)', 'مقابلة شخصية (العروض فقط)');
       case 'HISTORY': return t('from order history', 'من سجل الطلبات');
       default: return '';
@@ -98,7 +98,7 @@ export default function VerifySignupsPage() {
       <PageHeader
         title={t('New sign-ups to verify', 'تسجيلات جديدة للتحقق')}
         subtitle={t('Customers are verified by SMS code or by our team. Call the customer on the number shown; when they answer and confirm their name, press Verified: they can then get deals for new customers. Accounts that share a phone with other accounts are marked — check before verifying.',
-          'يتم التحقق من العملاء بكود SMS أو بواسطة فريقنا. اتصل بالعميل على الرقم الظاهر؛ عندما يرد ويؤكد اسمه اضغط «تم التحقق»: يمكنه بعدها الحصول على عروض العملاء الجدد. الحسابات التي تشترك في نفس الهاتف مع حسابات أخرى مُعلَّمة — تأكد قبل التحقق.')}
+          'يتم التحقق من العملاء برمز SMS أو عن طريق فريقنا. اتصل بالعميل على الرقم الظاهر؛ عندما يرد ويؤكد اسمه اضغط «تم التحقق»: يمكنه بعدها الحصول على عروض العملاء الجدد. الحسابات التي تشترك في نفس الهاتف مع حسابات أخرى مُعلَّمة — تأكد قبل التحقق.')}
       />
       <div className="flex gap-2">
         {(['PENDING', 'VERIFIED'] as const).map((s) => (

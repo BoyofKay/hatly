@@ -3588,7 +3588,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutCreditNeedsVerificationSms =>
-      'can be used once your phone number is verified. Verify your phone number.';
+      'can be used after phone verification. Verify your phone number.';
 
   @override
   String get smsCodeWrong =>
@@ -3606,7 +3606,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get smsProofInvalid =>
-      'The phone check did not work. Send a new code and try again.';
+      'We could not confirm your number. Send a new code and try again.';
 
   @override
   String get forgotSmsExplain =>
@@ -3636,5 +3636,5 @@ class AppLocalizationsEn extends AppLocalizations {
       'We could not send the SMS code. Please use the request form below.';
 
   @override
-  String get forgotNoAccess => 'No access to this phone?';
+  String get forgotNoAccess => 'Can\'t get the SMS on this number?';
 }

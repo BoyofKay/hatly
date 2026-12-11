@@ -14,6 +14,7 @@ import '../../data/auth_providers.dart';
 import '../auth_error_messages.dart';
 import '../widgets/bot_trap_field.dart';
 import '../widgets/otp_code_field.dart';
+import 'otp_verify_screen.dart' show maskPhoneForDisplay;
 
 /// "Forgot password?".
 ///
@@ -361,16 +362,22 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               Text(
                   _step == _Step.smsNew
                       ? l10n.forgotSmsNewExplain
-                      : l10n.forgotSmsExplain,
+                      : _step == _Step.smsCode
+                          ? l10n.otpSubtitleWithPhone(
+                              maskPhoneForDisplay(_phone.text.trim()))
+                          : l10n.forgotSmsExplain,
                   style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: HatlySpacing.md),
               if (_step != _Step.smsNew) ...[
-                HatlyTextField(
-                    key: const Key('forgot-phone'),
-                    controller: _phone,
-                    keyboardType: TextInputType.phone,
-                    enabled: _step != _Step.smsCode,
-                    hintText: l10n.phoneNumberLabel),
+                Directionality(
+                  textDirection: TextDirection.ltr,
+                  child: HatlyTextField(
+                      key: const Key('forgot-phone'),
+                      controller: _phone,
+                      keyboardType: TextInputType.phone,
+                      enabled: _step != _Step.smsCode,
+                      hintText: l10n.phoneNumberLabel),
+                ),
                 const SizedBox(height: HatlySpacing.sm),
               ],
               if (_step == _Step.smsPhone)
@@ -448,11 +455,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
               Text(_sent ? l10n.forgotSent : l10n.forgotExplain,
                   style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: HatlySpacing.md),
-              HatlyTextField(
-                  key: const Key('forgot-phone'),
-                  controller: _phone,
-                  keyboardType: TextInputType.phone,
-                  hintText: l10n.phoneNumberLabel),
+              Directionality(
+                textDirection: TextDirection.ltr,
+                child: HatlyTextField(
+                    key: const Key('forgot-phone'),
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    hintText: l10n.phoneNumberLabel),
+              ),
               const SizedBox(height: HatlySpacing.sm),
               if (_step == _Step.ask) ...[
                 HatlyButton(

@@ -165,7 +165,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
                 {p.perCustomerLimit != null && <> · {t(`${p.perCustomerLimit} per customer`, `${p.perCustomerLimit} لكل عميل`)}</>}
                 {p.newCustomersOnly && <> · {t('new customers', 'عملاء جدد')}</>}
-                {p.autoIssue && <> · {t('given automatically to new customers verified by SMS code or by our team', 'تُمنح تلقائيًا للعملاء الجدد بعد التحقق بكود SMS أو بواسطة فريقنا')}</>}
+                {p.autoIssue && <> · {t('given automatically to new customers verified by SMS code or by our team', 'تُمنح تلقائيًا للعملاء الجدد بعد التحقق برمز SMS أو عن طريق فريقنا')}</>}
                 {p.maxCodes != null && <> · {t(`pool of ${p.maxCodes}`, `مجموعة من ${p.maxCodes}`)}</>}
                 {p.voucherValidDays != null && <> · {t(`valid ${p.voucherValidDays} days`, `مدة الصلاحية: ${p.voucherValidDays} يوم`)}</>}
                 {p.maxOrderSharePercent != null && <> · {t(`max ${p.maxOrderSharePercent}% of the order`, `بحد أقصى ${p.maxOrderSharePercent}% من الطلب`)}</>}
@@ -302,7 +302,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
               <LabeledInput label={t("Older rule: each customer's first N delivered orders (clear it to remove)", 'قاعدة قديمة: أول N طلب مُسلَّم لكل عميل (امسحها لإزالتها)')} inputMode="numeric" value={form.maxDeliveredOrders} onChange={(e) => set('maxDeliveredOrders', e.target.value.replace(/\D/g, ''))} />
             )}
             <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.newCustomersOnly} onChange={(e) => set('newCustomersOnly', e.target.checked)} data-testid="promo-new-customers" />{t('New customers only — accounts created on or after the start date (a welcome on board; they also see it on a welcome card in the app)', 'للعملاء الجدد فقط — الحسابات المُنشأة في تاريخ البداية أو بعده (ترحيب بالانضمام؛ ويظهر لهم في بطاقة ترحيب في التطبيق)')}</label>
-            {(form.newCustomersOnly || form.maxDeliveredOrders) && <p className="text-xs text-amber-700 sm:col-span-2">{t('Deals for new accounts apply only to customers verified by SMS code or by our team, and once per phone.', 'عروض الحسابات الجديدة تُطبَّق فقط على العملاء الذين تم التحقق منهم بكود SMS أو بواسطة فريقنا، ومرة واحدة لكل هاتف.')}</p>}
+            {(form.newCustomersOnly || form.maxDeliveredOrders) && <p className="text-xs text-amber-700 sm:col-span-2">{t('Deals for new accounts apply only to customers verified by SMS code or by our team, and once per phone.', 'عروض الحسابات الجديدة تُطبَّق فقط على العملاء الذين تم التحقق منهم برمز SMS أو عن طريق فريقنا، ومرة واحدة لكل هاتف.')}</p>}
             {!isCredit && <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={form.stackable} onChange={(e) => set('stackable', e.target.checked)} />{t('Can combine with other promotions, store offers and coupons', 'يمكن جمعه مع عروض وكوبونات أخرى')}</label>}
               </>;
             })()}

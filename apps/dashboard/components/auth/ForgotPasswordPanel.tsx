@@ -74,10 +74,10 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
   };
 
   const smsText = (c: string) =>
-    c === 'SMS_CODE_WRONG' ? t('The code is not correct. Check the SMS and try again.', 'الكود غير صحيح. راجع الرسالة وحاول مرة أخرى.')
-      : c === 'SMS_CODE_EXPIRED' ? t('The code has expired. Send a new code.', 'انتهت صلاحية الكود. اطلب كودًا جديدًا.')
-        : t('The phone check did not work. Send a new code and try again.', 'لم يكتمل التحقق من الرقم. اطلب كودًا جديدًا وحاول مرة أخرى.');
-  const smsFailed = () => t('We could not send the SMS code. Please use the request form below.', 'لم نتمكن من إرسال كود SMS. من فضلك استخدم نموذج الطلب بالأسفل.');
+    c === 'SMS_CODE_WRONG' ? t('The code is not correct. Check the SMS and try again.', 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.')
+      : c === 'SMS_CODE_EXPIRED' ? t('The code has expired. Send a new code.', 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.')
+        : t('We could not confirm your number. Send a new code and try again.', 'لم نتمكن من تأكيد رقمك. اطلب رمزًا جديدًا وحاول مرة أخرى.');
+  const smsFailed = () => t('We could not send the SMS code. Please use the request form below.', 'لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.');
 
   const sendCode = async () => {
     const e164 = egyptPhoneForAuth(phone);
@@ -117,11 +117,15 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
           ? t('Admins reset their password with the request form below.', 'المسؤولون يعيدون تعيين كلمة المرور بنموذج الطلب بالأسفل.')
           : reason === 'NO_AUTHENTICATOR'
             ? t('Your account has no authenticator app set up. Please use the request form below.', 'لا يوجد تطبيق مصادقة مفعّل لحسابك. من فضلك استخدم نموذج الطلب بالأسفل.')
-            : t('Please use the request form below. Someone at Hatly will help you.', 'من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريق هاتلي.'));
+            : t('Please use the request form below. The Hatly team will help you.', 'من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريق هاتلي.'));
         return;
       }
-      if (step === 'sms-mfa' || mfaCode) {
-        setError(t('The authenticator code is not correct.', 'كود تطبيق المصادقة غير صحيح.'));
+      if (c === 'MFA_CODE_INVALID') {
+        setError(t('The authenticator code is not correct.', 'رمز تطبيق المصادقة غير صحيح.'));
+        return;
+      }
+      if (c === 'TOO_MANY_REQUESTS' || c === 'TOO_MANY_FAILED_LOGINS') {
+        setError(apiErrorMessage(e, t('Too many tries. Please wait a few minutes.', 'محاولات كثيرة. انتظر بضع دقائق.')));
         return;
       }
       proofRef.current = null;
@@ -237,27 +241,27 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
           )}
           {step === 'sms-phone' && (
             <>
-              <p className="text-xs text-gray-600">{t('We will send a code by SMS to this number. Admins use the request form.', 'سنرسل كودًا برسالة SMS إلى هذا الرقم. المسؤولون يستخدمون نموذج الطلب.')}</p>
-              <button id="fp-sms-send" type="button" disabled={busy} onClick={() => void sendCode()} data-testid="fp-sms-send" className="rounded-lg bg-hatly-orange px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{t('Send code', 'أرسل الكود')}</button>
+              <p className="text-xs text-gray-600">{t('We will send a code by SMS to this number. Admins use the request form.', 'سنرسل رمزًا برسالة SMS إلى هذا الرقم. المسؤولون يستخدمون نموذج الطلب.')}</p>
+              <button id="fp-sms-send" type="button" disabled={busy} onClick={() => void sendCode()} data-testid="fp-sms-send" className="rounded-lg bg-hatly-orange px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{t('Send code', 'إرسال الرمز')}</button>
             </>
           )}
           {step === 'sms-code' && (
             <>
               <div>
-                <label htmlFor="fp-code" className="block text-xs font-medium text-gray-700">{t('6-digit code from the SMS', 'الكود من الرسالة (6 أرقام)')}</label>
+                <label htmlFor="fp-code" className="block text-xs font-medium text-gray-700">{t('6-digit code from the SMS', 'الرمز من الرسالة (6 أرقام)')}</label>
                 <input id="fp-code" dir="ltr" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
                   onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 6); setCode(v); if (v.length === 6) void confirmCode(v); }}
                   className={input} data-testid="fp-sms-code" />
               </div>
               {wait > 0
-                ? <p className="text-xs text-gray-600">{t(`Send the code again in ${wait} s`, `إعادة إرسال الكود بعد ${wait} ث`)}</p>
-                : <button id="fp-sms-send" type="button" disabled={busy} onClick={() => void sendCode()} className="text-xs font-medium text-hatly-orange hover:underline">{t('Send the code again', 'أعد إرسال الكود')}</button>}
+                ? <p className="text-xs text-gray-600">{t(`Resend code in ${wait}s`, `يمكنك إعادة الإرسال بعد ${wait} ثانية`)}</p>
+                : <button id="fp-sms-send" type="button" disabled={busy} onClick={() => void sendCode()} className="text-xs font-medium text-hatly-orange hover:underline">{t('Resend code', 'إعادة إرسال الرمز')}</button>}
             </>
           )}
           {step === 'sms-mfa' && (
             <>
               <div>
-                <label htmlFor="fp-mfa" className="block text-xs font-medium text-gray-700">{t('Code from your authenticator app (or a recovery code)', 'الكود من تطبيق المصادقة (أو كود استرداد)')}</label>
+                <label htmlFor="fp-mfa" className="block text-xs font-medium text-gray-700">{t('Code from your authenticator app (or a recovery code)', 'الرمز من تطبيق المصادقة (أو رمز استرداد)')}</label>
                 <input id="fp-mfa" dir="ltr" inputMode="numeric" autoComplete="one-time-code" value={mfa} onChange={(e) => setMfa(e.target.value.trim())} className={input} data-testid="fp-mfa" />
               </div>
               <button type="button" disabled={busy || mfa.length < 6} onClick={() => void startReset(mfa)} className="rounded-lg bg-hatly-orange px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{t('Continue', 'متابعة')}</button>
@@ -292,7 +296,7 @@ export function ForgotPasswordPanel({ phone: initialPhone, onClose }: { phone: s
           )}
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
           {smsStep && step !== 'sms-new' && (
-            <button type="button" onClick={() => openRequestForm()} data-testid="fp-no-access" className="block text-xs text-gray-700 hover:underline">{t('No access to this phone?', 'لا يمكنك استخدام هذا الهاتف؟')}</button>
+            <button type="button" onClick={() => openRequestForm()} data-testid="fp-no-access" className="block text-xs text-gray-700 hover:underline">{t("Can't get the SMS on this number?", 'لا تصلك الرسالة على هذا الرقم؟')}</button>
           )}
           <button type="button" onClick={onClose} className="block text-xs text-gray-600 hover:underline">{t('Cancel — I remember my password', 'إلغاء — أتذكر كلمة المرور')}</button>
         </>

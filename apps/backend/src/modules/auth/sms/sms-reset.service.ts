@@ -24,6 +24,8 @@ export const RESET_PASS_TTL_SECONDS = 10 * 60;
 interface ResetPass {
   userId: string;
   phone: string;
+  role: string;
+  staffLevel: string | null;
 }
 
 const passKey = (token: string) => `sms-reset-pass:${createHash('sha256').update(token).digest('hex')}`;
@@ -127,12 +129,22 @@ export class SmsResetService {
       await this.mfa.verifyLoginCode({ id: user.id, role: user.role }, input.mfaCode, input.ip, 'password-reset');
     }
 
+    // Count first, then check: parallel requests cannot all slip under the daily limit.
+    let count: number;
+    try {
+      count = await this.redis.incr(dayKey);
+      if (count === 1) await this.redis.expire(dayKey, 48 * 60 * 60);
+    } catch {
+      throw new ServiceUnavailableException({ message: 'Please try again in a moment.', details: { code: 'SMS_PROOF_UNAVAILABLE' } });
+    }
+    if (count > SMS_RESETS_PER_DAY) {
+      await this.redis.decr(dayKey).catch(() => undefined);
+      throw new HttpException({ message: 'Too many password resets today. Use the request form.', details: { code: 'USE_REQUEST_FORM', reason: 'DAILY_LIMIT' } }, HttpStatus.TOO_MANY_REQUESTS);
+    }
     await this.proofs.spend(input.idToken as string, 'RESET');
     try {
-      const count = await this.redis.incr(dayKey);
-      if (count === 1) await this.redis.expire(dayKey, 48 * 60 * 60);
       const resetToken = randomBytes(32).toString('base64url');
-      const pass: ResetPass = { userId: user.id, phone: user.phone };
+      const pass: ResetPass = { userId: user.id, phone: user.phone, role: user.role, staffLevel: user.staff_level ?? null };
       await this.redis.set(passKey(resetToken), JSON.stringify(pass), 'EX', RESET_PASS_TTL_SECONDS);
       const staff = [Role.VENDOR, Role.VENDOR_MANAGER, Role.ADMIN, Role.SUPER_ADMIN].includes(user.role);
       return { resetToken, expiresInSeconds: RESET_PASS_TTL_SECONDS, passwordRule: staff ? 'STAFF' : 'BASIC' };
@@ -145,23 +157,35 @@ export class SmsResetService {
     if (typeof input.resetToken !== 'string' || input.resetToken.length < 20 || input.resetToken.length > 200) throw this.passInvalid();
     let raw: string | null;
     try {
-      // GET + DEL together: the pass works once, even if two requests race.
-      const res = await this.redis.multi().get(passKey(input.resetToken)).del(passKey(input.resetToken)).exec();
-      raw = (res?.[0]?.[1] as string | null) ?? null;
+      raw = await this.redis.get(passKey(input.resetToken));
     } catch {
       throw new ServiceUnavailableException({ message: 'Please try again in a moment.', details: { code: 'SMS_PROOF_UNAVAILABLE' } });
     }
     if (!raw) throw this.passInvalid();
     const pass = JSON.parse(raw) as ResetPass;
-    const [user] = await this.ds.query(`SELECT id, phone, role::text AS role, is_active FROM users WHERE id = $1 AND deleted_at IS NULL`, [pass.userId]);
-    // The pass is for this account and this number only: a deactivated account or a changed number makes it worthless.
-    if (!user || !user.is_active || user.phone !== pass.phone) throw this.passInvalid();
+    const [user] = await this.ds.query(`SELECT id, phone, role::text AS role, staff_level, is_active FROM users WHERE id = $1 AND deleted_at IS NULL`, [pass.userId]);
+    // The pass is for this account, this number and this role only: a deactivated account, a changed number
+    // or a change of role (for example a promotion to Admin) makes it worthless.
+    if (!user || !user.is_active || user.phone !== pass.phone || user.role !== pass.role || (user.staff_level ?? null) !== (pass.staffLevel ?? null)) {
+      await this.redis.del(passKey(input.resetToken)).catch(() => undefined);
+      throw this.passInvalid();
+    }
 
+    // The password is checked before the pass is used up, so a typo does not cost a new SMS.
     const newPassword = input.newPassword;
     if ([Role.ADMIN, Role.SUPER_ADMIN, Role.VENDOR, Role.VENDOR_MANAGER].includes(user.role)) assertStrongStaffPassword(newPassword as string);
     else if (typeof newPassword !== 'string' || newPassword.length < 8 || newPassword.length > 128) {
       throw new BadRequestException({ message: 'The new password must be 8–128 characters.', details: { code: 'WEAK_PASSWORD' } });
     }
+
+    // Claim the pass: DEL answers 1 only once, so it works once even if two requests race.
+    let claimed: number;
+    try {
+      claimed = await this.redis.del(passKey(input.resetToken));
+    } catch {
+      throw new ServiceUnavailableException({ message: 'Please try again in a moment.', details: { code: 'SMS_PROOF_UNAVAILABLE' } });
+    }
+    if (claimed !== 1) throw this.passInvalid();
 
     await this.ds.transaction(async (m) => {
       await m.query(`UPDATE users SET password_hash = $2, must_change_password = false, session_version = session_version + 1, updated_at = now() WHERE id = $1`, [
