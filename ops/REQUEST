@@ -1,3 +1,1 @@
-ACTION=app-status
-ARG="qa ios ACTIVE"
-NOTE="Undo the QA test: iPhone channel back to ACTIVE"
+ACTION=qa-update
