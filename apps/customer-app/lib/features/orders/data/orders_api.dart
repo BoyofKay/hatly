@@ -72,13 +72,14 @@ class OrdersApi {
   }
 
   /// The customer's one answer: `CONTINUE_WITHOUT` or `CANCEL_ORDER`. The server records it; a cancel request is carried out by Hatly staff.
-  Future<void> respondToItemUnavailability(
+  /// True when the server carried out a cancel at once (owner decision 2026-12-11: the ordinary cancellation rules apply).
+  Future<bool> respondToItemUnavailability(
       String orderId, String exceptionId, String decision) {
-    return _client.request<void>(
+    return _client.request<bool>(
       (dio) => dio.post(
           '/orders/$orderId/item-unavailability/$exceptionId/respond',
           data: {'decision': decision}),
-      (data) {},
+      (data) => data is Map && data['cancelled'] == true,
     );
   }
 

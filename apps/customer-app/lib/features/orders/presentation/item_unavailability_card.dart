@@ -33,12 +33,12 @@ class _ItemUnavailabilityCardState
       _error = null;
     });
     try {
-      await ref
+      final cancelledNow = await ref
           .read(ordersApiProvider)
           .respondToItemUnavailability(widget.orderId, q.id, decision);
-      // Owner decision 2026-12-11: with nothing left, a cancel is carried out at once (not a request to the team).
+      // Owner decision 2026-12-11: a cancel follows the ordinary cancellation rules — usually carried out at once; the server says which.
       _doneMessageKey = decision == 'CANCEL_ORDER'
-          ? (q.continueWithoutPossible ? 'cancel' : 'cancelled')
+          ? (cancelledNow ? 'cancelled' : 'cancel')
           : 'continue';
       ref.invalidate(itemUnavailabilityProvider(widget.orderId));
       ref.invalidate(orderDetailsProvider(widget.orderId));
@@ -63,9 +63,7 @@ class _ItemUnavailabilityCardState
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.itemUnavailableCancelConfirmTitle),
-        content: Text(q.continueWithoutPossible
-            ? l10n.itemUnavailableCancelConfirmBody
-            : l10n.itemUnavailableCancelNowBody),
+        content: Text(l10n.itemUnavailableCancelNowBody),
         actions: [
           TextButton(
               key: const Key('item-unavailable-keep'),
