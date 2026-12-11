@@ -1,3 +1,4 @@
+import 'dart:convert' show jsonDecode;
 import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
@@ -86,7 +87,8 @@ class AppStoreChecker implements StoreUpdateChecker {
               'bundleId': bundleId,
               if (country != null) 'country': country,
             });
-        final data = res.data is String ? null : res.data;
+        // Apple answers as text/javascript, so Dio hands back a String.
+        final data = res.data is String ? jsonDecode(res.data as String) : res.data;
         final results = data is Map ? data['results'] : null;
         if (results is List && results.isNotEmpty && results.first is Map) {
           return Map<String, dynamic>.from(results.first as Map);
