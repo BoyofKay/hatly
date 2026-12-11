@@ -26,8 +26,6 @@ import 'widgets/checkout_fulfillment_section.dart';
 import 'widgets/checkout_payment_section.dart';
 import 'widgets/checkout_summary_section.dart';
 import 'widgets/checkout_wallet_section.dart';
-import '../../auth/presentation/phone_verification_prompt_controller.dart';
-import '../../auth/presentation/widgets/sms_verify_sheet.dart';
 
 /// Checkout. Order of the page: fulfilment + address → delivery estimate (expandable breakdown) → payment → wallet → coupon
 /// → order summary; the total and the confirm button stay pinned at the bottom.
@@ -58,9 +56,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         .read(checkoutControllerProvider.notifier)
         .setFulfillment(type);
     if (error != null && mounted) {
-      setState(() => _submitError = localizedCheckoutErrorMessage(
-          context, error,
-          smsVerify: ref.read(smsPhoneVerifyAvailableProvider)));
+      setState(
+          () => _submitError = localizedCheckoutErrorMessage(context, error));
     }
   }
 
@@ -71,8 +68,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final cart = ref.read(cartControllerProvider).valueOrNull;
     if (cart != null && cartHasWasaly(cart)) {
       consent = await showWasalyConsentSheet(context);
-      if (consent == null || !mounted)
-        return; // closed without agreeing: nothing is placed
+      if (consent == null || !mounted) return; // closed without agreeing: nothing is placed
     }
     final outcome = await ref
         .read(checkoutControllerProvider.notifier)
@@ -86,9 +82,8 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       context.go('/');
       context.push('/checkout/success/${order.id}');
     } else if (outcome.error != null) {
-      setState(() => _submitError = localizedCheckoutErrorMessage(
-          context, outcome.error!,
-          smsVerify: ref.read(smsPhoneVerifyAvailableProvider)));
+      setState(() => _submitError =
+          localizedCheckoutErrorMessage(context, outcome.error!));
     }
     // A stale quote needs no message here: the screen now shows the current quote and the notice.
   }
@@ -112,8 +107,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     } else if (quote == null && checkout.quoteError != null) {
       body = HatlyStateView(
         icon: Icons.error_outline,
-        title: localizedCheckoutErrorMessage(context, checkout.quoteError!,
-            smsVerify: ref.watch(smsPhoneVerifyAvailableProvider)),
+        title: localizedCheckoutErrorMessage(context, checkout.quoteError!),
         retryLabel: l10n.retry,
         onRetry: controller.refresh,
       );
@@ -173,12 +167,6 @@ class _Content extends ConsumerWidget {
     final p = context.palette;
     final controller = ref.read(checkoutControllerProvider.notifier);
     final selection = checkout.selection;
-    final smsVerify = ref.watch(smsPhoneVerifyAvailableProvider);
-    const verifyCode = 'PROMO_VERIFICATION_REQUIRED';
-    final needsVerification = checkout.couponRejection?.reasonCode ==
-            verifyCode ||
-        (quote.credit?.blocked.any((b) => b.reason == verifyCode) ?? false) ||
-        quote.deals.any((d) => d.reason == verifyCode);
     final blockerMessages = <String>{
       for (final b in quote.blockers)
         if (checkoutBlockerMessage(context, b.code, b.details)
@@ -268,9 +256,8 @@ class _Content extends ConsumerWidget {
             deals: quote.deals,
             busy: checkout.isQuoting || checkout.isSubmitting,
             onUse: controller.applyCoupon,
-            lockedReason: (code) => promoReasonMessage(
-                AppLocalizations.of(context), code,
-                smsVerify: smsVerify),
+            lockedReason: (code) =>
+                promoReasonMessage(AppLocalizations.of(context), code),
           ),
           const SizedBox(height: HatlySpacing.lg),
         ],
@@ -280,19 +267,10 @@ class _Content extends ConsumerWidget {
           isBusy: checkout.isQuoting || checkout.isSubmitting,
           onApply: controller.applyCoupon,
           onRemove: controller.removeCoupon,
-          smsVerify: smsVerify,
         ),
-        // PD-034 (V3): "Verify now" when a deal, code or Hatly credit is waiting for a verified phone and the SMS check is on.
-        if (smsVerify && needsVerification) ...[
-          const SizedBox(height: HatlySpacing.sm),
-          const VerifyPhoneNowButton(),
-        ],
         const SizedBox(height: HatlySpacing.lg),
         CheckoutItemsSummary(cart: cartItems),
-        CheckoutTotals(
-            quote: quote,
-            deliveryOnly: cartItems.isDeliveryOnly,
-            smsVerify: smsVerify),
+        CheckoutTotals(quote: quote, deliveryOnly: cartItems.isDeliveryOnly),
         for (final message in blockerMessages) ...[
           const SizedBox(height: HatlySpacing.sm),
           _Banner(

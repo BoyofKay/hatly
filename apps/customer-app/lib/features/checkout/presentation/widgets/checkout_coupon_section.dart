@@ -16,13 +16,9 @@ class CheckoutCouponSection extends StatefulWidget {
     required this.isBusy,
     required this.onApply,
     required this.onRemove,
-    this.smsVerify = false,
   });
 
   final QuoteCoupon coupon;
-
-  /// PD-034 (V3): the customer can verify the phone by SMS code now, so the verification message says so.
-  final bool smsVerify;
 
   /// The server's refusal of the last entered code (shown until the customer edits the code).
   final QuoteCoupon? rejection;
@@ -113,8 +109,7 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
                         hintText: l10n.checkoutCouponHint,
                         errorText: rejection == null
                             ? null
-                            : promoReasonMessage(l10n, rejection.reasonCode,
-                                smsVerify: widget.smsVerify),
+                            : promoReasonMessage(l10n, rejection.reasonCode),
                       ),
                     ),
                   ),
@@ -142,8 +137,7 @@ class _CheckoutCouponSectionState extends State<CheckoutCouponSection> {
 }
 
 /// The customer-facing message for a promotion / coupon reason code (also used for locked deals).
-String promoReasonMessage(AppLocalizations l10n, String? reasonCode,
-    {bool smsVerify = false}) {
+String promoReasonMessage(AppLocalizations l10n, String? reasonCode) {
   switch (reasonCode) {
     // Hatly promotions (2026-11-27) answer with PROMO_* codes; same messages where the meaning is the same.
     case 'PROMO_NEW_CUSTOMERS_ONLY':
@@ -154,9 +148,7 @@ String promoReasonMessage(AppLocalizations l10n, String? reasonCode,
     case 'PROMO_ORDER_LIMIT_REACHED':
       return l10n.checkoutPromoOrderLimitReached;
     case 'PROMO_VERIFICATION_REQUIRED':
-      return smsVerify
-          ? l10n.checkoutPromoVerificationRequiredSms
-          : l10n.checkoutPromoVerificationRequired;
+      return l10n.checkoutPromoVerificationRequired;
     case 'PROMO_APP_UPDATE_REQUIRED':
       return l10n.checkoutPromoAppUpdateRequired;
     case 'PROMO_DEVICE_ALREADY_USED':

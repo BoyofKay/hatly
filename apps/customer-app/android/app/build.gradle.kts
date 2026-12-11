@@ -13,11 +13,7 @@ plugins {
 // talks to the QA API. Firebase stays off in QA (google-services.json only registers the production package id).
 val hatlyQa = (project.findProperty("hatlyQa") as String?) == "true"
 
-// PD-034 (2026-12-11): QA also needs Firebase to test SMS codes. It is applied to a QA build only once the owner has registered the QA
-// package id in Firebase (the file then lists "dev.hatly.customer.qa"); until then QA builds stay exactly as before (no Firebase).
-val googleServices = file("google-services.json")
-val firebaseKnowsQa = googleServices.exists() && googleServices.readText().contains("\"dev.hatly.customer.qa\"")
-if (googleServices.exists() && (!hatlyQa || firebaseKnowsQa)) {
+if (file("google-services.json").exists() && !hatlyQa) {
     apply(plugin = "com.google.gms.google-services")
 }
 

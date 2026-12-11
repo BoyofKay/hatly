@@ -14,8 +14,6 @@ const KINDS = ['CUSTOMER', 'DRIVER', 'DASHBOARD'] as const;
 class ResetRequestDto {
   @IsString() @MinLength(6) @MaxLength(20) phone: string;
   @IsOptional() @IsIn(KINDS) accountType?: (typeof KINDS)[number];
-  /** Hidden bot-trap field (PD-034): if filled, the same answer and nothing is recorded. */
-  @IsOptional() @IsString() @MaxLength(200) website?: string;
 }
 class ResetCompleteDto {
   @IsString() @MinLength(6) @MaxLength(20) phone: string;
@@ -38,7 +36,7 @@ export class PasswordResetPublicController {
   @Post('request')
   @HttpCode(HttpStatus.ACCEPTED)
   async request(@Body() dto: ResetRequestDto) {
-    if (!dto.website) await this.resets.request(dto.phone, dto.accountType ?? null);
+    await this.resets.request(dto.phone, dto.accountType ?? null);
     return { message: ANSWER };
   }
 

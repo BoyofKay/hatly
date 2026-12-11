@@ -21,12 +21,10 @@ import { CustomerPasswordRegisterDto } from './dto/customer-password-register.dt
 import { CustomerRegistrationCodeRequestDto } from './dto/customer-registration-code-request.dto';
 import { CustomerPasswordSetupDto } from './dto/customer-password-setup.dto';
 import { VerifyPhoneOtpDto } from './dto/verify-phone-otp.dto';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsString, MaxLength, MinLength } from 'class-validator';
 
 class DriverResetRequestDto {
   @IsString() @MinLength(6) @MaxLength(20) phone: string;
-  /** Hidden bot-trap field (PD-034). */
-  @IsOptional() @IsString() @MaxLength(200) website?: string;
 }
 
 class ChangeCustomerNameDto {
@@ -80,7 +78,7 @@ export class AuthController {
   @Post('driver/password-reset-request')
   @HttpCode(HttpStatus.ACCEPTED)
   async driverPasswordResetRequest(@Body() dto: DriverResetRequestDto) {
-    if (!dto.website) await this.authService.requestDriverPasswordReset(dto.phone.trim()); // bot trap: same answer, nothing done
+    await this.authService.requestDriverPasswordReset(dto.phone.trim());
     return { message: 'If this number belongs to a Hatly driver, operations will contact you with a temporary password.' };
   }
 
@@ -194,8 +192,7 @@ export class AuthController {
   @Post('customer/password/register')
   @HttpCode(HttpStatus.OK)
   async customerPasswordRegister(@Body() dto: CustomerPasswordRegisterDto) {
-    if (dto.website) return { data: { status: 'done' } }; // bot trap (PD-034): answer "done", create nothing
-    const tokens = await this.authService.registerCustomerWithPassword(dto.phone, dto.fullName, dto.password, dto.code, dto.firebaseIdToken);
+    const tokens = await this.authService.registerCustomerWithPassword(dto.phone, dto.fullName, dto.password, dto.code);
     return { data: tokens };
   }
 

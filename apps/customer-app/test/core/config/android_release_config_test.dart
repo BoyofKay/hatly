@@ -104,13 +104,10 @@ void main() {
   test(
       'the Google Services plugin is applied only when google-services.json exists (a build without Firebase must still work)',
       () {
-    // PD-034 (2026-12-11): a QA build gets Firebase only once the owner registered the QA package id in Firebase; otherwise it stays off.
-    expect(gradle,
-        contains('if (googleServices.exists() && (!hatlyQa || firebaseKnowsQa))'));
     expect(
         gradle,
         contains(
-            'val firebaseKnowsQa = googleServices.exists() && googleServices.readText().contains("\\"dev.hatly.customer.qa\\"")'));
+            'if (file("google-services.json").exists() && !hatlyQa)')); // Firebase stays off in QA builds
     // resValue (app name) fails the whole Gradle configuration unless the feature is on (QA run 46321749637).
     expect(gradle, contains('resValues = true'));
     expect(

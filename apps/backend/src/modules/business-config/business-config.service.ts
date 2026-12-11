@@ -92,24 +92,6 @@ export const OPS_ONLY_KEYS: ReadonlySet<string> = new Set([
 /** The statuses whose requests the server refuses (the app shows the matching full screen). */
 export const BLOCKING_APP_STATUSES: ReadonlySet<CustomerAppStatus> = new Set(['MAINTENANCE', 'UPDATE_REQUIRED', 'MIGRATION_REQUIRED', 'REVOKED']);
 
-/** PD-034: the SMS-code switches (Firebase), one per flow. Unset = OFF. */
-export const SMS_FLOW_KEYS = [
-  BusinessConfigKey.SMS_CUSTOMER_SIGNUP_ENABLED,
-  BusinessConfigKey.SMS_CUSTOMER_RESET_ENABLED,
-  BusinessConfigKey.SMS_DRIVER_RESET_ENABLED,
-  BusinessConfigKey.SMS_STORE_STAFF_RESET_ENABLED,
-  BusinessConfigKey.SMS_OPS_STAFF_RESET_ENABLED,
-] as const;
-
-/** Which SMS-code flows are on right now (PD-034). Every flow is off unless an admin switched it on with a real `true`. */
-export interface SmsFlows {
-  customerSignup: boolean;
-  customerReset: boolean;
-  driverReset: boolean;
-  storeStaffReset: boolean;
-  opsStaffReset: boolean;
-}
-
 const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION,
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION,
@@ -141,7 +123,6 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.HATLY_SERVICE_ENABLED, // unset = on
   BusinessConfigKey.WASALY_SERVICE_ENABLED, // unset = on
   BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED, // unset = on
-  ...SMS_FLOW_KEYS, // unset = off (PD-034)
   BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
   BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
   // PD-026: unset = one rate for the whole distance / 3 km / no maximum fee.
@@ -319,9 +300,6 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
     valid: (v) => typeof v === 'boolean',
     message: 'CUSTOMER_OTP_ENABLED must be true or false.',
   },
-  ...Object.fromEntries(
-    SMS_FLOW_KEYS.map((key) => [key, { valid: (v: unknown) => typeof v === 'boolean', message: `${key} must be true or false.` }]),
-  ),
 };
 
 export interface ServiceAvailability {
@@ -771,18 +749,6 @@ export class BusinessConfigService {
    * Dashboard change takes effect on the very next authentication
    * request with no restart required.
    */
-  /** PD-034: the SMS-code switches. FAIL SAFE the other way round from OTP: only an explicit boolean `true` turns a flow on. */
-  async smsFlows(): Promise<SmsFlows> {
-    const on = async (key: BusinessConfigKey) => (await this.get<unknown>(key, false)) === true;
-    return {
-      customerSignup: await on(BusinessConfigKey.SMS_CUSTOMER_SIGNUP_ENABLED),
-      customerReset: await on(BusinessConfigKey.SMS_CUSTOMER_RESET_ENABLED),
-      driverReset: await on(BusinessConfigKey.SMS_DRIVER_RESET_ENABLED),
-      storeStaffReset: await on(BusinessConfigKey.SMS_STORE_STAFF_RESET_ENABLED),
-      opsStaffReset: await on(BusinessConfigKey.SMS_OPS_STAFF_RESET_ENABLED),
-    };
-  }
-
   async isCustomerOtpEnabled(): Promise<boolean> {
     // FAIL SAFE: only an explicit boolean `false` (set by an authorized admin) turns phone verification off. Unset, or any malformed
     // value stored before validation existed, keeps OTP ON.

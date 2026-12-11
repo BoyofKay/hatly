@@ -94,11 +94,6 @@ export const AdminAuditAction = {
   /** Generic record of any other privileged (ADMIN / SUPER_ADMIN) mutation — see AdminMutationAuditInterceptor. */
   /** A staff member changed their own dashboard password (never the password itself). */
   STAFF_PASSWORD_CHANGED: 'staff.password_changed',
-  /** PD-034: someone reset their own password with an SMS code (the actor is the account itself; never the password). */
-  PASSWORD_RESET_BY_SMS: 'user.password_reset_by_sms',
-  /** PD-034 V7: Operations verified a new sign-up (single or "verify several at once"). */
-  CUSTOMER_SIGNUP_VERIFIED: 'customer.signup_verified',
-  CUSTOMER_SIGNUP_VERIFICATION_REMOVED: 'customer.signup_verification_removed',
   ADMIN_MUTATION: 'admin.mutation',
   /** A store account's change in the store panel (`/vendor/*`) — same shape as ADMIN_MUTATION. */
   VENDOR_MUTATION: 'vendor.mutation',

@@ -9,8 +9,6 @@ import '../../../shared_widgets/hatly_surface.dart';
 import '../../../shared_widgets/ltr_text.dart';
 import '../../checkout/presentation/widgets/checkout_coupon_section.dart';
 import '../data/promotions_api.dart';
-import '../../auth/presentation/phone_verification_prompt_controller.dart';
-import '../../auth/presentation/widgets/sms_verify_sheet.dart';
 import 'deals_section.dart';
 import 'voucher_history_screen.dart';
 import 'voucher_scanner_screen.dart';
@@ -33,7 +31,6 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
   final _code = TextEditingController();
   bool _busy = false;
   String? _error;
-  bool _errorNeedsVerification = false;
   String? _done;
 
   @override
@@ -70,7 +67,6 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
     setState(() {
       _busy = true;
       _error = null;
-      _errorNeedsVerification = false;
       _done = null;
     });
     try {
@@ -81,11 +77,7 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
       ref.invalidate(myVouchersProvider);
     } on ApiException catch (e) {
       if (!mounted) return;
-      setState(() {
-        _errorNeedsVerification = e.code == 'PROMO_VERIFICATION_REQUIRED';
-        _error = promoReasonMessage(l10n, e.code,
-            smsVerify: ref.read(smsPhoneVerifyAvailableProvider));
-      });
+      setState(() => _error = promoReasonMessage(l10n, e.code));
     } catch (_) {
       if (!mounted) return;
       setState(() => _error = l10n.somethingWentWrong);
@@ -162,10 +154,6 @@ class _VouchersScreenState extends ConsumerState<VouchersScreen> {
                     Text(_error!,
                         key: const Key('vouchers-error'),
                         style: context.type.small.copyWith(color: p.urgent)),
-                    if (_errorNeedsVerification) ...[
-                      const SizedBox(height: HatlySpacing.xs),
-                      const VerifyPhoneNowButton(),
-                    ],
                   ],
                   if (_done != null) ...[
                     const SizedBox(height: HatlySpacing.sm),

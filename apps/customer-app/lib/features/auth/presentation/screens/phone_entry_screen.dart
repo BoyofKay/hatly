@@ -9,7 +9,6 @@ import '../../../../shared_widgets/hatly_primary_button.dart';
 import '../auth_error_messages.dart';
 import '../auth_gate.dart';
 import '../otp_flow_controller.dart';
-import '../widgets/bot_trap_field.dart';
 import '../widgets/auth_error_notice.dart';
 import '../widgets/egypt_phone_field.dart';
 import 'forgot_password_screen.dart';
@@ -33,7 +32,6 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
   final _nameController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
-  final _websiteTrap = TextEditingController(); // PD-034 bot trap, never shown
   bool _showPassword = false;
   bool _showConfirm = false;
 
@@ -55,7 +53,6 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
     _nameController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
-    _websiteTrap.dispose();
     super.dispose();
   }
 
@@ -97,7 +94,6 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    BotTrapField(controller: _websiteTrap),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: TextButton(
@@ -285,8 +281,7 @@ class _PhoneEntryScreenState extends ConsumerState<PhoneEntryScreen> {
       controller.passwordRegister(
           normalizedPhone: normalizedPhone!,
           fullName: fullName,
-          password: password,
-          website: _websiteTrap.text);
+          password: password);
     } else {
       controller.passwordLogin(
           normalizedPhone: normalizedPhone!, password: password);

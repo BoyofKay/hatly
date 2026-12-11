@@ -21,15 +21,10 @@ import { AccountDeletionService } from './account-deletion.service';
 import { AccountDeletionRequest } from './deletion/account-deletion-request.entity';
 import { AdminAccountDeletionRequestsController, PublicAccountDeletionController } from './deletion/account-deletion.controllers';
 import { UploadsModule } from '../uploads/uploads.module';
-import { NotificationsModule } from '../notifications/notifications.module';
-import { FIREBASE_ID_TOKEN_VERIFIER, FirebaseAdminIdTokenVerifier, PhoneProofService } from './sms/phone-proof.service';
-import { AccountBlocksService } from './sms/account-blocks.service';
-import { SmsResetService } from './sms/sms-reset.service';
-import { SmsAuthController } from './sms/sms-auth.controller';
 
 @Module({
-  imports: [UsersModule, PassportModule, JwtModule.register({}), BusinessConfigModule, TypeOrmModule.forFeature([StaffMfaCredential, AccountDeletionRequest]), UploadsModule, PromotionsModule, NotificationsModule],
-  controllers: [AuthController, SmsAuthController, DashboardSessionController, StaffMfaController, StaffMfaAdminController, PublicAccountDeletionController, AdminAccountDeletionRequestsController],
+  imports: [UsersModule, PassportModule, JwtModule.register({}), BusinessConfigModule, TypeOrmModule.forFeature([StaffMfaCredential, AccountDeletionRequest]), UploadsModule, PromotionsModule],
+  controllers: [AuthController, DashboardSessionController, StaffMfaController, StaffMfaAdminController, PublicAccountDeletionController, AdminAccountDeletionRequestsController],
   providers: [
     AuthService,
     AccountDeletionService,
@@ -40,12 +35,7 @@ import { SmsAuthController } from './sms/sms-auth.controller';
     JwtStrategy,
     UnifonicSmsProvider,
     { provide: SMS_PROVIDER, useClass: UnifonicSmsProvider },
-    // PD-034: Google's SMS proofs (Firebase phone sign-in)
-    { provide: FIREBASE_ID_TOKEN_VERIFIER, useClass: FirebaseAdminIdTokenVerifier },
-    PhoneProofService,
-    AccountBlocksService,
-    SmsResetService,
   ],
-  exports: [AuthService, StaffMfaService, RefreshTokenStore, AccountBlocksService],
+  exports: [AuthService, StaffMfaService, RefreshTokenStore],
 })
 export class AuthModule {}

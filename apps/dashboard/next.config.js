@@ -13,30 +13,21 @@ const apiOrigin = (() => {
   }
 })();
 const isDev = process.env.NODE_ENV !== 'production';
-// PD-034 (2026-12-11): "Forgot password?" by SMS code uses Google Firebase and its invisible reCAPTCHA. Google's hosts are allowed on
-// the sign-in page ONLY (see headers() below); every signed-in page keeps the strict policy.
-const firebaseSignIn = {
-  script: 'https://www.google.com https://www.gstatic.com https://apis.google.com',
-  frame: 'https://www.google.com https://recaptcha.google.com https://*.firebaseapp.com',
-  connect: 'https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google.com',
-};
-const buildCsp = (signIn) => [
+const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}${signIn ? ` ${firebaseSignIn.script}` : ''}`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   // Product / vendor images come from the API's own media (and a CDN over HTTPS when one is configured).
   `img-src 'self' data: blob: https: ${apiOrigin}`.trim(),
   // Voice notes on Hatly / Wasaly requests are played from the API's own media (owner UAT 2026-11-27, VN-10).
   `media-src 'self' blob: https: ${apiOrigin}`.trim(),
   "font-src 'self' data:",
-  `connect-src 'self' ${apiOrigin}${isDev ? ' ws:' : ''}${signIn ? ` ${firebaseSignIn.connect}` : ''}`.trim(),
-  ...(signIn ? [`frame-src 'self' ${firebaseSignIn.frame}`] : []),
+  `connect-src 'self' ${apiOrigin}${isDev ? ' ws:' : ''}`.trim(),
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
 ].join('; ');
-const contentSecurityPolicy = buildCsp(false);
 
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
@@ -50,8 +41,6 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
-      // Listed after the general rule so it replaces the CSP on the sign-in page only (Next.js: the last matching header wins).
-      { source: '/login', headers: [{ key: 'Content-Security-Policy', value: buildCsp(true) }] },
       // The Admin alert service worker must never be cached (by the browser or Cloudflare): a stale worker would keep old click/receipt logic.
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
       { source: '/manifest.webmanifest', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },

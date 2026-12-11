@@ -1,5 +1,4 @@
-import { AccountBlocksService } from '../../auth/sms/account-blocks.service';
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { DataSource, In, Repository } from 'typeorm';
@@ -63,7 +62,6 @@ export class StaffAccountsService {
     private readonly permissions: PermissionsService,
     private readonly sessions: RefreshTokenStore,
     private readonly ds: DataSource,
-    @Optional() private readonly blocks?: AccountBlocksService,
   ) {}
 
   // ---------------------------------------------------------------- reads
@@ -173,9 +171,6 @@ export class StaffAccountsService {
     // Temporary (owner decision 2026-11-23): they must choose their own at the next sign-in.
     await this.users.update({ id }, { passwordHash: await bcrypt.hash(newPassword, 10), mustChangePassword: true });
     await this.sessions.revoke(id); // whoever was signed in with the old password signs in again
-    // PD-034 §6: also clears Hatly's own blocks (wrong-password block, today's SMS-reset count).
-    const target = await this.users.findOne({ where: { id } });
-    if (target?.phone) await this.blocks?.clearAll(target.phone);
   }
 
   /**

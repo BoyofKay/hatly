@@ -89,8 +89,6 @@ export interface BootOptions {
    * proven separately, against the real storage, in 80-rate-limiting.e2e-spec.ts.
    */
   throttling?: 'real' | 'relaxed';
-  /** Extra providers replaced for this spec (e.g. the Firebase ID-token verifier, which would otherwise call Google). */
-  overrides?: Array<{ provide: unknown; useValue: unknown }>;
 }
 
 const relaxedThrottlerStorage: ThrottlerStorage = {
@@ -125,7 +123,6 @@ export async function bootWorld(options: BootOptions = {}): Promise<World> {
     .useValue(capturingPush)
     .overrideProvider(WEB_PUSH_SENDER)
     .useValue(capturingWebPush);
-  for (const o of options.overrides ?? []) builder = builder.overrideProvider(o.provide as any).useValue(o.useValue);
   if ((options.throttling ?? 'relaxed') === 'relaxed') {
     builder = builder.overrideProvider(ThrottlerStorage).useValue(relaxedThrottlerStorage);
   }

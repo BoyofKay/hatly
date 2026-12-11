@@ -1,1 +1,2 @@
-ACTION=qa-update
+ACTION=deploy
+NOTE="Production: main 8106113 (PR #85, owner-approved 2026-12-11)"

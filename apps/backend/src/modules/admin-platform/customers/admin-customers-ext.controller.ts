@@ -1,7 +1,6 @@
 import { BadRequestException, Body, Controller, Get, Headers, Param, Post, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { RequiresPermission } from '../../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../../permissions/permission.enum';
 import { PermissionsService } from '../../permissions/permissions.service';
@@ -10,12 +9,6 @@ import { AdminAuditAction, AdminAuditService } from '../../audit/admin-audit.ser
 import { ExplicitlyAudited } from '../../audit/admin-mutation-audit.interceptor';
 import { AdminOrdersService } from '../../orders/admin-orders.service';
 import { AdminCustomersExtService } from './admin-customers-ext.service';
-
-/** V7: the ticked rows of one page (at most 100) and how they were verified. */
-class BulkPromoVerifyDto {
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(100) @IsUUID('all', { each: true }) ids: string[];
-  @IsOptional() @IsIn(['OPS_CALL', 'FIELD_SALES']) method?: 'OPS_CALL' | 'FIELD_SALES';
-}
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
@@ -126,31 +119,8 @@ export class AdminCustomersExtController {
 
   @Post(`customers/:id(${UUID})/promo-verification`)
   @RequiresPermission(Permission.MANAGE_CUSTOMERS)
-  @ExplicitlyAudited()
   async setPromoVerified(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { verified?: boolean; method?: string }) {
-    const verified = body?.verified !== false;
-    const data = await this.ext.setPromoVerified(id, verified, body?.method, actor.id);
-    await this.audit.record({
-      actorUserId: actor.id, actorRole: actor.role,
-      action: verified ? AdminAuditAction.CUSTOMER_SIGNUP_VERIFIED : AdminAuditAction.CUSTOMER_SIGNUP_VERIFICATION_REMOVED,
-      targetType: 'customer', targetId: id, metadata: { method: body?.method ?? 'OPS_CALL', welcomeVouchers: data.welcomeVouchers.length },
-    });
-    return { data };
-  }
-
-  /** V7 (PD-034): verify several ticked customers at once (one page, at most 100). Each one is audited with who did it. */
-  @Post('customers/promo-verification/bulk')
-  @RequiresPermission(Permission.MANAGE_CUSTOMERS)
-  @ExplicitlyAudited()
-  async bulkPromoVerify(@CurrentUser() actor: AuthenticatedUser, @Body() body: BulkPromoVerifyDto) {
-    const data = await this.ext.bulkPromoVerify(body.ids, body.method, actor.id);
-    for (const r of data.results.filter((x) => x.ok)) {
-      await this.audit.record({
-        actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.CUSTOMER_SIGNUP_VERIFIED,
-        targetType: 'customer', targetId: r.id, metadata: { method: body.method ?? 'OPS_CALL', welcomeVouchers: r.vouchers, bulk: true },
-      });
-    }
-    return { data: { verified: data.verified, vouchersGiven: data.vouchersGiven, skipped: data.skipped } };
+    return { data: await this.ext.setPromoVerified(id, body?.verified !== false, body?.method, actor.id) };
   }
 
   /** Clears a false device match (e.g. a phone that changed hands) so this customer can get new-account deals on it. */

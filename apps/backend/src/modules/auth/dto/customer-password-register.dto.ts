@@ -1,4 +1,4 @@
-import { IsOptional, IsPhoneNumber, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsOptional, IsPhoneNumber, IsString, Matches, MinLength } from 'class-validator';
 
 /**
  * Customer registration with a password. Creates an account ONLY for a phone that has none; any existing account is refused
@@ -30,17 +30,4 @@ export class CustomerPasswordRegisterDto {
   @IsString()
   @Matches(/^\d{6}$/)
   code?: string;
-
-  /** PD-034: Google's SMS proof (Firebase ID token) for this number — required while the customer sign-up SMS switch is on. */
-  @IsOptional()
-  @IsString()
-  @MinLength(20)
-  @MaxLength(8192)
-  firebaseIdToken?: string;
-
-  /** Hidden bot-trap field (PD-034): people never see it, so it is always empty for them. */
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  website?: string;
 }

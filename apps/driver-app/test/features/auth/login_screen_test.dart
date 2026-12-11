@@ -7,10 +7,8 @@ import 'package:hatly_driver/features/overview/overview_api.dart';
 class _FakeOverview implements OverviewApi {
   final resetRequests = <String>[];
   @override
-  Future<void> requestPasswordReset(String phone, {String? website}) async =>
+  Future<void> requestPasswordReset(String phone) async =>
       resetRequests.add(phone);
-  @override
-  Future<bool> smsDriverResetOn() async => false;
   final completions = <String>[];
   @override
   Future<void> completePasswordReset(

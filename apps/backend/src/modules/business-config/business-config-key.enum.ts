@@ -333,15 +333,4 @@ export enum BusinessConfigKey {
    * admin-platform/team/team-kpis.ts. Edited on the Team performance screen (MANAGE_STAFF_SCHEDULES).
    */
   STAFF_KPI_TARGETS = 'STAFF_KPI_TARGETS',
-
-  /**
-   * SMS readiness (owner decisions 2026-12-11, PD-034): one switch per SMS-code flow, sent by Google Firebase. Unset = OFF. While a
-   * switch is off (or the SMS fails) the app / panel shows the request form instead, so turning one off needs no release.
-   * SMS_CUSTOMER_SIGNUP_ENABLED covers customer sign-up AND "verify your phone"; the others are "forgot password" by code.
-   */
-  SMS_CUSTOMER_SIGNUP_ENABLED = 'SMS_CUSTOMER_SIGNUP_ENABLED',
-  SMS_CUSTOMER_RESET_ENABLED = 'SMS_CUSTOMER_RESET_ENABLED',
-  SMS_DRIVER_RESET_ENABLED = 'SMS_DRIVER_RESET_ENABLED',
-  SMS_STORE_STAFF_RESET_ENABLED = 'SMS_STORE_STAFF_RESET_ENABLED',
-  SMS_OPS_STAFF_RESET_ENABLED = 'SMS_OPS_STAFF_RESET_ENABLED',
 }

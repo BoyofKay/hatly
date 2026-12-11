@@ -10,33 +10,8 @@ import '../../../core/localization/l10n/app_localizations.dart';
 /// customer. Takes the bare code string so callers holding just a
 /// persisted `errorCode` (e.g. OtpFlowState) don't need an
 /// ApiException instance to use it.
-/// PD-034: the SMS code (Google Firebase) answers, shared by sign-up, "Verify your phone number" and "Forgot password?".
-String? smsCodeMessage(AppLocalizations l10n, String? code) {
-  switch (code) {
-    case 'SMS_CODE_WRONG':
-      return l10n.smsCodeWrong;
-    case 'SMS_CODE_EXPIRED':
-      return l10n.smsCodeExpired;
-    case 'SMS_TOO_MANY':
-      return l10n.smsTooMany;
-    case 'SMS_UNAVAILABLE':
-    case 'SMS_FAILED':
-    case 'SMS_NOT_CONFIGURED':
-    case 'SMS_PROOF_UNAVAILABLE':
-    case 'SMS_VERIFICATION_OFF':
-      return l10n.smsUnavailable;
-    case 'SMS_PROOF_INVALID':
-    case 'PHONE_VERIFICATION_REQUIRED':
-      return l10n.smsProofInvalid;
-    default:
-      return null;
-  }
-}
-
 String localizedErrorMessage(BuildContext context, String? code) {
   final l10n = AppLocalizations.of(context);
-  final sms = smsCodeMessage(l10n, code);
-  if (sms != null) return sms;
 
   switch (code) {
     case 'NETWORK_ERROR':
@@ -68,8 +43,6 @@ String localizedErrorMessage(BuildContext context, String? code) {
 String localizedPasswordAuthError(BuildContext context, String? code,
     {required bool registering}) {
   final l10n = AppLocalizations.of(context);
-  final sms = smsCodeMessage(l10n, code);
-  if (sms != null) return sms;
   switch (code) {
     case 'NETWORK_ERROR':
       return l10n.errorNetwork;

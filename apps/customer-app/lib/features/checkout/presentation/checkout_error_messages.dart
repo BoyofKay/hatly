@@ -7,8 +7,7 @@ import '../../hatly_service/presentation/service_closed.dart';
 /// errors — mirrors cart_error_messages.dart's exact pattern (switch
 /// on [ApiException.businessCode] first, generic HTTP-status fallback
 /// second).
-String localizedCheckoutErrorMessage(BuildContext context, ApiException error,
-    {bool smsVerify = false}) {
+String localizedCheckoutErrorMessage(BuildContext context, ApiException error) {
   final l10n = AppLocalizations.of(context);
 
   switch (error.businessCode) {
@@ -25,9 +24,7 @@ String localizedCheckoutErrorMessage(BuildContext context, ApiException error,
     case 'PROMO_ORDER_LIMIT_REACHED':
       return l10n.checkoutPromoOrderLimitReached;
     case 'PROMO_VERIFICATION_REQUIRED':
-      return smsVerify
-          ? l10n.checkoutPromoVerificationRequiredSms
-          : l10n.checkoutPromoVerificationRequired;
+      return l10n.checkoutPromoVerificationRequired;
     case 'PROMO_APP_UPDATE_REQUIRED':
       return l10n.checkoutPromoAppUpdateRequired;
     case 'PROMO_DEVICE_ALREADY_USED':

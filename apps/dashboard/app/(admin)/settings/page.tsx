@@ -53,52 +53,6 @@ interface ConfigFieldDef {
 }
 
 const CONFIG_FIELDS: ConfigFieldDef[] = [
-  // PD-034 (owner decisions 2026-12-11): one switch per SMS-code flow (Google Firebase), all OFF until turned on here.
-  {
-    "key": "SMS_CUSTOMER_SIGNUP_ENABLED",
-    "label": "SMS code: customer sign-up and \"Verify your phone number\"",
-    "labelAr": "رمز SMS: تسجيل العملاء و«تحقق من رقم هاتفك»",
-    "type": "boolean",
-    "help": "On: new customers confirm their number with an SMS code sent by Google Firebase, and existing customers can verify from the app (the welcome voucher is given when a promotion is on). Off: sign-up works as before. About $0.14 per SMS.",
-    "helpAr": "عند التشغيل يؤكد العملاء الجدد رقمهم برمز SMS ترسله Google Firebase، ويمكن للعملاء الحاليين التحقق من التطبيق (وتُمنح قسيمة الترحيب عند وجود عرض فعّال). عند الإيقاف يعمل التسجيل كما كان. التكلفة نحو 0.14 دولار لكل رسالة.",
-    "booleanDefault": false
-  },
-  {
-    "key": "SMS_CUSTOMER_RESET_ENABLED",
-    "label": "SMS code: customer \"Forgot password?\"",
-    "labelAr": "رمز SMS: «نسيت كلمة المرور» للعملاء",
-    "type": "boolean",
-    "help": "On: customers reset their password with an SMS code (5 a day per number, then the request form). Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد العملاء تعيين كلمة المرور برمز SMS (5 مرات يوميًا لكل رقم ثم نموذج الطلب). عند الإيقاف نموذج الطلب فقط.",
-    "booleanDefault": false
-  },
-  {
-    "key": "SMS_DRIVER_RESET_ENABLED",
-    "label": "SMS code: driver \"Forgot password?\"",
-    "labelAr": "رمز SMS: «نسيت كلمة المرور» للمندوبين",
-    "type": "boolean",
-    "help": "On: drivers reset their password with an SMS code. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد المندوبون تعيين كلمة المرور برمز SMS. عند الإيقاف نموذج الطلب فقط.",
-    "booleanDefault": false
-  },
-  {
-    "key": "SMS_STORE_STAFF_RESET_ENABLED",
-    "label": "SMS code: store staff \"Forgot password?\"",
-    "labelAr": "رمز SMS: «نسيت كلمة المرور» لموظفي المتاجر",
-    "type": "boolean",
-    "help": "On: store staff reset their panel password with an SMS code. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد موظفو المتاجر تعيين كلمة مرور اللوحة برمز SMS. عند الإيقاف نموذج الطلب فقط.",
-    "booleanDefault": false
-  },
-  {
-    "key": "SMS_OPS_STAFF_RESET_ENABLED",
-    "label": "SMS code: Ops team \"Forgot password?\"",
-    "labelAr": "رمز SMS: «نسيت كلمة المرور» لفريق التشغيل",
-    "type": "boolean",
-    "help": "On: the Ops team and Ops supervisors reset their password with an SMS code AND their authenticator code. Admins and the Super Admin always use the request form. Off: the request form only.",
-    "helpAr": "عند التشغيل يعيد فريق التشغيل ومشرفوه تعيين كلمة المرور برمز SMS مع رمز تطبيق المصادقة. المسؤولون والمسؤول الأعلى يستخدمون نموذج الطلب دائمًا. عند الإيقاف نموذج الطلب فقط.",
-    "booleanDefault": false
-  },
   {
     "key": "AUTOMATIC_DISPATCH_ENABLED",
     "label": "Automatic dispatch",
@@ -474,7 +428,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
 
 type SettingsGroup = 'customers' | 'orders' | 'fees' | 'dispatch' | 'driverMoney' | 'payments';
 const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string; helpAr: string }> = [
-  { id: 'customers', en: 'Customers & contact', ar: 'العملاء والتواصل', helpEn: 'Sign-up verification, SMS codes, support numbers and loyalty points.', helpAr: 'التحقق عند التسجيل وأكواد SMS وأرقام التواصل ونقاط الولاء.' },
+  { id: 'customers', en: 'Customers & contact', ar: 'العملاء والتواصل', helpEn: 'Sign-up verification, support numbers and loyalty points.', helpAr: 'التحقق عند التسجيل وأرقام التواصل ونقاط الولاء.' },
   { id: 'orders', en: 'Orders & checkout', ar: 'الطلبات والدفع', helpEn: 'What a customer can order and how checkout behaves.', helpAr: 'ما يمكن للعميل طلبه وطريقة عمل صفحة الدفع.' },
   { id: 'fees', en: 'Delivery fees & routes', ar: 'رسوم التوصيل والمسارات', helpEn: 'How delivery is priced, for stores and for Hatly / Wasally.', helpAr: 'طريقة تسعير التوصيل للمتاجر ولهاتلي ووصّلي.' },
   { id: 'dispatch', en: 'Dispatch & drivers', ar: 'التوزيع والمندوبون', helpEn: 'How orders reach drivers and how quickly drivers must respond.', helpAr: 'كيف تصل الطلبات للمندوبين ومدة استجابتهم.' },
@@ -482,7 +436,6 @@ const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string;
   { id: 'payments', en: 'Payments & settlements', ar: 'المدفوعات والتسويات', helpEn: 'Manual transfer details and store settlements.', helpAr: 'بيانات التحويل اليدوي وتسويات المتاجر.' },
 ];
 const GROUP_OF: Record<string, SettingsGroup> = {
-  SMS_CUSTOMER_SIGNUP_ENABLED: 'customers', SMS_CUSTOMER_RESET_ENABLED: 'customers', SMS_DRIVER_RESET_ENABLED: 'customers', SMS_STORE_STAFF_RESET_ENABLED: 'customers', SMS_OPS_STAFF_RESET_ENABLED: 'customers',
   CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',

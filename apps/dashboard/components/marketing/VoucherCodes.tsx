@@ -107,7 +107,7 @@ export function VoucherCodes({ promotion, onClose }: { promotion: { id: string; 
             : t(`Given to customers: ${num(given)} (no limit)`, `مُنحت لعملاء: ${num(given)} (بلا حد)`)}
         </p>
 
-        {welcome && <p className="text-xs text-gray-600">{t('New customers get these automatically once verified by SMS code or by our team. You can also show the next code of the same pool here (it counts against the same number).', 'يحصل العملاء الجدد عليها تلقائيًا بعد التحقق برمز SMS أو عن طريق فريقنا. ويمكنك أيضًا عرض الكود التالي من نفس المجموعة هنا (يُحسب من نفس العدد).')}</p>}
+        {welcome && <p className="text-xs text-gray-600">{t('New customers get these automatically after verification. You can also show the next code of the same pool here (it counts against the same number).', 'يحصل العملاء الجدد عليها تلقائيًا بعد التحقق. ويمكنك أيضًا عرض الكود التالي من نفس المجموعة هنا (يُحسب من نفس العدد).')}</p>}
         {(
           <div className="flex flex-col items-center gap-3 rounded-xl border border-gray-200 bg-white p-4 text-center">
             {!shown && (

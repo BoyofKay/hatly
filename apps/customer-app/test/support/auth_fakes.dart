@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hatly_customer/core/network/api_exception.dart';
 import 'package:hatly_customer/core/network/providers.dart';
-import 'package:hatly_customer/core/phone/phone_code_service.dart';
 import 'package:hatly_customer/core/push/fcm_service.dart';
 import 'package:hatly_customer/core/storage/token_storage.dart';
 import 'package:hatly_customer/features/auth/data/auth_api.dart';
@@ -88,63 +87,9 @@ class FakeAuthApi implements AuthApi {
   final resetCompletions = <Map<String, String>>[];
   ApiException? completeResetError;
 
-  /// What the website bot trap carried on the last request (always empty for a person).
-  String? lastResetWebsite;
-
   @override
-  Future<void> requestPasswordReset(
-      {required String phone, String? website}) async {
-    lastResetWebsite = website;
-    resetRequests.add(phone);
-  }
-
-  /// PD-034: the Settings switches the scripted backend answers `GET auth/sms/options` with (all off by default, as in Production).
-  SmsOptions smsOptions = SmsOptions.off;
-  int smsOptionsReads = 0;
-
-  @override
-  Future<SmsOptions> getSmsOptions() async {
-    // A read of the switches, not a verification call: counted separately so the existing exact call-list checks stay meaningful.
-    smsOptionsReads++;
-    return smsOptions;
-  }
-
-  /// The proof the scripted backend accepts (see FakePhoneCodeService.proof).
-  static const acceptedProof = 'firebase-proof-for-tests-0001';
-  ApiException? smsResetStartError;
-  ApiException? smsResetCompleteError;
-  final smsResetCompletions = <Map<String, String>>[];
-
-  @override
-  Future<SmsResetPass> smsResetStart({required String firebaseIdToken}) async {
-    calls.add('smsResetStart');
-    if (smsResetStartError != null) throw smsResetStartError!;
-    if (firebaseIdToken != acceptedProof) {
-      throw apiError('UNAUTHORIZED',
-          businessCode: 'SMS_PROOF_INVALID', status: 401);
-    }
-    return const SmsResetPass(
-        resetToken: 'reset-pass-0123456789abcdef', expiresInSeconds: 600);
-  }
-
-  @override
-  Future<void> smsResetComplete(
-      {required String resetToken, required String newPassword}) async {
-    calls.add('smsResetComplete');
-    if (smsResetCompleteError != null) throw smsResetCompleteError!;
-    smsResetCompletions.add({'token': resetToken, 'new': newPassword});
-  }
-
-  @override
-  Future<void> verifyPhoneWithFirebase(
-      {required String firebaseIdToken}) async {
-    calls.add('verifyPhoneWithFirebase');
-    if (firebaseIdToken != acceptedProof) {
-      throw apiError('UNAUTHORIZED',
-          businessCode: 'SMS_PROOF_INVALID', status: 401);
-    }
-    phoneVerified = true;
-  }
+  Future<void> requestPasswordReset({required String phone}) async =>
+      resetRequests.add(phone);
 
   @override
   Future<void> completePasswordReset(
@@ -191,29 +136,9 @@ class FakeAuthApi implements AuthApi {
       {required String phone,
       required String fullName,
       required String password,
-      String? code,
-      String? firebaseIdToken,
-      String? website}) async {
-    calls.add(firebaseIdToken != null
-        ? 'passwordRegister:firebase'
-        : code == null
-            ? 'passwordRegister'
-            : 'passwordRegister:$code');
+      String? code}) async {
+    calls.add(code == null ? 'passwordRegister' : 'passwordRegister:$code');
     if (registerError != null) throw registerError!;
-    if (smsOptions.customerSignup) {
-      // PD-034: with the switch on the server wants Google's proof, never the older code.
-      if (firebaseIdToken != acceptedProof) {
-        throw apiError('UNAUTHORIZED',
-            businessCode: 'SMS_PROOF_INVALID', status: 401);
-      }
-      registeredAccounts.add((
-        phone: phone,
-        fullName: fullName,
-        passwordGiven: password.isNotEmpty
-      ));
-      phoneVerified = true;
-      return tokens;
-    }
     if (otpEnabled) {
       if (code == null) {
         throw apiError('BAD_REQUEST',
@@ -246,12 +171,7 @@ class FakeAuthApi implements AuthApi {
     calls.add('getPhoneVerificationStatus');
     // What the backend answers: the phone's real state, and whether verifying is possible NOW (the OTP setting).
     return PhoneVerificationStatus(
-        isVerified: phoneVerified,
-        available: otpEnabled,
-        smsAvailable: smsOptions.customerSignup,
-        phone: smsOptions.customerSignup && !phoneVerified
-            ? '+201012345678'
-            : null);
+        isVerified: phoneVerified, available: otpEnabled);
   }
 
   ApiException? setPasswordError;
@@ -273,44 +193,13 @@ class FakeAuthApi implements AuthApi {
   Future<void> logoutAllDevices() async => calls.add('logoutAllDevices');
 }
 
-/// PD-034: a scripted Firebase SMS service (never touches Firebase).
-class FakePhoneCodeService implements PhoneCodeService {
-  /// The code this fake "texts"; typing it gives [proof].
-  static const code = '654321';
-  static const proof = FakeAuthApi.acceptedProof;
-
-  /// Set to make `sendCode` fail (e.g. `SMS_UNAVAILABLE`), or to make Android "read the SMS by itself".
-  PhoneCodeException? sendError;
-  bool autoVerify = false;
-  final sent = <({String phone, String lang, int? resendToken})>[];
-
-  @override
-  Future<PhoneCodeStart> sendCode(String e164,
-      {required String languageCode, int? resendToken}) async {
-    sent.add((phone: e164, lang: languageCode, resendToken: resendToken));
-    if (sendError != null) throw sendError!;
-    if (autoVerify) return const PhoneCodeAutoVerified(proof);
-    return PhoneCodeSent('verification-${sent.length}', 42);
-  }
-
-  @override
-  Future<String> confirm(String verificationId, String smsCode) async {
-    if (smsCode != code) throw const PhoneCodeException('SMS_CODE_WRONG');
-    return proof;
-  }
-}
-
 /// A push service that never touches Firebase, so a test that signs in does not try to initialise it.
 FcmService _noopFcm() =>
     FcmService(onTokenReceived: (_) {}, onTokenRefreshed: (_) {});
 
 /// Overrides that put the real repository, flow controller and session controller on top of a scripted backend.
-List<Override> authOverrides(FakeAuthApi api, FakeAuthTokenStorage storage,
-        {FakePhoneCodeService? phoneCodes}) =>
-    [
+List<Override> authOverrides(FakeAuthApi api, FakeAuthTokenStorage storage) => [
       authApiProvider.overrideWithValue(api),
       tokenStorageProvider.overrideWithValue(storage),
       fcmServiceProvider.overrideWith((ref) => _noopFcm()),
-      phoneCodeServiceProvider
-          .overrideWithValue(phoneCodes ?? FakePhoneCodeService()),
     ];

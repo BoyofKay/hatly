@@ -4,47 +4,13 @@ import '../../../core/network/api_client.dart';
 /// With OTP off an unverified phone simply stays unverified — nothing is faked and nothing is asked of the customer.
 class PhoneVerificationStatus {
   const PhoneVerificationStatus(
-      {required this.isVerified,
-      required this.available,
-      this.smsAvailable = false,
-      this.phone});
+      {required this.isVerified, required this.available});
 
   final bool isVerified;
   final bool available;
 
-  /// PD-034: the customer can verify with a Firebase SMS code right now (the Settings switch "Customer sign-up by SMS code").
-  final bool smsAvailable;
-
-  /// The customer's own number (`+20…`), sent only while the SMS check can be used: Firebase texts the code to it.
-  final String? phone;
-
-  /// Whether this app can verify with a Firebase SMS code right now.
-  bool get canUseSms => smsAvailable && phone != null;
-
   /// The prompt ("verify your phone") is only worth showing when it can be acted on.
-  bool get shouldPrompt => !isVerified && (available || smsAvailable);
-}
-
-/// PD-034: which flows use a Firebase SMS code right now (`GET auth/sms/options`); every switch is off until an admin turns it on.
-class SmsOptions {
-  const SmsOptions({this.customerSignup = false, this.customerReset = false});
-  final bool customerSignup;
-  final bool customerReset;
-
-  static const off = SmsOptions();
-
-  factory SmsOptions.fromJson(Map<String, dynamic> json) => SmsOptions(
-        customerSignup: json['customerSignup'] == true,
-        customerReset: json['customerReset'] == true,
-      );
-}
-
-/// Step 1 of "Forgot password?" by SMS code: a reset pass valid for [expiresInSeconds] (10 minutes, one use).
-class SmsResetPass {
-  const SmsResetPass(
-      {required this.resetToken, required this.expiresInSeconds});
-  final String resetToken;
-  final int expiresInSeconds;
+  bool get shouldPrompt => !isVerified && available;
 }
 
 /// Token pair returned by the customer password endpoints.
@@ -110,9 +76,7 @@ class AuthApi {
       {required String phone,
       required String fullName,
       required String password,
-      String? code,
-      String? firebaseIdToken,
-      String? website}) {
+      String? code}) {
     return _client.request(
       (dio) => dio.post(
         '/auth/customer/password/register',
@@ -121,8 +85,6 @@ class AuthApi {
           'fullName': fullName,
           'password': password,
           if (code != null) 'code': code,
-          if (firebaseIdToken != null) 'firebaseIdToken': firebaseIdToken,
-          if (website != null && website.isNotEmpty) 'website': website,
         },
       ),
       (data) => AuthTokens.fromJson(data['data'] as Map<String, dynamic>),
@@ -144,13 +106,10 @@ class AuthApi {
 
   /// Request-based "Forgot password?" (owner decision 2026-11-23): asks Hatly operations for a temporary password. Same answer for any
   /// phone (never reveals accounts).
-  Future<void> requestPasswordReset({required String phone, String? website}) {
+  Future<void> requestPasswordReset({required String phone}) {
     return _client.request(
-      (dio) => dio.post('/auth/password-reset/request', data: {
-        'phone': phone,
-        'accountType': 'CUSTOMER',
-        if (website != null && website.isNotEmpty) 'website': website,
-      }),
+      (dio) => dio.post('/auth/password-reset/request',
+          data: {'phone': phone, 'accountType': 'CUSTOMER'}),
       (_) {},
     );
   }
@@ -168,52 +127,6 @@ class AuthApi {
         'newPassword': newPassword,
         'accountType': 'CUSTOMER',
       }),
-      (_) {},
-    );
-  }
-
-  /// PD-034: which flows use an SMS code right now. Never cached: read at the start of every flow, so a Settings change applies at once.
-  Future<SmsOptions> getSmsOptions() {
-    return _client.request(
-      (dio) => dio.get('/auth/sms/options'),
-      (data) => SmsOptions.fromJson(data['data'] as Map<String, dynamic>),
-    );
-  }
-
-  /// PD-034 "Forgot password?" step 1: Google's proof for the number -> a reset pass. Refusals: `USE_REQUEST_FORM` (switch off or
-  /// 5 resets today — show the request form), `SMS_PROOF_INVALID`, `NO_ACCOUNT`.
-  Future<SmsResetPass> smsResetStart({required String firebaseIdToken}) {
-    return _client.request(
-      (dio) => dio.post('/auth/password-reset/sms/start', data: {
-        'accountType': 'CUSTOMER',
-        'firebaseIdToken': firebaseIdToken
-      }),
-      (data) {
-        final json = data['data'] as Map<String, dynamic>;
-        return SmsResetPass(
-            resetToken: json['resetToken'] as String,
-            expiresInSeconds:
-                (json['expiresInSeconds'] as num?)?.toInt() ?? 600);
-      },
-    );
-  }
-
-  /// Step 2: the reset pass and the new password. Signs the customer out on every device. Refusals: `RESET_PASS_INVALID`, `WEAK_PASSWORD`.
-  Future<void> smsResetComplete(
-      {required String resetToken, required String newPassword}) {
-    return _client.request(
-      (dio) => dio.post('/auth/password-reset/sms/complete',
-          data: {'resetToken': resetToken, 'newPassword': newPassword}),
-      (_) {},
-    );
-  }
-
-  /// PD-034 "Verify your phone number" for the signed-in customer's OWN number, with Google's proof. Refused with
-  /// `SMS_VERIFICATION_OFF` while the switch is off.
-  Future<void> verifyPhoneWithFirebase({required String firebaseIdToken}) {
-    return _client.request(
-      (dio) => dio.post('/auth/customer/verify-phone/firebase',
-          data: {'firebaseIdToken': firebaseIdToken}),
       (_) {},
     );
   }
@@ -254,8 +167,6 @@ class AuthApi {
           isVerified: json['isPhoneVerified'] as bool,
           // An older backend does not send it: verification was then always offered, so keep treating it as available.
           available: json['phoneVerificationAvailable'] as bool? ?? true,
-          smsAvailable: json['smsVerificationAvailable'] == true,
-          phone: json['phone'] as String?,
         );
       },
     );
