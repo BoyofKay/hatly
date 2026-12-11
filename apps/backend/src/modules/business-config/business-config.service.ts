@@ -366,8 +366,21 @@ export class BusinessConfigService {
     updatedByUserId: string,
     description?: string,
   ): Promise<BusinessConfig> {
+    // Cleared after the write, so a read during the save cannot put the old app-channel state back for 30 s.
+    try {
+      return await this.setValue(key, value, updatedByUserId, description);
+    } finally {
+      this.channelCache.clear();
+    }
+  }
+
+  private async setValue(
+    key: string,
+    value: unknown,
+    updatedByUserId: string,
+    description?: string,
+  ): Promise<BusinessConfig> {
     const validator = VALUE_VALIDATORS[key];
-    this.channelCache.clear();
     if (validator && !validator.valid(value)) {
       throw new BadRequestException({ message: validator.message, details: { code: 'INVALID_BUSINESS_CONFIG_VALUE', key } });
     }
@@ -413,8 +426,8 @@ export class BusinessConfigService {
     if (!CLEARABLE_KEYS.has(key)) {
       throw new BadRequestException({ message: `"${key}" cannot be cleared.`, details: { code: 'BUSINESS_CONFIG_NOT_CLEARABLE', key } });
     }
-    this.channelCache.clear();
     const result = await this.repo.delete({ key });
+    this.channelCache.clear();
     return { key, cleared: (result.affected ?? 0) > 0 };
   }
 
