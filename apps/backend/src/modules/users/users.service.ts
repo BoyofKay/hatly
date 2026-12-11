@@ -1,3 +1,4 @@
+import { egyptPhoneVariants } from '../../common/phone/egypt-phone';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
@@ -18,6 +19,26 @@ export class UsersService {
   }
 
   /**
+   * PD-034: the account of this type whose number is the same as `phone` in ANY stored form ("010…", "+2010…"…). Null when none, and
+   * also when two accounts of this type hold two forms of one number (ambiguous: never guess between them).
+   */
+  async findByAnyPhoneForm(phone: string, kind: AccountKind, withPasswordHash = false): Promise<User | null> {
+    const forms = [...new Set([phone, ...egyptPhoneVariants(phone)])];
+    const found = await this.usersRepository.find({
+      where: { phone: In(forms), role: In(rolesOfKind(kind)) },
+      ...(withPasswordHash ? { select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword', 'sessionVersion', 'staffLevel'] as (keyof User)[] } : {}),
+      take: 2,
+    });
+    return found.length === 1 ? found[0] : null;
+  }
+
+  /** PD-034: whether ANY account of this type already holds this number in any stored form (registration refuses then). */
+  async anyPhoneFormTaken(phone: string, kind: AccountKind): Promise<boolean> {
+    const forms = [...new Set([phone, ...egyptPhoneVariants(phone)])];
+    return (await this.usersRepository.count({ where: { phone: In(forms), role: In(rolesOfKind(kind)) } })) > 0;
+  }
+
+  /**
    * PHASE I-A, CHUNK 5 addition (Driver password login). `passwordHash`
    * has `select: false` on the entity (never returned by default —
    * confirmed by inspection) — this is the one, explicit, narrowly-
@@ -29,7 +50,11 @@ export class UsersService {
    * (AuthService) to read a Customer's current password/verification
    * state in one query rather than two.
    */
-  findByPhoneWithPasswordHash(phone: string, kind: AccountKind): Promise<User | null> {
+  async findByPhoneWithPasswordHash(phone: string, kind: AccountKind, anyForm = false): Promise<User | null> {
+    if (anyForm) {
+      const exact = await this.findByPhoneWithPasswordHash(phone, kind);
+      return exact ?? this.findByAnyPhoneForm(phone, kind, true);
+    }
     return this.usersRepository.findOne({
       where: { phone, role: In(rolesOfKind(kind)) },
       select: ['id', 'phone', 'fullName', 'role', 'passwordHash', 'isActive', 'isPhoneVerified', 'mustChangePassword', 'sessionVersion'],
@@ -90,6 +115,7 @@ export class UsersService {
       passwordHash: params.passwordHash,
       role: Role.CUSTOMER,
       isPhoneVerified: params.phoneVerified === true,
+      ...(params.phoneVerified === true ? { phoneVerifiedVia: 'SMS' as const, phoneVerifiedAt: new Date() } : {}),
     });
     return this.usersRepository.save(user);
   }
@@ -120,7 +146,7 @@ export class UsersService {
    * the new authenticated post-login verification flow). Never
    * touches `passwordHash` or any other field.
    */
-  async markPhoneVerified(userId: string): Promise<void> {
-    await this.usersRepository.update({ id: userId }, { isPhoneVerified: true });
+  async markPhoneVerified(userId: string, via: 'SMS' | 'OPS_CALL' = 'SMS'): Promise<void> {
+    await this.usersRepository.update({ id: userId }, { isPhoneVerified: true, phoneVerifiedVia: via, phoneVerifiedAt: new Date() });
   }
 }

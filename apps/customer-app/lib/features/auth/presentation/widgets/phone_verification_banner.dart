@@ -7,6 +7,7 @@ import '../../data/auth_providers.dart';
 import '../auth_error_messages.dart';
 import '../phone_verification_prompt_controller.dart';
 import 'otp_code_field.dart';
+import 'sms_verify_sheet.dart';
 
 /// Customer Authentication Modes (master implementation) — Section 12.
 /// Non-blocking: renders nothing (`SizedBox.shrink()`) unless the
@@ -31,6 +32,12 @@ class _PhoneVerificationBannerState
   String? _errorCode;
 
   Future<void> _startVerification() async {
+    // PD-034: while the SMS switch is on the code comes from Google Firebase (a sheet), not from the older server code.
+    final details = ref.read(phoneVerificationDetailsProvider).valueOrNull;
+    if (details != null && details.canUseSms) {
+      await showSmsVerifySheet(context, details.phone!);
+      return;
+    }
     setState(() {
       _isRequesting = true;
       _errorCode = null;

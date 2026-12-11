@@ -1,3 +1,4 @@
+import { egyptPhoneVariants } from '../../common/phone/egypt-phone';
 import { BadRequestException, ForbiddenException, GoneException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcrypt';
 import { JwtService } from '@nestjs/jwt';
@@ -185,7 +186,7 @@ describe('AuthService.loginDriverWithPassword — isActive regression (Phase I-B
 });
 
 describe('Customer Authentication Modes (master implementation)', () => {
-  function buildCustomerHarness(seed: { users?: any[]; otpEnabled?: boolean } = {}) {
+  function buildCustomerHarness(seed: { users?: any[]; otpEnabled?: boolean; smsSignup?: boolean; proofPhone?: string; proofFails?: boolean } = {}) {
     const usersByPhone = new Map<string, any>((seed.users ?? []).map((u) => [u.phone, u]));
     const usersById = new Map<string, any>((seed.users ?? []).map((u) => [u.id, u]));
 
@@ -194,6 +195,7 @@ describe('Customer Authentication Modes (master implementation)', () => {
       findByPhoneWithPasswordHash: jest.fn(async (phone: string) => usersByPhone.get(phone) ?? null),
       findById: jest.fn(async (id: string) => usersById.get(id) ?? null),
       findByIdWithPasswordHash: jest.fn(async (id: string) => usersById.get(id) ?? null),
+      anyPhoneFormTaken: jest.fn(async (phone: string) => egyptPhoneVariants(phone).concat(phone).some((p) => usersByPhone.has(p))),
       createCustomer: jest.fn(async (params: { id?: string; phone: string; fullName: string; passwordHash?: string; phoneVerified?: boolean }) => {
         const user = {
           id: params.id ?? `new-${params.phone}`,
@@ -243,7 +245,19 @@ describe('Customer Authentication Modes (master implementation)', () => {
     };
     const businessConfigService = {
       isCustomerOtpEnabled: jest.fn(async () => seed.otpEnabled ?? true),
+      smsFlows: jest.fn(async () => ({ customerSignup: seed.smsSignup === true, customerReset: false, driverReset: false, storeStaffReset: false, opsStaffReset: false })),
     };
+    // PD-034: Google's proof. `consume` throws like the real one when the number is another one or the proof is bad.
+    const phoneProofs = {
+      consume: jest.fn(async (_token: unknown, _purpose: string, expected?: string) => {
+        if (seed.proofFails) throw new UnauthorizedException({ details: { code: 'SMS_PROOF_INVALID' } });
+        const phone = seed.proofPhone ?? '+201000000777';
+        if (expected !== undefined && egyptPhoneVariants(expected)[0] !== phone) throw new UnauthorizedException({ details: { code: 'SMS_PROOF_INVALID', reason: 'OTHER_NUMBER' } });
+        return { phone, uid: 'fb-uid' };
+      }),
+    };
+    const promotions = { recordDevice: jest.fn(async () => undefined), issueWelcomeVouchers: jest.fn(async () => ['WELCOME-1']) };
+    const ds = { transaction: jest.fn(async (fn: (m: unknown) => unknown) => fn({})) };
 
     const loginLimiter = { assertAllowed: jest.fn(async (_phone: string) => undefined), recordFailure: jest.fn(async (_phone: string) => undefined), clear: jest.fn(async (_phone: string) => undefined) };
     const service = new AuthService(
@@ -254,9 +268,81 @@ describe('Customer Authentication Modes (master implementation)', () => {
       configService as any,
       businessConfigService as any,
       loginLimiter as any,
+      undefined,
+      phoneProofs as any,
+      promotions as any,
+      ds as any,
     );
-    return { service, usersService, otpService, refreshTokenStore, businessConfigService, usersByPhone, usersById, loginLimiter };
+    return { service, usersService, otpService, refreshTokenStore, businessConfigService, usersByPhone, usersById, loginLimiter, phoneProofs, promotions };
   }
+
+  describe('PD-034: customer sign-up and "verify your phone" by Firebase SMS proof', () => {
+    it('switch ON + proof for this number: the account is created phone-VERIFIED (+20 form), the device is recorded, then welcome vouchers are given', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, otpEnabled: false, proofPhone: '+201000000777' });
+      await h.service.registerCustomerWithPassword('01000000777', 'Mona', 'password123', undefined, 'firebase-proof-token-xxxxxxxx');
+      expect(h.phoneProofs.consume).toHaveBeenCalledWith('firebase-proof-token-xxxxxxxx', 'SIGNUP', '+201000000777');
+      expect(h.usersService.createCustomer).toHaveBeenCalledWith(expect.objectContaining({ phone: '+201000000777', phoneVerified: true }));
+      const recordOrder = h.promotions.recordDevice.mock.invocationCallOrder[0];
+      const issueOrder = h.promotions.issueWelcomeVouchers.mock.invocationCallOrder[0];
+      expect(recordOrder).toBeLessThan(issueOrder); // V2: device first, then the voucher
+    });
+
+    it('switch ON, no proof: 400 PHONE_VERIFICATION_REQUIRED and nothing is created (the old 6-digit code is not accepted)', async () => {
+      const h = buildCustomerHarness({ smsSignup: true });
+      await expect(h.service.registerCustomerWithPassword('+201000000777', 'Mona', 'password123', '123456')).rejects.toMatchObject({ response: { details: { code: 'PHONE_VERIFICATION_REQUIRED' } } });
+      expect(h.usersService.createCustomer).not.toHaveBeenCalled();
+      expect(h.otpService.verifyOtp).not.toHaveBeenCalled();
+    });
+
+    it('switch ON, proof for ANOTHER number: refused, nothing created', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, proofPhone: '+201000000999' });
+      await expect(h.service.registerCustomerWithPassword('+201000000777', 'Mona', 'password123', undefined, 'firebase-proof-token-xxxxxxxx')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(h.usersService.createCustomer).not.toHaveBeenCalled();
+    });
+
+    it('an existing account holding ANOTHER FORM of the number ("010…") blocks the sign-up', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, proofPhone: '+201000000777', users: [{ id: 'old', phone: '01000000777', role: Role.CUSTOMER, isActive: true, passwordHash: 'h' }] });
+      await expect(h.service.registerCustomerWithPassword('+201000000777', 'Mona', 'password123', undefined, 'firebase-proof-token-xxxxxxxx')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(h.usersService.createCustomer).not.toHaveBeenCalled();
+    });
+
+    it('switch OFF: the account is created UNVERIFIED and no welcome voucher is given (Operations verify later)', async () => {
+      const h = buildCustomerHarness({ smsSignup: false, otpEnabled: false });
+      await h.service.registerCustomerWithPassword('+201000000777', 'Mona', 'password123', undefined, 'firebase-proof-token-xxxxxxxx');
+      expect(h.phoneProofs.consume).not.toHaveBeenCalled();
+      expect(h.usersService.createCustomer).toHaveBeenCalledWith(expect.objectContaining({ phoneVerified: false }));
+      expect(h.promotions.issueWelcomeVouchers).not.toHaveBeenCalled();
+    });
+
+    it('a voucher failure never fails the sign-up', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, proofPhone: '+201000000777' });
+      h.promotions.issueWelcomeVouchers.mockRejectedValueOnce(new Error('db down'));
+      await expect(h.service.registerCustomerWithPassword('+201000000777', 'Mona', 'password123', undefined, 'firebase-proof-token-xxxxxxxx')).resolves.toMatchObject({ accessToken: 'signed-token' });
+    });
+
+    it('verify your phone: the proof must be for the caller\'s OWN number; marks it verified by SMS and gives the welcome voucher (V1, existing customers too)', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, proofPhone: '+201000000555', users: [{ id: 'c1', phone: '01000000555', role: Role.CUSTOMER, isActive: true, isPhoneVerified: false, passwordHash: 'h' }] });
+      expect(await h.service.verifyPhoneWithFirebase('c1', 'firebase-proof-token-xxxxxxxx')).toEqual({ isPhoneVerified: true, welcomeVouchers: 1 });
+      expect(h.phoneProofs.consume).toHaveBeenCalledWith('firebase-proof-token-xxxxxxxx', 'PHONE_CHECK', '01000000555');
+      expect(h.usersService.markPhoneVerified).toHaveBeenCalledWith('c1', 'SMS');
+    });
+
+    it('verify your phone: another number is refused and nothing changes', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, proofPhone: '+201000000999', users: [{ id: 'c1', phone: '+201000000555', role: Role.CUSTOMER, isActive: true, isPhoneVerified: false, passwordHash: 'h' }] });
+      await expect(h.service.verifyPhoneWithFirebase('c1', 'firebase-proof-token-xxxxxxxx')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(h.usersService.markPhoneVerified).not.toHaveBeenCalled();
+    });
+
+    it('verify your phone with the switch OFF: 400 SMS_VERIFICATION_OFF', async () => {
+      const h = buildCustomerHarness({ smsSignup: false, users: [{ id: 'c1', phone: '+201000000555', role: Role.CUSTOMER, isActive: true, isPhoneVerified: false, passwordHash: 'h' }] });
+      await expect(h.service.verifyPhoneWithFirebase('c1', 'firebase-proof-token-xxxxxxxx')).rejects.toMatchObject({ response: { details: { code: 'SMS_VERIFICATION_OFF' } } });
+    });
+
+    it('status tells newer apps whether the SMS check is on', async () => {
+      const h = buildCustomerHarness({ smsSignup: true, otpEnabled: false, users: [{ id: 'c1', phone: '+201000000555', role: Role.CUSTOMER, isActive: true, isPhoneVerified: false, passwordHash: 'h' }] });
+      expect(await h.service.getPhoneVerificationStatus('c1')).toEqual({ isPhoneVerified: false, phoneVerificationAvailable: false, smsVerificationAvailable: true, phone: '+201000000555' });
+    });
+  });
 
   // ---- BusinessConfig ----
 
@@ -684,10 +770,10 @@ describe('Customer Authentication Modes (master implementation)', () => {
     });
 
     it.each([
-      [true, false, { isPhoneVerified: false, phoneVerificationAvailable: true }],
-      [false, false, { isPhoneVerified: false, phoneVerificationAvailable: false }], // OTP off never turns an unverified phone into a verified one
-      [true, true, { isPhoneVerified: true, phoneVerificationAvailable: true }],
-      [false, true, { isPhoneVerified: true, phoneVerificationAvailable: false }],
+      [true, false, { isPhoneVerified: false, phoneVerificationAvailable: true, smsVerificationAvailable: false }],
+      [false, false, { isPhoneVerified: false, phoneVerificationAvailable: false, smsVerificationAvailable: false }], // OTP off never turns an unverified phone into a verified one
+      [true, true, { isPhoneVerified: true, phoneVerificationAvailable: true, smsVerificationAvailable: false }],
+      [false, true, { isPhoneVerified: true, phoneVerificationAvailable: false, smsVerificationAvailable: false }],
     ])('getPhoneVerificationStatus: OTP enabled=%s, verified=%s -> %j', async (otpEnabled, verified, expected) => {
       const { service } = buildCustomerHarness({
         otpEnabled,

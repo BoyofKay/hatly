@@ -35,6 +35,13 @@ export class User extends BaseEntity {
   @Column({ name: 'is_phone_verified', type: 'boolean', default: false })
   isPhoneVerified: boolean;
 
+  /** PD-034: how the phone was verified — 'SMS' (a code) or 'OPS_CALL' (Operations reached this number). Null while unverified. */
+  @Column({ name: 'phone_verified_via', type: 'varchar', length: 8, nullable: true })
+  phoneVerifiedVia?: 'SMS' | 'OPS_CALL' | null;
+
+  @Column({ name: 'phone_verified_at', type: 'timestamptz', nullable: true })
+  phoneVerifiedAt?: Date | null;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 

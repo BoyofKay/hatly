@@ -3540,4 +3540,60 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get appStatusBack => 'رجوع';
+
+  @override
+  String get verifyPhoneNow => 'تحقق الآن';
+
+  @override
+  String get checkoutPromoVerificationRequiredSms =>
+      'هذا العرض للعملاء الجدد بعد التحقق. تحقق من رقم هاتفك.';
+
+  @override
+  String get checkoutCreditNeedsVerificationSms =>
+      'يُستخدم بعد التحقق من الهاتف. تحقق من رقم هاتفك.';
+
+  @override
+  String get smsCodeWrong => 'الرمز غير صحيح. راجع الرسالة وحاول مرة أخرى.';
+
+  @override
+  String get smsCodeExpired => 'انتهت صلاحية الرمز. اطلب رمزًا جديدًا.';
+
+  @override
+  String get smsTooMany => 'محاولات كثيرة من هذا الهاتف. حاول لاحقًا.';
+
+  @override
+  String get smsUnavailable =>
+      'لا يمكننا إرسال رمز برسالة SMS الآن. حاول لاحقًا.';
+
+  @override
+  String get smsProofInvalid =>
+      'لم نتمكن من تأكيد رقمك. اطلب رمزًا جديدًا وحاول مرة أخرى.';
+
+  @override
+  String get forgotSmsExplain => 'اكتب رقم هاتفك وسنرسل لك رمزًا برسالة SMS.';
+
+  @override
+  String get forgotSmsSend => 'إرسال الرمز';
+
+  @override
+  String get forgotSmsNewExplain =>
+      'تم التأكد من رقمك. اختر كلمة مرور جديدة (8 أحرف على الأقل). سيتم تسجيل خروجك من كل أجهزتك.';
+
+  @override
+  String get forgotSmsNoAccount => 'لا يوجد حساب في هاتلي بهذا الرقم.';
+
+  @override
+  String get forgotSmsPassExpired =>
+      'انتهت مهلة هذه الخطوة (10 دقائق). ابدأ من جديد.';
+
+  @override
+  String get forgotSmsUseForm =>
+      'من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريقنا.';
+
+  @override
+  String get forgotSmsFailedUseForm =>
+      'لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.';
+
+  @override
+  String get forgotNoAccess => 'لا تصلك الرسالة على هذا الرقم؟';
 }
