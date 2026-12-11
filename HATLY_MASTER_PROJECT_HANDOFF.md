@@ -52,6 +52,15 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-11 00:24 UTC — PRODUCTION RELEASE of `fc9e681` (PRs #73–#82: admin panel, server, customer and driver apps), by Claude
+- **Owner authorization:** "implement to the production, for the admin panel, driver, customer" (2026-12-11), after the QA candidate `fc9e681` (qa-update run 48678549655, customer QA APK 1.11.3+51).
+- **Deployed:** `ACTION=deploy`, run 48680921262 (ops-request commit `3b75e7a`, identical to `fc9e681` except `ops/REQUEST`; log `logs/20261211T002447Z-deploy-48680921262.log` on `ops-log`). Production release **`20261211T002209Z-cd8e65a46675`**. Rollback target: `20261210T092710Z-8879dc7c3a66` (84ec4fc).
+- **Backup:** `hatly-prod-20261211T002406Z.dump` + uploads archive; restore drill OK (123 tables, 129 migrations, 186 users). Off-site copy still NOT CONFIGURED.
+- **Migrations applied (129 → 131):** `1700012900000-TransferShortfall`, `1700013000000-WasalyConsentAndPickupPhotos`. No pending migrations remain.
+- **Smoke:** backend + dashboard healthy, no recent backend errors, `api.hatly.dev/api/v1/health/ready` 200.
+- **App builds from `fc9e681` (upload key required, so signed for Play):** customer `1.11.3+51` AAB — Customer app build run 48680929806; driver `1.5.0+35` AAB — Driver app build run 48680933744. Play upload by the owner (supersedes customer 1.6.0+43 and driver 1.3.0+32).
+- **Approval tag** `approved-2026-12-11` on `fc9e681`: refused from the session — owner to add it.
+
 ### 2026-12-10 09:30 UTC — PRODUCTION RELEASE of `84ec4fc` (PD-028 staff accountability + one add/edit form), by Claude
 - **Owner UAT:** passed on QA release `20261210T085558Z-eb87c0672e58` (`84ec4fc`, qa-update run 48509352470); owner authorized the Production release on 2026-12-10.
 - **Deployed:** `ACTION=deploy`, run 48514644143 (log `logs/20261210T093031Z-deploy-48514644143.log` on `ops-log`). Production release **`20261210T092710Z-8879dc7c3a66`**. Rollback target: `20261208T113632Z-3d64129140de` (ca0f362).
