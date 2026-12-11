@@ -1,25 +1,40 @@
 name: Customer app iOS build
 
-# Signed App Store build of the customer app "Hatly" (com.hatly.customer, Production API) — owner requests 2026-12-09.
-# No iOS QA app (owner decision 2026-12-09: no iPhone to test it on). Manual only (Actions → Customer app iOS build → Run workflow);
-# never on a push. Merging never builds or publishes. Steps for the owner: docs/launch/IOS_RELEASE_TRACK.md §2a.
-# - App code: main (first build 2026-12-09 = Android Production customer 1.6.0+43 + #57 version label + iPhone App Store links for
-#   the transfer apps), or an older commit on main via source_ref. The iOS project settings come from this workflow's commit.
-# - Signing: an App Store Connect API key (Admin) + a certificate private key (secrets). Codemagic CLI tools fetch or create the
-#   distribution certificate and App Store profile, so no Mac and no .p12 file; the same certificate is reused every run.
+# App Store build of the customer app "Hatly" (com.hatly.customer, Production API). No iOS QA app (owner decision 2026-12-09) and
+# no TestFlight (owner decision 2026-12-11): the build goes straight to App Review. Manual only (Actions → Customer app iOS build →
+# Run workflow); never on a push. Merging never builds or publishes. Owner steps: docs/launch/IOS_RELEASE_TRACK.md.
+#
+# Two outputs:
+# - provider-archive (default while a publishing provider's Apple account publishes Hatly, IOS_RELEASE_TRACK.md §A): needs NO
+#   Apple keys. Builds the Production app from main, signs it only "to run locally" (ad-hoc, no Apple identity) so the push
+#   entitlement travels inside, and packs Hatly.xcarchive + ExportOptions template + provider guide + manifest + SHA-256. The
+#   provider signs with his own distribution certificate, uploads and submits on his Mac. No source code leaves us. Debug symbols
+#   (dSYMs) stay with us in a separate INTERNAL artifact. Nothing is uploaded anywhere by this workflow.
+# - signed-ipa (after the app is transferred to our own Apple account, §D): an App Store Connect API key (Admin) + a certificate
+#   private key (secrets); Codemagic CLI tools fetch or create the distribution certificate and App Store profile.
+# - App code: main, or an older commit on main via source_ref. The iOS project settings come from this workflow's commit.
 # - Push notifications on when GOOGLE_SERVICE_INFO_PLIST is set; in-app Google map on when CUSTOMER_IOS_MAPS_API_KEY is set.
 # macOS runner minutes are free only while the repository is public (AGENTS.md visibility rules).
 on:
   workflow_dispatch:
     inputs:
+      output:
+        description: 'provider-archive (no Apple keys; for the publishing provider) or signed-ipa (our own Apple account)'
+        type: choice
+        options: [provider-archive, signed-ipa]
+        default: provider-archive
+      team_id:
+        description: 'provider-archive: the provider''s Apple Team ID (10 characters, not secret). Empty = he adds it on his Mac.'
+        type: string
+        default: ''
       source_ref:
         description: 'Optional: an older commit on main to build (full id). Empty = this run (main).'
         type: string
         default: ''
-      upload_to_testflight:
-        description: 'Also upload to App Store Connect (TestFlight). Off = only the signed .ipa as a download.'
+      upload_to_app_store_connect:
+        description: 'signed-ipa only: also upload to App Store Connect (NOT submitted for review). Off = download only.'
         type: boolean
-        default: true
+        default: false
 
 permissions:
   contents: read
@@ -39,8 +54,10 @@ jobs:
       BUNDLE_ID: com.hatly.customer
       APP_NAME: Hatly
       API_BASE_URL: https://api.hatly.dev/api/v1
+      OUTPUT: ${{ inputs.output }}
     steps:
       - name: Signing secrets present?
+        if: inputs.output == 'signed-ipa'
         working-directory: .
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
@@ -52,28 +69,37 @@ jobs:
           for n in APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_IDENTIFIER APP_STORE_CONNECT_PRIVATE_KEY CERTIFICATE_PRIVATE_KEY; do
             [ -n "${!n}" ] || missing="$missing $n"
           done
-          if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §2a)"; exit 1; fi
+          if [ -n "$missing" ]; then echo "::error::missing repository secrets:$missing (docs/launch/IOS_RELEASE_TRACK.md §D)"; exit 1; fi
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_ref || github.sha }}
           fetch-depth: 0
       - name: Same code as the Android Production build
+        id: src
         working-directory: .
         env:
           SRC: ${{ inputs.source_ref || github.sha }}
         run: |
-          # iOS follows the tested Android release from the same commit (IOS_RELEASE_TRACK.md §1): the app code comes from SRC, which
-          # must be a full commit already merged into main; the native iOS project comes from this workflow's commit.
+          # The app code comes from SRC, which must be a full commit already merged into main; the native iOS project and the
+          # packaging scripts come from this workflow's commit.
           [[ "$SRC" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::source_ref must be a full 40-character commit id"; exit 1; }
           git merge-base --is-ancestor "$SRC" origin/main || { echo "::error::$SRC is not on main"; exit 1; }
-          git checkout "$GITHUB_SHA" -- apps/customer-app/ios
+          git checkout "$GITHUB_SHA" -- apps/customer-app/ios scripts/launch/ios-provider-archive.sh scripts/launch/scan-release-artifact.sh docs/launch/IOS_PROVIDER_GUIDE.md deploy/ios
           echo "App code: $SRC ($(git log -1 --format=%s "$SRC"))"
+          echo "src=$SRC" >> "$GITHUB_OUTPUT"
+      - name: Xcode and iOS SDK (the App Store needs a current SDK)
+        run: |
+          { xcodebuild -version; echo "iOS SDK $(xcrun --sdk iphoneos --show-sdk-version)"; } | tee "$RUNNER_TEMP/xcode-version.txt"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-version)"
+          # Apple has required the iOS 26 SDK (Xcode 26) for uploads since April 2026.
+          [ "${SDK%%.*}" -ge 26 ] || { echo "::error::iOS SDK $SDK is older than 26: App Store Connect would refuse the build"; exit 1; }
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: 3.47.3
           cache: true
       - name: Install Codemagic CLI tools (signing helper, pinned)
+        if: inputs.output == 'signed-ipa'
         run: pip3 install --break-system-packages --quiet codemagic-cli-tools==0.73.2 || pip3 install --quiet codemagic-cli-tools==0.73.2
       - name: Push notifications (Firebase, optional)
         id: push
@@ -81,7 +107,8 @@ jobs:
           GSI: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
         run: |
           # Android Production has push on (google-services.json). On iOS it needs: the Firebase iOS app's GoogleService-Info.plist
-          # (secret), the Push Notifications capability on com.hatly.customer, and the APNs key uploaded to Firebase (§2a).
+          # (secret; public client configuration, it ships inside every copy of the app), the Push Notifications capability on
+          # com.hatly.customer in the publishing Apple account, and that account's APNs key uploaded to Firebase.
           if [ -z "$GSI" ]; then echo "state=off (no GOOGLE_SERVICE_INFO_PLIST)" >> "$GITHUB_OUTPUT"; exit 0; fi
           printf '%s' "$GSI" > ios/Runner/GoogleService-Info.plist
           GOT="$(/usr/libexec/PlistBuddy -c 'Print :BUNDLE_ID' ios/Runner/GoogleService-Info.plist)"
@@ -104,6 +131,7 @@ jobs:
             p.save'
           echo "state=on" >> "$GITHUB_OUTPUT"
       - name: Code signing (distribution certificate + App Store profile)
+        if: inputs.output == 'signed-ipa'
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -121,22 +149,46 @@ jobs:
           IOS_MAPS_KEY: ${{ secrets.CUSTOMER_IOS_MAPS_API_KEY }}
         run: |
           # The full-screen "select a location on the map" (OpenStreetMap) needs no key and is always on. The small Google map in
-          # the address picker is on in Android Production; on iOS it needs a Google key restricted to com.hatly.customer (§2a).
+          # the address picker needs a Google key restricted to com.hatly.customer (public client key, ships inside the app).
           if [ -n "$IOS_MAPS_KEY" ]; then
             printf 'GOOGLE_MAPS_API_KEY = %s\n' "$IOS_MAPS_KEY" > ios/Flutter/Local.xcconfig
             echo "flag=--dart-define=HATLY_MAPS_ENABLED=true" >> "$GITHUB_OUTPUT"; echo "state=on" >> "$GITHUB_OUTPUT"
           else
             echo "flag=" >> "$GITHUB_OUTPUT"; echo "state=off (no CUSTOMER_IOS_MAPS_API_KEY)" >> "$GITHUB_OUTPUT"
           fi
+      - name: Build the provider archive (no Apple keys)
+        id: archive
+        if: inputs.output == 'provider-archive'
+        env:
+          PUSH: ${{ steps.push.outputs.state }}
+          SRC: ${{ steps.src.outputs.src }}
+          MAPS_FLAG: ${{ steps.maps.outputs.flag }}
+          TEAM_ID: ${{ inputs.team_id }}
+        run: bash ../../scripts/launch/ios-provider-archive.sh
+      - uses: actions/upload-artifact@v4
+        if: inputs.output == 'provider-archive'
+        with:
+          name: hatly-ios-provider-${{ steps.archive.outputs.version }}
+          path: ${{ runner.temp }}/provider/
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: inputs.output == 'provider-archive'
+        with:
+          name: hatly-ios-INTERNAL-dsyms-${{ steps.archive.outputs.version }}
+          path: ${{ runner.temp }}/internal/
+          retention-days: 30
+          if-no-files-found: error
       - name: Build the signed .ipa
         id: build
+        if: inputs.output == 'signed-ipa'
         env:
           PUSH: ${{ steps.push.outputs.state }}
         run: |
           V="$(sed -n 's/^version: //p' pubspec.yaml)"
           echo "version=$V" >> "$GITHUB_OUTPUT"
           flutter build ipa --release --export-options-plist="$HOME/export_options.plist" \
-            --dart-define=API_BASE_URL="$API_BASE_URL" ${{ steps.maps.outputs.flag }}
+            --dart-define=API_BASE_URL="$API_BASE_URL" --dart-define=HATLY_APP_ID=customer-ios ${{ steps.maps.outputs.flag }}
           IPA="$(ls build/ios/ipa/*.ipa | head -1)"
           OUT="$RUNNER_TEMP/out/hatly-customer-ios-$V.ipa"
           mkdir -p "$RUNNER_TEMP/out" "$RUNNER_TEMP/check"
@@ -160,14 +212,15 @@ jobs:
           echo "signed_by=$AUTH" >> "$GITHUB_OUTPUT"
           (cd "$RUNNER_TEMP/out" && shasum -a 256 *.ipa | tee SHA256SUMS)
       - uses: actions/upload-artifact@v4
+        if: inputs.output == 'signed-ipa'
         with:
           name: customer-ios-${{ steps.build.outputs.version }}
           path: |
             ${{ runner.temp }}/out/*.ipa
             ${{ runner.temp }}/out/SHA256SUMS
           retention-days: 7
-      - name: Upload to App Store Connect (TestFlight)
-        if: inputs.upload_to_testflight
+      - name: Upload to App Store Connect (not submitted for review)
+        if: inputs.output == 'signed-ipa' && inputs.upload_to_app_store_connect
         env:
           APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
           APP_STORE_CONNECT_KEY_IDENTIFIER: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
@@ -179,13 +232,17 @@ jobs:
         working-directory: .
         env:
           SRC: ${{ inputs.source_ref || github.sha }}
+          VERSION: ${{ steps.build.outputs.version || steps.archive.outputs.version }}
+          SHA: ${{ steps.archive.outputs.sha256 }}
         run: |
           {
-            echo "### $APP_NAME ($BUNDLE_ID) iOS ${{ steps.build.outputs.version }} — ${{ job.status }}"
-            echo "Signed by: ${{ steps.build.outputs.signed_by || 'n/a' }} · push: ${{ steps.push.outputs.state }} · in-app Google map: ${{ steps.maps.outputs.state }}"
+            echo "### $APP_NAME ($BUNDLE_ID) iOS $VERSION — $OUTPUT — ${{ job.status }}"
+            echo "push: ${{ steps.push.outputs.state }} · in-app Google map: ${{ steps.maps.outputs.state }} · $(tr '\n' ' ' < "$RUNNER_TEMP/xcode-version.txt" 2>/dev/null)"
             echo "App code: $SRC · workflow: $GITHUB_SHA"
-            if [ "${{ inputs.upload_to_testflight }}" = true ]; then echo "Uploaded to App Store Connect: appears in TestFlight after Apple's processing."; else echo "Not uploaded: download the .ipa artifact and upload it with Transporter."; fi
-            echo "A TestFlight build is not an App Store release (IOS_RELEASE_TRACK.md §1)."
+            if [ "$OUTPUT" = provider-archive ]; then
+              echo "Provider package sha256: $SHA. Nothing was uploaded; the owner decides when to hand it over. Keep the INTERNAL dSYMs artifact."
+            elif [ "${{ inputs.upload_to_app_store_connect }}" = true ]; then echo "Uploaded to App Store Connect (not submitted for review)."
+            else echo "Not uploaded: download the .ipa artifact."; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Remove signing material
         if: always()
