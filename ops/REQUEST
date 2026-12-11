@@ -1,3 +1,3 @@
-ACTION=qa-update
+ACTION=deploy
 ARG=""
-NOTE="PR 82 cancel follows the cancellation rules at fc9e681"
+NOTE="Production release of approved main fc9e681 (PRs 73-82), owner go 2026-12-11"
