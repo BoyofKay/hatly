@@ -215,6 +215,26 @@ export enum BusinessConfigKey {
   CUSTOMER_APP_UPDATE_URL = 'CUSTOMER_APP_UPDATE_URL',
 
   /**
+   * Owner 2026-12-11 (iOS through a publishing provider, IOS_RELEASE_TRACK.md §C): each customer app channel can be switched
+   * remotely, without a new app version. The app shows the matching full screen, and the server refuses every request from a
+   * channel that is not ACTIVE / MIGRATION_RECOMMENDED (except the status endpoint itself). Admin, driver app and store staff are
+   * never affected. ACTIVE | MAINTENANCE | MIGRATION_RECOMMENDED | MIGRATION_REQUIRED | REVOKED. Unset = ACTIVE.
+   */
+  CUSTOMER_ANDROID_APP_STATUS = 'CUSTOMER_ANDROID_APP_STATUS',
+  CUSTOMER_IOS_APP_STATUS = 'CUSTOMER_IOS_APP_STATUS',
+  /** Oldest build still allowed to work (the number after "+"); an older one must update first. Unset = no minimum. */
+  CUSTOMER_ANDROID_MIN_BUILD = 'CUSTOMER_ANDROID_MIN_BUILD',
+  CUSTOMER_IOS_MIN_BUILD = 'CUSTOMER_IOS_MIN_BUILD',
+  /** iPhone app: newest build ("Update now / Remind me later") and its App Store link. Unset = no iPhone update prompt. */
+  CUSTOMER_IOS_LATEST_BUILD = 'CUSTOMER_IOS_LATEST_BUILD',
+  CUSTOMER_IOS_UPDATE_URL = 'CUSTOMER_IOS_UPDATE_URL',
+  /** Where customers of the current iPhone app download its replacement (App Store / Google Play / hatly.dev link only). */
+  CUSTOMER_IOS_REPLACEMENT_URL = 'CUSTOMER_IOS_REPLACEMENT_URL',
+  /** Optional message on the maintenance / move-to-new-app screens, English and Arabic. Unset = the app's built-in text. */
+  CUSTOMER_APP_NOTICE_EN = 'CUSTOMER_APP_NOTICE_EN',
+  CUSTOMER_APP_NOTICE_AR = 'CUSTOMER_APP_NOTICE_AR',
+
+  /**
    * PHASE F addition. CONFIRMED: settlement frequency (WEEKLY or
    * MONTHLY only) is configurable from the Dashboard, separately for
    * vendors and drivers. Deliberately NOT seeded with a default — no

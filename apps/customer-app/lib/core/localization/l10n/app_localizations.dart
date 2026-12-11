@@ -6133,6 +6133,42 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'غير متاح حاليًا'**
   String get checkoutCreditNotAvailableNow;
+
+  /// Try again
+  String get appStatusTryAgain;
+
+  /// Contact us
+  String get appStatusContactUs;
+
+  /// Hatly is under maintenance
+  String get appStatusMaintenanceTitle;
+
+  /// We're making some improvements. Please try again in a little while.
+  String get appStatusMaintenanceBody;
+
+  /// Please update Hatly
+  String get appStatusUpdateTitle;
+
+  /// This version of the app is no longer supported. Update it to continue — your account, orders and wallet are safe.
+  String get appStatusUpdateBody;
+
+  /// Hatly has a new app
+  String get appStatusNewAppTitle;
+
+  /// Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.
+  String get appStatusNewAppBody;
+
+  /// You can keep using this app for now.
+  String get appStatusNewAppLater;
+
+  /// Get the new app
+  String get appStatusGetNewApp;
+
+  /// This app is no longer available
+  String get appStatusUnavailableTitle;
+
+  /// Please install Hatly from the official store or contact us. Your account, orders and wallet are safe.
+  String get appStatusUnavailableBody;
 }
 
 class _AppLocalizationsDelegate
