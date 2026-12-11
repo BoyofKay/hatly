@@ -1622,5 +1622,17 @@
   "checkoutCreditAddMore": "أضف مشتريات بقيمة {amount} إضافية من المتاجر التي يشملها الرصيد لاستخدامه",
   "@checkoutCreditAddMore": {"placeholders": {"amount": {"type": "String"}}},
   "checkoutCreditNotForOrder": "لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)",
-  "checkoutCreditNotAvailableNow": "غير متاح حاليًا"
+  "checkoutCreditNotAvailableNow": "غير متاح حاليًا",
+  "appStatusTryAgain": "حاول مرة أخرى",
+  "appStatusContactUs": "تواصل معنا",
+  "appStatusMaintenanceTitle": "هاتلي تحت الصيانة",
+  "appStatusMaintenanceBody": "نجري بعض التحسينات. يرجى المحاولة مرة أخرى بعد قليل.",
+  "appStatusUpdateTitle": "يرجى تحديث هاتلي",
+  "appStatusUpdateBody": "هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك في أمان.",
+  "appStatusNewAppTitle": "لهاتلي تطبيق جديد",
+  "appStatusNewAppBody": "يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. حسابك وطلباتك ومحفظتك ونقاطك كلها موجودة.",
+  "appStatusNewAppLater": "يمكنك مواصلة استخدام هذا التطبيق حاليًا.",
+  "appStatusGetNewApp": "تحميل التطبيق الجديد",
+  "appStatusUnavailableTitle": "هذا التطبيق لم يعد متاحًا",
+  "appStatusUnavailableBody": "يرجى تثبيت هاتلي من المتجر الرسمي أو التواصل معنا. حسابك وطلباتك ومحفظتك في أمان."
 }

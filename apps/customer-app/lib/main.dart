@@ -11,6 +11,7 @@ import 'core/config/api_config.dart';
 import 'core/error/error_reporting.dart';
 import 'core/localization/l10n/app_localizations.dart';
 import 'core/network/providers.dart';
+import 'core/update/app_status_screen.dart';
 import 'core/network/session_monitor.dart';
 import 'features/auth/presentation/session_controller.dart';
 import 'core/routing/app_router.dart';
@@ -126,7 +127,9 @@ class HatlyCustomerApp extends ConsumerWidget {
         routeInformationParser: router.routeInformationParser,
         routerDelegate: router.routerDelegate,
         backButtonDispatcher: ref.watch(_customerBackDispatcherProvider),
-        builder: (context, child) => AnimatedBuilder(
+        // Owner 2026-12-11: a channel switched off in Admin → Settings shows one full screen instead of the app.
+        builder: (context, child) => AppStatusBarrier(
+            child: AnimatedBuilder(
           animation: router.routerDelegate,
           builder: (context, _) {
             final matches = router.routerDelegate.currentConfiguration.matches;
@@ -182,7 +185,7 @@ class HatlyCustomerApp extends ConsumerWidget {
               ]),
             );
           },
-        ),
+        )),
 
         // Arabic is primary (spec section 4/19) and the default; the customer
         // can switch to English in Settings (localeProvider, persisted).

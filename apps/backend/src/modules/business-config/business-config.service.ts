@@ -37,6 +37,44 @@ export function isValidServiceLocation(value: unknown): value is ServiceLocation
 /** Settings an Admin may CLEAR (back to "not configured") — the route defaults, which must never be invented, only unset. */
 export const CUSTOMER_APP_PLAY_URL = 'https://play.google.com/store/apps/details?id=dev.hatly.customer';
 
+/** Owner 2026-12-11: remote state of one customer app channel (IOS_RELEASE_TRACK.md §C). */
+export const CUSTOMER_APP_STATUSES = ['ACTIVE', 'MAINTENANCE', 'MIGRATION_RECOMMENDED', 'MIGRATION_REQUIRED', 'REVOKED'] as const;
+export type CustomerAppStatus = (typeof CUSTOMER_APP_STATUSES)[number] | 'UPDATE_REQUIRED';
+export type CustomerAppPlatform = 'android' | 'ios';
+function isCustomerAppStatus(v: unknown): boolean {
+  return typeof v === 'string' && (CUSTOMER_APP_STATUSES as readonly string[]).includes(v);
+}
+function isBuildNumber(v: unknown): boolean {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 2_100_000_000;
+}
+function isNotice(v: unknown): boolean {
+  return typeof v === 'string' && v.trim().length >= 1 && v.trim().length <= 400;
+}
+/** Only store pages and our own site: a hijacked setting must not send customers to an arbitrary download. */
+export function isAppStoreLink(v: unknown): boolean {
+  if (typeof v !== 'string') return false;
+  let u: URL;
+  try { u = new URL(v.trim()); } catch { return false; }
+  const host = u.hostname.toLowerCase();
+  return u.protocol === 'https:' && !u.username && !u.password && !u.port &&
+    (['apps.apple.com', 'play.google.com', 'hatly.dev'].includes(host) || host.endsWith('.hatly.dev'));
+}
+
+/** What the customer app is told about its own channel (public; no customer data). */
+export interface CustomerAppStatusInfo {
+  platform: CustomerAppPlatform;
+  status: CustomerAppStatus;
+  latestBuild: number | null;
+  minBuild: number | null;
+  updateUrl: string | null;
+  replacementUrl: string | null;
+  message: { en: string; ar: string } | null;
+  supportWhatsapp: string | null;
+}
+
+/** The statuses whose requests the server refuses (the app shows the matching full screen). */
+export const BLOCKING_APP_STATUSES: ReadonlySet<CustomerAppStatus> = new Set(['MAINTENANCE', 'UPDATE_REQUIRED', 'MIGRATION_REQUIRED', 'REVOKED']);
+
 const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_PICKUP_LOCATION,
   BusinessConfigKey.HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION,
@@ -46,6 +84,16 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.VOICE_NOTE_MAX_SECONDS,
   BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD, // unset = no update prompt
   BusinessConfigKey.CUSTOMER_APP_UPDATE_URL, // unset = the Google Play page
+  // Owner 2026-12-11, customer app channels: unset = ACTIVE / no minimum / no iPhone prompt / no replacement / built-in text.
+  BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS,
+  BusinessConfigKey.CUSTOMER_IOS_APP_STATUS,
+  BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD,
+  BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD,
+  BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD,
+  BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL,
+  BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL,
+  BusinessConfigKey.CUSTOMER_APP_NOTICE_EN,
+  BusinessConfigKey.CUSTOMER_APP_NOTICE_AR,
   BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS, // unset = one number for every app
   BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES, // unset = 10 min
   BusinessConfigKey.OPERATIONS_CONTACT_PHONE,
@@ -106,6 +154,15 @@ export function resolveMethodNumbers(value: unknown): Partial<Record<ElectronicP
 }
 
 const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean; message: string }>> = {
+  [BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS]: { valid: isCustomerAppStatus, message: `The app status must be one of ${CUSTOMER_APP_STATUSES.join(', ')}.` },
+  [BusinessConfigKey.CUSTOMER_IOS_APP_STATUS]: { valid: isCustomerAppStatus, message: `The app status must be one of ${CUSTOMER_APP_STATUSES.join(', ')}.` },
+  [BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD]: { valid: isBuildNumber, message: 'The minimum build must be a whole number (the number after "+" in the version).' },
+  [BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD]: { valid: isBuildNumber, message: 'The minimum build must be a whole number (the number after "+" in the version).' },
+  [BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD]: { valid: isBuildNumber, message: 'The latest iPhone build must be a whole number (the number after "+" in the version).' },
+  [BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL]: { valid: isAppStoreLink, message: 'The iPhone update link must be an https link to apps.apple.com or hatly.dev.' },
+  [BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL]: { valid: isAppStoreLink, message: 'The replacement app link must be an https link to apps.apple.com, play.google.com or hatly.dev.' },
+  [BusinessConfigKey.CUSTOMER_APP_NOTICE_EN]: { valid: isNotice, message: 'The message must be 1 to 400 characters.' },
+  [BusinessConfigKey.CUSTOMER_APP_NOTICE_AR]: { valid: isNotice, message: 'The message must be 1 to 400 characters.' },
   [BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS]: {
     valid: (v) =>
       !!v && typeof v === 'object' && !Array.isArray(v) &&
@@ -310,6 +367,7 @@ export class BusinessConfigService {
     description?: string,
   ): Promise<BusinessConfig> {
     const validator = VALUE_VALIDATORS[key];
+    this.channelCache.clear();
     if (validator && !validator.valid(value)) {
       throw new BadRequestException({ message: validator.message, details: { code: 'INVALID_BUSINESS_CONFIG_VALUE', key } });
     }
@@ -355,6 +413,7 @@ export class BusinessConfigService {
     if (!CLEARABLE_KEYS.has(key)) {
       throw new BadRequestException({ message: `"${key}" cannot be cleared.`, details: { code: 'BUSINESS_CONFIG_NOT_CLEARABLE', key } });
     }
+    this.channelCache.clear();
     const result = await this.repo.delete({ key });
     return { key, cleared: (result.affected ?? 0) > 0 };
   }
@@ -546,6 +605,56 @@ export class BusinessConfigService {
    * MANUAL_TRANSFER_DESTINATION: an unset, blank or non-string value is simply "no support number" (`null`), so the
    * customer app can hide the action instead of showing a broken one. Returns the trimmed value as stored.
    */
+  /**
+   * Owner 2026-12-11: the state of one customer app channel, for the app's own check (GET /app-updates/customer?platform=&build=)
+   * and for the server-side gate. Never throws; a bad stored value counts as unset. `build` (the caller's own build) only turns an
+   * ACTIVE / MIGRATION_RECOMMENDED channel into UPDATE_REQUIRED when it is below the minimum — REVOKED, MIGRATION_REQUIRED and
+   * MAINTENANCE win over it.
+   */
+  async getCustomerAppStatus(platform: CustomerAppPlatform, build?: number | null): Promise<CustomerAppStatusInfo> {
+    const ios = platform === 'ios';
+    const read = async (key: BusinessConfigKey) => this.get<unknown>(key, null);
+    const num = (v: unknown) => (isBuildNumber(v) ? (v as number) : null);
+    const link = (v: unknown) => (isAppStoreLink(v) ? (v as string).trim() : null);
+    const text = (v: unknown) => (isNotice(v) ? (v as string).trim() : null);
+    const stored = await read(ios ? BusinessConfigKey.CUSTOMER_IOS_APP_STATUS : BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS);
+    const minBuild = num(await read(ios ? BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD : BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD));
+    let status: CustomerAppStatus = isCustomerAppStatus(stored) ? (stored as CustomerAppStatus) : 'ACTIVE';
+    if ((status === 'ACTIVE' || status === 'MIGRATION_RECOMMENDED') && minBuild !== null && typeof build === 'number' && build < minBuild) {
+      status = 'UPDATE_REQUIRED';
+    }
+    const android = ios ? null : await this.getCustomerAppUpdateInfo();
+    const en = text(await read(BusinessConfigKey.CUSTOMER_APP_NOTICE_EN));
+    const ar = text(await read(BusinessConfigKey.CUSTOMER_APP_NOTICE_AR));
+    return {
+      platform,
+      status,
+      latestBuild: ios ? num(await read(BusinessConfigKey.CUSTOMER_IOS_LATEST_BUILD)) : android!.latestBuild,
+      minBuild,
+      updateUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_UPDATE_URL)) : android!.updateUrl,
+      replacementUrl: ios ? link(await read(BusinessConfigKey.CUSTOMER_IOS_REPLACEMENT_URL)) : android!.updateUrl,
+      message: en && ar ? { en, ar } : null,
+      supportWhatsapp: await this.getCustomerSupportWhatsappNumber(),
+    };
+  }
+
+  private channelCache = new Map<CustomerAppPlatform, { at: number; status: string | null; minBuild: number | null }>();
+
+  /**
+   * The server-side gate's view of a channel, cached for 30 seconds per server process (it runs on every customer request).
+   * A change in Admin → Settings therefore takes effect within 30 seconds.
+   */
+  async getCustomerAppChannelPolicy(platform: CustomerAppPlatform): Promise<{ status: string | null; minBuild: number | null }> {
+    const hit = this.channelCache.get(platform);
+    if (hit && Date.now() - hit.at < 30_000) return hit;
+    const ios = platform === 'ios';
+    const stored = await this.get<unknown>(ios ? BusinessConfigKey.CUSTOMER_IOS_APP_STATUS : BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS, null);
+    const min = await this.get<unknown>(ios ? BusinessConfigKey.CUSTOMER_IOS_MIN_BUILD : BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD, null);
+    const fresh = { at: Date.now(), status: isCustomerAppStatus(stored) ? (stored as string) : null, minBuild: isBuildNumber(min) ? (min as number) : null };
+    this.channelCache.set(platform, fresh);
+    return fresh;
+  }
+
   async getCustomerSupportWhatsappNumber(): Promise<string | null> {
     const value = await this.get<unknown>(BusinessConfigKey.CUSTOMER_SERVICE_WHATSAPP_NUMBER, null);
     if (typeof value !== 'string') return null;

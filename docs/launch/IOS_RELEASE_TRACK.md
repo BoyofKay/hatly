@@ -1,4 +1,216 @@
-# iOS release track: iOS follows every tested Android release
+# iOS release track
+
+## 0. Current plan — iPhone app through a publishing provider (owner decisions 2026-12-11)
+
+**This section overrides everything below where they differ.** Hatly cannot enrol in the Apple Developer Program yet, so a publishing
+provider publishes the customer app `com.hatly.customer` from **his** Apple account. He receives a **compiled archive, never source
+code**, and signs, uploads and submits it on his Mac.
+
+| Decision (2026-12-11) | Consequence |
+|---|---|
+| One iPhone app only: Production `com.hatly.customer`, one App Store Connect record. No iOS QA app, no iOS QA bundle ID. | QA stays Android + admin panel. iPhone checks: CI compile, automated tests, the archive checks below, then App Review. |
+| **No TestFlight**, no testers, no beta period. | Overrides §1.4 and §2a G–H. Main → GitHub Actions → archive + checks → provider signs → upload → App Review → manual public release. |
+| The main repository stays the only source. | The archive and the Plan B snapshot are throw-away release outputs; a fix is made on `main` and a new archive is built. |
+| The provider is a publisher only. | No access to GitHub, Firebase administration, the server or any Hatly key. He gets the package + `IOS_PROVIDER_GUIDE.md`. |
+
+### A. Plan A — compiled archive (preferred, done)
+
+**Build:** GitHub → Actions → **Customer app iOS build** → Run workflow → `output` = **provider-archive**, `team_id` = the provider's
+Team ID if known (10 characters, not a secret; otherwise he adds it, guide step 4), commit empty (= `main`). About 20 minutes on a
+macOS runner (free only while the repository is public).
+
+**What the run does** (`scripts/launch/ios-provider-archive.sh`):
+1. Builds the Production app (API `https://api.hatly.dev/api/v1`, channel `customer-ios`) as an Xcode archive **without any Apple
+   key**: `flutter build ipa --no-codesign`. Fails unless it uses the iOS 26 SDK or newer.
+2. Checks bundle ID, home-screen name, version, `ITSAppUsesNonExemptEncryption = NO`, the privacy manifest, and the Firebase file
+   (`GoogleService-Info.plist` for `com.hatly.customer`).
+3. Removes framework headers, then signs the app **to run locally only** (ad-hoc, no Apple identity) **with the push entitlement**
+   `aps-environment = production`. Why: an unsigned archive carries no entitlements, so after the provider's re-signing the app would
+   have no push. Xcode keeps an archive's entitlements when it re-signs it with the provider's distribution certificate.
+4. Moves debug symbols (dSYMs) into a separate **INTERNAL** artifact (kept 30 days). They never go to the provider.
+5. Scans the package (`scripts/launch/scan-release-artifact.sh`). The run fails on source files, keys, environment files, dumps, cloud
+   tokens, database URLs or the server address. Tested by `scripts/launch/test/scan-release-artifact.test.sh`.
+6. Writes `MANIFEST.json` (version, build, commit, entitlements, toolchain, run link, content fingerprint), the zip and its SHA-256.
+
+**Artifacts:** `hatly-ios-provider-<version>` (the zip for the provider, kept 7 days) and `hatly-ios-INTERNAL-dsyms-<version>`
+(dSYMs, MANIFEST and the content fingerprint, kept 30 days). Download both and keep them. While the repository is public, any
+signed-in GitHub user can download artifacts. The app itself becomes public on the App Store anyway, and the package holds no secret,
+but delete the run's artifacts after the handover (run page → Artifacts → delete).
+
+**Handover (owner):** send the zip to the provider, and send its SHA-256 by a **different** channel. The provider follows
+`IOS_PROVIDER_GUIDE.md` (also inside the zip).
+
+**Why not "unsigned → his Organizer just works":** Xcode can stop at "No Team Found in Archive" without a Team ID. That is covered
+three ways:
+- the `team_id` input;
+- a one-line PlistBuddy fix in the guide;
+- a fallback script, `resign-and-package.sh` (inside the zip), that signs with his certificate and App Store profile using only
+  `codesign`, then he uploads with Transporter.
+
+**Checking what he uploads (§16 of the brief):** ask him for the signed `.ipa` before upload. Unzip it, then:
+```bash
+cd Payload/Hatly.app && find . -type f ! -path '*/_CodeSignature/*' ! -name embedded.mobileprovision -print0 | sort -z | xargs -0 shasum -a 256 > /tmp/ipa.txt
+```
+Compare with `<pkg>-content-fingerprint.txt` from the INTERNAL artifact. Executables and frameworks change when they are re-signed
+(the signature is inside the file); every resource, `Info.plist` and the Flutter `App.framework` assets must match. Check the
+entitlements with `codesign -d --entitlements :- Hatly.app` (must be `aps-environment = production` and his Team ID). The SHA-256 of
+the whole `.ipa` will **not** match our zip; that is expected.
+
+**Limits (honest):** a compiled app can still be taken apart and studied. The archive keeps our source code private; it does not stop
+a determined person from studying or altering the binary. The provider could in theory upload a modified build: the content check
+above and the server's own rules are the protection. Every price, wallet, voucher, refund and order step is decided on the server.
+
+### B. Plan B — customer-only source snapshot (fallback only)
+`scripts/launch/customer-source-package.sh <commit> <out>` copies only the files on an **allow-list** from one commit:
+- customer `lib/`, `assets/`, `ios/`;
+- `pubspec.yaml` and `pubspec.lock`, `l10n.yaml`, `analysis_options.yaml`, `.metadata`.
+
+It leaves out the server, the admin panel, the driver app, the Android project, tests, CI, docs, Git history and keys. It scans the
+result (source mode), adds `BUILD.md`, `MANIFEST.json` and the SHA-256, and zips it. Tested 2026-12-11: 348 files, scan clean. The app
+needs no other folder of the repository. Use it only if Plan A fails. It is a snapshot: never developed further, never kept.
+
+### C. Remote control of each customer app (in the first iPhone version)
+Later iPhone updates depend on the provider, so the first iPhone version (1.12.0+52) already contains the screens and the server
+check. **Admin → Settings → Customers:**
+
+| Setting | Effect (only that app; drivers, stores, the admin panel and the other phone app are never affected) |
+|---|---|
+| `CUSTOMER_IOS_APP_STATUS` / `CUSTOMER_ANDROID_APP_STATUS` | ACTIVE · MAINTENANCE (full screen "under maintenance") · MIGRATION_RECOMMENDED ("Hatly has a new app", can postpone 24 h) · MIGRATION_REQUIRED (only the new-app link) · REVOKED (switched off). Asks for confirmation; audited; applies within 30 s. |
+| `CUSTOMER_IOS_MIN_BUILD` / `CUSTOMER_ANDROID_MIN_BUILD` | Older builds must update first (full screen). |
+| `CUSTOMER_IOS_LATEST_BUILD` + `CUSTOMER_IOS_UPDATE_URL` | iPhone "Update now / Remind me later" (an iPhone no longer opens Google Play). |
+| `CUSTOMER_IOS_REPLACEMENT_URL` | The new app's link. Only `apps.apple.com`, `play.google.com` or `hatly.dev`. |
+| `CUSTOMER_APP_NOTICE_EN` / `_AR` | Optional own text on those screens (both languages needed). |
+
+The app sends `x-hatly-app: customer-ios/52`. The server (`CustomerAppChannelGuard`) refuses every other request from a blocked
+channel with 426 or 503, including signed-in sessions, so no data is reachable through it. The status call
+`/app-updates/customer?platform=ios&build=52` always answers, with public information only. Accounts, orders, wallets and points are
+never touched.
+
+**Limit:** the header is sent by the app, so this stops genuine copies of an app, not a deliberately modified one. Proof of which app
+is calling needs App Attest (iPhone) and Play Integrity (Android). That is a post-launch item: it needs an App Attest capability from
+the provider and a new build, and a mistake there would lock real customers out. Android builds before 1.12.0 send no header, so they
+are never blocked by these settings (old installs keep working). Set `CUSTOMER_ANDROID_MIN_BUILD` once most customers are on 1.12+.
+
+### D. Moving the app to Hatly's own Apple account (preferred future)
+1. Hatly enrols; the provider transfers the app (App Store Connect → App Information → Transfer App). Apple requires:
+   - at least one approved version;
+   - no version in review;
+   - both accounts in good standing with the latest agreements accepted.
+2. What moves with the app: the listing, the bundle ID, reviews, ratings and installed users. Existing users keep getting normal
+   updates.
+3. What does not move:
+   - Certificates and profiles. We make our own; the `signed-ipa` output of the same workflow uses our App Store Connect key.
+   - The APNs key. Create our own topic key for `com.hatly.customer`, upload it in Firebase, then ask the provider to revoke his.
+4. **Team ID change.** Keychain items belong to the old Team ID, so after the first update from our account customers are signed out
+   **once** and sign in again with the same phone. Nothing on the server changes.
+5. Not used by Hatly (nothing to migrate): App Groups, Sign in with Apple, Associated Domains, iCloud, App Attest.
+6. After the transfer: the provider archive and Plan B are retired. Build with `output = signed-ipa` from `main`.
+
+### E. Emergency: a replacement app if the transfer is impossible
+1. Our own account: new bundle ID (e.g. `dev.hatly.customer`). It is a **new app**: no listing, reviews or installs carry over.
+2. Build from `main` with `--dart-define=HATLY_APP_ID=customer-ios` (same backend, same accounts) and our own push key. Publish it
+   after App Review.
+3. Set `CUSTOMER_IOS_REPLACEMENT_URL` to its App Store link, then `CUSTOMER_IOS_APP_STATUS = MIGRATION_RECOMMENDED`. After a
+   transition period set **MIGRATION_REQUIRED**, then **REVOKED**.
+   - In an emergency (the provider's app is compromised), go straight to REVOKED.
+   - Announce it on hatly.dev and WhatsApp, not only by push: the provider can revoke his push key.
+4. Customers install the new app and sign in with the same phone. Profile, orders, active orders, wallet, points, addresses and
+   favourites are on the server and appear at once. Only the theme, the language choice and "remind me later" choices are stored on
+   the phone; the cart is on the server.
+5. Before a replacement can be managed separately from the old app, give it its own channel. That is a small server change when
+   needed (the header pattern accepts only `customer-ios` and `customer-android` today).
+
+### F. Notifications on the iPhone (Firebase + APNs)
+
+| Item | Status 2026-12-11 |
+|---|---|
+| Firebase iOS app for `com.hatly.customer` + `GoogleService-Info.plist` | **Done** (owner). Secret `GOOGLE_SERVICE_INFO_PLIST` is used by the build; the run checks it is for `com.hatly.customer`. |
+| Code: Firebase start, permission prompt, token, token refresh, background handler, tap to open the order | In the app. **Fixed today:** on an iPhone the token request could fail before Apple's token arrived, which skipped the registration. It now waits up to 10 s and never skips the listeners. |
+| Server registers iPhone tokens (`platform = ios`) and sends through FCM | Yes. Alerts now also play the default sound on iPhone. |
+| Push entitlement `aps-environment = production` in the archive | Yes, checked by the build. |
+| Push Notifications capability on the App ID | **Provider**, guide step 1. |
+| APNs key in Firebase | **Missing.** The provider makes a **topic-specific** key for `com.hatly.customer` (guide step 2) and gives the `.p8` file, its Key ID and his Team ID to the owner only. The owner uploads it: Firebase → Project settings → Cloud Messaging → Apple app configuration → APNs Authentication Key → Upload. |
+| End-to-end delivery | **Not verified.** It needs the App Store build on a real iPhone. Check after release: sign in → allow notifications → place an order → the "order confirmed" alert arrives with the app closed. |
+
+### G. Meeting checklist (Friday 2026-12-11, after Friday prayers, screen sharing)
+The provider never needs remote control of the owner's computer.
+
+**Before the meeting (Claude: done):**
+- the archive from the merged `main` (1.12.0+52), its zip, SHA-256 and manifest;
+- the provider guide;
+- this checklist.
+
+**Owner, before the meeting:**
+- download both artifacts;
+- have the reviewer demo account ready (§H; never written here);
+- have the listing texts ready (readiness audit §6) and 6.9" iPhone screenshots (`scripts/launch/capture-store-screenshots.sh` makes
+  them from the app).
+
+| # | Who | Where | Step | Check now? |
+|---|---|---|---|---|
+| 1 | Provider | developer.apple.com | App ID `com.hatly.customer` with **Push Notifications** only (guide 1) | yes, on screen |
+| 2 | Provider | developer.apple.com → Keys | Topic-specific APNs key for `com.hatly.customer`, Production (guide 2). He shows the owner the `.p8`, the Key ID and the Team ID | yes |
+| 3 | Owner | Firebase console | Upload that `.p8` with its Key ID and Team ID (§F). The provider then deletes his copy | yes (Firebase shows the key) |
+| 4 | Provider | App Store Connect | New app "Hatly – Order & Delivery", bundle `com.hatly.customer`, SKU `hatly-customer`; invite the owner as **App Manager for this app only** (guide 3) | yes |
+| 5 | Owner | email / file share | Send the zip; read out the SHA-256 on the call. The provider runs `shasum -a 256` | yes |
+| 6 | Provider | his Mac / Xcode 26 | Open `Hatly.xcarchive` → Distribute App → App Store Connect → **Export** (guide 4a; 4b or 4c if it fails) | yes |
+| 7 | Provider | his Mac | Guide step 5: Team ID, Apple Distribution, aps-environment = production. Send the owner the `.ipa` or its SHA-256 | yes |
+| 8 | Owner / Claude | — | Optional: compare with the fingerprint (§A) | after the meeting |
+| 9 | Provider | Transporter | Verify → Deliver. Wait 5–30 min for "processing" to finish | yes |
+| 10 | Owner | App Store Connect (App Manager) | Listing: subtitle "Local stores, to your door"; description; keywords; support and privacy URLs; category Food & Drink (or Shopping); price free; availability **Egypt**; age rating; privacy answers (readiness audit §6; add Audio Data, Location, Photos, Contact info, Purchases); export compliance: no non-exempt encryption (already in the app); screenshots; App Review notes + demo account | partly |
+| 11 | Provider | App Store Connect | Choose the build; **Manually release this version**; **Add for Review → Submit** — only on the owner's word | yes |
+| 12 | Provider | App Store Connect | After approval: **Release This Version** only on the owner's word | later |
+
+Needs a signed app or a real iPhone, so not checkable in the meeting:
+- push delivery;
+- the wallet-app links (§2a table);
+- camera and voice permission texts on a device;
+- App Review itself.
+
+### H. App Review account
+- Use a dedicated ordinary **customer** account. It has a customer token only: it is refused by every admin, store and driver route
+  (checked by the route permission tests, e2e 99), and it sees only its own orders.
+- Give it a saved address inside an active zone, and keep one store open during review.
+- Its password is given only in App Store Connect's review section: never in the repository, artifacts or CI.
+- Activity: Admin → Customers shows its orders. To change the password, use the owner's normal customer password reset, and only
+  **after** review ends (changing it during review causes a rejection).
+
+### I. Security summary (2026-12-11)
+- **The app holds no server secret.** It contains only public client configuration: the API URL, the Firebase client file (and a
+  bundle-restricted maps key, if ever used). The scan enforces this on every package.
+- **No hidden environment switch.** The server address is fixed at build time; release builds refuse an unsafe URL.
+- **Business rules are server-side.** Prices, fees, vouchers, wallet, points, payment confirmation, refunds, order steps, blocking,
+  driver assignment and access to orders are decided by the server; the e2e suites cover them, and a modified app cannot change them.
+- **Tokens** are kept in the iPhone keychain or Android encrypted storage, as 180-day per-device sessions (PD-032) that can be
+  revoked from Admin.
+- **Repository visibility:** `BoyofKay/hatly` is **public** right now (verified 2026-12-11). It was made public on purpose for the
+  free iOS and Android build runners (owner, §2a.F, after an exposure audit on 2026-12-09).
+  - The `ops-log` branch (180 production operation logs, including tonight's deploy) is readable while the repository is public. A
+    spot check of tonight's log found no password, key or token, but §2a.F asked for these logs to be removed before going public.
+  - **Recommendation:** make the repository private as soon as the iPhone archive is downloaded.
+  - Nothing found requires rotating a key. Rotating keys needs the owner's approval anyway.
+- **Builds while private:** macOS minutes are billed on private repositories. Build the iPhone archive in the short public window, or
+  later on our own Mac with `flutter build ipa --no-codesign` and the same script.
+
+### J. Test record (2026-12-11)
+
+| ID | Result |
+|---|---|
+| AC-01, 02, 27, 29 | iOS archive run on GitHub: see the iOS build run linked in HATLY_MASTER_PROJECT_HANDOFF.md §12 (archive built with Xcode 26, push entitlement in it, Firebase file in it, scan clean). No TestFlight step exists. |
+| AC-03 | Plan B snapshot generated and scanned (348 files). Not yet compiled on a clean Mac. |
+| AC-04 | `scripts/launch/test/scan-release-artifact.test.sh`: 12 kinds of forbidden content caught. |
+| AC-09, 11, 12, 13, 16, 17, 19, 20, 21, 22, 23 | e2e `188-customer-app-channels` (5 tests, real HTTP + PostgreSQL). AC-09 is met **only in the limited sense of §C**. |
+| AC-18, 19 (app side) | Flutter tests `test/core/update/app_status_test.dart` (CI). |
+| AC-05, 07, 08, 26 | Existing Android, driver and admin suites and CI on the PR. |
+| AC-10, 14, 15 (with attestation), 24 | AC-10 and AC-24 (with attestation): **not implemented**; attestation is post-launch. QA and Production already use different servers, databases and signing keys. AC-14 and AC-15: documented (§E); data is server-side; not executed. |
+| AC-06, 28 | **Need the signed app on a real iPhone** (after App Review). |
+| AC-30 | Documented (§D). |
+
+---
+
+## Earlier procedure (2026-11-27 – 2026-12-09)
+
+### iOS follows every tested Android release
 
 **Owner decision 2026-11-27 (item 6):** after each Android release has passed the owner's testing, the same code goes to iOS. This page is the
 standing procedure. It builds on `HATLY_APPLE_APP_STORE_READINESS_AUDIT.md` (2026-11-13), which has the full App Store checklist, review risks and
@@ -18,7 +230,7 @@ checked against Apple or GitHub today.
    build number is raised once per release, before the Android build **[Repo: RELEASE_VERSIONING.md]**.
 3. **Apps stay independent.** The customer app (`com.hatly.customer` on iOS, `dev.hatly.customer` on Android) and the driver app (`com.hatly.driver`)
    keep their own versions. Only the app that changed is built for iOS **[Repo]**.
-4. **TestFlight before the App Store.** Every iOS build goes to internal TestFlight testers first. App Store submission is a separate owner
+4. ~~**TestFlight before the App Store.**~~ **OVERRIDDEN by §0 (2026-12-11): no TestFlight.** Every iOS build goes to internal TestFlight testers first. App Store submission is a separate owner
    decision, like Play production.
 5. **Nothing here is a release by itself.** An `.ipa` file or a TestFlight build is not an App Store publication, and passing CI is not device testing.
 
@@ -96,11 +308,11 @@ to copy it into the secret (step E). Keep the file offline as a backup; never se
 ops" run logs must be removed first (copy kept privately); old APK/AAB downloads and pre-releases become public unless deleted.
 Then the owner makes the repository public (Settings → General → Danger Zone → Change visibility).
 
-**G. Build:** Actions → **Customer app iOS build** → Run workflow on `main` (leave the commit empty; TestFlight upload on).
+**G. Build (OVERRIDDEN by §0 A, 2026-12-11: output provider-archive, no TestFlight):** Actions → **Customer app iOS build** → Run workflow on `main` (leave the commit empty; TestFlight upload on).
 About 20–30 minutes. The run fails unless the `.ipa` has the right bundle id, name, version, an Apple Distribution signature and,
 when push is on, the push entitlement. Then the owner makes the repository **private again**, right after the run ends.
 
-**H. App Store:** the build appears in App Store Connect → TestFlight after Apple's processing. Submitting it for App Store review
+**H. App Store (OVERRIDDEN by §0, 2026-12-11: no TestFlight; straight to App Review):** the build appears in App Store Connect → TestFlight after Apple's processing. Submitting it for App Store review
 (screenshots, privacy answers, reviewer demo account: readiness audit §6–§7) is a separate owner decision. Owner's plan: the owner's
 brother tests it on his iPhone through TestFlight (the account holder adds him under TestFlight → Internal or External testers)
 before the app is submitted and shared with the public.

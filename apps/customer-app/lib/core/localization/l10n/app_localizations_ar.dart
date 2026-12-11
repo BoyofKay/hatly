@@ -3476,4 +3476,40 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get checkoutCreditNotAvailableNow => 'غير متاح حاليًا';
+
+  @override
+  String get appStatusTryAgain => "حاول مرة أخرى";
+
+  @override
+  String get appStatusContactUs => "تواصل معنا";
+
+  @override
+  String get appStatusMaintenanceTitle => "هاتلي تحت الصيانة";
+
+  @override
+  String get appStatusMaintenanceBody => "نجري بعض التحسينات. يرجى المحاولة مرة أخرى بعد قليل.";
+
+  @override
+  String get appStatusUpdateTitle => "يرجى تحديث هاتلي";
+
+  @override
+  String get appStatusUpdateBody => "هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك في أمان.";
+
+  @override
+  String get appStatusNewAppTitle => "لهاتلي تطبيق جديد";
+
+  @override
+  String get appStatusNewAppBody => "يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. حسابك وطلباتك ومحفظتك ونقاطك كلها موجودة.";
+
+  @override
+  String get appStatusNewAppLater => "يمكنك مواصلة استخدام هذا التطبيق حاليًا.";
+
+  @override
+  String get appStatusGetNewApp => "تحميل التطبيق الجديد";
+
+  @override
+  String get appStatusUnavailableTitle => "هذا التطبيق لم يعد متاحًا";
+
+  @override
+  String get appStatusUnavailableBody => "يرجى تثبيت هاتلي من المتجر الرسمي أو التواصل معنا. حسابك وطلباتك ومحفظتك في أمان.";
 }

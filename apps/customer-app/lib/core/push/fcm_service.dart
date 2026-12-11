@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
@@ -70,7 +72,22 @@ class FcmService {
     // by default (a no-op there), so this call is safe on both.
     await FirebaseMessaging.instance.requestPermission();
 
-    final token = await FirebaseMessaging.instance.getToken();
+    // iPhone (2026-12-11): Firebase refuses getToken() with "apns-token-not-set" until Apple has handed the app its APNs token,
+    // which often lands a moment after the permission prompt. Wait up to 10 s for it, and never let a refusal here skip the
+    // listeners below: onTokenRefresh delivers the token as soon as it exists (and the next app start registers it anyway).
+    String? token;
+    try {
+      if (Platform.isIOS) {
+        for (var i = 0;
+            i < 10 && await FirebaseMessaging.instance.getAPNSToken() == null;
+            i++) {
+          await Future<void>.delayed(const Duration(seconds: 1));
+        }
+      }
+      token = await FirebaseMessaging.instance.getToken();
+    } catch (_) {
+      token = null;
+    }
     if (token != null) {
       onTokenReceived(token);
     }

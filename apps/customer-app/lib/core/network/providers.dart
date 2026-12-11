@@ -4,6 +4,7 @@ import '../config/api_config.dart';
 import '../network/api_client.dart';
 import '../storage/token_storage.dart';
 import '../push/fcm_service.dart';
+import '../update/app_update_gate.dart';
 import '../push/notification_navigation_coordinator.dart';
 import '../../features/auth/presentation/session_controller.dart';
 import '../../features/notifications/data/device_token_api.dart';
@@ -21,6 +22,8 @@ final apiClientProvider = Provider<ApiClient>((ref) {
         ref.read(sessionControllerProvider.notifier).forceLogout(),
     onPasswordChangeRequired: () =>
         ref.read(sessionControllerProvider.notifier).requirePasswordChange(),
+    // Re-reads this app channel's state; AppStatusBarrier then shows the matching full screen.
+    onAppBlocked: () => ref.invalidate(appUpdateInfoProvider),
   );
 });
 

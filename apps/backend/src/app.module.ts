@@ -1,3 +1,4 @@
+import { CustomerAppChannelGuard } from './modules/business-config/customer-app-channel.guard';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -271,6 +272,9 @@ import { ProductRating } from './modules/ratings/entities/product-rating.entity'
     // Cookie-session CSRF defence first (it only affects requests authenticated by the dashboard's cookies), then identity, throttling,
     // the admin second-factor enrolment policy (off by default), then permissions.
     { provide: APP_GUARD, useClass: CsrfGuard },
+    // Owner 2026-12-11: a customer app channel switched off in Admin → Settings is refused before sign-in checks, so its app shows
+    // the "update / maintenance / move to the new app" screen instead of logging the customer out (business-config/customer-app-channel.guard.ts).
+    { provide: APP_GUARD, useClass: CustomerAppChannelGuard },
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: HatlyThrottlerGuard },
     { provide: APP_GUARD, useClass: MfaEnrollmentGuard },

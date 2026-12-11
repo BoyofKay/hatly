@@ -3510,4 +3510,40 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get checkoutCreditNotAvailableNow => 'not available right now';
+
+  @override
+  String get appStatusTryAgain => "Try again";
+
+  @override
+  String get appStatusContactUs => "Contact us";
+
+  @override
+  String get appStatusMaintenanceTitle => "Hatly is under maintenance";
+
+  @override
+  String get appStatusMaintenanceBody => "We're making some improvements. Please try again in a little while.";
+
+  @override
+  String get appStatusUpdateTitle => "Please update Hatly";
+
+  @override
+  String get appStatusUpdateBody => "This version of the app is no longer supported. Update it to continue — your account, orders and wallet are safe.";
+
+  @override
+  String get appStatusNewAppTitle => "Hatly has a new app";
+
+  @override
+  String get appStatusNewAppBody => "Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.";
+
+  @override
+  String get appStatusNewAppLater => "You can keep using this app for now.";
+
+  @override
+  String get appStatusGetNewApp => "Get the new app";
+
+  @override
+  String get appStatusUnavailableTitle => "This app is no longer available";
+
+  @override
+  String get appStatusUnavailableBody => "Please install Hatly from the official store or contact us. Your account, orders and wallet are safe.";
 }
