@@ -26,6 +26,7 @@ async function main() {
   await db.query('BEGIN TRANSACTION READ ONLY');
   try {
     const q = async (sql, params) => (await db.query(sql, params)).rows;
+    if (process.env.FM_ORDERS) return await orders(q, process.env.FM_ORDERS);
     const config = new Map((await q(`SELECT key, value FROM business_config WHERE deleted_at IS NULL`)).map((r) => [r.key, r.value]));
     const areas = await q(`SELECT id, name, is_active, center_latitude, center_longitude, radius_meters, hub_latitude AS "hubLatitude",
                                   hub_longitude AS "hubLongitude", hub_free_radius_meters AS "hubFreeRadiusMeters",
@@ -210,6 +211,44 @@ async function main() {
     await db.query('ROLLBACK').catch(() => undefined);
     await db.end();
   }
+}
+
+/**
+ * FM_ORDERS = "last" (the 30 newest orders) or order numbers separated by spaces: how each order's delivery fee was worked out, from the
+ * breakdown frozen on the order when it was placed. No customer names, phones or address text: the neighborhood, the address method and
+ * whether a pin was used only.
+ */
+async function orders(q, spec) {
+  const numbers = spec === 'last' ? null : spec.split(/\s+/).filter(Boolean);
+  const rows = await q(
+    `SELECT o.order_number, to_char(o.created_at AT TIME ZONE 'Africa/Cairo', 'MM-DD HH24:MI') AS placed, o.status,
+            o.delivery_fee_minor, o.delivery_fee_discount_minor, o.delivery_fee_breakdown_snapshot AS b, o.delivery_address_snapshot AS a,
+            (SELECT string_agg(coalesce(v.name, s.ad_hoc_service_type_snapshot, s.group_type), ' + ')
+               FROM order_vendor_segments s LEFT JOIN vendor_branches vb ON vb.id = s.vendor_branch_id LEFT JOIN vendors v ON v.id = vb.vendor_id
+              WHERE s.order_id = o.id) AS stores,
+            z.zone_name_ar, z.name_ar AS zone_ar, z.representative_latitude AS zlat, z.representative_longitude AS zlng, z.delivery_fee_minor AS zone_fee
+       FROM orders o
+       LEFT JOIN delivery_zones z ON z.id = (o.delivery_address_snapshot->>'deliveryZoneId')::uuid
+      WHERE ($1::text[] IS NULL OR o.order_number = ANY($1::text[]))
+      ORDER BY o.created_at DESC LIMIT 30`,
+    [numbers],
+  );
+  out('== orders: how each delivery fee was worked out (EGP, km) — from what was frozen on the order');
+  row(['order', 'placed (Cairo)', 'status', 'stores / service', 'address method', 'neighborhood', 'neighborhood fee', 'pin', 'pin -> neighborhood centre km',
+    'priced from', 'distance method', 'legs km', 'km priced', 'distance fee', 'far-store surcharge', 'extra stores', 'multiplier', 'delivery fee', 'fee discount']);
+  for (const r of rows) {
+    const b = r.b || {};
+    const a = r.a || {};
+    const hasPin = a.latitude != null && a.longitude != null;
+    const pinKm = hasPin && r.zlat != null ? km(haversineDistanceMeters(Number(a.latitude), Number(a.longitude), Number(r.zlat), Number(r.zlng))) : '-';
+    const from = b.pricingSource === 'DELIVERY_ZONE' ? 'neighborhood fee' : b.customerPointSource === 'ZONE_CENTER' ? 'neighborhood centre' : b.customerPointSource === 'PIN' ? 'map pin' : b.routeOrigin ? 'From -> To route' : (b.pricingSource ?? '-');
+    const legs = Array.isArray(b.legDistancesMeters) && b.legDistancesMeters.length ? b.legDistancesMeters.map(km).join(' + ') : km(b.rawDistanceMeters);
+    row([r.order_number, r.placed, r.status, r.stores, a.mode ?? 'legacy', r.zone_ar ? `${r.zone_name_ar ?? ''} / ${r.zone_ar}` : '-', egp(r.zone_fee), hasPin ? 'yes' : 'no', pinKm,
+      from, b.distanceMethod ?? '-', legs, km(b.roundedTotalDistanceMeters ?? b.roundedDistanceMeters), egp(b.distanceFeeMinor ?? b.zoneDeliveryFeeMinorUsed),
+      egp(b.farStoreSurcharge?.surchargeMinor ?? 0), egp(b.additionalVendorChargeMinor ?? 0), b.multiplierUsed ?? '-', egp(r.delivery_fee_minor), egp(r.delivery_fee_discount_minor)]);
+  }
+  out(`(${rows.length} orders)`);
+  out('== done: read-only, nothing was saved');
 }
 
 main().catch((e) => {
