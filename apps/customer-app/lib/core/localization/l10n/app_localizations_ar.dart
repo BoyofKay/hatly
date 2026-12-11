@@ -3362,7 +3362,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orderTransferShortTitle => 'تحويلك محتاج قرار منك';
 
   @override
-  String get orderTransferNothingArrivedBody => 'مالقيناش التحويل. حوّله تاني، أو ادفع كاش عند الاستلام، أو الغِ الطلب.';
+  String get orderTransferNothingArrivedBody =>
+      'مالقيناش التحويل. حوّله تاني، أو ادفع كاش عند الاستلام، أو الغِ الطلب.';
 
   @override
   String orderTransferShortBody(String received, String total, String rest) {
@@ -3387,7 +3388,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get orderTransferCancelHint => 'أو الغِ الطلب من تحت، واللي حوّلته بيرجعلك.';
+  String get orderTransferCancelHint =>
+      'أو الغِ الطلب من تحت، واللي حوّلته بيرجعلك.';
 
   @override
   String get orderPaymentStatusAwaitingCustomer => 'مستني قرارك';
@@ -3416,19 +3418,23 @@ class AppLocalizationsAr extends AppLocalizations {
   String get wasalyConsentLoadError => 'تعذّر تحميل الشروط. حاول مرة أخرى.';
 
   @override
-  String get checkoutErrorWasalyConsent => 'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.';
+  String get checkoutErrorWasalyConsent =>
+      'شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.';
 
   @override
   String get serviceClosedBadge => 'مقفولة دلوقتي';
 
   @override
-  String get serviceClosedHatly => 'خدمة «هاتلي من مكان» مقفولة دلوقتي. جرّب تاني بعدين.';
+  String get serviceClosedHatly =>
+      'خدمة «هاتلي من مكان» مقفولة دلوقتي. جرّب تاني بعدين.';
 
   @override
-  String get serviceClosedWasaly => 'خدمة «وصّلي لمكان» مقفولة دلوقتي. جرّب تاني بعدين.';
+  String get serviceClosedWasaly =>
+      'خدمة «وصّلي لمكان» مقفولة دلوقتي. جرّب تاني بعدين.';
 
   @override
-  String get serviceClosedStoreRequests => 'طلب أصناف مش موجودة في قائمة المتجر مقفول دلوقتي. تقدر تطلب من قائمة المتجر عادي.';
+  String get serviceClosedStoreRequests =>
+      'طلب أصناف مش موجودة في قائمة المتجر مقفول دلوقتي. تقدر تطلب من قائمة المتجر عادي.';
 
   @override
   String get serviceClosedAll => 'خدمة هاتلي مقفولة دلوقتي. جرّب تاني بعدين.';
@@ -3440,76 +3446,98 @@ class AppLocalizationsAr extends AppLocalizations {
   String get logoutAllDevicesTitle => 'تسجيل الخروج من كل الأجهزة؟';
 
   @override
-  String get logoutAllDevicesBody => 'هيتم تسجيل خروجك من هاتلي على كل الموبايلات، ومنها الموبايل ده. استخدم ده لو موبايلك ضاع أو حد تاني استخدم حسابك. هتدخل تاني بكلمة المرور بتاعتك.';
+  String get logoutAllDevicesBody =>
+      'هيتم تسجيل خروجك من هاتلي على كل الموبايلات، ومنها الموبايل ده. استخدم ده لو موبايلك ضاع أو حد تاني استخدم حسابك. هتدخل تاني بكلمة المرور بتاعتك.';
 
   @override
   String get logoutAllDevicesConfirm => 'خروج من كل الأجهزة';
 
   @override
-  String get logoutAllDevicesFailed => 'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.';
+  String get logoutAllDevicesFailed =>
+      'مقدرناش نسجّل خروجك من كل الأجهزة. جرّب تاني.';
 
   @override
-  String get itemUnavailableNothingLeft => 'بدون هذه المنتجات لن يتبقى شيء من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+  String get itemUnavailableNothingLeft =>
+      'بدون هذه المنتجات لن يتبقى شيء من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
 
   @override
-  String get itemUnavailableStorePartDropped => 'إذا أكملت، فلن يتبقى شيء لتجهيزه من هذا المتجر، لذلك سيُحذف جزؤه من طلبك ويستمر باقي الطلب.';
+  String get itemUnavailableStorePartDropped =>
+      'إذا أكملت، فلن يتبقى شيء لتجهيزه من هذا المتجر، لذلك سيُحذف جزؤه من طلبك ويستمر باقي الطلب.';
 
   @override
   String get itemUnavailableDropStore => 'إلغاء هذا المتجر فقط ومتابعة الباقي';
 
   @override
-  String get itemUnavailableCancelNowBody => 'سيُلغى طلبك الآن. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+  String get itemUnavailableCancelNowBody =>
+      'سيُلغى طلبك الآن. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
 
   @override
-  String get itemUnavailableCancelledNow => 'تم إلغاء طلبك. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
+  String get itemUnavailableCancelledNow =>
+      'تم إلغاء طلبك. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.';
 
   @override
-  String get checkoutCreditNeedsVerification => 'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.';
+  String get checkoutCreditNeedsVerification =>
+      'يمكن استخدامه بعد التحقق من رقم هاتفك. سيتصل بك فريقنا للتحقق منه.';
 
   @override
   String checkoutCreditAddMore(String amount) {
-    return 'أضف $amount أخرى من المتاجر التي يشملها لاستخدامه';
+    return 'أضف مشتريات بقيمة $amount إضافية من المتاجر التي يشملها الرصيد لاستخدامه';
   }
 
   @override
-  String get checkoutCreditNotForOrder => 'لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)';
+  String get checkoutCreditNotForOrder =>
+      'لا يمكن استخدامه في هذا الطلب (لا يشمل هذه المتاجر أو هذه المنطقة أو هذا النوع من الطلبات)';
 
   @override
   String get checkoutCreditNotAvailableNow => 'غير متاح حاليًا';
 
   @override
-  String get appStatusTryAgain => "حاول مرة أخرى";
+  String get appStatusTryAgain => 'حاول مرة أخرى';
 
   @override
-  String get appStatusContactUs => "تواصل معنا";
+  String get appStatusContactUs => 'تواصل معنا';
 
   @override
-  String get appStatusMaintenanceTitle => "هاتلي تحت الصيانة";
+  String get appStatusMaintenanceTitle => 'هاتلي تحت الصيانة';
 
   @override
-  String get appStatusMaintenanceBody => "نجري بعض التحسينات. يرجى المحاولة مرة أخرى بعد قليل.";
+  String get appStatusMaintenanceBody =>
+      'نجري بعض التحسينات. يرجى المحاولة مرة أخرى بعد قليل.';
 
   @override
-  String get appStatusUpdateTitle => "يرجى تحديث هاتلي";
+  String get appStatusUpdateTitle => 'يرجى تحديث هاتلي';
 
   @override
-  String get appStatusUpdateBody => "هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك ونقاطك محفوظة.";
+  String get appStatusUpdateBody =>
+      'هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك ونقاطك محفوظة.';
 
   @override
-  String get appStatusNewAppTitle => "تطبيق هاتلي الجديد متاح";
+  String get appStatusNewAppTitle => 'تطبيق هاتلي الجديد متاح';
 
   @override
-  String get appStatusNewAppBody => "يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. ستجد حسابك وطلباتك ومحفظتك ونقاطك كما هي.";
+  String get appStatusNewAppBody =>
+      'يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. ستجد حسابك وطلباتك ومحفظتك ونقاطك كما هي.';
 
   @override
-  String get appStatusNewAppLater => "يمكنك مواصلة استخدام هذا التطبيق حاليًا.";
+  String get appStatusNewAppLater => 'يمكنك مواصلة استخدام هذا التطبيق حاليًا.';
 
   @override
-  String get appStatusGetNewApp => "حمّل التطبيق الجديد";
+  String get appStatusGetNewApp => 'حمّل التطبيق الجديد';
 
   @override
-  String get appStatusUnavailableTitle => "هذا التطبيق لم يعد متاحًا";
+  String get appStatusUnavailableTitle => 'هذا التطبيق لم يعد متاحًا';
 
   @override
-  String get appStatusUnavailableBody => "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.";
+  String get appStatusUnavailableBody =>
+      'يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.';
+
+  @override
+  String get appStatusMyOrders => 'طلباتي';
+
+  @override
+  String get appStatusOrdersOnlyBanner =>
+      'هذا التطبيق متوقف مؤقتًا. ما زال بإمكانك متابعة طلباتك الحالية وإتمامها.';
+
+  @override
+  String get appStatusBack => 'رجوع';
 }

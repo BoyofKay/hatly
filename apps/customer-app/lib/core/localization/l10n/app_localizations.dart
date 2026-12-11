@@ -6083,31 +6083,31 @@ abstract class AppLocalizations {
   /// No description provided for @itemUnavailableNothingLeft.
   ///
   /// In ar, this message translates to:
-  /// **'لا يمكن تجهيز ما تبقى من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه، وإذا كنت قد دفعت فسيُرد إليك المبلغ.'**
+  /// **'بدون هذه المنتجات لن يتبقى شيء من طلبك، لذلك لا يمكن إكماله. يمكنك إلغاؤه — تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.'**
   String get itemUnavailableNothingLeft;
 
   /// No description provided for @itemUnavailableStorePartDropped.
   ///
-  /// In en, this message translates to:
-  /// **'If you continue, this store has nothing left to prepare, so its part is removed from your order and the rest goes ahead.'**
+  /// In ar, this message translates to:
+  /// **'إذا أكملت، فلن يتبقى شيء لتجهيزه من هذا المتجر، لذلك سيُحذف جزؤه من طلبك ويستمر باقي الطلب.'**
   String get itemUnavailableStorePartDropped;
 
   /// No description provided for @itemUnavailableDropStore.
   ///
-  /// In en, this message translates to:
-  /// **'Cancel this store only, keep the rest'**
+  /// In ar, this message translates to:
+  /// **'إلغاء هذا المتجر فقط ومتابعة الباقي'**
   String get itemUnavailableDropStore;
 
   /// No description provided for @itemUnavailableCancelNowBody.
   ///
-  /// In en, this message translates to:
-  /// **'Your order will be cancelled now. Money you paid in advance is returned under our usual rules.'**
+  /// In ar, this message translates to:
+  /// **'سيُلغى طلبك الآن. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.'**
   String get itemUnavailableCancelNowBody;
 
   /// No description provided for @itemUnavailableCancelledNow.
   ///
-  /// In en, this message translates to:
-  /// **'Your order was cancelled. Money you paid in advance is returned under our usual rules.'**
+  /// In ar, this message translates to:
+  /// **'تم إلغاء طلبك. تُرد المبالغ المدفوعة مسبقًا وفق قواعدنا المعتادة.'**
   String get itemUnavailableCancelledNow;
 
   /// No description provided for @checkoutCreditNeedsVerification.
@@ -6119,7 +6119,7 @@ abstract class AppLocalizations {
   /// No description provided for @checkoutCreditAddMore.
   ///
   /// In ar, this message translates to:
-  /// **'أضف {amount} أخرى من المتاجر التي يشملها لاستخدامه'**
+  /// **'أضف مشتريات بقيمة {amount} إضافية من المتاجر التي يشملها الرصيد لاستخدامه'**
   String checkoutCreditAddMore(String amount);
 
   /// No description provided for @checkoutCreditNotForOrder.
@@ -6134,41 +6134,95 @@ abstract class AppLocalizations {
   /// **'غير متاح حاليًا'**
   String get checkoutCreditNotAvailableNow;
 
-  /// Try again
+  /// No description provided for @appStatusTryAgain.
+  ///
+  /// In ar, this message translates to:
+  /// **'حاول مرة أخرى'**
   String get appStatusTryAgain;
 
-  /// Contact us
+  /// No description provided for @appStatusContactUs.
+  ///
+  /// In ar, this message translates to:
+  /// **'تواصل معنا'**
   String get appStatusContactUs;
 
-  /// Hatly is under maintenance
+  /// No description provided for @appStatusMaintenanceTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هاتلي تحت الصيانة'**
   String get appStatusMaintenanceTitle;
 
-  /// We're making some improvements. Please try again in a little while.
+  /// No description provided for @appStatusMaintenanceBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'نجري بعض التحسينات. يرجى المحاولة مرة أخرى بعد قليل.'**
   String get appStatusMaintenanceBody;
 
-  /// Please update Hatly
+  /// No description provided for @appStatusUpdateTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرجى تحديث هاتلي'**
   String get appStatusUpdateTitle;
 
-  /// This version of the app is no longer supported. Update it to continue — your account, orders and wallet are safe.
+  /// No description provided for @appStatusUpdateBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا الإصدار من التطبيق لم يعد مدعومًا. حدّثه للمتابعة — حسابك وطلباتك ومحفظتك ونقاطك محفوظة.'**
   String get appStatusUpdateBody;
 
-  /// Hatly has a new app
+  /// No description provided for @appStatusNewAppTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تطبيق هاتلي الجديد متاح'**
   String get appStatusNewAppTitle;
 
-  /// Please install the new Hatly app and sign in with the same phone number. Your account, orders, wallet and points are all there.
+  /// No description provided for @appStatusNewAppBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرجى تثبيت تطبيق هاتلي الجديد وتسجيل الدخول بنفس رقم الهاتف. ستجد حسابك وطلباتك ومحفظتك ونقاطك كما هي.'**
   String get appStatusNewAppBody;
 
-  /// You can keep using this app for now.
+  /// No description provided for @appStatusNewAppLater.
+  ///
+  /// In ar, this message translates to:
+  /// **'يمكنك مواصلة استخدام هذا التطبيق حاليًا.'**
   String get appStatusNewAppLater;
 
-  /// Get the new app
+  /// No description provided for @appStatusGetNewApp.
+  ///
+  /// In ar, this message translates to:
+  /// **'حمّل التطبيق الجديد'**
   String get appStatusGetNewApp;
 
-  /// This app is no longer available
+  /// No description provided for @appStatusUnavailableTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا التطبيق لم يعد متاحًا'**
   String get appStatusUnavailableTitle;
 
-  /// Please install Hatly from the official store or contact us. Your account, orders and wallet are safe.
+  /// No description provided for @appStatusUnavailableBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.'**
   String get appStatusUnavailableBody;
+
+  /// No description provided for @appStatusMyOrders.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلباتي'**
+  String get appStatusMyOrders;
+
+  /// No description provided for @appStatusOrdersOnlyBanner.
+  ///
+  /// In ar, this message translates to:
+  /// **'هذا التطبيق متوقف مؤقتًا. ما زال بإمكانك متابعة طلباتك الحالية وإتمامها.'**
+  String get appStatusOrdersOnlyBanner;
+
+  /// No description provided for @appStatusBack.
+  ///
+  /// In ar, this message translates to:
+  /// **'رجوع'**
+  String get appStatusBack;
 }
 
 class _AppLocalizationsDelegate

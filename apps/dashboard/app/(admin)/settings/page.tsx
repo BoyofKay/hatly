@@ -415,119 +415,6 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "helpAr": "رقم التواصل مع خدمة العملاء؛ يلزم مع بيانات وجهة التحويل لتفعيل التحويل اليدوي. ويُستخدم أيضًا بديلًا لرقم العمليات للمندوبين إذا لم يُحدَّد."
   },
   {
-    "key": "CUSTOMER_APP_LATEST_BUILD",
-    "label": "Android customer app — latest build",
-    "labelAr": "تطبيق العملاء على Android — أحدث إصدار",
-    "type": "integer",
-    "help": "The number after \"+\" in the newest customer app version (e.g. 42 for 1.5.0+42). Customers on an older build see \"Update now / Remind me later\" when they open the app. Raise it after every new release. Blank = no prompt.",
-    "helpAr": "الرقم بعد علامة \"+\" في أحدث إصدار من تطبيق العملاء (مثلًا 42 للإصدار 1.5.0+42). العملاء على إصدار أقدم يرون \"حدّث الآن / ذكّرني لاحقًا\" عند فتح التطبيق. ارفعه بعد كل إصدار جديد. عدم التحديد = لا تذكير.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_APP_UPDATE_URL",
-    "label": "Android customer app — update link",
-    "labelAr": "تطبيق العملاء على Android — رابط التحديث",
-    "type": "string",
-    "help": "Where \"Update now\" sends the customer: the Google Play page or a direct download (https://). Blank = the Google Play page of the Hatly app.",
-    "helpAr": "المكان الذي يفتحه زر \"حدّث الآن\": صفحة التطبيق على Google Play أو رابط تحميل مباشر (https://). عدم التحديد = صفحة تطبيق هاتلي على Google Play.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_IOS_APP_STATUS",
-    "label": "iPhone customer app — status",
-    "labelAr": "تطبيق العملاء على iPhone — الحالة",
-    "type": "enum",
-    "options": [
-      "ACTIVE",
-      "MAINTENANCE",
-      "MIGRATION_RECOMMENDED",
-      "MIGRATION_REQUIRED",
-      "REVOKED"
-    ],
-    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the customer app on the other phone type (iPhone/Android), drivers, stores and this admin panel keep working. Takes effect within 30 seconds. Blank = ACTIVE.",
-    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل تطبيق العملاء على النوع الآخر من الهواتف (iPhone/Android) والمندوبين والمتاجر ولوحة الإدارة. يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_ANDROID_APP_STATUS",
-    "label": "Android customer app — status",
-    "labelAr": "تطبيق العملاء على Android — الحالة",
-    "type": "enum",
-    "options": [
-      "ACTIVE",
-      "MAINTENANCE",
-      "MIGRATION_RECOMMENDED",
-      "MIGRATION_REQUIRED",
-      "REVOKED"
-    ],
-    "help": "ACTIVE = normal. MAINTENANCE = the app shows \"under maintenance\" and cannot be used. MIGRATION_RECOMMENDED = the app asks customers to install the replacement app but keeps working. MIGRATION_REQUIRED = the app only shows the replacement app link. REVOKED = this app is switched off completely. Only this app is affected: the customer app on the other phone type (iPhone/Android), drivers, stores and this admin panel keep working. On Android the replacement link is the \"Android customer app — update link\" setting. Takes effect within 30 seconds. Blank = ACTIVE.",
-    "helpAr": "ACTIVE = طبيعي. MAINTENANCE = يظهر التطبيق «تحت الصيانة» ولا يمكن استخدامه. MIGRATION_RECOMMENDED = يطلب التطبيق من العملاء تثبيت التطبيق البديل مع استمرار عمله. MIGRATION_REQUIRED = لا يعرض التطبيق إلا رابط التطبيق البديل. REVOKED = إيقاف هذا التطبيق بالكامل. يتأثر هذا التطبيق فقط: يستمر عمل تطبيق العملاء على النوع الآخر من الهواتف (iPhone/Android) والمندوبين والمتاجر ولوحة الإدارة. على Android رابط التطبيق البديل هو إعداد «تطبيق العملاء على Android — رابط التحديث». يسري خلال 30 ثانية. عدم التحديد = ACTIVE.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_IOS_MIN_BUILD",
-    "label": "iPhone customer app — oldest build allowed",
-    "labelAr": "تطبيق العملاء على iPhone — أقدم إصدار مسموح",
-    "type": "integer",
-    "help": "Customers on an older iPhone build (the number after \"+\") must update before they can continue. Blank = no minimum.",
-    "helpAr": "يجب على العملاء الذين يستخدمون إصدارًا أقدم على iPhone (الرقم بعد \"+\") التحديث قبل المتابعة. عدم التحديد = لا حد أدنى.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_ANDROID_MIN_BUILD",
-    "label": "Android customer app — oldest build allowed",
-    "labelAr": "تطبيق العملاء على Android — أقدم إصدار مسموح",
-    "type": "integer",
-    "help": "Customers on an older Android build must update before they can continue. Only apps from version 1.12 onwards are checked. Blank = no minimum.",
-    "helpAr": "يجب على العملاء الذين يستخدمون إصدارًا أقدم على Android التحديث قبل المتابعة. يُفحص فقط من الإصدار 1.12 فما بعد. عدم التحديد = لا حد أدنى.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_IOS_LATEST_BUILD",
-    "label": "iPhone customer app — latest build",
-    "labelAr": "تطبيق العملاء على iPhone — أحدث إصدار",
-    "type": "integer",
-    "help": "The newest iPhone build. Customers on an older one see \"Update now / Remind me later\". Needs the App Store link below. Blank = no prompt.",
-    "helpAr": "أحدث إصدار على iPhone. العملاء على إصدار أقدم يرون «حدّث الآن / ذكّرني لاحقًا». يحتاج رابط App Store أدناه. عدم التحديد = لا تذكير.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_IOS_UPDATE_URL",
-    "label": "iPhone customer app — App Store link",
-    "labelAr": "تطبيق العملاء على iPhone — رابط App Store",
-    "type": "string",
-    "help": "The Hatly page on the App Store (https://apps.apple.com/…).",
-    "helpAr": "صفحة هاتلي على App Store ‏(https://apps.apple.com/…).",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_IOS_REPLACEMENT_URL",
-    "label": "iPhone customer app — replacement app link",
-    "labelAr": "تطبيق العملاء على iPhone — رابط التطبيق البديل",
-    "type": "string",
-    "help": "Where iPhone customers download the new Hatly app when this one is being replaced (apps.apple.com, play.google.com or hatly.dev only).",
-    "helpAr": "المكان الذي يحمّل منه عملاء iPhone تطبيق هاتلي الجديد عند استبدال هذا التطبيق (apps.apple.com أو play.google.com أو hatly.dev فقط).",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_APP_NOTICE_EN",
-    "label": "Customer app notice (English)",
-    "labelAr": "رسالة تطبيق العملاء (بالإنجليزية)",
-    "type": "string",
-    "help": "Optional text shown on the app status screens (maintenance, update required, new app, switched off). Shown only when both English and Arabic are filled in. Blank = the app's own text.",
-    "helpAr": "نص اختياري يظهر على شاشات حالة التطبيق (الصيانة، التحديث الإجباري، التطبيق الجديد، الإيقاف). يظهر فقط عند تعبئة الإنجليزية والعربية معًا. عدم التحديد = نص التطبيق نفسه.",
-    "clearable": true
-  },
-  {
-    "key": "CUSTOMER_APP_NOTICE_AR",
-    "label": "Customer app notice (Arabic)",
-    "labelAr": "رسالة تطبيق العملاء (بالعربية)",
-    "type": "string",
-    "help": "The Arabic text of the notice above.",
-    "helpAr": "النص العربي للرسالة أعلاه.",
-    "clearable": true
-  },
-  {
     "key": "OPERATIONS_CONTACT_PHONE",
     "label": "Operations phone for drivers",
     "labelAr": "رقم العمليات للمندوبين",
@@ -549,7 +436,7 @@ const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string;
   { id: 'payments', en: 'Payments & settlements', ar: 'المدفوعات والتسويات', helpEn: 'Manual transfer details and store settlements.', helpAr: 'بيانات التحويل اليدوي وتسويات المتاجر.' },
 ];
 const GROUP_OF: Record<string, SettingsGroup> = {
-  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', CUSTOMER_APP_LATEST_BUILD: 'customers', CUSTOMER_APP_UPDATE_URL: 'customers', CUSTOMER_IOS_APP_STATUS: 'customers', CUSTOMER_ANDROID_APP_STATUS: 'customers', CUSTOMER_IOS_MIN_BUILD: 'customers', CUSTOMER_ANDROID_MIN_BUILD: 'customers', CUSTOMER_IOS_LATEST_BUILD: 'customers', CUSTOMER_IOS_UPDATE_URL: 'customers', CUSTOMER_IOS_REPLACEMENT_URL: 'customers', CUSTOMER_APP_NOTICE_EN: 'customers', CUSTOMER_APP_NOTICE_AR: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
+  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
@@ -624,20 +511,6 @@ function ConfigRow({ field }: { field: ConfigFieldDef }) {
     } else if (field.type === 'boolean') {
       if (!value) { setError(t('Select On or Off.', 'اختر التفعيل أو الإيقاف.')); return; }
       parsed = value === 'true';
-    }
-    // Owner 2026-12-11: switching a customer app off is high-impact — say what it does and ask again.
-    if (field.key.endsWith('_APP_STATUS') && parsed !== 'ACTIVE' && parsed !== 'MIGRATION_RECOMMENDED') {
-      const app = field.key.includes('IOS') ? 'iPhone' : 'Android';
-      const names: Record<string, [string, string]> = {
-        MAINTENANCE: ['under maintenance', 'تحت الصيانة'],
-        MIGRATION_REQUIRED: ['must move to the new app', 'الانتقال الإجباري للتطبيق الجديد'],
-        REVOKED: ['switched off', 'إيقاف التطبيق'],
-      };
-      const [label, labelAr] = names[String(parsed)] ?? [String(parsed), String(parsed)];
-      if (!window.confirm(t(
-        `Set the ${app} customer app to "${label}"? Every customer using it, including signed-in customers, will be stopped within 30 seconds and will only see the screen for this status. Orders, wallets and accounts are not deleted. Continue?`,
-        `تغيير حالة تطبيق العملاء على ${app} إلى «${labelAr}»؟ سيتوقف التطبيق خلال 30 ثانية لدى كل من يستخدمه، بمن فيهم من سجّلوا الدخول، ولن يرى إلا شاشة هذه الحالة. لا تُحذف الطلبات ولا المحافظ ولا الحسابات. متابعة؟`,
-      ))) return;
     }
     setIsSaving(true);
     try {

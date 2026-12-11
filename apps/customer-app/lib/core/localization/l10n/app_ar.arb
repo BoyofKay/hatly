@@ -1634,5 +1634,8 @@
   "appStatusNewAppLater": "يمكنك مواصلة استخدام هذا التطبيق حاليًا.",
   "appStatusGetNewApp": "حمّل التطبيق الجديد",
   "appStatusUnavailableTitle": "هذا التطبيق لم يعد متاحًا",
-  "appStatusUnavailableBody": "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة."
+  "appStatusUnavailableBody": "يرجى تثبيت هاتلي من المتجر الرسمي أو تواصل معنا. حسابك وطلباتك ومحفظتك ونقاطك محفوظة.",
+  "appStatusMyOrders": "طلباتي",
+  "appStatusOrdersOnlyBanner": "هذا التطبيق متوقف مؤقتًا. ما زال بإمكانك متابعة طلباتك الحالية وإتمامها.",
+  "appStatusBack": "رجوع"
 }

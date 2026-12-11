@@ -129,8 +129,23 @@ class HatlyCustomerApp extends ConsumerWidget {
         routeInformationParser: router.routeInformationParser,
         routerDelegate: router.routerDelegate,
         backButtonDispatcher: ref.watch(_customerBackDispatcherProvider),
-        // Owner 2026-12-11: a channel switched off in Admin → Settings shows one full screen instead of the app.
+        // Owner 2026-12-11: a switched-off app channel shows one full screen instead of the app; a signed-in customer can still
+        // open "My orders" to finish orders already placed (Option A).
         builder: (context, child) => AppStatusBarrier(
+            signedIn: ref.watch(sessionControllerProvider).status ==
+                SessionStatus.authenticated,
+            routeChanges: router.routerDelegate,
+            inOrders: () {
+              final path =
+                  router.routerDelegate.currentConfiguration.uri.path;
+              return path.startsWith('/orders/') ||
+                  (path == '/' &&
+                      ref.read(shellTabIndexProvider) == ShellTab.orders);
+            },
+            openOrders: () {
+              ref.read(shellTabIndexProvider.notifier).state = ShellTab.orders;
+              router.go('/');
+            },
             child: AnimatedBuilder(
           animation: router.routerDelegate,
           builder: (context, _) {
