@@ -1,3 +1,4 @@
+import { normalizeEgyptPhoneBody } from './common/phone/normalize-phone-body';
 import { ConfigService } from '@nestjs/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -66,6 +67,8 @@ export function configureApp(app: NestExpressApplication): void {
   app.use(`/${apiPrefix}/uploads`, json({ limit: UPLOAD_BODY_LIMIT }));
   app.useBodyParser('json', { limit: DEFAULT_BODY_LIMIT });
   app.useBodyParser('urlencoded', { extended: true, limit: DEFAULT_BODY_LIMIT });
+  // Sign-in phone fields: "010…" / "10…" become +20… before validation (owner request 2026-12-11).
+  app.use(normalizeEgyptPhoneBody);
 
   // Reading stored media, by storage driver (`storage.driver`):
   //  - local (default): serves files written by LocalFilesystemUploadProvider. Directory listings/index files and dotfiles are
