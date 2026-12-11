@@ -284,7 +284,7 @@ SQL
 
   fee-matrix)
     # Read-only (owner request 2026-12-11): prices every store branch x every neighborhood / village (store order, Hatly, Wasally) with the
-    # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]".
+    # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]", or ARG="qa|prod orders last|<order numbers>".
     # A READ ONLY database transaction; the map cache is kept in memory (Redis is not touched); no customer details are printed.
     # Cap 0 (default) = straight line x 1.3 for every distance (no map cost); a cap >= the number of pairs uses real road distances.
     read -r env cap extra <<<"$arg"
@@ -293,10 +293,17 @@ SQL
       qa)   BE=hatly-staging-backend-1 ;;
       *) echo "first word must be qa or prod"; exit 2 ;;
     esac
-    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
-    cap="${cap:-0}"; [[ "$cap" =~ ^[0-9]{1,4}$ ]] || { echo "second word must be a number of road calls (0-9999)"; exit 2; }
     F="$PD/incoming/fee-matrix.js"; [ -s "$F" ] || { echo "fee-matrix.js was not uploaded"; exit 2; }
-    step "fee test ($env, road-call cap $cap) on release $($SUDO docker inspect -f '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$BE" 2>/dev/null || true)"
+    if [ "$cap" = orders ]; then
+      # ARG="qa orders last" (the 30 newest orders) or ARG="qa orders <order number> ...": how each order's fee was worked out.
+      ords="${extra:-last}"; [[ "$ords" =~ ^[A-Za-z0-9\ -]{1,50}$ ]] || { echo "order numbers: letters, digits and dashes only"; exit 2; }
+      step "order fees ($env): $ords"
+      $SUDO docker exec -i -e FM_ORDERS="$ords" "$BE" node - < "$F"
+      exit 0
+    fi
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    cap="${cap:-0}"; [[ "$cap" =~ ^[0-9]{1,4}$ ]] || { echo "second word must be a number of road calls (0-9999), or orders"; exit 2; }
+    step "fee test ($env, road-call cap $cap)"
     $SUDO docker exec -i -e FM_ROAD_CAP="$cap" "$BE" node - < "$F"
     ;;
 
