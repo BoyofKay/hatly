@@ -1,1 +1,3 @@
-ACTION=qa-update
+ACTION=app-status
+ARG="qa ios MAINTENANCE"
+NOTE="Test of the new app-status command on QA (no iPhone QA app exists; affects nobody)"
