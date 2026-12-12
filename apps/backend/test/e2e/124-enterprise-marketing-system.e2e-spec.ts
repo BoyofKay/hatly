@@ -148,6 +148,42 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expectData(await post(superAdmin, `/admin/broadcasts/${b.id}/cancel`), 201);
     });
 
+    it('"also send as push": one phone notification per customer through the outbox; the message shows in the bell (new apps only) and can be read', async () => {
+      const m = await s.admin([Permission.MANAGE_BROADCASTS, Permission.MARKETING_VIEW]);
+      const r = await s.admin([Permission.BROADCAST_APPROVE]);
+      const c = await s.customer('Bell Customer');
+      const { v, product } = await vendorWithProduct();
+      await s.simpleOrder(c, v, product.id, home);
+      await world.ds.query(`DELETE FROM customer_inbox_messages WHERE customer_user_id = $1`, [c.id]); // the daily cap must not skip it
+      const aud = expectData<any>(await post(m, '/admin/audiences', { name: 'Bell', rules: { lastOrderWithinDays: 1 } }), 201);
+      const b = expectData<any>(await post(m, '/admin/broadcasts', { titleEn: 'Eid offer', titleAr: 'عرض العيد', bodyEn: 'Free delivery today.', bodyAr: 'توصيل مجاني النهارده.', audienceId: aud.id, channels: ['INBOX', 'PUSH'] }), 201);
+      expectData(await post(m, `/admin/broadcasts/${b.id}/submit`), 201);
+      expectData(await post(r, `/admin/broadcasts/${b.id}/approve`), 201);
+      let done: any;
+      for (let i = 0; i < 40; i++) { done = expectData<any>(await get(m, `/admin/broadcasts/${b.id}`)); if (done.status === 'COMPLETED') break; await sleep(250); }
+      expect(done.status).toBe('COMPLETED');
+
+      const push = await world.ds.query(`SELECT title, body, data, category FROM notification_outbox WHERE event_key = $1 AND recipient_user_id = $2`, [`broadcast:${b.id}`, c.id]);
+      expect(push).toHaveLength(1);
+      expect(push[0]).toMatchObject({ category: 'BROADCAST', title: 'عرض العيد', body: 'توصيل مجاني النهارده.' }); // the customer's language (Arabic by default)
+      expect(push[0].data.type).toBe('BROADCAST');
+
+      // old apps: order notifications only (a message has no order, which they could not read)
+      const old = await get(c, '/customer/notifications');
+      expect((old.body.data as any[]).some((n) => n.kind === 'MESSAGE')).toBe(false);
+      const before = expectData<any>(await get(c, '/customer/notifications/unread-count', { include: 'messages' })).count;
+      const feed = await get(c, '/customer/notifications', { include: 'messages' });
+      const msg = (feed.body.data as any[]).find((n) => n.kind === 'MESSAGE' && n.title === 'Eid offer');
+      expect(msg).toMatchObject({ type: 'BROADCAST', orderId: null, titleAr: 'عرض العيد', bodyAr: 'توصيل مجاني النهارده.', isRead: false });
+      expect(msg.id).toBe(push[0].data.messageId);
+      // only the owner can read it; reading lowers the bell count
+      const stranger = await s.customer('Not Me');
+      expect((await post(stranger, `/customer/notifications/${msg.id}/read`)).status).toBe(404);
+      expect(expectData<any>(await post(c, `/customer/notifications/${msg.id}/read`), 200)).toMatchObject({ kind: 'MESSAGE', isRead: true });
+      expect(expectData<any>(await get(c, '/customer/notifications/unread-count', { include: 'messages' })).count).toBe(before - 1);
+      expect((await get(c, '/customer/notifications', { include: 'everything' })).status).toBe(400);
+    });
+
     it('quiet hours block an approval unless explicitly overridden; recipients are listed without personal data', async () => {
       process.env.BROADCAST_QUIET_HOURS = '00:00-24:00'; // every hour of the day (the previous '00:00-23:59' left Cairo hour 23 open, so the test failed between 23:00 and 23:59)
       try {

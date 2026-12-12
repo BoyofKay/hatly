@@ -1640,5 +1640,8 @@
   "forgotSmsPassExpired": "This step has expired (10 minutes). Start again.",
   "forgotSmsUseForm": "Please use the request form below. Our team will help you.",
   "forgotSmsFailedUseForm": "We could not send the SMS code. Please use the request form below.",
-  "forgotNoAccess": "Can't get the SMS on this number?"
+  "forgotNoAccess": "Can't get the SMS on this number?",
+  "messageFromHatly": "A message from Hatly",
+  "messageOpen": "Take me there",
+  "messageClose": "Close"
 }

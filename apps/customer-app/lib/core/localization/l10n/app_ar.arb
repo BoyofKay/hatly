@@ -1654,5 +1654,8 @@
   "forgotSmsPassExpired": "انتهت مهلة هذه الخطوة (10 دقائق). ابدأ من جديد.",
   "forgotSmsUseForm": "من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريقنا.",
   "forgotSmsFailedUseForm": "لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.",
-  "forgotNoAccess": "لا تصلك الرسالة على هذا الرقم؟"
+  "forgotNoAccess": "لا تصلك الرسالة على هذا الرقم؟",
+  "messageFromHatly": "رسالة من هاتلي",
+  "messageOpen": "ودّيني هناك",
+  "messageClose": "إغلاق"
 }

@@ -1,7 +1,8 @@
 import '../../../core/network/api_client.dart';
 import '../domain/customer_notification.dart';
 
-/// Calls the real `customer/notifications` endpoints. The owner is the authenticated session — no customer id is ever sent.
+/// Calls the real `customer/notifications` endpoints, with Hatly's broadcast messages included (`include=messages`, owner 2026-12-12).
+/// The owner is the authenticated session — no customer id is ever sent.
 class NotificationsApi {
   NotificationsApi(this._client);
 
@@ -10,14 +11,15 @@ class NotificationsApi {
   Future<NotificationsPage> list({int page = 1, int limit = 20}) {
     return _client.request(
       (dio) => dio.get('/customer/notifications',
-          queryParameters: {'page': page, 'limit': limit}),
+          queryParameters: {'page': page, 'limit': limit, 'include': 'messages'}),
       (data) => NotificationsPage.fromJson(data as Map<String, dynamic>),
     );
   }
 
   Future<int> unreadCount() {
     return _client.request(
-      (dio) => dio.get('/customer/notifications/unread-count'),
+      (dio) => dio.get('/customer/notifications/unread-count',
+          queryParameters: {'include': 'messages'}),
       (data) =>
           ((data['data'] as Map<String, dynamic>)['count'] as num).toInt(),
     );
@@ -32,7 +34,8 @@ class NotificationsApi {
 
   Future<void> markAllRead() {
     return _client.request(
-      (dio) => dio.post('/customer/notifications/read-all'),
+      (dio) => dio.post('/customer/notifications/read-all',
+          queryParameters: {'include': 'messages'}),
       (_) {},
     );
   }

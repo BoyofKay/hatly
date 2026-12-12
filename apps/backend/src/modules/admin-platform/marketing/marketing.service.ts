@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { Role } from '../../../common/enums/role.enum';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams, REPORTING_TIMEZONE, returned } from '../common/platform-sql';
 import { HomeSectionsCache } from '../../home-products/home-sections.cache';
+import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
 
 const maxPerDay = () => Number(process.env.BROADCAST_MAX_PER_CUSTOMER_PER_DAY ?? 1);
 const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('-').map((x) => Number(x.split(':')[0]));
@@ -56,6 +57,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly ds: DataSource,
     private readonly homeCache: HomeSectionsCache,
     @Optional() private readonly requestContext?: RequestContextService,
+    @Optional() private readonly outbox?: NotificationOutboxService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -279,11 +281,31 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
             [r.customer_user_id, b.id, b.title_en, b.title_ar, b.body_en, b.body_ar, b.deep_link],
           );
           await this.ds.query(`UPDATE broadcast_recipients SET status = 'SENT', sent_at = now() WHERE id = $1`, [r.id]);
+          if (Array.isArray(b.channels) && b.channels.includes('PUSH')) await this.pushBroadcast(b, r.customer_user_id);
         } catch (e: any) {
           await this.ds.query(`UPDATE broadcast_recipients SET status = $2, last_error = $3 WHERE id = $1`, [r.id, r.attempts >= 3 ? 'FAILED' : 'PENDING', String(e?.message ?? 'error').slice(0, 120)]);
         }
       }
     }
+  }
+
+  /**
+   * "Also send as push notification" (owner 2026-12-12): the phone notification goes through the shared notification outbox (one row per
+   * customer and broadcast, so a retried batch never sends twice), in the customer's own language. Best effort: a customer without a
+   * phone registered, or a server without push configured, is recorded as skipped by the outbox; the inbox message is there either way.
+   */
+  private async pushBroadcast(b: any, customerId: string): Promise<void> {
+    if (!this.outbox) return;
+    const [m] = await this.ds.query(
+      `SELECT m.id, coalesce(u.preferred_language, 'ar') AS lang FROM customer_inbox_messages m JOIN users u ON u.id = m.customer_user_id WHERE m.broadcast_id = $1 AND m.customer_user_id = $2`,
+      [b.id, customerId],
+    );
+    if (!m) return;
+    const en = m.lang === 'en';
+    await this.outbox.enqueue(this.ds.manager, {
+      eventKey: `broadcast:${b.id}`, recipientUserId: customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: 'BROADCAST', severity: 'INFO',
+      title: en ? b.title_en : b.title_ar, body: en ? b.body_en : b.body_ar, data: { type: 'BROADCAST', messageId: m.id },
+    });
   }
 
   // ------------------------------------------------------------------ customer inbox (the customer's own rows only)

@@ -6325,6 +6325,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لا تصلك الرسالة على هذا الرقم؟'**
   String get forgotNoAccess;
+
+  /// No description provided for @messageFromHatly.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسالة من هاتلي'**
+  String get messageFromHatly;
+
+  /// No description provided for @messageOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'ودّيني هناك'**
+  String get messageOpen;
+
+  /// No description provided for @messageClose.
+  ///
+  /// In ar, this message translates to:
+  /// **'إغلاق'**
+  String get messageClose;
 }
 
 class _AppLocalizationsDelegate

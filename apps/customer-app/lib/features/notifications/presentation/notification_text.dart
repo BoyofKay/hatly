@@ -13,6 +13,12 @@ class NotificationText {
 
 NotificationText notificationText(
     AppLocalizations l10n, CustomerNotification n) {
+  if (n.isMessage) {
+    // A message from Hatly: its own title (the full text opens in a popup).
+    final arabic = l10n.localeName.startsWith('ar');
+    return NotificationText(n.messageTitle(arabic), n.messageBody(arabic),
+        Icons.campaign_outlined);
+  }
   final no = n.orderNumber;
   switch (n.type) {
     case 'ORDER_PLACED':
