@@ -25,10 +25,11 @@ export function groupAlertsByOrder(alerts: OpsAlert[]): GroupedAlert[] {
     if (a.priority === 'CRITICAL') g.priority = 'CRITICAL';
     if (!a.acknowledgedAt) { g.acknowledgedAt = null; g.acknowledgedBy = null; }
     if (!a.resolvedAt) { g.resolvedAt = null; g.resolution = null; }
-    if (!g.priceHold && a.priceHold) g.priceHold = a.priceHold;
+    if (a.priceHold && (!g.priceHold || g.priceHold === 'PRICE_NEEDED')) g.priceHold = a.priceHold;
     if (Date.parse(a.openedAt) < Date.parse(g.openedAt)) g.openedAt = a.openedAt;
   }
   // A price-held order offers no store acceptance, whichever alert carried the parts.
-  for (const g of out) if (g.priceHold) g.pendingParts = [];
+  // PD-037: PRICE_NEEDED (acceptance off) does not hold the order — the store parts stay.
+  for (const g of out) if (g.priceHold === 'PRICING' || g.priceHold === 'AWAITING_CUSTOMER') g.pendingParts = [];
   return out;
 }

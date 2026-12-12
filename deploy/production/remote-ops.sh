@@ -14,6 +14,7 @@
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
+#   remote-ops.sh super-admin "<qa|prod> show" | "<qa|prod> promote <last4>" | "<qa|prod> demote <last4>"  (second super admin, owner 2026-12-12)
 #                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
 #                 | "<qa|prod> android latest <build|off>" (update prompt of Android apps up to build 51) | "<qa|prod> show"
 #                                                (customer app switches — owner decision 2026-12-11: run by the agent on the owner's request only)
@@ -231,6 +232,63 @@ SQL
     $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
     echo
     $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
+  super-admin)
+    # Owner decision 2026-12-12: a second super admin (the owner's brother) so each person has their own sign-in. The admin panel never
+    # creates or edits super admins (staff-accounts.service.ts), so this is the one, logged way. The person must already have a Hatly
+    # staff account with their own password (no password ever passes through here); this only changes the role.
+    #   "<qa|prod> show"            list the dashboard's super admins and Hatly staff (phone shown as its last 4 digits)
+    #   "<qa|prod> promote <last4>" the ONE active Hatly staff account (any level) whose phone ends in <last4> becomes a super admin
+    #   "<qa|prod> demote <last4>"  the reverse (back to Admin level); refused if it would leave no super admin
+    # The person is signed out once (session version +1) so the new role takes effect; each change is written to admin_audit_logs.
+    read -r env what last4 extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    bc() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    show() {
+      bc -c "SELECT full_name, role, coalesce(staff_level,'-') AS level, '…' || right(phone, 4) AS phone, is_active, created_at::date AS created FROM users WHERE role IN ('SUPER_ADMIN','ADMIN') AND deleted_at IS NULL ORDER BY role DESC, created_at" </dev/null
+    }
+    case "$what" in
+      show) step "super admins and Hatly staff ($env)"; show; exit 0 ;;
+      promote|demote) [[ "${last4:-}" =~ ^[0-9]{4}$ ]] || { echo "$what needs the last 4 digits of the phone"; exit 2; } ;;
+      *) echo "second word must be show, promote or demote"; exit 2 ;;
+    esac
+    step "before ($env)"; show
+    step "$what …$last4"
+    # One transaction per change: the guard, the role change, the sign-out and the audit row succeed or fail together.
+    if [ "$what" = promote ]; then
+      FROM_ROLE=ADMIN; FROM_LEVEL="TRUE"; TO_ROLE=SUPER_ADMIN; TO_LEVEL=NULL; AUDIT=staff.promoted_super_admin
+    else
+      FROM_ROLE=SUPER_ADMIN; FROM_LEVEL="TRUE"; TO_ROLE=ADMIN; TO_LEVEL="'ADMIN'"; AUDIT=staff.demoted_super_admin
+    fi
+    bc -v l4="$last4" <<SQL
+BEGIN;
+SELECT set_config('hatly.l4', :'l4', true) \g /dev/null
+DO \$\$ DECLARE n int; others int; BEGIN
+  SELECT count(*) INTO n FROM users WHERE role = '$FROM_ROLE' AND $FROM_LEVEL AND is_active AND deleted_at IS NULL
+    AND right(phone, 4) = current_setting('hatly.l4');
+  IF n <> 1 THEN RAISE EXCEPTION 'need exactly one active % account whose phone ends in %, found %', '$FROM_ROLE', current_setting('hatly.l4'), n; END IF;
+  IF '$FROM_ROLE' = 'SUPER_ADMIN' THEN
+    SELECT count(*) INTO others FROM users WHERE role = 'SUPER_ADMIN' AND is_active AND deleted_at IS NULL AND right(phone, 4) <> current_setting('hatly.l4');
+    IF others < 1 THEN RAISE EXCEPTION 'refused: this would leave no active super admin'; END IF;
+  END IF;
+END \$\$;
+WITH t AS (
+  UPDATE users SET role = '$TO_ROLE', staff_level = $TO_LEVEL, session_version = session_version + 1, updated_at = now()
+  WHERE role = '$FROM_ROLE' AND $FROM_LEVEL AND is_active AND deleted_at IS NULL AND right(phone, 4) = current_setting('hatly.l4')
+  RETURNING id, full_name
+)
+INSERT INTO admin_audit_logs (actor_user_id, actor_role, action, target_type, target_id, metadata)
+SELECT NULL, 'OPS', '$AUDIT', 'user', t.id::text,
+       jsonb_build_object('fullName', t.full_name, 'from', '$FROM_ROLE', 'to', '$TO_ROLE', 'via', 'ACTION=super-admin')
+FROM t;
+COMMIT;
+SQL
+    step "after ($env)"; show
     ;;
   service-areas)
     # Read-only: the service areas, and how the 10 most recently saved addresses relate to them (mode, zone or not, distance in km

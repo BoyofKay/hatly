@@ -1440,6 +1440,15 @@
   "orderCallDriver": "اتصل بالمندوب",
   "timelinePriceSet": "أدخلت هاتلي السعر",
   "timelinePriceAccepted": "وافقت على السعر",
+  "orderPriceSetTitle": "سعر طلبك",
+  "orderPriceSetBody": "قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. طلبك مستمر كالمعتاد ولا يلزمك أي إجراء، وتأكيد الاطّلاع على السعر اختياري.",
+  "@orderPriceSetBody": {"placeholders": {"amount": {"type": "String"}}},
+  "orderPriceAcknowledge": "تأكيد الاطّلاع على السعر",
+  "orderPriceAcknowledged": "شكرًا، سجّلنا اطّلاعك على السعر.",
+  "orderPricingNoticeBody": "طلبك مستمر، وهاتلي تحدد سعره الآن. سيصلك إشعار بالسعر.",
+  "notificationPriceSetTitle": "تم تحديد سعر طلبك",
+  "notificationPriceSetBody": "حدّدت هاتلي سعر طلبك، والطلب مستمر دون أي إجراء منك. افتحه لمعرفة السعر.",
+  "timelinePriceAcknowledged": "أكّدت اطّلاعك على السعر",
   "timelineRefundSent": "تم إرسال الاسترداد",
   "timelineRefundProofSent": "أُرسل لك إثبات الاسترداد",
   "notificationRefundSentTitle": "تم إرسال المبلغ المسترد",
@@ -1705,5 +1714,5 @@
       }
     }
   },
-  "storeAllItems": "كل المنتجات"
+  "storeAllItems": "عرض كل المنتجات"
 }

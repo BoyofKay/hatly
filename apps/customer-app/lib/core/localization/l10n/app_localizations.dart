@@ -5264,6 +5264,54 @@ abstract class AppLocalizations {
   /// **'وافقت على السعر'**
   String get timelinePriceAccepted;
 
+  /// No description provided for @orderPriceSetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'سعر طلبك'**
+  String get orderPriceSetTitle;
+
+  /// No description provided for @orderPriceSetBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. طلبك مستمر كالمعتاد ولا يلزمك أي إجراء، وتأكيد الاطّلاع على السعر اختياري.'**
+  String orderPriceSetBody(String amount);
+
+  /// No description provided for @orderPriceAcknowledge.
+  ///
+  /// In ar, this message translates to:
+  /// **'تأكيد الاطّلاع على السعر'**
+  String get orderPriceAcknowledge;
+
+  /// No description provided for @orderPriceAcknowledged.
+  ///
+  /// In ar, this message translates to:
+  /// **'شكرًا، سجّلنا اطّلاعك على السعر.'**
+  String get orderPriceAcknowledged;
+
+  /// No description provided for @orderPricingNoticeBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'طلبك مستمر، وهاتلي تحدد سعره الآن. سيصلك إشعار بالسعر.'**
+  String get orderPricingNoticeBody;
+
+  /// No description provided for @notificationPriceSetTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'تم تحديد سعر طلبك'**
+  String get notificationPriceSetTitle;
+
+  /// No description provided for @notificationPriceSetBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'حدّدت هاتلي سعر طلبك، والطلب مستمر دون أي إجراء منك. افتحه لمعرفة السعر.'**
+  String get notificationPriceSetBody;
+
+  /// No description provided for @timelinePriceAcknowledged.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكّدت اطّلاعك على السعر'**
+  String get timelinePriceAcknowledged;
+
   /// No description provided for @timelineRefundSent.
   ///
   /// In ar, this message translates to:
@@ -6443,7 +6491,7 @@ abstract class AppLocalizations {
   /// No description provided for @storeAllItems.
   ///
   /// In ar, this message translates to:
-  /// **'كل المنتجات'**
+  /// **'عرض كل المنتجات'**
   String get storeAllItems;
 }
 

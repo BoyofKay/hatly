@@ -52,6 +52,35 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-12 15:36 UTC — Second super admin on Production (owner-approved), by Claude
+- **Why:** the owner and his brother shared one super admin account, and staff accounts allow one sign-in at a time (PD-032 D), so each sign-in signed the other out. Owner chose option 1b: a second super admin with the same powers.
+- **How:** new ops action `ACTION=super-admin` (PR #104): `show`, `promote <last4>`, `demote <last4>`. Each change is one transaction with a guard (exactly one match; never leaves zero super admins), a session-version bump and an `admin_audit_logs` row. No password passes through it.
+- **Done:** the owner created staff account "Ahmed Superadmin" (…0619, Admin level) in the panel with a temporary password Ahmed must change. `prod promote 0619` (run 48992409500) made it SUPER_ADMIN. Super admins now: Hatly Admin (…9903) and Ahmed Superadmin (…0619).
+- **To undo:** `ACTION=super-admin ARG="prod demote 0619"`.
+
+### 2026-12-12 12:45 UTC — PRODUCTION RELEASE of `fe09fd78` (PRs #94–#98: PD-035 address pin check, PD-036 store category view), by Claude (owner-approved)
+- **Owner UAT:** accepted QA for main `fe09fd783e03f788008bef5fdd385bac4a2ea058`, customer QA `1.17.0+59` (release `customer-qa-v1.17.0-b59-run48971019491`): PD-035 + PD-036 pass in Arabic and English; PRs #94, #95, #96 accepted in the same source. Production release authorized 2026-12-12.
+- **Approval tag** `approved-2026-12-12` on `fe09fd78`: the session proxy refused the push (git and API) — **owner to add it**.
+- **Deployed:** `ACTION=deploy` through the ops queue (queue free, nothing running), run 48975423528 (ops-request `5ed984b`, identical to `fe09fd78` except `ops/REQUEST`; log `logs/20261212T124403Z-deploy-48975423528.log` on `ops-log`). Production release **`20261212T124118Z-e0c80026021b`**. Rollback target: `20261211T101348Z-a0ee249ef796` (`6d66663`).
+- **Backup:** `hatly-prod-20261212T124315Z.dump` + uploads `hatly-prod-uploads-20261212T124316Z.tar.gz`; restore drill OK (125 tables, 132 migrations, 210 users); migrate took a second backup `hatly-prod-20261212T124323Z.dump`. Off-site copy still NOT CONFIGURED. No Production data refresh or reset.
+- **Migrations applied (132 → 136):** `1700013200000-SuperAdminSelfApprovedBroadcast`, `1700013300000-BannerOpensServiceForm`, `1700013412000-AddressPinCheck`, `1700013500000-StoreCategoryView`. No pending migrations remain.
+- **Smoke:**
+  - Backend and dashboard healthy; 0 recent backend errors; `api.hatly.dev/api/v1/health/ready` 200; `admin.hatly.dev` 307 → `/login` 200.
+  - All 13 listed stores return `vendor.categoryView` = `AUTO` from the public store endpoint.
+  - The address (`/addresses`), order (`/orders`) and notification endpoints answer 401 without sign-in (up, not erroring).
+  - **Owner checked on Production (2026-12-12): PASS** — the "Menu look in the app" card in the admin panel, adding an address with a pin, and placing an order.
+- **After the release (not on Production servers; app-only):** PR #99 (`df22d90`): the last store-section tile reads "See All Items" / «عرض كل المنتجات» instead of a blank picture. Customer app **1.17.1+60**. PR #91 (Plan B iOS source package script) merged as `cba21c3`.
+- **App files from `df22d90`** (the server above serves them; no server change after `fe09fd78`):
+  - Production customer AAB `1.17.1+60`: Customer app build run 48976217063. Not uploaded to Play.
+  - QA customer APK `1.17.1+60`: run 48976215592.
+  - Driver app unchanged since `95f454b` (`1.6.0+36`), so it was not rebuilt.
+- **iOS Plan B package (sent to the owner 2026-12-12):** `hatly-customer-ios-source-1.17.1-b60.zip` from `df22d90`, Team `83YH99T3ND` (the provider's, given by the owner 2026-12-11), SHA-256 `a5df2b148ad11ac1096940cd4dae6b6ad63bc0e0b811dad3740fc9229eee7fbd` (rebuilt with the Plan B provider guide `docs/launch/IOS_PROVIDER_GUIDE_PLAN_B.md`, also sent as a PDF; replaces the first copy `050f4c37…`); scan passed (359 files). Firebase file NOT included: the owner gives the provider the `dev.hatly.customer` `GoogleService-Info.plist` separately.
+- **iOS provider archive (Plan A):** not built. Both the provider archive and the Plan B source package need the provider's Apple Team ID. The archive also needs `GOOGLE_SERVICE_INFO_PLIST` replaced with the `dev.hatly.customer` file (the last run, 48773918392, failed on the old `com.hatly.customer` file).
+- **Forced update (owner, 2026-12-12 14:55 UTC, after confirming 1.17.1+60 is live on Google Play):**
+  - `ACTION=app-status ARG="prod android min 60"` (run 48988269614): `CUSTOMER_ANDROID_MIN_BUILD` unset → **60**. Builds 52–59 now get the "please update" screen; an order in progress can still be finished.
+  - `prod android latest 60` (run 48988409756): `CUSTOMER_APP_LATEST_BUILD` 42 → **60**. Builds ≤51 send no version header, so they cannot be blocked; they get "Update now / Remind me later".
+  - To undo: `prod android min off`, and `prod android latest 42`.
+
 ### 2026-12-11 — iPhone bundle id `com.hatly.customer` → `dev.hatly.customer` (urgent, owner), by Claude
 - **Why:** Apple refused to register `com.hatly.customer` ("unavailable") during the meeting with the publishing provider. Owner decision: the iPhone app uses `dev.hatly.customer` (same id as Android). **Android package ids unchanged; no backend change.**
 - **Changed:** Xcode project (app + tests), `ios-build.yml` (`BUNDLE_ID`), provider archive script, fallback re-sign script, Plan B source script, provider guide, release track, Firebase/signing docs, PD-033, the config test.

@@ -24,6 +24,8 @@ export enum CustomerNotificationType {
   ORDER_ITEM_UNAVAILABLE = 'ORDER_ITEM_UNAVAILABLE',
   /** VN-09: Operations priced the request; the customer must accept the price in time or the order is cancelled. */
   ORDER_PRICE_READY = 'ORDER_PRICE_READY',
+  /** PD-037: Operations priced the request of an order that is not held for acceptance; the customer is told (acknowledging is optional). */
+  ORDER_PRICE_SET = 'ORDER_PRICE_SET',
   /** UAT 2026-11-28 (MT-07): Hatly sent the customer's refund. */
   ORDER_REFUND_SENT = 'ORDER_REFUND_SENT',
   /** F-06 (owner 2026-12-10): the transfer was rejected (nothing, or a smaller amount, arrived); the customer chooses what to do. */
@@ -46,6 +48,7 @@ export const CUSTOMER_NOTIFICATION_FALLBACK_TEXT: Record<CustomerNotificationTyp
   [CustomerNotificationType.ORDER_REFUND_SENT]: { title: 'Your refund was sent', body: 'Hatly sent your refund successfully. Open your order for the details.' },
   [CustomerNotificationType.ORDER_TRANSFER_ACTION_NEEDED]: { title: 'Your transfer needs your action', body: 'We could not confirm the full transfer. Open your order to send the rest, pay the rest in cash, or cancel.' },
   [CustomerNotificationType.ORDER_PRICE_READY]: { title: 'Your order price is ready', body: 'Open your order to accept the price. The order is cancelled if it is not accepted in time.' },
+  [CustomerNotificationType.ORDER_PRICE_SET]: { title: 'Your order price is set', body: 'Hatly set the price of your request. Your order continues — no action needed. Open it to see the price.' },
 };
 
 /** The notification (if any) that reaching [status] means for the customer. */

@@ -17,6 +17,12 @@ export class CustomerPriceConfirmationController {
     return { data: await this.service.accept(user.id, orderId) };
   }
 
+  /** PD-037: optional "I saw the price" on an order that is not held for acceptance. */
+  @Post(':orderId/price/acknowledge')
+  async acknowledge(@CurrentUser() user: AuthenticatedUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
+    return { data: await this.service.acknowledge(user.id, orderId) };
+  }
+
   @Post(':orderId/price/decline')
   async decline(@CurrentUser() user: AuthenticatedUser, @Param('orderId', ParseUUIDPipe) orderId: string) {
     return { data: await this.service.decline(user.id, orderId) };

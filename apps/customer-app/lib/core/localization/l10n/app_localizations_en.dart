@@ -2972,6 +2972,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get timelinePriceAccepted => 'You accepted the price';
 
   @override
+  String get orderPriceSetTitle => 'Your order price';
+
+  @override
+  String orderPriceSetBody(String amount) {
+    return 'Hatly priced your request. Total: $amount. Your order continues as usual — no action needed. Acknowledging the price is optional.';
+  }
+
+  @override
+  String get orderPriceAcknowledge => 'Acknowledge the price';
+
+  @override
+  String get orderPriceAcknowledged =>
+      'Thanks — we noted that you\'ve seen the price.';
+
+  @override
+  String get orderPricingNoticeBody =>
+      'Your order continues while Hatly prices it. You\'ll get a notification with the price.';
+
+  @override
+  String get notificationPriceSetTitle => 'Your order price is set';
+
+  @override
+  String get notificationPriceSetBody =>
+      'Hatly set the price of your request. Your order continues — no action needed. Open it to see the price.';
+
+  @override
+  String get timelinePriceAcknowledged => 'You acknowledged the price';
+
+  @override
   String get timelineRefundSent => 'Refund sent';
 
   @override
@@ -3714,5 +3743,5 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storeAllItems => 'All items';
+  String get storeAllItems => 'See All Items';
 }

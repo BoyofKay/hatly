@@ -67,6 +67,13 @@ a determined person from studying or altering the binary. The provider could in 
 above and the server's own rules are the protection. Every price, wallet, voucher, refund and order step is decided on the server.
 
 ### B. Plan B — customer-only source snapshot (fallback only)
+**Used 2026-12-11 (owner decision, after the archive hand-over failed at the provider):** package
+`hatly-customer-ios-source-1.13.0-b54.zip` from `f975754`, Team `83YH99T3ND`. Run as
+`scripts/launch/customer-source-package.sh <commit> <out> <Team ID>`: the iOS project is pre-wired (Team ID, push + App Attest
+entitlements, Firebase file reference, background push) and `build-ios.sh` builds, signs and checks `signed/Hatly.ipa` on his Mac.
+The owner hands over `GoogleService-Info.plist` for `dev.hatly.customer` separately. The provider keeps the source: confidential, for
+publishing Hatly only, deleted on request.
+
 `scripts/launch/customer-source-package.sh <commit> <out>` copies only the files on an **allow-list** from one commit:
 - customer `lib/`, `assets/`, `ios/`;
 - `pubspec.yaml` and `pubspec.lock`, `l10n.yaml`, `analysis_options.yaml`, `.metadata`.

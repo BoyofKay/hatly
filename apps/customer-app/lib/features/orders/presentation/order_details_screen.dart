@@ -28,6 +28,7 @@ import 'order_status_label.dart';
 import 'order_widgets.dart';
 import 'item_unavailability_card.dart';
 import 'price_confirmation_card.dart';
+import 'price_notice_card.dart';
 import 'transfer_shortfall_card.dart';
 import '../../../shared_widgets/weight_selector.dart';
 import 'cancellation_reason_text.dart';
@@ -224,6 +225,13 @@ class _OrderDetailsContent extends ConsumerWidget {
             order.priceConfirmation!.status != 'ACCEPTED' &&
             order.status != 'CANCELLED') ...[
           PriceConfirmationCard(order: order),
+          const SizedBox(height: HatlySpacing.ms),
+        ],
+        // PD-037: price acceptance off — the same card, optional acknowledge, the order never waits.
+        if (order.priceNotice != null &&
+            !const {'CANCELLED', 'DELIVERED', 'FAILED_DELIVERY'}
+                .contains(order.status)) ...[
+          PriceNoticeCard(order: order),
           const SizedBox(height: HatlySpacing.ms),
         ],
         // Owner UAT 2026-11-28 (MT-03): an unconfirmed manual transfer is the FIRST thing on the order — what to do next.

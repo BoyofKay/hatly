@@ -31,3 +31,12 @@ test('a group is seen only when every alert is, and a price-held order offers no
   assert.equal(g.priceHold, 'PRICING');
   assert.deepEqual(g.pendingParts, []);
 });
+
+test('PD-037: an order not held (price acceptance off) keeps its store actions while the price is entered', () => {
+  const [g] = groupAlertsByOrder([
+    alert('a1', '10', { pendingParts: [{ segmentId: 's1' }] }),
+    alert('a2', '10', { priceHold: 'PRICE_NEEDED' }),
+  ]);
+  assert.equal(g.priceHold, 'PRICE_NEEDED');
+  assert.equal(g.pendingParts!.length, 1);
+});

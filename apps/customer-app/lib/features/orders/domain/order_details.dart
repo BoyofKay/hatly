@@ -539,6 +539,7 @@ class OrderDetails {
     this.cancellationReason,
     this.cancelledByRole,
     this.priceConfirmation,
+    this.priceNotice,
     this.failureReason,
     this.failedAt,
     required this.segments,
@@ -580,6 +581,9 @@ class OrderDetails {
 
   /// VN-09 (owner 2026-11-28): Hatly prices the request, the customer accepts it in time. Null = nothing to accept on this order.
   final OrderPriceConfirmation? priceConfirmation;
+
+  /// PD-037: set only when price acceptance was off at placement (the acknowledge-only card).
+  final OrderPriceNotice? priceNotice;
 
   /// FAILED_DELIVERY customer presentation. Both real, backend-
   /// sourced — never fabricated. Null on any non-failed order, and
@@ -640,6 +644,10 @@ class OrderDetails {
           ? OrderPriceConfirmation.fromJson(
               json['priceConfirmation'] as Map<String, dynamic>)
           : null,
+      priceNotice: json['priceNotice'] is Map<String, dynamic>
+          ? OrderPriceNotice.fromJson(
+              json['priceNotice'] as Map<String, dynamic>)
+          : null,
       failureReason: json['failureReason'] as String?,
       failedAt: json['failedAt'] != null
           ? DateTime.parse(json['failedAt'] as String)
@@ -677,6 +685,31 @@ class OrderDetails {
           OrderPartialRejection.tryParse(json['partialRejection']),
     );
   }
+}
+
+/// PD-037: price acceptance switched off — the order continues while Hatly prices it; the customer may acknowledge the price
+/// (optional, no deadline). `PRICING`, `PRICE_SET` or `ACKNOWLEDGED`.
+class OrderPriceNotice {
+  const OrderPriceNotice(
+      {required this.status, this.readyAt, this.acknowledgedAt});
+
+  final String status;
+  final DateTime? readyAt;
+  final DateTime? acknowledgedAt;
+
+  bool get pricing => status == 'PRICING';
+  bool get acknowledged => status == 'ACKNOWLEDGED';
+
+  factory OrderPriceNotice.fromJson(Map<String, dynamic> json) =>
+      OrderPriceNotice(
+        status: json['status'] as String? ?? 'PRICING',
+        readyAt: json['readyAt'] is String
+            ? DateTime.tryParse(json['readyAt'] as String)
+            : null,
+        acknowledgedAt: json['acknowledgedAt'] is String
+            ? DateTime.tryParse(json['acknowledgedAt'] as String)
+            : null,
+      );
 }
 
 /// VN-09: `PRICING` (Hatly is pricing the request), `AWAITING_CUSTOMER` (accept before [dueAt]) or `ACCEPTED`.

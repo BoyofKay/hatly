@@ -38,7 +38,7 @@ export async function loadOrderTimeline(
                JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
               WHERE g.order_id = o.id AND r.recorded_by_role IN ('ADMIN', 'VENDOR') ORDER BY r.created_at DESC LIMIT 1) AS priced_by,
             (SELECT count(*) FROM order_vendor_segments g WHERE g.order_id = o.id AND g.group_type <> 'AD_HOC_SERVICE')::int AS store_parts,
-            o.requires_price_confirmation
+            o.requires_price_confirmation, o.price_acknowledgement_only, o.price_acknowledged_at
        FROM orders o WHERE o.id = $1`,
     [orderId],
   ).catch(() => [undefined]);
@@ -46,8 +46,10 @@ export async function loadOrderTimeline(
   // A Hatly / Wasally order has no store: the store steps happen by themselves and mean nothing to anyone — hidden.
   if (facts.store_parts === 0) timeline = timeline.filter((e) => !['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'].includes(e.status));
   const extra: OrderTimelineEntry[] = [];
-  if (facts.requires_price_confirmation && facts.priced_at) extra.push({ status: 'PRICE_SET', at: new Date(facts.priced_at), actorRole: 'ADMIN', ...(withActors ? { actorUserId: facts.priced_by ?? null } : {}) });
+  if ((facts.requires_price_confirmation || facts.price_acknowledgement_only) && facts.priced_at) extra.push({ status: 'PRICE_SET', at: new Date(facts.priced_at), actorRole: 'ADMIN', ...(withActors ? { actorUserId: facts.priced_by ?? null } : {}) });
   if (facts.price_confirmed_at) extra.push({ status: 'PRICE_ACCEPTED', at: new Date(facts.price_confirmed_at), actorRole: 'CUSTOMER' });
+  // PD-037: the customer's optional acknowledgement of a price that did not need accepting.
+  if (facts.price_acknowledged_at) extra.push({ status: 'PRICE_ACKNOWLEDGED', at: new Date(facts.price_acknowledged_at), actorRole: 'CUSTOMER' });
   const refunds = await query(
     `SELECT p.sent_at, p.customer_notified_at, p.sent_by_user_id, p.customer_notified_by_user_id FROM refund_payouts p JOIN financial_events e ON e.id = p.financial_event_id WHERE e.order_id = $1`,
     [orderId],

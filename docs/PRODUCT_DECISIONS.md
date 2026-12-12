@@ -1026,3 +1026,18 @@ Why: stores with many sections (supermarkets) are hard to browse with small chip
 - **Section picture:** uploaded per section in the branch menu (Admin → Branch → Categories → Edit; JPEG/PNG/WebP up to 5 MB, saved immediately, can be removed). Without one, the tile shows the photo of the first approved, not deleted item of that section in the menu's order (as the store lists it), else an icon.
 - **One level only.** Sub-sections inside a section are not built; the owner will decide later.
 - Older customer app versions ignore the setting and keep the chips. Nothing changes for orders, prices or the driver.
+
+### PD-037 — Owner decisions of 2026-12-12: price acceptance is a switch (APPROVED; `iteration/2026-12-12-price-acknowledge-switch`)
+
+Why: holding every priced request until the customer accepts slows orders down; the owner wants to choose, per period, whether the customer must accept the price.
+
+- **One switch for Hatly requests and stores' custom requests** (Admin → Settings → Orders → *Customer must accept the price* / «يجب أن يوافق العميل على السعر»). **On** (default, also when empty) = VN-09 / PD-017 A unchanged: the order waits, the customer accepts or declines within the set time, else it is cancelled.
+- **Off:**
+  - The order is **not held**: a Hatly request is ready for a driver and a store can accept its custom request at once (an AUTO store accepts automatically). Operations still enter the price; the board, "Stores now" and alerts show **Enter the price** (the order is not held) beside the usual store actions until they do.
+  - **The driver cannot mark the order picked up until Operations have entered the price** (the app shows "Call Operations before leaving the shop"). This keeps PD-017 A.5: the driver's repayment for the goods is recorded at pickup, and the cash to collect is known before delivery. A store's custom request already cannot be marked ready until priced.
+  - The customer app shows **the same card** on the order: "Hatly is pricing your request — your order continues" and, once priced, the total with an **optional "Acknowledge the price"** button. **No timer, no decline, never cancelled** for not answering. The customer gets one notification, "Your order price is set".
+  - A tap on Acknowledge is recorded once and shown in the order timeline (customer app and admin: "Customer acknowledged the price").
+  - The customer can still cancel under the ordinary cancellation rules.
+- **Only new orders follow the switch.** Each order keeps the rule it was placed under: orders already waiting when it is turned off keep acceptance and their timer.
+- Older customer app versions show no card for orders placed while it is off (the order still continues normally).
+- Open question for the owner (not built): when off, the customer may learn the price only after a driver is assigned, when ordinary rules no longer let them cancel a Hatly request.

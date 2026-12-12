@@ -355,8 +355,8 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
     // cannot accept it yet. AWAITING_CUSTOMER = priced, waiting for the customer's acceptance (nothing for Operations to do but wait).
     const withOrder = items.filter((a: any) => !a.resolvedAt && a.orderId);
     if (withOrder.length > 0) {
-      const holds: Array<{ id: string; requires_price_confirmation: boolean; price_confirmed_at: Date | null; price_confirmation_due_at: Date | null; status: string }> = await this.ds.query(
-        `SELECT id, requires_price_confirmation, price_confirmed_at, price_confirmation_due_at, status FROM orders WHERE id = ANY($1)`,
+      const holds: Array<{ id: string; requires_price_confirmation: boolean; price_confirmed_at: Date | null; price_confirmation_due_at: Date | null; price_acknowledgement_only: boolean; price_ready_at: Date | null; status: string }> = await this.ds.query(
+        `SELECT id, requires_price_confirmation, price_confirmed_at, price_confirmation_due_at, price_acknowledgement_only, price_ready_at, status FROM orders WHERE id = ANY($1)`,
         [[...new Set(withOrder.map((a: any) => a.orderId))]],
       );
       const byId = new Map(holds.map((h) => [h.id, h]));
@@ -364,9 +364,9 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
         const h = byId.get(a.orderId);
         const hold = h && h.requires_price_confirmation && !h.price_confirmed_at && h.status !== 'CANCELLED'
           ? (h.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING')
-          : null;
+          : h && h.price_acknowledgement_only && !h.price_ready_at && h.status !== 'CANCELLED' ? 'PRICE_NEEDED' : null; // PD-037: price still to enter, but the order is not held
         a.priceHold = hold;
-        if (hold) a.pendingParts = [];
+        if (hold === 'PRICING' || hold === 'AWAITING_CUSTOMER') a.pendingParts = []; // held: the store cannot accept yet
       }
     }
     return { items, serverTime: new Date().toISOString() };
