@@ -219,6 +219,8 @@ export interface CustomerOrderDetailsView {
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
   priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
+  /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
+  priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
   cancelledByRole: string | null;
   failureReason: string | null;
   failedAt: string | null;
@@ -252,6 +254,8 @@ export interface CustomerOrderTrackingView {
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
   priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
+  /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
+  priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
 }
 
 export interface CustomerOrderListResult {
@@ -402,6 +406,7 @@ export class CustomerOrdersService {
       payment: this.paymentView(order, payment),
       cancellationReason: order.cancellationReason ?? null,
       priceConfirmation: priceConfirmationView(order),
+      priceNotice: priceNoticeView(order),
       cancelledByRole: order.cancelledByRole ?? null,
       failureReason: order.failureReason ?? null,
       failedAt: order.failedAt?.toISOString() ?? null,
@@ -503,6 +508,7 @@ export class CustomerOrdersService {
       customerCanCancel: customerCancellationBlock(order.status, order.segments, (await servicePurchaseRecordedFor((q, v) => this.ordersRepository.query(q, v), [order.id])).has(order.id)) === null,
       cancellationReason: order.cancellationReason ?? null,
       priceConfirmation: priceConfirmationView(order),
+      priceNotice: priceNoticeView(order),
     };
   }
 
@@ -624,4 +630,11 @@ export function priceConfirmationView(order: { requiresPriceConfirmation?: boole
   if (!order.requiresPriceConfirmation) return null;
   const status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED' = order.priceConfirmedAt ? 'ACCEPTED' : order.priceConfirmationDueAt ? 'AWAITING_CUSTOMER' : 'PRICING';
   return { status, dueAt: order.priceConfirmationDueAt?.toISOString() ?? null, confirmedAt: order.priceConfirmedAt?.toISOString() ?? null };
+}
+
+/** PD-037: an order placed while the customer's acceptance was off — told the price, may acknowledge it (optional, no deadline). */
+export function priceNoticeView(order: { priceAcknowledgementOnly?: boolean; priceReadyAt?: Date | null; priceAcknowledgedAt?: Date | null }) {
+  if (!order.priceAcknowledgementOnly) return null;
+  const status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED' = order.priceAcknowledgedAt ? 'ACKNOWLEDGED' : order.priceReadyAt ? 'PRICE_SET' : 'PRICING';
+  return { status, readyAt: order.priceReadyAt?.toISOString() ?? null, acknowledgedAt: order.priceAcknowledgedAt?.toISOString() ?? null };
 }

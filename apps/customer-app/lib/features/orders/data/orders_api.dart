@@ -71,6 +71,12 @@ class OrdersApi {
         (dio) => dio.post('/orders/$orderId/price/decline'), (data) {});
   }
 
+  /// PD-037: optional — the customer saw the price Hatly entered. The order continues either way.
+  Future<void> acknowledgePrice(String orderId) {
+    return _client.request<void>(
+        (dio) => dio.post('/orders/$orderId/price/acknowledge'), (data) {});
+  }
+
   /// The customer's one answer: `CONTINUE_WITHOUT` or `CANCEL_ORDER`. The server records it; a cancel request is carried out by Hatly staff.
   /// True when the server carried out a cancel at once (owner decision 2026-12-11: the ordinary cancellation rules apply).
   Future<bool> respondToItemUnavailability(

@@ -158,6 +158,20 @@ export class Order extends BaseEntity {
   priceConfirmedAt?: Date | null;
 
   /**
+   * PD-037 (owner 2026-12-12): placed while the customer's acceptance was switched off. Never held: the customer is told the price once
+   * Operations set it (`priceReadyAt`) and may acknowledge it (`priceAcknowledgedAt`, optional). Never true together with
+   * `requiresPriceConfirmation`.
+   */
+  @Column({ name: 'price_acknowledgement_only', type: 'boolean', default: false })
+  priceAcknowledgementOnly: boolean;
+
+  @Column({ name: 'price_ready_at', type: 'timestamptz', nullable: true })
+  priceReadyAt?: Date | null;
+
+  @Column({ name: 'price_acknowledged_at', type: 'timestamptz', nullable: true })
+  priceAcknowledgedAt?: Date | null;
+
+  /**
    * PHASE 3 DELIVERY-FEE addition. Frozen copy of exactly how
    * `deliveryFeeMinor` was computed (vendor sequence, leg distances,
    * the BusinessConfig values used at that moment) — see

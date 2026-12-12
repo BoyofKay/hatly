@@ -279,7 +279,14 @@ function Board() {
                 </div>
 
                 <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[22rem]">
-                  {o.priceHold ? (
+                  {o.priceHold === 'PRICE_NEEDED' && (
+                    // PD-037: price acceptance off — the price is still to enter, but the order is not held (store actions stay below).
+                    <Link href={`/order-management?order=${o.id}`} data-testid="board-price-needed"
+                      className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark">
+                      {t('Enter the price', 'أدخل السعر')}
+                    </Link>
+                  )}
+                  {o.priceHold && o.priceHold !== 'PRICE_NEEDED' ? (
                     // UAT 2026-11-29 (PC-02): nothing can be accepted until the price is entered and the customer accepts it.
                     <Link href={`/order-management?order=${o.id}`} data-testid="board-price-hold"
                       className={`inline-flex min-h-[40px] items-center justify-center rounded-lg px-3 text-sm font-semibold ${o.priceHold === 'PRICING' ? 'bg-hatly-orange text-white hover:bg-hatly-orangeDark' : 'border border-amber-300 bg-amber-50 text-amber-900'}`}>

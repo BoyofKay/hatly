@@ -19,7 +19,7 @@ export interface OpsAlert {
   segmentId?: string | null;
   /** Store parts of this order still waiting for acceptance (open new-order / store-not-accepted alerts only). */
   /** Owner UAT 2026-11-29: the order waits for its price (PRICING → Operations enter it) or for the customer's acceptance. */
-  priceHold?: 'PRICING' | 'AWAITING_CUSTOMER' | null;
+  priceHold?: 'PRICING' | 'PRICE_NEEDED' | 'AWAITING_CUSTOMER' | null;
   pendingParts?: Array<{ segmentId: string; vendorName: string | null; vendorNameAr: string | null; branchName: string | null }>;
 }
 

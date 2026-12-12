@@ -63,14 +63,16 @@ export function age(iso: string, now: number, locale: 'en' | 'ar'): string {
 }
 
 /** Owner UAT 2026-11-29: what an alert's order really needs while it waits for its price. */
-export function alertActionWords(a: { category: string; priceHold?: 'PRICING' | 'AWAITING_CUSTOMER' | null }): [string, string] | null {
+export function alertActionWords(a: { category: string; priceHold?: 'PRICING' | 'PRICE_NEEDED' | 'AWAITING_CUSTOMER' | null }): [string, string] | null {
   if (a.priceHold === 'PRICING') return ['Enter the price first — the store cannot accept before the customer accepts it', 'أدخل السعر أولًا — لا يمكن للمتجر القبول قبل موافقة العميل'];
+  // PD-037: price acceptance off — the order is not held, Operations still enter the price.
+  if (a.priceHold === 'PRICE_NEEDED') return ['Enter the price of the custom request — the order is not held', 'أدخل سعر الطلب المخصص — الطلب مستمر ولا يتوقف'];
   if (a.priceHold === 'AWAITING_CUSTOMER') return ['Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر'];
   return null;
 }
-export function alertOpenWords(a: { orderId: string | null; priceHold?: 'PRICING' | 'AWAITING_CUSTOMER' | null }): [string, string] {
+export function alertOpenWords(a: { orderId: string | null; priceHold?: 'PRICING' | 'PRICE_NEEDED' | 'AWAITING_CUSTOMER' | null }): [string, string] {
   if (!a.orderId) return ['Review driver', 'راجع المندوب'];
-  return a.priceHold === 'PRICING' ? ['Enter the price', 'أدخل السعر'] : ['Open order', 'افتح الطلب'];
+  return a.priceHold === 'PRICING' || a.priceHold === 'PRICE_NEEDED' ? ['Enter the price', 'أدخل السعر'] : ['Open order', 'افتح الطلب'];
 }
 
 /** Tells an already-open Orders page to open this order (an alert link to the page it is on does not re-create it). */

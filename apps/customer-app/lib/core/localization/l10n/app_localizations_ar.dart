@@ -2939,6 +2939,34 @@ class AppLocalizationsAr extends AppLocalizations {
   String get timelinePriceAccepted => 'وافقت على السعر';
 
   @override
+  String get orderPriceSetTitle => 'سعر طلبك';
+
+  @override
+  String orderPriceSetBody(String amount) {
+    return 'قامت هاتلي بتسعير طلبك. الإجمالي: $amount. طلبك مستمر كالمعتاد ولا يلزمك أي إجراء، وتأكيد الاطّلاع على السعر اختياري.';
+  }
+
+  @override
+  String get orderPriceAcknowledge => 'تأكيد الاطّلاع على السعر';
+
+  @override
+  String get orderPriceAcknowledged => 'شكرًا، سجّلنا اطّلاعك على السعر.';
+
+  @override
+  String get orderPricingNoticeBody =>
+      'طلبك مستمر، وهاتلي تحدد سعره الآن. سيصلك إشعار بالسعر.';
+
+  @override
+  String get notificationPriceSetTitle => 'تم تحديد سعر طلبك';
+
+  @override
+  String get notificationPriceSetBody =>
+      'حدّدت هاتلي سعر طلبك، والطلب مستمر دون أي إجراء منك. افتحه لمعرفة السعر.';
+
+  @override
+  String get timelinePriceAcknowledged => 'أكّدت اطّلاعك على السعر';
+
+  @override
   String get timelineRefundSent => 'تم إرسال الاسترداد';
 
   @override

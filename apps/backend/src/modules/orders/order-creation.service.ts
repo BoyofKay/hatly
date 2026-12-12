@@ -322,9 +322,12 @@ export class OrderCreationService {
     const orderNumber = await nextOrderNumber(manager);
     // VN-09 (owner 2026-11-28): a Hatly request (unpriced) or a store's custom request (no product, priced later) needs the customer to
     // accept the price Operations enter. A Wasally delivery-only request is priced already and does not.
-    const needsPriceConfirmation =
+    const needsPricing =
       plan.hasPendingAdHocPricing ||
       cart.groups.some((g) => g.groupType !== CartGroupType.AD_HOC_SERVICE && (g.items ?? []).some((i) => !i.productId));
+    // PD-037 (owner 2026-12-12): with the acceptance switched off, the order is not held — the customer is only told the price.
+    const acceptanceRequired = needsPricing && (await this.businessConfigService.isPriceConfirmationRequired(manager));
+    const needsPriceConfirmation = needsPricing && acceptanceRequired;
     const order = await manager.save(
       Order,
       manager.create(Order, {
@@ -345,6 +348,7 @@ export class OrderCreationService {
         totalMinor: plan.totalMinor,
         hasPendingAdHocPricing: plan.hasPendingAdHocPricing,
         requiresPriceConfirmation: needsPriceConfirmation, // VN-09: Operations price it, the customer accepts
+        priceAcknowledgementOnly: needsPricing && !acceptanceRequired, // PD-037: the customer is told the price, acknowledging is optional
         deliveryFeeBreakdownSnapshot: plan.delivery.breakdown,
         paymentMethod: method,
         electronicPaymentMethod: payment.electronicMethod,

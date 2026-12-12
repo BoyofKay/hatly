@@ -264,8 +264,18 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "type": "integer",
     "unit": "minutes",
     "unitAr": "دقيقة",
-    "help": "For a Hatly request or a store's custom request, Operations enter the price and the customer must accept it within this time, or the order is cancelled. Blank = 10 minutes; allowed 2–120.",
-    "helpAr": "في طلب هاتلي أو الطلب المخصص من متجر، يُدخل فريق العمليات السعر ويجب أن يوافق العميل عليه خلال هذه المدة، وإلا يُلغى الطلب. الافتراضي 10 دقائق؛ المسموح 2–120.",
+    "help": "For a Hatly request or a store's custom request, Operations enter the price and the customer must accept it within this time, or the order is cancelled. Blank = 10 minutes; allowed 2–120. Used only when \"Customer must accept the price\" is On.",
+    "helpAr": "في طلب هاتلي أو الطلب المخصص من متجر، يُدخل فريق العمليات السعر ويجب أن يوافق العميل عليه خلال هذه المدة، وإلا يُلغى الطلب. الافتراضي 10 دقائق؛ المسموح 2–120. يُستخدم فقط عند تفعيل «يجب أن يوافق العميل على السعر».",
+    "clearable": true
+  },
+  {
+    "key": "PRICE_CONFIRMATION_REQUIRED",
+    "label": "Customer must accept the price",
+    "labelAr": "يجب أن يوافق العميل على السعر",
+    "type": "boolean",
+    "help": "Applies to a Hatly request or a store's custom request once Operations enter the price. On: the order waits until the customer accepts it in time (above), or it is cancelled. Off: the order carries on; the customer is told the price and may acknowledge it (optional, no time limit). Applies to orders placed after the change. Unset defaults to On.",
+    "helpAr": "في طلب هاتلي أو الطلب المخصص من متجر، بعد أن يُدخل فريق العمليات السعر. عند التفعيل: ينتظر الطلب موافقة العميل في المهلة أعلاه وإلا يُلغى. عند الإيقاف: يستمر الطلب، ويُبلَّغ العميل بالسعر ويمكنه تأكيد اطّلاعه عليه (اختياري وبدون مهلة). يسري على الطلبات الجديدة بعد التغيير. الإعداد الافتراضي عند عدم التحديد: مفعّل.",
+    "booleanDefault": true,
     "clearable": true
   },
   {
@@ -539,7 +549,7 @@ const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string;
 const GROUP_OF: Record<string, SettingsGroup> = {
   SMS_CUSTOMER_SIGNUP_ENABLED: 'customers', SMS_CUSTOMER_RESET_ENABLED: 'customers', SMS_DRIVER_RESET_ENABLED: 'customers', SMS_STORE_STAFF_RESET_ENABLED: 'customers', SMS_OPS_STAFF_RESET_ENABLED: 'customers',
   CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
-  MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
+  MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', PRICE_CONFIRMATION_REQUIRED: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
   ADDRESS_CHECK_TOWN_FAR_METERS: 'fees', ADDRESS_CHECK_TOWN_MARGIN_METERS: 'fees', ADDRESS_CHECK_VILLAGE_FAR_METERS: 'fees', ADDRESS_CHECK_VILLAGE_MARGIN_METERS: 'fees', ADDRESS_CHECK_VILLAGE_ALWAYS_METERS: 'fees',

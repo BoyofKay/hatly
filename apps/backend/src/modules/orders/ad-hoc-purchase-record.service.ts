@@ -332,6 +332,21 @@ export class AdHocPurchaseRecordService {
    */
   private async startPriceConfirmationIfReady(manager: DataSource['manager'], orderId: string): Promise<void> {
     const order = await manager.findOne(Order, { where: { id: orderId } });
+    // PD-037: an order not held for acceptance — the customer is told the price once (no deadline); acknowledging it is optional.
+    if (order?.priceAcknowledgementOnly) {
+      if (order.priceReadyAt || order.hasPendingAdHocPricing) return;
+      await manager.update(Order, { id: orderId }, { priceReadyAt: new Date() });
+      const setType = CustomerNotificationType.ORDER_PRICE_SET;
+      const added = await recordOrderNotification(manager, { id: order.id, customerId: order.customerId, orderNumber: order.orderNumber }, setType, `price-set:${order.id}`);
+      if (added && this.outbox) {
+        const text = CUSTOMER_NOTIFICATION_FALLBACK_TEXT[setType];
+        await this.outbox.enqueue(manager, {
+          eventKey: `customer:price-set:${order.id}`, recipientUserId: order.customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: setType, severity: 'INFO',
+          title: text.title, body: text.body, data: { type: setType, orderId: order.id },
+        });
+      }
+      return;
+    }
     if (!order || !order.requiresPriceConfirmation || order.priceConfirmedAt || order.priceConfirmationDueAt || order.hasPendingAdHocPricing) return;
     const minutes = (await this.businessConfigService?.getPriceConfirmationWindowMinutes(manager)) ?? 10;
     const due = new Date(Date.now() + minutes * 60_000);

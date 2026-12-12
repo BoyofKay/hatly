@@ -38,6 +38,8 @@ String orderStatusLabel(BuildContext context, String status) {
       return l10n.timelinePriceSet;
     case 'PRICE_ACCEPTED':
       return l10n.timelinePriceAccepted;
+    case 'PRICE_ACKNOWLEDGED':
+      return l10n.timelinePriceAcknowledged;
     case 'REFUND_SENT':
       return l10n.timelineRefundSent;
     case 'REFUND_PROOF_SENT':

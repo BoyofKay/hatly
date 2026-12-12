@@ -306,6 +306,12 @@ export enum BusinessConfigKey {
   PRICE_CONFIRMATION_WINDOW_MINUTES = 'PRICE_CONFIRMATION_WINDOW_MINUTES',
 
   /**
+   * PD-037 (owner 2026-12-12): must the customer accept that price? Unset = ON (VN-09 as before). OFF: orders placed from then on are not
+   * held — the customer is told the price and may acknowledge it (optional, no time limit). Orders already placed keep their own rule.
+   */
+  PRICE_CONFIRMATION_REQUIRED = 'PRICE_CONFIRMATION_REQUIRED',
+
+  /**
    * F-17 (owner 2026-12-10): a Wasaly request needs the customer's consent to the forbidden-items conditions. Unset = ON. An emergency
    * switch only (e.g. while customers update the app); turning it off lets Wasaly orders through WITHOUT a consent record.
    */
