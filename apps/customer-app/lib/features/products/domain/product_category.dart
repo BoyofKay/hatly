@@ -9,9 +9,29 @@
 /// "section of one vendor's menu".
 class ProductCategoryInfo {
   const ProductCategoryInfo(
-      {required this.id, required this.name, this.nameAr});
+      {required this.id, required this.name, this.nameAr, this.tileImageUrl});
 
   final String id;
   final String name;
   final String? nameAr;
+
+  /// PD-036: the picture on this section's large tile — its own picture, else the first product photo (chosen by the server); null = an icon.
+  final String? tileImageUrl;
+}
+
+/// PD-036 (owner 2026-12-12): in AUTO, a store with at least this many sections opens on large tiles (same number as the server).
+const int kStoreTilesFrom = 8;
+
+/// PD-036: whether a store's menu opens on large section tiles. `categoryView` is the store's setting (AUTO / CHIPS / TILES); an unknown
+/// value (a newer server) behaves like AUTO. A store with no sections always shows its products.
+bool storeUsesCategoryTiles(String categoryView, int categoryCount) {
+  if (categoryCount == 0) return false;
+  switch (categoryView) {
+    case 'CHIPS':
+      return false;
+    case 'TILES':
+      return true;
+    default:
+      return categoryCount >= kStoreTilesFrom;
+  }
 }

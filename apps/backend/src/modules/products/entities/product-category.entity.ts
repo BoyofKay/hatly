@@ -29,6 +29,10 @@ export class ProductCategory extends BaseEntity {
   @Column({ name: 'sort_order', type: 'int', default: 0 })
   sortOrder: number;
 
+  /** PD-036 (owner 2026-12-12): the category tile's picture (an uploaded `/uploads/files/...` reference); null = the first product photo. */
+  @Column({ name: 'image_url', type: 'varchar', nullable: true })
+  imageUrl?: string | null;
+
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 }

@@ -3700,4 +3700,16 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get pinCheckQuestionKeepOnly =>
       'The delivery fee will be worked out from the pin. If it\'s wrong, edit the address in My addresses.';
+
+  @override
+  String get storeSections => 'Sections';
+
+  @override
+  String get storeSectionsHint =>
+      'Pick a section to see its products, or search above for anything.';
+
+  @override
+  String storeSectionOpen(String name) {
+    return 'Open the $name section';
+  }
 }

@@ -46,6 +46,7 @@ import { CategoryFormModal, ProductEditModal } from '../../../../components/admi
 import { useRouter } from 'next/navigation';
 import { useLang } from '../../../../lib/ui/lang';
 import { BulkItemPhotos } from '../../../../components/admin/BulkItemPhotos';
+import { resolveMediaUrl } from '../../../../lib/media-url';
 import { BranchSubcategories } from '../../../../components/admin/BranchSubcategories';
 import { BranchContactFields, cleanPhones } from '../../../../components/vendors/BranchContactFields';
 
@@ -480,6 +481,10 @@ export default function BranchDetailPage() {
             <li key={c.id} data-testid={`category-row-${c.id}`} {...rowProps} className={`flex items-center justify-between px-4 py-3 ${rowProps.className}`}>
               <span className="flex items-center gap-2">
               {handle}
+              {c.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={resolveMediaUrl(c.imageUrl)} alt="" className="h-8 w-8 rounded border object-cover" data-testid={`category-thumb-${c.id}`} />
+              )}
               <button onClick={() => handleRenameCategory(c)} className="text-start hover:underline">
                 {c.name}{c.nameAr ? <span className="ms-2 text-gray-500"><bdi dir="rtl">{c.nameAr}</bdi></span> : null}
               </button>
@@ -604,6 +609,7 @@ export default function BranchDetailPage() {
           nextOrder={categories.reduce((max, c) => Math.max(max, c.sortOrder ?? 0), 0) + 1}
           onClose={() => { setEditingCategory(null); setShowCategoryForm(false); }}
           onSaved={async () => { setEditingCategory(null); setShowCategoryForm(false); await refresh(); }}
+          onImageChanged={refresh}
         />
       )}
     </div>

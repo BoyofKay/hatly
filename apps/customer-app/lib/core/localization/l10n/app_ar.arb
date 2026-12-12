@@ -1694,5 +1694,15 @@
   "pinCheckMovePin": "حرّك الدبوس",
   "mapPointMoveFirst": "حرّك الخريطة لحد ما الدبوس يبقى على مكانك بالظبط، أو دوس على زرار موقعي الحالي.",
   "pinCheckQuestionFar": "رسوم التوصيل بتتحسب من مكان الدبوس. تحرّك الدبوس ولا تسيب الاتنين زي ما هم؟",
-  "pinCheckQuestionKeepOnly": "رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني."
+  "pinCheckQuestionKeepOnly": "رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني.",
+  "storeSections": "الأقسام",
+  "storeSectionsHint": "اختار قسم وشوف منتجاته، أو دوّر على أي منتج فوق.",
+  "storeSectionOpen": "افتح قسم {name}",
+  "@storeSectionOpen": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -28,4 +28,9 @@ export class UpdateVendorDto {
   @IsOptional()
   @IsIn([''])
   coverImageUrl?: string;
+
+  /** PD-036 (owner 2026-12-12): AUTO (default), CHIPS or TILES — how the store's categories appear in the customer app. */
+  @IsOptional()
+  @IsIn(['AUTO', 'CHIPS', 'TILES'])
+  categoryView?: 'AUTO' | 'CHIPS' | 'TILES';
 }

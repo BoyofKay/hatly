@@ -19,6 +19,7 @@ import {
   removeVendorCover,
   removeVendorLogo,
   uploadVendorLogo,
+  type StoreCategoryView,
 } from '../../../../lib/api/admin-vendors';
 import { apiErrorMessage } from '../../../../lib/api/errors';
 import { checkImageFile } from '../../../../lib/banners/banner-form';
@@ -160,6 +161,22 @@ export default function VendorDetailPage() {
       setCoverError(apiErrorMessage(err, t('Failed to upload the banner.', 'تعذّر رفع البانر.')));
     } finally {
       setCoverBusy(false);
+    }
+  }
+
+  // PD-036 (owner 2026-12-12): how this store's menu categories appear in the customer app — saved as soon as it is chosen.
+  const [viewBusy, setViewBusy] = useState(false);
+  async function handleCategoryViewChange(next: StoreCategoryView) {
+    if (viewBusy) return;
+    setViewBusy(true);
+    setActionError(null);
+    try {
+      setVendor(await updateVendor(id, { categoryView: next }));
+      toast.push('success', t('Menu look saved.', 'تم حفظ شكل المنيو.'));
+    } catch (err: any) {
+      setActionError(apiErrorMessage(err, t('Failed to save.', 'تعذّر الحفظ.')));
+    } finally {
+      setViewBusy(false);
     }
   }
 
@@ -320,6 +337,23 @@ export default function VendorDetailPage() {
 
         <div className="space-y-4">
         <SettlementTermsCard vendorId={id} />
+        <Card title={t('Menu look in the app', 'شكل المنيو في التطبيق')}>
+          <LabeledSelect
+            label={t('Categories appear as', 'الأقسام تظهر كـ')}
+            data-testid="vendor-category-view"
+            value={vendor.categoryView ?? 'AUTO'}
+            disabled={viewBusy}
+            onChange={(e) => void handleCategoryViewChange(e.target.value as StoreCategoryView)}
+          >
+            <option value="AUTO">{t('Automatic (large tiles from 8 categories)', 'تلقائي (مربعات كبيرة من 8 أقسام)')}</option>
+            <option value="CHIPS">{t('Small buttons at the top', 'أزرار صغيرة فوق')}</option>
+            <option value="TILES">{t('Large tiles with pictures', 'مربعات كبيرة بالصور')}</option>
+          </LabeledSelect>
+          <p className="mt-2 text-xs text-gray-500">{t(
+            'Large tiles suit stores with many sections, like supermarkets: the customer picks a section first, then sees its products. Each tile shows the section picture (set it in the branch menu), or else the first product photo. The same for all branches. Saved immediately.',
+            'المربعات الكبيرة مناسبة للمتاجر اللي فيها أقسام كتير زي السوبر ماركت: العميل يختار القسم الأول وبعدين يشوف منتجاته. كل مربع بيعرض صورة القسم (تتحط من منيو الفرع)، ولو مفيش بيعرض صورة أول منتج. نفس الشكل لكل الفروع. يُحفظ فورًا.',
+          )}</p>
+        </Card>
         <Card title={t('Profile', 'البيانات')}>
           <form onSubmit={handleSave} className="space-y-3">
             <LabeledInput label={t('Name', 'الاسم')} value={name} onChange={(e) => setName(e.target.value)} />

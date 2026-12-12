@@ -3659,4 +3659,16 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get pinCheckQuestionKeepOnly =>
       'رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني.';
+
+  @override
+  String get storeSections => 'الأقسام';
+
+  @override
+  String get storeSectionsHint =>
+      'اختار قسم وشوف منتجاته، أو دوّر على أي منتج فوق.';
+
+  @override
+  String storeSectionOpen(String name) {
+    return 'افتح قسم $name';
+  }
 }
