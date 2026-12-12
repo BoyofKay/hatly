@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-12T11:52:43Z (store category view, PR #98, main fe09fd78)
+ACTION=deploy
+# requested 2026-12-12T12:41:08Z — Production release of approved main fe09fd78 (owner-approved 2026-12-12)
