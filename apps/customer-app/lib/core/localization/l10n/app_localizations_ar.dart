@@ -3665,7 +3665,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get storeSectionsHint =>
-      'اختار قسم وشوف منتجاته، أو دوّر على أي منتج فوق.';
+      'اختار قسم وشوف منتجاته، أو ابحث عن أي منتج فوق.';
 
   @override
   String storeSectionOpen(String name) {

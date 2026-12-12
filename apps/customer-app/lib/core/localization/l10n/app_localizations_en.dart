@@ -3706,7 +3706,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeSectionsHint =>
-      'Pick a section to see its products, or search above for anything.';
+      'Pick a section to see its products, or search above for any item.';
 
   @override
   String storeSectionOpen(String name) {

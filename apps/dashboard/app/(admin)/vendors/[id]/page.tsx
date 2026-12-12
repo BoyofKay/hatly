@@ -339,19 +339,19 @@ export default function VendorDetailPage() {
         <SettlementTermsCard vendorId={id} />
         <Card title={t('Menu look in the app', 'شكل المنيو في التطبيق')}>
           <LabeledSelect
-            label={t('Categories appear as', 'الأقسام تظهر كـ')}
+            label={t('Show categories as', 'طريقة عرض الأقسام')}
             data-testid="vendor-category-view"
             value={vendor.categoryView ?? 'AUTO'}
             disabled={viewBusy}
             onChange={(e) => void handleCategoryViewChange(e.target.value as StoreCategoryView)}
           >
-            <option value="AUTO">{t('Automatic (large tiles from 8 categories)', 'تلقائي (مربعات كبيرة من 8 أقسام)')}</option>
-            <option value="CHIPS">{t('Small buttons at the top', 'أزرار صغيرة فوق')}</option>
+            <option value="AUTO">{t('Automatic (large tiles at 8 or more categories)', 'تلقائي (مربعات كبيرة عند 8 أقسام أو أكثر)')}</option>
+            <option value="CHIPS">{t('Small buttons at the top', 'أزرار صغيرة في الأعلى')}</option>
             <option value="TILES">{t('Large tiles with pictures', 'مربعات كبيرة بالصور')}</option>
           </LabeledSelect>
           <p className="mt-2 text-xs text-gray-500">{t(
-            'Large tiles suit stores with many sections, like supermarkets: the customer picks a section first, then sees its products. Each tile shows the section picture (set it in the branch menu), or else the first product photo. The same for all branches. Saved immediately.',
-            'المربعات الكبيرة مناسبة للمتاجر اللي فيها أقسام كتير زي السوبر ماركت: العميل يختار القسم الأول وبعدين يشوف منتجاته. كل مربع بيعرض صورة القسم (تتحط من منيو الفرع)، ولو مفيش بيعرض صورة أول منتج. نفس الشكل لكل الفروع. يُحفظ فورًا.',
+            'Large tiles suit stores with many categories, like supermarkets: the customer picks a category first, then sees its products. Each tile shows the category picture (set it in the branch menu), or else the first product photo. Applies to all branches. Saved immediately.',
+            'المربعات الكبيرة مناسبة للمتاجر التي بها أقسام كثيرة مثل السوبر ماركت: يختار العميل القسم أولًا ثم يرى منتجاته. يعرض كل مربع صورة القسم (تُضاف من منيو الفرع)، وإن لم توجد يعرض صورة أول منتج. ينطبق على كل الفروع. يُحفظ فورًا.',
           )}</p>
         </Card>
         <Card title={t('Profile', 'البيانات')}>

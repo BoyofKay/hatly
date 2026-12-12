@@ -199,14 +199,14 @@ function CategoryPicture({ category, onChanged }: { category: ProductCategory; o
         <Button type="button" onClick={() => input.current?.click()} loading={busy}>{imageUrl ? t('Change picture', 'تغيير الصورة') : t('Upload picture', 'رفع صورة')}</Button>
         {imageUrl && (
           <Button type="button" variant="ghost" disabled={busy} data-testid="category-picture-remove"
-            onClick={() => void run(() => removeCategoryImage(category.id), t('Picture removed.', 'تم حذف الصورة.'), t('Failed to remove the picture.', 'تعذّر حذف الصورة.'))}>
+            onClick={() => void run(() => removeCategoryImage(category.id), t('Picture removed.', 'تمت إزالة الصورة.'), t('Failed to remove the picture.', 'تعذّر حذف الصورة.'))}>
             {t('Remove', 'إزالة')}
           </Button>
         )}
       </div>
       <p className="mt-1 text-xs text-gray-500">{t(
         'Square, 600 × 600 px recommended. JPEG, PNG or WebP, up to 5 MB. Saved immediately. Without a picture the tile shows the first product photo of this category.',
-        'مربعة، والمقاس المقترح 600 × 600 بكسل. JPEG أو PNG أو WebP حتى 5 ميجا. تُحفظ فورًا. لو مفيش صورة، المربع بيعرض صورة أول منتج في القسم.',
+        'مربعة، والمقاس المقترح 600 × 600 بكسل. JPEG أو PNG أو WebP حتى 5 ميجابايت. تُحفظ فورًا. إن لم توجد صورة يعرض المربع صورة أول منتج في القسم.',
       )}</p>
       {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
     </div>

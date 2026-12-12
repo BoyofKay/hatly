@@ -6431,7 +6431,7 @@ abstract class AppLocalizations {
   /// No description provided for @storeSectionsHint.
   ///
   /// In ar, this message translates to:
-  /// **'اختار قسم وشوف منتجاته، أو دوّر على أي منتج فوق.'**
+  /// **'اختار قسم وشوف منتجاته، أو ابحث عن أي منتج فوق.'**
   String get storeSectionsHint;
 
   /// No description provided for @storeSectionOpen.

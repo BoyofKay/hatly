@@ -1658,6 +1658,6 @@
   "pinCheckQuestionFar": "The delivery fee is worked out from the pin. Move the pin, or keep both as they are?",
   "pinCheckQuestionKeepOnly": "The delivery fee will be worked out from the pin. If it's wrong, edit the address in My addresses.",
   "storeSections": "Sections",
-  "storeSectionsHint": "Pick a section to see its products, or search above for anything.",
+  "storeSectionsHint": "Pick a section to see its products, or search above for any item.",
   "storeSectionOpen": "Open the {name} section"
 }

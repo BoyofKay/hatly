@@ -806,7 +806,7 @@ class _CategoryTilesGrid extends StatelessWidget {
                           child: HatlySoftImage(
                             url: category.tileImageUrl,
                             radius: 0,
-                            placeholderIcon: Icons.storefront_outlined,
+                            placeholderIcon: Icons.category_outlined,
                             placeholderIconSize: 40,
                           ),
                         ),

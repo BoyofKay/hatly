@@ -159,7 +159,7 @@ export class ProductsService {
     if (missing.length > 0) {
       const rows: Array<{ category_id: string; image_url: string }> = await this.productsRepository.query(
         `SELECT DISTINCT ON (category_id) category_id, image_url FROM products
-          WHERE vendor_branch_id = $1 AND category_id = ANY($2) AND approval_status = 'APPROVED'
+          WHERE vendor_branch_id = $1 AND category_id = ANY($2) AND approval_status = 'APPROVED' AND deleted_at IS NULL
             AND image_url IS NOT NULL AND image_url <> ''
           ORDER BY category_id, sort_order ASC, created_at ASC`,
         [vendorBranchId, missing],

@@ -71,6 +71,11 @@ describe('E2E — store category view (PD-036)', () => {
     await world.ds.query("UPDATE products SET approval_status = 'PENDING' WHERE id = $1", [first.id]);
     expect((await categoryInList(vendor.categoryId)).tileImageUrl).toBe('/uploads/files/second.webp');
     await world.ds.query("UPDATE products SET approval_status = 'APPROVED' WHERE id = $1", [first.id]);
+
+    // A deleted product never lends its photo either (soft delete keeps its row, approval and photo).
+    await world.ds.query('UPDATE products SET deleted_at = now() WHERE id = $1', [first.id]);
+    expect((await categoryInList(vendor.categoryId)).tileImageUrl).toBe('/uploads/files/second.webp');
+    await world.ds.query('UPDATE products SET deleted_at = NULL WHERE id = $1', [first.id]);
   });
 
   it('MANAGE_CATALOG uploads a tile picture (same image rules as a logo); it wins over the product photo; removing it falls back again', async () => {
