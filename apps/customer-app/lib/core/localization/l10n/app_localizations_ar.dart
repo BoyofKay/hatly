@@ -3673,5 +3673,5 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get storeAllItems => 'كل المنتجات';
+  String get storeAllItems => 'عرض كل المنتجات';
 }

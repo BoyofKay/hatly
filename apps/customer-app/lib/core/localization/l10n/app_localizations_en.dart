@@ -3714,5 +3714,5 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storeAllItems => 'All items';
+  String get storeAllItems => 'See All Items';
 }
