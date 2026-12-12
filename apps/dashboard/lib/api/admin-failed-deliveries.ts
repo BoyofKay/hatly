@@ -101,6 +101,8 @@ export interface AdminOrderDetail {
   electronicPaymentMethod?: string | null;
   /** VN-09: Operations price an unpriced request, the customer accepts it in time (null = not required for this order). */
   priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
+  /** PD-037: an order not held for acceptance — the customer is told the price and may acknowledge it. */
+  priceNotice?: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
   /** Hatly Service pricing Admin UI: at least one Hatly Service request is still PENDING. */
   hasPendingHatlyServicePricing?: boolean;
   deliveryAddress?: DeliveryAddressView | null;

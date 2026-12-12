@@ -66,6 +66,9 @@ NotificationText notificationText(
     case 'ORDER_PRICE_READY':
       return NotificationText(l10n.notificationPriceReadyTitle,
           l10n.notificationPriceReadyBody, Icons.price_check);
+    case 'ORDER_PRICE_SET':
+      return NotificationText(l10n.notificationPriceSetTitle,
+          l10n.notificationPriceSetBody, Icons.price_check);
     case 'ORDER_FAILED_DELIVERY':
       return NotificationText(
           l10n.notificationOrderFailedDeliveryTitle,

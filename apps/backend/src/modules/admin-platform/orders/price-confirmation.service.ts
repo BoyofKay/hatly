@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnModuleDestr
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { Order } from '../../orders/entities/order.entity';
+import { OrderStatus } from '../../orders/order-status.enum';
 import { AdHocFulfilmentService } from '../../orders/ad-hoc-fulfilment.service';
 import { OrderVendorSegmentStateMachineService } from '../../orders/order-vendor-segment-state-machine.service';
 import { OrderVendorSegmentStatus } from '../../orders/order-vendor-segment-status.enum';
@@ -73,6 +74,31 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
         .catch((e) => this.logger.warn(`auto-accept after price acceptance failed for segment ${id}: ${(e as Error).message}`));
     }
     return { orderId, priceConfirmedAt: at.toISOString() };
+  }
+
+  /**
+   * PD-037: the customer acknowledges the price of an order that was not held for acceptance. Optional and without a time limit; it
+   * changes nothing in the order's flow — it is only recorded (shown in the timeline). A repeated tap returns the first time.
+   */
+  async acknowledge(customerId: string, orderId: string): Promise<{ orderId: string; priceAcknowledgedAt: string }> {
+    const at = await this.ds.transaction(async (m) => {
+      const order = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+      if (!order || order.customerId !== customerId) throw new NotFoundException('Order not found.');
+      if (!order.priceAcknowledgementOnly) {
+        throw new ConflictException({ message: 'This order has no price to acknowledge.', details: { code: 'NO_PRICE_TO_ACKNOWLEDGE' } });
+      }
+      if (order.priceAcknowledgedAt) return order.priceAcknowledgedAt;
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new ConflictException({ message: 'This order is cancelled.', details: { code: 'ORDER_CANCELLED' } });
+      }
+      if (!order.priceReadyAt) {
+        throw new ConflictException({ message: 'Hatly is still pricing your order.', details: { code: 'PRICE_NOT_READY' } });
+      }
+      const now = new Date();
+      await m.update(Order, { id: orderId }, { priceAcknowledgedAt: now });
+      return now;
+    });
+    return { orderId, priceAcknowledgedAt: at.toISOString() };
   }
 
   async decline(customerId: string, orderId: string): Promise<{ orderId: string }> {

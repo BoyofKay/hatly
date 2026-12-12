@@ -21,7 +21,7 @@ import { OrderStatus } from './order-status.enum';
 import { PaymentStatus } from '../payments/payment-status.enum';
 import { OrderPaymentMethod } from './order-payment-method';
 import { CustomItemPriceStatus, customItemPriceStatus } from './custom-item-price-status';
-import { priceConfirmationView } from './customer-orders.service';
+import { priceConfirmationView, priceNoticeView } from './customer-orders.service';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { FulfillmentType } from '../cart/fulfillment-type.enum';
 import { DeliveryAddressSnapshot } from './entities/order.entity';
@@ -268,6 +268,7 @@ export interface AdminOrderDetailView {
   hasPendingAdHocPricing: boolean;
   /** VN-09: the customer's acceptance of the Operations price. */
   priceConfirmation: ReturnType<typeof priceConfirmationView>;
+  priceNotice: ReturnType<typeof priceNoticeView>;
   /** At least one Hatly Service request is still PENDING (narrower than `hasPendingAdHocPricing`, which also counts vendor custom items). */
   hasPendingHatlyServicePricing: boolean;
   deliveryAddress: DeliveryAddressSnapshot | null;
@@ -446,6 +447,7 @@ export class AdminOrdersService {
       amountDueMinor: order.amountDueMinor ?? null,
       hasPendingAdHocPricing: order.hasPendingAdHocPricing,
       priceConfirmation: priceConfirmationView(order),
+      priceNotice: priceNoticeView(order),
       hasPendingHatlyServicePricing: segments.some(
         (segment) =>
           segment.groupType === CartGroupType.AD_HOC_SERVICE &&

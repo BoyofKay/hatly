@@ -174,6 +174,20 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </div>
           )}
 
+          {detail.priceNotice && (
+            <div
+              className={`rounded-xl border p-3 text-sm ${detail.priceNotice.status === 'PRICING' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}
+              data-testid="order-price-notice"
+              data-status={detail.priceNotice.status}
+            >
+              {detail.priceNotice.status === 'PRICING'
+                ? tl('Enter the price of each custom request below. The order is not held: the customer is told the price and may acknowledge it (optional).', 'أدخل سعر كل طلب مخصص أدناه. الطلب مستمر ولا يتوقف: يُبلَّغ العميل بالسعر ويمكنه تأكيد اطّلاعه عليه (اختياري).')
+                : detail.priceNotice.status === 'PRICE_SET'
+                  ? tl(`The customer was told the price${detail.priceNotice.readyAt ? ` at ${dateTime(detail.priceNotice.readyAt)}` : ''}. Acknowledging it is optional; the order carries on.`, `أُبلغ العميل بالسعر${detail.priceNotice.readyAt ? ` في ${dateTime(detail.priceNotice.readyAt)}` : ''}. تأكيد الاطّلاع اختياري، والطلب مستمر.`)
+                  : tl(`The customer acknowledged the price${detail.priceNotice.acknowledgedAt ? ` at ${dateTime(detail.priceNotice.acknowledgedAt)}` : ''}.`, `أكّد العميل اطّلاعه على السعر${detail.priceNotice.acknowledgedAt ? ` في ${dateTime(detail.priceNotice.acknowledgedAt)}` : ''}.`)}
+            </div>
+          )}
+
           <Card title={t('detailItems')}>
             {hasHatlyService && (
               <p className={`mb-2 text-xs ${pendingHatlyCount > 0 ? 'font-medium text-amber-800' : 'text-gray-500'}`} data-testid="hatly-pending-summary">
