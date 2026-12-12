@@ -1,0 +1,13 @@
+action=super-admin arg=prod show commit=5463de21af4174a9bfb3d62c251b2339e2c38bb3 run=48991588094 started=2026-12-12T15:28:21Z
+
+==== super admins and Hatly staff (prod)  (15:28:24 UTC)
+      full_name      |    role     |  level   | phone | is_active |  created   
+---------------------+-------------+----------+-------+-----------+------------
+ Hatly Admin         | SUPER_ADMIN | -        | …9903 | t         | 2026-10-26
+ حسام حسن (أوبوريشن) | ADMIN       | OPS_TEAM | …2788 | t         | 2026-12-07
+ ميكي (أوبوريشن)     | ADMIN       | OPS_TEAM | …5559 | t         | 2026-12-07
+(3 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
