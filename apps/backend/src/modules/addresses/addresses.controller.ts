@@ -7,6 +7,7 @@ import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-
 import { AddressesService } from './addresses.service';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
+import { PinCheckDto } from './dto/pin-check.dto';
 
 @ApiTags('addresses')
 @Controller('addresses')
@@ -30,7 +31,17 @@ export class AddressesController {
   @Get()
   async list(@CurrentUser() user: AuthenticatedUser) {
     const addresses = await this.addressesService.listForCustomer(user.id);
-    return { data: addresses.map((a) => this.addressesService.toView(a)) };
+    const checks = await this.addressesService.pinChecksFor(addresses);
+    return { data: addresses.map((a) => this.addressesService.toView(a, checks.get(a.id) ?? null)) };
+  }
+
+  /**
+   * PD-035 (owner 2026-12-12): the nearest neighborhood / village to a map pin, and whether the pin agrees with the one the customer
+   * chose. Read-only; the app uses it for the suggestion and the "Switch or keep?" question.
+   */
+  @Post('pin-check')
+  async pinCheck(@Body() dto: PinCheckDto) {
+    return { data: await this.addressesService.checkPin(dto.latitude, dto.longitude, dto.deliveryZoneId ?? null) };
   }
 
   @Patch(':id')

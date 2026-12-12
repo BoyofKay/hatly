@@ -49,7 +49,7 @@ const STATUS_STYLE: Record<HomeBanner['displayStatus'], string> = {
   EXPIRED: 'bg-amber-100 text-amber-800',
 };
 const STATUS_LABEL: Record<HomeBanner['displayStatus'], string> = { DRAFT: 'Draft', LIVE: 'Live', SCHEDULED: 'Scheduled', EXPIRED: 'Ended' };
-const ACTION_LABEL: Record<BannerActionType, string> = { NONE: 'None (not tappable)', PRODUCT: 'A product', VENDOR: 'A vendor branch', SECTOR: 'A sector (category)' };
+const ACTION_LABEL: Record<BannerActionType, string> = { NONE: 'None (not tappable)', PRODUCT: 'A product', VENDOR: 'A vendor branch', SECTOR: 'A sector (category)', SERVICE: 'The Hatly / Wasaly request form' };
 
 function toForm(b: HomeBanner): BannerFormState {
   return {
@@ -154,7 +154,7 @@ function BannerForm({
           <select data-testid="banner-action" value={form.actionType} onChange={(e) => set('actionType')(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2 border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100 text-sm">
             {(Object.keys(ACTION_LABEL) as BannerActionType[]).map((a) => (
               <option key={a} value={a}>
-                {tl(ACTION_LABEL[a], { NONE: 'بدون إجراء (غير قابل للضغط)', PRODUCT: 'منتج', VENDOR: 'فرع متجر', SECTOR: 'قطاع (تصنيف)' }[a])}
+                {tl(ACTION_LABEL[a], { NONE: 'بدون إجراء (غير قابل للضغط)', PRODUCT: 'منتج', VENDOR: 'فرع متجر', SECTOR: 'قطاع (تصنيف)', SERVICE: 'نموذج طلب هاتلي / وصّلي' }[a])}
               </option>
             ))}
           </select>
@@ -297,6 +297,7 @@ export default function HomeBannersPage() {
     const branchName = new Map(branches.map((b) => [b.id, b.name]));
     return (b: HomeBanner) => {
       if (b.actionType === 'NONE') return tl("Not tappable", "غير قابل للضغط");
+      if (b.actionType === 'SERVICE') return tl("Hatly / Wasaly request form", "نموذج طلب هاتلي / وصّلي");
       if (b.actionType === 'SECTOR') return tl(`Sector: ${sectorName.get(b.actionTargetId ?? '') ?? b.actionTargetId}`, `القطاع: ${sectorName.get(b.actionTargetId ?? '') ?? b.actionTargetId}`);
       if (b.actionType === 'VENDOR') return tl(`Branch: ${branchName.get(b.actionTargetId ?? '') ?? b.actionTargetId}`, `الفرع: ${branchName.get(b.actionTargetId ?? '') ?? b.actionTargetId}`);
       return tl(`Product: ${b.actionTargetId}`, `المنتج: ${b.actionTargetId}`);

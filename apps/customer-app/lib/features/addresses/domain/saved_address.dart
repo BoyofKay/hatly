@@ -106,7 +106,16 @@ class SavedAddress {
     this.zoneUnavailableReason,
     this.routeLatitude,
     this.routeLongitude,
+    this.pinConfirmed = false,
+    this.pinCheck,
   });
+
+  /// PD-035: the pin prices this address's orders (checked against its neighborhood, or kept by the customer).
+  final bool pinConfirmed;
+
+  /// PD-035: set when this address's pin is closer to another neighborhood and the customer has not answered yet.
+  final PinCheckResult? pinCheck;
+  bool get pinNeedsAnswer => pinCheck?.mismatch == true;
 
   /// Owner 2026-11-29: where this address sits on a Hatly / Wasally route — its pin, else its neighborhood's centre point (server).
   final double? routeLatitude;
@@ -189,6 +198,10 @@ class SavedAddress {
           zone is Map<String, dynamic> ? DeliveryZone.fromJson(zone) : null,
       // An older server without zones reports nothing: a zone-less address is then MISSING, never assumed OK.
       zoneUnavailableReason: json['zoneUnavailableReason'] as String?,
+      pinConfirmed: json['pinConfirmed'] as bool? ?? false,
+      pinCheck: json['pinCheck'] is Map<String, dynamic>
+          ? PinCheckResult.fromJson(json['pinCheck'] as Map<String, dynamic>)
+          : null,
       zoneStatus: json.containsKey('zoneStatus')
           ? AddressZoneStatus.fromWire(json['zoneStatus'] as String?)
           : (json['deliveryZoneId'] == null
@@ -219,6 +232,7 @@ class AddressInput {
     double? pinLatitude,
     double? pinLongitude,
     this.sendPin = false,
+    this.pinDecision,
   })  : mode = AddressMode.manual,
         // Owner 2026-11-29: an OPTIONAL map pin (both or neither); sent only when [sendPin] (null clears a saved pin).
         latitude =
@@ -243,7 +257,8 @@ class AddressInput {
         apartment = null,
         landmark = null,
         includeMode = true,
-        sendPin = false;
+        sendPin = false,
+        pinDecision = null;
 
   final AddressMode mode;
   final String? label;
@@ -263,6 +278,10 @@ class AddressInput {
   /// MANUAL only: send the optional pin (or null to clear it). False against a backend that predates the optional pin.
   final bool sendPin;
 
+  /// PD-035: how the server treats the pin — [PinDecision.check] (refused with a suggestion when it disagrees with the neighborhood)
+  /// or [PinDecision.keep] (the customer saw the question and kept both). Null: nothing sent (the pin did not change).
+  final PinDecision? pinDecision;
+
   /// GPS only: the address the map provider resolved for the pin. Assistive display text — never authoritative and never priced.
   final String? formattedAddress;
 
@@ -276,6 +295,7 @@ class AddressInput {
         json['latitude'] = latitude;
         json['longitude'] = longitude;
       }
+      if (pinDecision != null && latitude != null) json['pinDecision'] = pinDecision!.wire;
     } else {
       json['latitude'] = latitude;
       json['longitude'] = longitude;
@@ -295,5 +315,37 @@ class AddressInput {
     if (mode == AddressMode.gps) put('formattedAddress', formattedAddress);
     if (isDefault != null) json['isDefault'] = isDefault;
     return json;
+  }
+}
+
+/// PD-035: how a saved pin is treated against its neighborhood.
+enum PinDecision {
+  check('CHECK'),
+  keep('KEEP');
+
+  const PinDecision(this.wire);
+  final String wire;
+}
+
+/// PD-035: the server's address check — does a map pin agree with the chosen neighborhood / village?
+class PinCheckResult {
+  const PinCheckResult(
+      {required this.status, this.ownDistanceMeters, this.suggestedZone});
+
+  /// OK, MISMATCH or NOT_CHECKED.
+  final String status;
+  final int? ownDistanceMeters;
+
+  /// The nearer neighborhood the app suggests switching to; null when none is nearer.
+  final DeliveryZone? suggestedZone;
+  bool get mismatch => status == 'MISMATCH';
+
+  factory PinCheckResult.fromJson(Map<String, dynamic> json) {
+    final z = json['suggestedZone'];
+    return PinCheckResult(
+      status: json['status'] as String? ?? 'NOT_CHECKED',
+      ownDistanceMeters: (json['ownDistanceMeters'] as num?)?.toInt(),
+      suggestedZone: z is Map<String, dynamic> ? DeliveryZone.fromJson(z) : null,
+    );
   }
 }

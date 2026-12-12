@@ -25,6 +25,19 @@ export interface RouteEndpoint {
   label: string | null;
   /** CUSTOMER: chosen in the cart. DEFAULT: the service's configured default (Admin Dashboard). Never the customer's home address unless they chose it. */
   source: 'CUSTOMER' | 'DEFAULT' | 'ADDRESS';
+  /**
+   * PD-035 (owner 2026-12-12): where the fee is measured from, when that is not this point. Set only on the customer's address end when
+   * its pin is not yet checked or kept: the fee uses the neighborhood centre, while `latitude` / `longitude` stay the pin the driver
+   * goes to.
+   */
+  pricedFrom?: { latitude: number; longitude: number };
+}
+
+/** The point a route end is priced from (PD-035): `pricedFrom` when set, else the end itself. */
+export function pricingPoint(end: RouteEndpoint): RouteEndpoint {
+  if (!end.pricedFrom) return end;
+  const { pricedFrom, ...rest } = end;
+  return { ...rest, latitude: pricedFrom.latitude, longitude: pricedFrom.longitude };
 }
 
 /**
@@ -129,12 +142,14 @@ export class HatlyServicePricingService {
     // road distance when a routing service is connected, otherwise the straight-line distance × 1.3.
     {
       const roadAvailable = this.deliveryFeeCalculationService.roadDistancePricingAvailable;
+      // PD-035: measured between the pricing points (the neighborhood centre for an unchecked address pin); the route keeps the pins.
+      const from = pricingPoint(origin), to = pricingPoint(destination);
       const route0 = roadAvailable
-        ? await this.deliveryFeeCalculationService.calculateRouteBaseFee(origin, destination)
-        : await this.deliveryFeeCalculationService.straightLineRouteBaseFee(origin, destination);
+        ? await this.deliveryFeeCalculationService.calculateRouteBaseFee(from, to)
+        : await this.deliveryFeeCalculationService.straightLineRouteBaseFee(from, to);
       const multiplierUsed = await this.businessConfigService.getHatlyServiceDeliveryFeeMultiplier();
       // PD-024 (owner 2026-12-05): the same formula as a store order — the hub → "From" surcharge is added before the multiplier.
-      const farStoreSurcharge = params.hub ? await this.deliveryFeeCalculationService.farStoreSurcharge(params.hub, origin) : null;
+      const farStoreSurcharge = params.hub ? await this.deliveryFeeCalculationService.farStoreSurcharge(params.hub, from) : null;
       const baseFeeMinor = route0.baseFeeMinor + (farStoreSurcharge?.surchargeMinor ?? 0);
       return {
         // Integer minor units: round half up to the nearest piastre (an integer times a ≤4-decimal factor).

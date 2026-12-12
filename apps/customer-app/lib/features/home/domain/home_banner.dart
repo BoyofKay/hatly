@@ -1,5 +1,6 @@
 /// Where tapping a banner leads (mirrors the backend's `HomeBannerActionType`; there is deliberately no external link).
-enum HomeBannerAction { none, product, vendor, sector }
+/// [service] opens the general Hatly / Wasaly request form and, like [none], has no target.
+enum HomeBannerAction { none, product, vendor, sector, service }
 
 /// An admin-managed promotional banner on Home (`GET /home-banners`). Only banners the server considers eligible right now ever
 /// arrive here; the app adds no filtering of its own beyond refusing items it cannot display safely.
@@ -38,9 +39,10 @@ class HomeBanner {
           : title;
 
   bool get isTappable =>
-      action != HomeBannerAction.none &&
-      targetId != null &&
-      targetId!.isNotEmpty;
+      action == HomeBannerAction.service ||
+      (action != HomeBannerAction.none &&
+          targetId != null &&
+          targetId!.isNotEmpty);
 
   /// Null when the item is unusable (no id/title/image) — the caller drops it instead of failing the whole list.
   static HomeBanner? tryParse(Object? raw) {
@@ -60,6 +62,7 @@ class HomeBanner {
       'PRODUCT' => HomeBannerAction.product,
       'VENDOR' => HomeBannerAction.vendor,
       'SECTOR' => HomeBannerAction.sector,
+      'SERVICE' => HomeBannerAction.service,
       _ => HomeBannerAction.none,
     };
     final target = raw['actionTargetId'];

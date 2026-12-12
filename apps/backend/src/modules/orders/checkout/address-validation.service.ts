@@ -101,7 +101,7 @@ export class AddressValidationService {
     if (!address || address.customerId !== customerId || !address.isActive) {
       throw new NotFoundException({ message: 'Address not found.', details: { code: 'ADDRESS_NOT_FOUND' } });
     }
-    return this.normalize({
+    const snapshot = this.normalize({
       mode: address.mode ?? undefined,
       line1: address.line1,
       latitude: address.latitude,
@@ -118,6 +118,9 @@ export class AddressValidationService {
       landmark: address.landmark ?? undefined,
       formattedAddress: address.formattedAddress ?? undefined,
     });
+    // PD-035: only a SAVED address can carry a confirmed pin (never a client-sent one); set only when true so other quotes keep their hash.
+    if (address.pinConfirmed && snapshot.latitude != null) snapshot.pinConfirmed = true;
+    return snapshot;
   }
 
   /**
@@ -185,7 +188,7 @@ export class AddressValidationService {
       return blocked('INVALID_DELIVERY_LOCATION', 'The selected location is not valid.');
     }
 
-    // MANUAL METHOD: the selected zone is the boundary and its fixed fee the base fee — a pin (there should be none) is never priced.
+    // MANUAL METHOD: the selected zone is the boundary and its fixed fee the base fee — the zone bounds the address; the fee point is chosen by the planner (PD-035: a checked or kept pin, else the zone centre).
     if (options.zoneAuthoritative || address.mode === AddressMode.MANUAL) {
       if (!zone) return blocked('ADDRESS_ZONE_REQUIRED', 'Choose the delivery area (zone) of this address.');
       serviceAreaId = zoneServiceAreaId!;

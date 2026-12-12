@@ -37,6 +37,15 @@ describe('E2E — request-based password reset (all user types)', () => {
     const unknown = await call('post', undefined, '/auth/password-reset/request', { phone: '+201088888888' });
     expect(same.status).toBe(202);
     expect(unknown.body.message).toBe(same.body.message);
+    // an unregistered phone gets the same answer but records nothing (nothing for staff to act on), in any form of the number
+    expect(unknown.status).toBe(202);
+    await call('post', undefined, '/auth/password-reset/request', { phone: '01088888888', accountType: 'CUSTOMER' });
+    const [{ n }] = await world.ds.query(`SELECT count(*)::int AS n FROM password_reset_requests r JOIN users u ON u.id = r.user_id WHERE u.phone LIKE '%1088888888'`);
+    expect(n).toBe(0);
+    // a phone that is only a driver: a request from the customer app records nothing either
+    const onlyDriver = await s.driver({ lat: 30.42, lng: 31.56, fullName: 'Only Driver' });
+    await call('post', undefined, '/auth/password-reset/request', { phone: onlyDriver.phone, accountType: 'CUSTOMER' });
+    expect((await world.ds.query(`SELECT 1 FROM password_reset_requests WHERE user_id = $1`, [onlyDriver.id])).length).toBe(0);
 
     const viewer = await s.admin([Permission.VIEW_ORDERS], 'No Reset Rights');
     expect((await call('get', viewer.accessToken, '/admin/password-reset-requests')).status).toBe(403);

@@ -1106,7 +1106,7 @@
   "addressMethodGpsTitle": "استخدم موقعي الحالي (GPS)",
   "addressMethodGpsHint": "بنقرأ موقعك ونحسب التوصيل على حسب مسافة الطريق. مش محتاج تختار منطقة ولا تكتب عنوان.",
   "addressMethodManualTitle": "هكتب عنواني بنفسي",
-  "addressMethodManualHint": "اختار منطقتك واكتب عنوانك بالتفصيل. التوصيل بسعر المنطقة الثابت. مفيش طلب لموقعك.",
+  "addressMethodManualHint": "اختار منطقتك واكتب عنوانك بالتفصيل. تحديد مكانك على الخريطة اختياري وبيخلّي سعر التوصيل أدق.",
   "addressMethodGpsUnavailable": "التوصيل بالموقع (GPS) مش متاح دلوقتي. اكتب عنوانك بنفسك.",
   "addressChangeMethod": "تغيير طريقة العنوان",
   "addressChangeMethodTitle": "تغيير طريقة العنوان؟",
@@ -1456,7 +1456,7 @@
   "errRouteSamePoint": "لا يمكن أن تكون نقطة البداية والنهاية نفس المكان.",
   "errPickupNotForService": "طلبات هاتلي ووصّلي تُوصَّل — الاستلام من المكان غير متاح.",
   "addressPinOptionalTitle": "الموقع على الخريطة (اختياري)",
-  "addressPinOptionalHelp": "يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.",
+  "addressPinOptionalHelp": "بيساعد المندوب يوصلك وبيخلّي سعر التوصيل أدق. من غيره بنستخدم نُص منطقتك.",
   "addressPinOptionalAdd": "حدد موقعًا على الخريطة",
   "addressPinOptionalRemove": "إزالة الدبوس",
   "addressPinOptionalButton": "حدد موقعًا على الخريطة (اختياري)",
@@ -1600,7 +1600,8 @@
   "@notificationTransferActionBody": {"placeholders": {"order": {"type": "String"}}},
   "wasalyConsentTitle": "قبل توصيل طلبك",
   "wasalyConsentAccept": "موافق، أكّد الطلب",
-  "wasalyConsentTickAll": "علّم على كل البنود علشان تكمل.",
+  "wasalyConsentTickAll": "علّم على المربع علشان تكمل.",
+  "wasalyConsentAcceptAll": "أوافق على الشروط والأحكام",
   "wasalyConsentLoadError": "تعذّر تحميل الشروط. حاول مرة أخرى.",
   "checkoutErrorWasalyConsent": "شروط «وصّلي لمكان» اتحدّثت. اقراها ووافق عليها تاني.",
   "serviceClosedBadge": "مقفولة دلوقتي",
@@ -1653,5 +1654,45 @@
   "forgotSmsPassExpired": "انتهت مهلة هذه الخطوة (10 دقائق). ابدأ من جديد.",
   "forgotSmsUseForm": "من فضلك استخدم نموذج الطلب بالأسفل وسيساعدك فريقنا.",
   "forgotSmsFailedUseForm": "لم نتمكن من إرسال رمز SMS. من فضلك استخدم نموذج الطلب بالأسفل.",
-  "forgotNoAccess": "لا تصلك الرسالة على هذا الرقم؟"
+  "forgotNoAccess": "لا تصلك الرسالة على هذا الرقم؟",
+  "messageFromHatly": "رسالة من هاتلي",
+  "messageOpen": "ودّيني هناك",
+  "messageClose": "إغلاق",
+  "addressLocating": "بنحدد موقعك…",
+  "addressLocationFailed": "معرفناش نحدد موقعك. اختار المنطقة، أو حط الدبوس على الخريطة بنفسك.",
+  "addressZoneSuggestedFromPin": "اخترنا المنطقة دي على حسب الدبوس — تقدر تغيّرها.",
+  "pinCheckTitle": "الدبوس في المنطقة الصح؟",
+  "pinCheckCloserTo": "الدبوس اللي حطيته أقرب إلى «{suggested}» مش «{chosen}».",
+  "@pinCheckCloserTo": {
+    "placeholders": {
+      "suggested": {
+        "type": "String"
+      },
+      "chosen": {
+        "type": "String"
+      }
+    }
+  },
+  "pinCheckFarFrom": "الدبوس اللي حطيته بعيد عن «{chosen}».",
+  "@pinCheckFarFrom": {
+    "placeholders": {
+      "chosen": {
+        "type": "String"
+      }
+    }
+  },
+  "pinCheckQuestion": "رسوم التوصيل بتتحسب من مكان الدبوس. تغيّر المنطقة ولا تسيب الاتنين زي ما هم؟",
+  "pinCheckSwitch": "غيّر إلى «{name}»",
+  "@pinCheckSwitch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pinCheckKeep": "سيبهم زي ما هم",
+  "pinCheckMovePin": "حرّك الدبوس",
+  "mapPointMoveFirst": "حرّك الخريطة لحد ما الدبوس يبقى على مكانك بالظبط، أو دوس على زرار موقعي الحالي.",
+  "pinCheckQuestionFar": "رسوم التوصيل بتتحسب من مكان الدبوس. تحرّك الدبوس ولا تسيب الاتنين زي ما هم؟",
+  "pinCheckQuestionKeepOnly": "رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني."
 }

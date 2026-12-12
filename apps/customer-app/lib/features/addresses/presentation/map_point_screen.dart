@@ -32,14 +32,24 @@ bool insideServiceAreas(
         a.radiusMeters);
 
 /// Opens the full-screen map and returns the chosen point, or null when the customer goes back.
+///
+/// PD-035 (owner 2026-12-12), for an address pin ([requireMove]): the point counts only once the customer placed it — moved the map,
+/// used "my location" or chose a search result. A starting point that is only a suggestion ([startIsSuggestion], e.g. the chosen
+/// neighborhood's centre) cannot be confirmed untouched, so an unmoved default pin is never saved.
 Future<LatLng?> pickPointOnMap(BuildContext context,
-    {double? latitude, double? longitude, LatLng? avoid}) {
+    {double? latitude,
+    double? longitude,
+    LatLng? avoid,
+    bool requireMove = false,
+    bool startIsSuggestion = false}) {
   return Navigator.of(context).push<LatLng>(MaterialPageRoute(
     fullscreenDialog: true,
     builder: (_) => MapPointScreen(
         latitude: latitude,
         longitude: longitude,
         avoid: avoid,
+        requireMove: requireMove,
+        startIsSuggestion: startIsSuggestion,
         showTiles: MapPointScreen.tilesEnabled),
   ));
 }
@@ -53,7 +63,15 @@ class MapPointScreen extends ConsumerStatefulWidget {
       this.latitude,
       this.longitude,
       this.avoid,
+      this.requireMove = false,
+      this.startIsSuggestion = false,
       this.showTiles = true});
+
+  /// PD-035: the point must be placed by the customer before it can be confirmed (see [pickPointOnMap]).
+  final bool requireMove;
+
+  /// PD-035: [latitude]/[longitude] are only where the map opens (a neighborhood centre), not the customer's own point.
+  final bool startIsSuggestion;
 
   /// Widget tests turn the network map tiles off.
   static bool tilesEnabled = true;
@@ -78,6 +96,9 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
   String? _message;
   bool _movedToArea = false;
 
+  /// PD-035: the customer placed the point (moved the map, "my location", a search result) — or it is their saved pin.
+  late bool _placed;
+
   /// Search matches to choose from (owner UAT 2026-11-28, ML-06).
   List<({double latitude, double longitude, String label})> _results = const [];
 
@@ -87,11 +108,13 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
   @override
   void initState() {
     super.initState();
+    _placed = widget.latitude != null && !widget.startIsSuggestion;
     _center = widget.latitude != null && widget.longitude != null
         ? LatLng(widget.latitude!, widget.longitude!)
         : const LatLng(30.4167, 31.5667);
     // Owner UAT 2026-11-28 (ML-06): show where the phone is. Only when the place is new (no point yet); the customer can still move
     // the map anywhere. A refused or unavailable location just leaves the map where it is.
+    // PD-035: a neighborhood chosen first opens the map at its centre instead (the my-location button still works).
     if (widget.latitude == null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         try {
@@ -105,6 +128,7 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
               r.latitude,
               r.longitude)) {
             _moveTo(r.latitude, r.longitude);
+            setState(() => _placed = true);
           }
         } catch (_) {/* stay over the served area */}
       });
@@ -139,6 +163,7 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
         setState(() => _message = l10n.addressSearchNoResult);
       } else if (found.length == 1) {
         _moveTo(found.first.latitude, found.first.longitude);
+        _placed = true;
       } else {
         setState(() => _results = found);
       }
@@ -150,7 +175,10 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
   }
 
   void _choose(({double latitude, double longitude, String label}) r) {
-    setState(() => _results = const []);
+    setState(() {
+      _results = const [];
+      _placed = true;
+    });
     _moveTo(r.latitude, r.longitude);
   }
 
@@ -164,7 +192,10 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
       final r =
           await ref.read(deviceLocationServiceProvider).getCurrentLocation();
       if (!mounted) return;
-      setState(() => _me = LatLng(r.latitude, r.longitude));
+      setState(() {
+        _me = LatLng(r.latitude, r.longitude);
+        _placed = true;
+      });
       _moveTo(r.latitude, r.longitude);
     } catch (_) {
       if (mounted) {
@@ -198,7 +229,9 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
             samePlaceMeters;
     final blocker = !inside
         ? l10n.mapPointOutsideArea
-        : (same ? l10n.mapPointSameAsOther : null);
+        : (same
+            ? l10n.mapPointSameAsOther
+            : (widget.requireMove && !_placed ? l10n.mapPointMoveFirst : null));
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.mapPointTitle)),
@@ -210,7 +243,12 @@ class _MapPointScreenState extends ConsumerState<MapPointScreen> {
             initialCenter: _center,
             initialZoom: widget.latitude != null ? 17 : 14,
             onPositionChanged: (camera, hasGesture) {
-              if (hasGesture) setState(() => _center = camera.center);
+              if (hasGesture) {
+                setState(() {
+                  _center = camera.center;
+                  _placed = true;
+                });
+              }
             },
           ),
           children: [

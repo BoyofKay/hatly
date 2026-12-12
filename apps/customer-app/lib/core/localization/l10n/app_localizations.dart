@@ -4013,7 +4013,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressMethodManualHint.
   ///
   /// In ar, this message translates to:
-  /// **'اختار منطقتك واكتب عنوانك بالتفصيل. التوصيل بسعر المنطقة الثابت. مفيش طلب لموقعك.'**
+  /// **'اختار منطقتك واكتب عنوانك بالتفصيل. تحديد مكانك على الخريطة اختياري وبيخلّي سعر التوصيل أدق.'**
   String get addressMethodManualHint;
 
   /// No description provided for @addressMethodGpsUnavailable.
@@ -5363,7 +5363,7 @@ abstract class AppLocalizations {
   /// No description provided for @addressPinOptionalHelp.
   ///
   /// In ar, this message translates to:
-  /// **'يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.'**
+  /// **'بيساعد المندوب يوصلك وبيخلّي سعر التوصيل أدق. من غيره بنستخدم نُص منطقتك.'**
   String get addressPinOptionalHelp;
 
   /// No description provided for @addressPinOptionalAdd.
@@ -6005,8 +6005,14 @@ abstract class AppLocalizations {
   /// No description provided for @wasalyConsentTickAll.
   ///
   /// In ar, this message translates to:
-  /// **'علّم على كل البنود علشان تكمل.'**
+  /// **'علّم على المربع علشان تكمل.'**
   String get wasalyConsentTickAll;
+
+  /// No description provided for @wasalyConsentAcceptAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوافق على الشروط والأحكام'**
+  String get wasalyConsentAcceptAll;
 
   /// No description provided for @wasalyConsentLoadError.
   ///
@@ -6319,6 +6325,102 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'لا تصلك الرسالة على هذا الرقم؟'**
   String get forgotNoAccess;
+
+  /// No description provided for @messageFromHatly.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسالة من هاتلي'**
+  String get messageFromHatly;
+
+  /// No description provided for @messageOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'ودّيني هناك'**
+  String get messageOpen;
+
+  /// No description provided for @messageClose.
+  ///
+  /// In ar, this message translates to:
+  /// **'إغلاق'**
+  String get messageClose;
+
+  /// No description provided for @addressLocating.
+  ///
+  /// In ar, this message translates to:
+  /// **'بنحدد موقعك…'**
+  String get addressLocating;
+
+  /// No description provided for @addressLocationFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'معرفناش نحدد موقعك. اختار المنطقة، أو حط الدبوس على الخريطة بنفسك.'**
+  String get addressLocationFailed;
+
+  /// No description provided for @addressZoneSuggestedFromPin.
+  ///
+  /// In ar, this message translates to:
+  /// **'اخترنا المنطقة دي على حسب الدبوس — تقدر تغيّرها.'**
+  String get addressZoneSuggestedFromPin;
+
+  /// No description provided for @pinCheckTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدبوس في المنطقة الصح؟'**
+  String get pinCheckTitle;
+
+  /// No description provided for @pinCheckCloserTo.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدبوس اللي حطيته أقرب إلى «{suggested}» مش «{chosen}».'**
+  String pinCheckCloserTo(String suggested, String chosen);
+
+  /// No description provided for @pinCheckFarFrom.
+  ///
+  /// In ar, this message translates to:
+  /// **'الدبوس اللي حطيته بعيد عن «{chosen}».'**
+  String pinCheckFarFrom(String chosen);
+
+  /// No description provided for @pinCheckQuestion.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسوم التوصيل بتتحسب من مكان الدبوس. تغيّر المنطقة ولا تسيب الاتنين زي ما هم؟'**
+  String get pinCheckQuestion;
+
+  /// No description provided for @pinCheckSwitch.
+  ///
+  /// In ar, this message translates to:
+  /// **'غيّر إلى «{name}»'**
+  String pinCheckSwitch(String name);
+
+  /// No description provided for @pinCheckKeep.
+  ///
+  /// In ar, this message translates to:
+  /// **'سيبهم زي ما هم'**
+  String get pinCheckKeep;
+
+  /// No description provided for @pinCheckMovePin.
+  ///
+  /// In ar, this message translates to:
+  /// **'حرّك الدبوس'**
+  String get pinCheckMovePin;
+
+  /// No description provided for @mapPointMoveFirst.
+  ///
+  /// In ar, this message translates to:
+  /// **'حرّك الخريطة لحد ما الدبوس يبقى على مكانك بالظبط، أو دوس على زرار موقعي الحالي.'**
+  String get mapPointMoveFirst;
+
+  /// No description provided for @pinCheckQuestionFar.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسوم التوصيل بتتحسب من مكان الدبوس. تحرّك الدبوس ولا تسيب الاتنين زي ما هم؟'**
+  String get pinCheckQuestionFar;
+
+  /// No description provided for @pinCheckQuestionKeepOnly.
+  ///
+  /// In ar, this message translates to:
+  /// **'رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني.'**
+  String get pinCheckQuestionKeepOnly;
 }
 
 class _AppLocalizationsDelegate

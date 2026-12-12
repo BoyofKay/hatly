@@ -100,3 +100,10 @@ test('banner shape: an unreadable size is refused', () => {
   assert.match(checkBannerShape(0, 0)!, /could not be read/);
   assert.match(checkBannerShape(Number.NaN, 600)!, /could not be read/);
 });
+
+test('a banner that opens the Hatly / Wasaly request form needs no target, and switching to it clears an old one', () => {
+  assert.deepEqual(buildCreateBody(form({ actionType: 'SERVICE', sectorId: UUID })), { ok: true, body: { title: 'Eid sale', sortOrder: 0, actionType: 'SERVICE' } });
+  const u = buildUpdateBody(form({ actionType: 'SERVICE', productId: UUID }));
+  assert.equal(u.ok, true);
+  if (u.ok) assert.equal(u.body.actionTargetId, null);
+});

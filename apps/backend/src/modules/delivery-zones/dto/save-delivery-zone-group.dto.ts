@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested, IsNumber } from 'class-validator';
+import { ArrayMinSize, IsArray, IsIn, IsBoolean, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested, IsNumber } from 'class-validator';
 import { MAX_ZONE_DELIVERY_FEE_MINOR } from './create-delivery-zone.dto';
 
 const SINGLE_NAME = /^[^,،;|\r\n]+$/;
@@ -29,6 +29,11 @@ export class SaveDeliveryZoneGroupDto {
   @IsString() @MaxLength(150) @Matches(/\S/) @Matches(SINGLE_NAME) zoneNameAr: string;
   @IsInt() @Min(0) @Max(100000) displayOrder: number;
   @IsBoolean() isActive: boolean;
+  /**
+   * Owner decision 2026-12-12 (PD-035): a TOWN or VILLAGE delivery zone — picks the address check distances for all its
+   * neighborhoods / villages. Omitted (an older panel): unchanged; a new zone is a VILLAGE.
+   */
+  @IsOptional() @IsIn(['TOWN', 'VILLAGE']) areaType?: 'TOWN' | 'VILLAGE';
 
   @IsArray() @ArrayMinSize(1) @ValidateNested({each:true}) @Type(() => NeighborhoodEntryDto)
   neighborhoods: NeighborhoodEntryDto[];

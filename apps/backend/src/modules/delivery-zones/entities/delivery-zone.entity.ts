@@ -75,6 +75,13 @@ export class DeliveryZone extends BaseEntity {
   @Column({ name: 'parent_is_active', type: 'boolean', default: true })
   parentIsActive: boolean;
 
+  /**
+   * Owner decision 2026-12-12 (PD-035): whether the delivery zone (the first level) is a TOWN or a VILLAGE zone — set per zone and
+   * stored on each of its rows, like `parentIsActive`. It only picks which address check ("Switch or keep?") distances apply.
+   */
+  @Column({ name: 'area_type', type: 'varchar', length: 10, default: 'VILLAGE' })
+  areaType: DeliveryAreaType;
+
   /** Metadata only — never a pricing/serviceability input. Both null or both set. */
   @Column({ name: 'representative_latitude', type: 'double precision', nullable: true })
   representativeLatitude?: number | null;
@@ -82,6 +89,8 @@ export class DeliveryZone extends BaseEntity {
   @Column({ name: 'representative_longitude', type: 'double precision', nullable: true })
   representativeLongitude?: number | null;
 }
+
+export type DeliveryAreaType = 'TOWN' | 'VILLAGE';
 
 /** What a customer (and an order snapshot) may know about a zone: names and its base fee. Never internal admin metadata. */
 export interface DeliveryZoneSummary {
@@ -109,4 +118,9 @@ export function toDeliveryZoneSummary(zone: DeliveryZone): DeliveryZoneSummary {
     governorate: zone.governorate,
     governorateAr: zone.governorateAr,
   };
+}
+
+/** A zone a customer may deliver to now: active, its delivery zone active, selectable, not removed, its service area active. */
+export function isZoneServiceable(zone: DeliveryZone | null | undefined): boolean {
+  return !!zone && zone.isActive && zone.parentIsActive !== false && zone.isSelectable !== false && !zone.deletedAt && zone.serviceArea?.isActive !== false;
 }

@@ -2229,7 +2229,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addressMethodManualHint =>
-      'اختار منطقتك واكتب عنوانك بالتفصيل. التوصيل بسعر المنطقة الثابت. مفيش طلب لموقعك.';
+      'اختار منطقتك واكتب عنوانك بالتفصيل. تحديد مكانك على الخريطة اختياري وبيخلّي سعر التوصيل أدق.';
 
   @override
   String get addressMethodGpsUnavailable =>
@@ -2995,7 +2995,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get addressPinOptionalHelp =>
-      'يساعد المندوب في الوصول إليك ويجعل سعر مشاوير هاتلي / وصّلي أدق. بدونه يُستخدم مركز منطقتك.';
+      'بيساعد المندوب يوصلك وبيخلّي سعر التوصيل أدق. من غيره بنستخدم نُص منطقتك.';
 
   @override
   String get addressPinOptionalAdd => 'حدد موقعًا على الخريطة';
@@ -3412,7 +3412,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get wasalyConsentAccept => 'موافق، أكّد الطلب';
 
   @override
-  String get wasalyConsentTickAll => 'علّم على كل البنود علشان تكمل.';
+  String get wasalyConsentTickAll => 'علّم على المربع علشان تكمل.';
+
+  @override
+  String get wasalyConsentAcceptAll => 'أوافق على الشروط والأحكام';
 
   @override
   String get wasalyConsentLoadError => 'تعذّر تحميل الشروط. حاول مرة أخرى.';
@@ -3596,4 +3599,64 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotNoAccess => 'لا تصلك الرسالة على هذا الرقم؟';
+
+  @override
+  String get messageFromHatly => 'رسالة من هاتلي';
+
+  @override
+  String get messageOpen => 'ودّيني هناك';
+
+  @override
+  String get messageClose => 'إغلاق';
+
+  @override
+  String get addressLocating => 'بنحدد موقعك…';
+
+  @override
+  String get addressLocationFailed =>
+      'معرفناش نحدد موقعك. اختار المنطقة، أو حط الدبوس على الخريطة بنفسك.';
+
+  @override
+  String get addressZoneSuggestedFromPin =>
+      'اخترنا المنطقة دي على حسب الدبوس — تقدر تغيّرها.';
+
+  @override
+  String get pinCheckTitle => 'الدبوس في المنطقة الصح؟';
+
+  @override
+  String pinCheckCloserTo(String suggested, String chosen) {
+    return 'الدبوس اللي حطيته أقرب إلى «$suggested» مش «$chosen».';
+  }
+
+  @override
+  String pinCheckFarFrom(String chosen) {
+    return 'الدبوس اللي حطيته بعيد عن «$chosen».';
+  }
+
+  @override
+  String get pinCheckQuestion =>
+      'رسوم التوصيل بتتحسب من مكان الدبوس. تغيّر المنطقة ولا تسيب الاتنين زي ما هم؟';
+
+  @override
+  String pinCheckSwitch(String name) {
+    return 'غيّر إلى «$name»';
+  }
+
+  @override
+  String get pinCheckKeep => 'سيبهم زي ما هم';
+
+  @override
+  String get pinCheckMovePin => 'حرّك الدبوس';
+
+  @override
+  String get mapPointMoveFirst =>
+      'حرّك الخريطة لحد ما الدبوس يبقى على مكانك بالظبط، أو دوس على زرار موقعي الحالي.';
+
+  @override
+  String get pinCheckQuestionFar =>
+      'رسوم التوصيل بتتحسب من مكان الدبوس. تحرّك الدبوس ولا تسيب الاتنين زي ما هم؟';
+
+  @override
+  String get pinCheckQuestionKeepOnly =>
+      'رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني.';
 }

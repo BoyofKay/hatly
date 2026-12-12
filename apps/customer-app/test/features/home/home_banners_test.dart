@@ -243,6 +243,19 @@ void main() {
           {'sectorId': 's1', 'sectorName': 'صيدليات'});
     });
 
+    test('a "request form" banner opens the general Hatly / Wasaly form, with no target needed', () {
+      final b = HomeBanner.tryParse({
+        'id': 'b',
+        'title': 'T',
+        'imageUrl': '/u.png',
+        'actionType': 'SERVICE',
+        'actionTargetId': null
+      })!;
+      expect(b.action, HomeBannerAction.service);
+      expect(b.isTappable, isTrue);
+      expect(bannerRoute(b, arabic: true), '/hatly-service');
+    });
+
     test('an informative banner (or one without a usable target) leads nowhere',
         () {
       expect(bannerRoute(_banner('b'), arabic: false), isNull);

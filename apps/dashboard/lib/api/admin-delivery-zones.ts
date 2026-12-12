@@ -21,6 +21,8 @@ export interface DeliveryZone {
   areaOrder?: number;
   isActive: boolean;
   parentIsActive: boolean;
+  /** PD-035: the delivery zone is a TOWN or VILLAGE zone (older backends: absent). */
+  areaType?: 'TOWN' | 'VILLAGE';
   isSelectable: boolean;
   representativeLatitude: number | null;
   representativeLongitude: number | null;
@@ -94,6 +96,7 @@ export interface ZoneGroupSaveInput {
   zoneNameAr: string;
   displayOrder: number;
   isActive: boolean;
+  areaType?: 'TOWN' | 'VILLAGE';
   /** centerLatitude/Longitude (owner 2026-11-29): the neighborhood's centre point — both or neither; null clears; inside the service area. */
   neighborhoods: Array<{ id?: string; name: string; nameAr: string; deliveryFeeMinor: number; isActive: boolean; centerLatitude: number | null; centerLongitude: number | null }>;
 }
