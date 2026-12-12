@@ -1013,3 +1013,16 @@ Why: customers' pins were sometimes far from the neighborhood they chose, and a 
 - **Saved addresses from before:** asked once at checkout ("Switch" or "Keep"; no "move the pin" there). Nothing changes without the customer's answer; until then the neighborhood centre prices the order. Addresses whose pin already passes the check were marked as passed when the change was installed.
 - **Admin help text** for the customer point was corrected to this rule.
 - Overrides: the "hand-typed pin is never priced" rule of PD-024 and "the pin never changes a store order's zone fee" of PD-018 item 3 (both marked, kept as history).
+
+### PD-036 — Owner decisions of 2026-12-12: how a store's menu sections appear in the customer app (APPROVED; `iteration/2026-12-12-store-category-view`)
+
+Why: stores with many sections (supermarkets) are hard to browse with small chips; the customer should pick a section first, then see its products.
+
+- **One setting per store** (Admin → Vendors / المتاجر → open the store → *Menu look in the app* / «شكل المنيو في التطبيق»), the same for all its branches:
+  - **Automatic** (default for every store): large tiles when the store has **8 or more** sections with items a customer can see, small chips otherwise.
+  - **Small buttons** (chips at the top — the look before this change).
+  - **Large tiles** (always).
+- **Large tiles:** the store opens on its sections, two per row, each with a picture and the section name; a section with no visible items gets no tile, and the last tile, **All items** / «كل المنتجات», opens the whole menu. Tapping one shows that section's products, with the chips at the top to switch sections; the first chip, **Sections** / **الأقسام**, and the phone's Back return to the tiles. Searching, sorting or filtering shows the matching products as before. A store with no items keeps its "Order with Hatly Service" invite.
+- **Section picture:** uploaded per section in the branch menu (Admin → Branch → Categories → Edit; JPEG/PNG/WebP up to 5 MB, saved immediately, can be removed). Without one, the tile shows the photo of the first approved, not deleted item of that section in the menu's order (as the store lists it), else an icon.
+- **One level only.** Sub-sections inside a section are not built; the owner will decide later.
+- Older customer app versions ignore the setting and keep the chips. Nothing changes for orders, prices or the driver.

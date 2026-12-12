@@ -6,8 +6,13 @@ export interface Vendor {
   nameAr: string | null;
   logoUrl: string | null;
   coverImageUrl?: string | null;
+  /** PD-036: how the store's menu categories appear in the customer app. */
+  categoryView?: StoreCategoryView;
   isActive: boolean;
 }
+
+/** PD-036 (owner 2026-12-12): AUTO = large tiles when the store has 8 or more categories, small chips otherwise. */
+export type StoreCategoryView = 'AUTO' | 'CHIPS' | 'TILES';
 
 export interface VendorBranch {
   id: string;
@@ -81,7 +86,7 @@ export async function createVendor(input: CreateVendorInput): Promise<Vendor> {
   return res.data.data;
 }
 
-export async function updateVendor(id: string, input: Partial<CreateVendorInput>): Promise<Vendor> {
+export async function updateVendor(id: string, input: Partial<CreateVendorInput> & { categoryView?: StoreCategoryView }): Promise<Vendor> {
   const res = await apiClient.patch(`/admin/vendors/${id}`, input);
   return res.data.data;
 }

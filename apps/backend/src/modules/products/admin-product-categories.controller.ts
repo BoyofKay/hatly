@@ -1,5 +1,9 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags } from '@nestjs/swagger';
+import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
+import { RateLimitPolicies, Throttled } from '../../common/throttling/rate-limit-policies';
+import { requireUploadedFile, singleFileMultipartLimits } from './multipart-limits';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../permissions/permission.enum';
 import { ProductsService } from './products.service';
@@ -53,6 +57,27 @@ export class AdminProductCategoriesController {
   async update(@Param('id') id: string, @Body() dto: UpdateProductCategoryDto) {
     const category = await this.productsService.adminUpdateCategory(id, dto);
     return { data: category };
+  }
+
+  /** PD-036: the category tile's picture — `multipart/form-data`, one file in `image` (JPEG/PNG/WebP, up to 5 MB), like a store logo. */
+  @Post(':id/image')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  @Throttled(RateLimitPolicies.productImageUpload)
+  @UseInterceptors(FileInterceptor('image', { limits: singleFileMultipartLimits(5 * 1024 * 1024) }))
+  async uploadImage(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    return { data: await this.productsService.adminUploadCategoryImage(id, requireUploadedFile(file, 'image'), user.id) };
+  }
+
+  /** PD-036: remove the picture; the tile shows the category's first product photo again. */
+  @Delete(':id/image')
+  @RequiresPermission(Permission.MANAGE_CATALOG)
+  @Throttled(RateLimitPolicies.productImageUpload)
+  async removeImage(@Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.productsService.adminRemoveCategoryImage(id) };
   }
 
   @Patch(':id/activate')

@@ -6421,6 +6421,30 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'رسوم التوصيل هتتحسب من مكان الدبوس. لو مش صح، عدّل العنوان من عناويني.'**
   String get pinCheckQuestionKeepOnly;
+
+  /// No description provided for @storeSections.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأقسام'**
+  String get storeSections;
+
+  /// No description provided for @storeSectionsHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختار قسم وشوف منتجاته، أو ابحث عن أي منتج فوق.'**
+  String get storeSectionsHint;
+
+  /// No description provided for @storeSectionOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح قسم {name}'**
+  String storeSectionOpen(String name);
+
+  /// No description provided for @storeAllItems.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل المنتجات'**
+  String get storeAllItems;
 }
 
 class _AppLocalizationsDelegate

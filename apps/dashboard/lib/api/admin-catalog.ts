@@ -7,6 +7,8 @@ export interface ProductCategory {
   nameAr: string | null;
   sortOrder: number;
   isActive: boolean;
+  /** PD-036: the category tile's own picture; null = the app shows the first product photo. */
+  imageUrl?: string | null;
 }
 
 export type PricingUnit = 'PIECE' | 'WEIGHT';
@@ -87,6 +89,19 @@ export async function updateCategory(
   input: Partial<Omit<CreateProductCategoryInput, 'vendorBranchId'>>,
 ): Promise<ProductCategory> {
   const res = await apiClient.patch(`/admin/product-categories/${id}`, input);
+  return res.data.data;
+}
+
+/** PD-036: the category tile's picture. Multipart, field "image" (JPEG/PNG/WebP, up to 5 MB) — the same contract as a store logo. */
+export async function uploadCategoryImage(id: string, file: File): Promise<ProductCategory> {
+  const formData = new FormData();
+  formData.append('image', file);
+  const res = await apiClient.post(`/admin/product-categories/${id}/image`, formData);
+  return res.data.data;
+}
+
+export async function removeCategoryImage(id: string): Promise<ProductCategory> {
+  const res = await apiClient.delete(`/admin/product-categories/${id}/image`);
   return res.data.data;
 }
 

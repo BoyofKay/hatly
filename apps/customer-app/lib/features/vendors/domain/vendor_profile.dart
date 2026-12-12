@@ -12,6 +12,7 @@ class VendorProfile {
     required this.category,
     this.logoUrl,
     this.coverImageUrl,
+    this.categoryView = 'AUTO',
   });
 
   final String id;
@@ -22,4 +23,7 @@ class VendorProfile {
 
   /// The store's wide banner (admin › Stores › Banner). Null → the header falls back to the logo.
   final String? coverImageUrl;
+
+  /// PD-036: how the store's menu sections appear — AUTO, CHIPS or TILES (admin › Stores › Menu look in the app).
+  final String categoryView;
 }

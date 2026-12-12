@@ -78,6 +78,7 @@ class ApiVendorRepository implements VendorRepository {
                 '', // same as _toVendor below — no longer sourced from the legacy Vendor.category column
             logoUrl: vendorJson['logoUrl'] as String?,
             coverImageUrl: vendorJson['coverImageUrl'] as String?,
+            categoryView: vendorJson['categoryView'] as String? ?? 'AUTO',
           ),
           branch: VendorBranchSummary(
             id: json['id'] as String,
