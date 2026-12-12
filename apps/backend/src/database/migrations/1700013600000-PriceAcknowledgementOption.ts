@@ -13,6 +13,8 @@ export class PriceAcknowledgementOption1700013600000 implements MigrationInterfa
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_acknowledgement_only" boolean NOT NULL DEFAULT false`);
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_ready_at" timestamptz NULL`);
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_acknowledged_at" timestamptz NULL`);
+    // A short lock on orders while the check is validated (a few thousand rows today) — fine during the deploy window.
+    await q.query(`ALTER TABLE "orders" DROP CONSTRAINT IF EXISTS "chk_orders_price_ack_or_confirm"`);
     await q.query(
       `ALTER TABLE "orders" ADD CONSTRAINT "chk_orders_price_ack_or_confirm" CHECK (NOT ("requires_price_confirmation" AND "price_acknowledgement_only")) NOT VALID`,
     );

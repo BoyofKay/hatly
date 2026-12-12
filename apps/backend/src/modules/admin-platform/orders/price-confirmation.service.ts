@@ -2,6 +2,7 @@ import { ConflictException, Injectable, Logger, NotFoundException, OnModuleDestr
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { Order } from '../../orders/entities/order.entity';
+import { OrderStatus } from '../../orders/order-status.enum';
 import { AdHocFulfilmentService } from '../../orders/ad-hoc-fulfilment.service';
 import { OrderVendorSegmentStateMachineService } from '../../orders/order-vendor-segment-state-machine.service';
 import { OrderVendorSegmentStatus } from '../../orders/order-vendor-segment-status.enum';
@@ -87,6 +88,9 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
         throw new ConflictException({ message: 'This order has no price to acknowledge.', details: { code: 'NO_PRICE_TO_ACKNOWLEDGE' } });
       }
       if (order.priceAcknowledgedAt) return order.priceAcknowledgedAt;
+      if (order.status === OrderStatus.CANCELLED) {
+        throw new ConflictException({ message: 'This order is cancelled.', details: { code: 'ORDER_CANCELLED' } });
+      }
       if (!order.priceReadyAt) {
         throw new ConflictException({ message: 'Hatly is still pricing your order.', details: { code: 'PRICE_NOT_READY' } });
       }
