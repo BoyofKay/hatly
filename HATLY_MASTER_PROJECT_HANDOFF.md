@@ -70,7 +70,10 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
   - Driver app unchanged since `95f454b` (`1.6.0+36`), so it was not rebuilt.
 - **iOS Plan B package (sent to the owner 2026-12-12):** `hatly-customer-ios-source-1.17.1-b60.zip` from `df22d90`, Team `83YH99T3ND` (the provider's, given by the owner 2026-12-11), SHA-256 `a5df2b148ad11ac1096940cd4dae6b6ad63bc0e0b811dad3740fc9229eee7fbd` (rebuilt with the Plan B provider guide `docs/launch/IOS_PROVIDER_GUIDE_PLAN_B.md`, also sent as a PDF; replaces the first copy `050f4c37…`); scan passed (359 files). Firebase file NOT included: the owner gives the provider the `dev.hatly.customer` `GoogleService-Info.plist` separately.
 - **iOS provider archive (Plan A):** not built. Both the provider archive and the Plan B source package need the provider's Apple Team ID. The archive also needs `GOOGLE_SERVICE_INFO_PLIST` replaced with the `dev.hatly.customer` file (the last run, 48773918392, failed on the old `com.hatly.customer` file).
-- **Forced update:** after 1.17.1+60 is live on Play at 100%, owner may approve `ACTION=app-status ARG="prod android min 60"`. That blocks builds 52+ below 60 with the update screen. Builds ≤51 send no version header and can only be prompted (`prod android latest 60`).
+- **Forced update (owner, 2026-12-12 14:55 UTC, after confirming 1.17.1+60 is live on Google Play):**
+  - `ACTION=app-status ARG="prod android min 60"` (run 48988269614): `CUSTOMER_ANDROID_MIN_BUILD` unset → **60**. Builds 52–59 now get the "please update" screen; an order in progress can still be finished.
+  - `prod android latest 60` (run 48988409756): `CUSTOMER_APP_LATEST_BUILD` 42 → **60**. Builds ≤51 send no version header, so they cannot be blocked; they get "Update now / Remind me later".
+  - To undo: `prod android min off`, and `prod android latest 42`.
 
 ### 2026-12-11 — iPhone bundle id `com.hatly.customer` → `dev.hatly.customer` (urgent, owner), by Claude
 - **Why:** Apple refused to register `com.hatly.customer` ("unavailable") during the meeting with the publishing provider. Owner decision: the iPhone app uses `dev.hatly.customer` (same id as Android). **Android package ids unchanged; no backend change.**
