@@ -1,7 +1,7 @@
 import { apiClient } from './client';
 
 /** Mirrors the backend `HomeBannerActionType`: where tapping the banner leads. There is deliberately no "external link". */
-export type BannerActionType = 'NONE' | 'PRODUCT' | 'VENDOR' | 'SECTOR';
+export type BannerActionType = 'NONE' | 'PRODUCT' | 'VENDOR' | 'SECTOR' | 'SERVICE';
 export type BannerDisplayStatus = 'DRAFT' | 'LIVE' | 'SCHEDULED' | 'EXPIRED';
 
 /** A Home banner as the ADMIN API returns it (drafts, live, scheduled and ended alike). */

@@ -54,10 +54,12 @@ String offerRoute(HomeOffer offer) {
 }
 
 /// Where tapping an admin banner leads, or null when it is purely informative (or its destination is unusable). Existing routes
-/// only — a product page, a vendor branch page, or a sector's vendor list — so a banner can never open an external site. The
+/// only — a product page, a vendor branch page, a sector's vendor list, or the general Hatly / Wasaly request form (the same
+/// `/hatly-service` the Home entry card opens) — so a banner can never open an external site. The
 /// sector list is titled with the banner's own title (the route needs a display name).
 String? bannerRoute(HomeBanner banner, {required bool arabic}) {
   if (!banner.isTappable) return null;
+  if (banner.action == HomeBannerAction.service) return '/hatly-service';
   final id = banner.targetId!;
   switch (banner.action) {
     case HomeBannerAction.product:
@@ -67,6 +69,7 @@ String? bannerRoute(HomeBanner banner, {required bool arabic}) {
     case HomeBannerAction.sector:
       return '/vendors?sectorId=${Uri.encodeQueryComponent(id)}&sectorName=${Uri.encodeComponent(banner.displayTitle(arabic))}';
     case HomeBannerAction.none:
+    case HomeBannerAction.service:
       return null;
   }
 }

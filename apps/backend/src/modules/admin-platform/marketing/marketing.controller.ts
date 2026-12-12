@@ -98,7 +98,7 @@ export class MarketingController {
   @RequiresPermission(Permission.BROADCAST_APPROVE)
   @ExplicitlyAudited()
   async approveBroadcast(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { overrideQuietHours?: boolean }) {
-    const data = await this.marketing.approveBroadcast(id, actor.id, Boolean(body?.overrideQuietHours));
+    const data = await this.marketing.approveBroadcast(id, actor, Boolean(body?.overrideQuietHours));
     await this.bt(actor, id, data.status);
     return { data };
   }
@@ -107,7 +107,7 @@ export class MarketingController {
   @RequiresPermission(Permission.BROADCAST_APPROVE)
   @ExplicitlyAudited()
   async rejectBroadcast(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { reason: string }) {
-    const data = await this.marketing.rejectBroadcast(id, body?.reason, actor.id);
+    const data = await this.marketing.rejectBroadcast(id, body?.reason, actor);
     await this.bt(actor, id, 'DRAFT');
     return { data };
   }

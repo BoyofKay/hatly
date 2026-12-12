@@ -101,6 +101,7 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expect(expectData<any>(await get(both, `/admin/broadcasts/${b1.id}`)).status).toBe('DRAFT');
       expectData(await post(both, `/admin/broadcasts/${b1.id}/submit`), 201);
       expectData(await post(reviewer, `/admin/broadcasts/${b1.id}/approve`), 201);
+      expect(expectData<any>(await get(both, `/admin/broadcasts/${b1.id}`)).selfApproved).toBe(false);
 
       let done: any;
       for (let i = 0; i < 40; i++) { done = expectData<any>(await get(both, `/admin/broadcasts/${b1.id}`)); if (done.status === 'COMPLETED') break; await sleep(250); }
@@ -127,6 +128,24 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expectData(await post(c, `/customer/inbox/${mine.id}/read`), 200);
       expect(expectData<any>(await get(c, '/customer/inbox/unread-count')).unread).toBe(0);
       expect((await get(c, '/admin/broadcasts')).status).toBe(403);
+    });
+
+    it('the super admin (top level) may approve and reject their own broadcast; it is recorded as self-approved', async () => {
+      const c = await s.customer('Super Self');
+      const { v, product } = await vendorWithProduct();
+      await s.simpleOrder(c, v, product.id, home);
+      const aud = expectData<any>(await post(superAdmin, '/admin/audiences', { name: 'Super self', rules: { lastOrderWithinDays: 1 } }), 201);
+      const b = expectData<any>(await post(superAdmin, '/admin/broadcasts', { titleEn: 'Super', titleAr: 'عام', bodyEn: 'Body', bodyAr: 'نص', audienceId: aud.id, scheduledAt: new Date(Date.now() + 86_400_000).toISOString() }), 201);
+      expectData(await post(superAdmin, `/admin/broadcasts/${b.id}/submit`), 201);
+      expectData(await post(superAdmin, `/admin/broadcasts/${b.id}/reject`, { reason: 'Change the wording' }), 201);
+      expectData(await post(superAdmin, `/admin/broadcasts/${b.id}/submit`), 201);
+      const ok = expectData<any>(await post(superAdmin, `/admin/broadcasts/${b.id}/approve`, { overrideQuietHours: true }), 201);
+      expect(ok.status).toBe('SCHEDULED');
+      expect(ok.approvedBy).toBe(ok.createdBy);
+      expect(ok.selfApproved).toBe(true);
+      // the database still refuses an unmarked self-approval (only the super admin path sets the mark)
+      await expect(world.ds.query(`UPDATE notification_broadcasts SET self_approved = false WHERE id = $1`, [b.id])).rejects.toThrow();
+      expectData(await post(superAdmin, `/admin/broadcasts/${b.id}/cancel`), 201);
     });
 
     it('quiet hours block an approval unless explicitly overridden; recipients are listed without personal data', async () => {

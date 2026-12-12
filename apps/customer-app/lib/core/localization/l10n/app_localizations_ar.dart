@@ -3412,7 +3412,10 @@ class AppLocalizationsAr extends AppLocalizations {
   String get wasalyConsentAccept => 'موافق، أكّد الطلب';
 
   @override
-  String get wasalyConsentTickAll => 'علّم على كل البنود علشان تكمل.';
+  String get wasalyConsentTickAll => 'علّم على المربع علشان تكمل.';
+
+  @override
+  String get wasalyConsentAcceptAll => 'أوافق على الشروط والأحكام';
 
   @override
   String get wasalyConsentLoadError => 'تعذّر تحميل الشروط. حاول مرة أخرى.';

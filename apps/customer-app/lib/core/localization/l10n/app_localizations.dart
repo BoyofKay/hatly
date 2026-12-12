@@ -6005,8 +6005,14 @@ abstract class AppLocalizations {
   /// No description provided for @wasalyConsentTickAll.
   ///
   /// In ar, this message translates to:
-  /// **'علّم على كل البنود علشان تكمل.'**
+  /// **'علّم على المربع علشان تكمل.'**
   String get wasalyConsentTickAll;
+
+  /// No description provided for @wasalyConsentAcceptAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'أوافق على الشروط والأحكام'**
+  String get wasalyConsentAcceptAll;
 
   /// No description provided for @wasalyConsentLoadError.
   ///

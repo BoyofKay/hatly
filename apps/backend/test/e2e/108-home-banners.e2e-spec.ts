@@ -263,6 +263,20 @@ describe('E2E — Home banners', () => {
       expect(switched).toMatchObject({ actionType: 'NONE', actionTargetId: null });
       await expect(world.ds.query(`UPDATE home_banners SET action_type = 'PRODUCT' WHERE id = $1`, [b.id])).rejects.toThrow(/chk_home_banners_action_target/);
     });
+
+    it('a banner can open the general Hatly / Wasaly request form: no target, shown to customers, a target is refused', async () => {
+      const live = await publish({ title: 'Ask Hatly', actionType: 'SERVICE' });
+      expect(live).toMatchObject({ actionType: 'SERVICE', actionTargetId: null });
+      expect((await publicList()).find((x) => x.id === live.id)).toMatchObject({ actionType: 'SERVICE', actionTargetId: null });
+      const withTarget = await world.api('post', '/admin/home-banners', { token: superAdmin.accessToken, body: { title: 'x', actionType: 'SERVICE', actionTargetId: product.id } });
+      expect(withTarget.status).toBe(400);
+      expect(withTarget.body.error.details.code).toBe('BANNER_ACTION_TARGET_UNEXPECTED');
+      // switching a product banner to the form drops its target
+      const b = await create({ title: 'To form', actionType: 'PRODUCT', actionTargetId: product.id });
+      const switched = expectData<any>(await world.api('patch', `/admin/home-banners/${b.id}`, { token: superAdmin.accessToken, body: { actionType: 'SERVICE' } }));
+      expect(switched).toMatchObject({ actionType: 'SERVICE', actionTargetId: null });
+      await expect(world.ds.query(`UPDATE home_banners SET action_target_id = $2 WHERE id = $1`, [b.id, product.id])).rejects.toThrow(/chk_home_banners_action_target/);
+    });
   });
 
   it('the stored image reference can be read back from the API host (public image access)', async () => {

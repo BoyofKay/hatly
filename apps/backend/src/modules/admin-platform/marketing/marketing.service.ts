@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { RequestContextService } from '../../../common/request-context/request-context.service';
 import { hideStaffNames } from '../staff/staff-name-policy';
 import { DataSource } from 'typeorm';
+import { Role } from '../../../common/enums/role.enum';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams, REPORTING_TIMEZONE, returned } from '../common/platform-sql';
 import { HomeSectionsCache } from '../../home-products/home-sections.cache';
 
@@ -101,7 +102,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   private bView(r: any) {
     return {
       id: r.id, titleEn: r.title_en, titleAr: r.title_ar, bodyEn: r.body_en, bodyAr: r.body_ar, deepLink: r.deep_link, audienceId: r.audience_id, audienceName: r.audience_name ?? null, channels: r.channels, status: r.status,
-      scheduledAt: r.scheduled_at, createdBy: r.created_by_user_id, createdByName: r.created_by_name ?? null, approvedBy: r.approved_by_user_id, approvedAt: r.approved_at, rejectionReason: r.rejection_reason, startedAt: r.started_at, finishedAt: r.finished_at,
+      scheduledAt: r.scheduled_at, createdBy: r.created_by_user_id, createdByName: r.created_by_name ?? null, approvedBy: r.approved_by_user_id, approvedAt: r.approved_at, selfApproved: Boolean(r.self_approved), rejectionReason: r.rejection_reason, startedAt: r.started_at, finishedAt: r.finished_at,
       createdAt: new Date(r.created_at).toISOString(), version: r.version,
     };
   }
@@ -184,26 +185,30 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     return this.getBroadcast(id);
   }
 
-  /** Four-eyes: the approver is neither the creator nor the last editor. Approval of a broadcast with no future schedule starts the send. */
-  async approveBroadcast(id: string, actorId: string, overrideQuietHours: boolean) {
+  /**
+   * Four-eyes: the approver is neither the creator nor the last editor — except the super admin (top staff level, owner decision
+   * 2026-12-12), whose own approval is recorded as `self_approved`. Approval of a broadcast with no future schedule starts the send.
+   */
+  async approveBroadcast(id: string, actor: { id: string; role: string }, overrideQuietHours: boolean) {
     const b: any = await this.ds.query(`SELECT created_by_user_id, last_edited_by_user_id, scheduled_at, status FROM notification_broadcasts WHERE id = $1`, [id]).then((r) => r[0]);
     if (!b) throw new NotFoundException('Broadcast not found.');
-    if (b.created_by_user_id === actorId || b.last_edited_by_user_id === actorId) throw new ForbiddenException({ message: 'You cannot approve a broadcast you created or edited.', details: { code: 'FOUR_EYES' } });
+    const own = b.created_by_user_id === actor.id || b.last_edited_by_user_id === actor.id;
+    if (own && actor.role !== Role.SUPER_ADMIN) throw new ForbiddenException({ message: 'You cannot approve a broadcast you created or edited.', details: { code: 'FOUR_EYES' } });
     const when = b.scheduled_at && new Date(b.scheduled_at) > new Date() ? new Date(b.scheduled_at) : new Date();
     const [h] = await this.ds.query(`SELECT extract(hour FROM $1::timestamptz AT TIME ZONE '${REPORTING_TIMEZONE}')::int AS h`, [when]);
     if (inQuietHours(h.h) && !overrideQuietHours) throw bad(`This would send during quiet hours (${process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00'} Cairo). Schedule it for later, or approve with an explicit override.`, 'QUIET_HOURS');
     const scheduled = b.scheduled_at && new Date(b.scheduled_at) > new Date();
-    await this.transition('notification_broadcasts', id, ['PENDING_APPROVAL'], scheduled ? 'SCHEDULED' : 'APPROVED', ', approved_by_user_id = $3, approved_at = now()', [actorId]);
+    await this.transition('notification_broadcasts', id, ['PENDING_APPROVAL'], scheduled ? 'SCHEDULED' : 'APPROVED', ', approved_by_user_id = $3, approved_at = now(), self_approved = $4', [actor.id, own]);
     if (!scheduled) void this.tick();
     return this.getBroadcast(id);
   }
 
-  async rejectBroadcast(id: string, reason: string, actorId: string) {
+  async rejectBroadcast(id: string, reason: string, actor: { id: string; role: string }) {
     if (!reason || reason.trim().length < 5) throw bad('A reason is required (at least 5 characters).');
     const [b] = await this.ds.query(`SELECT created_by_user_id, last_edited_by_user_id FROM notification_broadcasts WHERE id = $1`, [id]);
     if (!b) throw new NotFoundException('Broadcast not found.');
-    if (b.created_by_user_id === actorId) throw new ForbiddenException({ message: 'You cannot review your own broadcast.', details: { code: 'FOUR_EYES' } });
-    await this.transition('notification_broadcasts', id, ['PENDING_APPROVAL'], 'DRAFT', ', rejection_reason = $3, approved_by_user_id = NULL', [reason.slice(0, 300)]);
+    if (b.created_by_user_id === actor.id && actor.role !== Role.SUPER_ADMIN) throw new ForbiddenException({ message: 'You cannot review your own broadcast.', details: { code: 'FOUR_EYES' } });
+    await this.transition('notification_broadcasts', id, ['PENDING_APPROVAL'], 'DRAFT', ', rejection_reason = $3, approved_by_user_id = NULL, self_approved = false', [reason.slice(0, 300)]);
     return this.getBroadcast(id);
   }
 
