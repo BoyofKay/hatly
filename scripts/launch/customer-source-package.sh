@@ -141,8 +141,8 @@ package. Keep this package confidential, use it only to publish Hatly, and delet
 Firebase file: ${FIREBASE}.
 
 ## Before you build (once) — your Apple account
-1. App ID **Explicit** \`${BUNDLE_ID}\` with **Push Notifications** and **App Attest** ticked (PROVIDER_GUIDE.md step 1).
-2. Push key for Hatly (PROVIDER_GUIDE.md step 2), App Store Connect record (step 3).
+1. App ID **Explicit** \`${BUNDLE_ID}\` with **Push Notifications** and **App Attest** ticked (PROVIDER_GUIDE.md step 2).
+2. Push key for Hatly (PROVIDER_GUIDE.md step 3), App Store Connect record (step 4).
 3. Xcode 26 or newer, signed in to your Apple account (Xcode → Settings → Accounts), with your **Apple Distribution** certificate.
 4. Flutter ${FLUTTER_VERSION} and CocoaPods (\`brew install cocoapods\`).
 
@@ -161,10 +161,10 @@ result: bundle ID, version ${V}, your Team ID, Apple Distribution signature, Pus
 Runner → Signing & Capabilities → Team ${TEAM_ID}, then **Product → Archive → Distribute App → App Store Connect**.
 
 ## After the build
-Continue with PROVIDER_GUIDE.md **step 5** (check), **step 6** (upload with Transporter), **steps 7–8** only when Hatly says so.
+Continue with PROVIDER_GUIDE.md **step 6** (upload with Transporter), **steps 7–8** only when Hatly says so.
 No TestFlight testers. Send Hatly the SHA-256 that build-ios.sh prints before you upload.
 EOF
-cp "$ROOT/docs/launch/IOS_PROVIDER_GUIDE.md" "$P/PROVIDER_GUIDE.md"
+cp "$ROOT/docs/launch/IOS_PROVIDER_GUIDE_PLAN_B.md" "$P/PROVIDER_GUIDE.md"   # the Plan B guide (IOS_PROVIDER_GUIDE.md is for the archive)
 
 bash "$ROOT/scripts/launch/scan-release-artifact.sh" "$P" source
 NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
