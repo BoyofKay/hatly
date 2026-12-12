@@ -1,7 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { createCategory, createProduct, Product, ProductCategory, updateCategory, updateProduct } from '../../lib/api/admin-catalog';
+import { useRef, useState } from 'react';
+import { createCategory, createProduct, Product, ProductCategory, removeCategoryImage, updateCategory, updateProduct, uploadCategoryImage } from '../../lib/api/admin-catalog';
+import { checkImageFile } from '../../lib/banners/banner-form';
+import { resolveMediaUrl } from '../../lib/media-url';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { Button, LabeledInput, LabeledSelect, LabeledTextarea, Modal, useToast } from '../ui';
@@ -150,8 +152,71 @@ export function ProductEditModal({ product: initial, branchId, categories, onClo
  * One form for adding and editing a menu category (PD-028 forms review): English name, Arabic name, order in the menu. Add POSTs
  * `admin/product-categories` for `branchId` (a new category starts after the existing ones unless another order is typed); Edit PATCHes it.
  */
-export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, onSaved }: {
+const CATEGORY_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const CATEGORY_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+
+/** PD-036 (owner 2026-12-12): the picture on the category's large tile in the customer app. Saved immediately, like a store logo. */
+function CategoryPicture({ category, onChanged }: { category: ProductCategory; onChanged?: () => void | Promise<void> }) {
+  const { t } = useLang();
+  const toast = useToast();
+  const input = useRef<HTMLInputElement>(null);
+  const [imageUrl, setImageUrl] = useState(category.imageUrl ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<ProductCategory>, done: string, failed: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      setImageUrl((await action()).imageUrl ?? null);
+      toast.push('success', done);
+      await onChanged?.();
+    } catch (err) {
+      setError(apiErrorMessage(err, failed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function chosen(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || busy) return;
+    const problem = checkImageFile(file, CATEGORY_IMAGE_TYPES, CATEGORY_IMAGE_MAX_BYTES);
+    if (problem) return setError(problem);
+    await run(() => uploadCategoryImage(category.id, file), t('Picture saved.', 'تم حفظ الصورة.'), t('Failed to upload the picture.', 'تعذّر رفع الصورة.'));
+  }
+
+  return (
+    <div data-testid="category-picture">
+      <span className="mb-1 block text-xs font-medium text-gray-700">{t('Picture (large tiles in the app)', 'الصورة (المربعات الكبيرة في التطبيق)')}</span>
+      {imageUrl && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={resolveMediaUrl(imageUrl)} alt="" className="mb-2 aspect-square w-28 rounded-lg border object-cover" />
+      )}
+      <input ref={input} data-testid="category-picture-file" type="file" accept={CATEGORY_IMAGE_TYPES.join(',')} onChange={chosen} className="hidden" />
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" onClick={() => input.current?.click()} loading={busy}>{imageUrl ? t('Change picture', 'تغيير الصورة') : t('Upload picture', 'رفع صورة')}</Button>
+        {imageUrl && (
+          <Button type="button" variant="ghost" disabled={busy} data-testid="category-picture-remove"
+            onClick={() => void run(() => removeCategoryImage(category.id), t('Picture removed.', 'تمت إزالة الصورة.'), t('Failed to remove the picture.', 'تعذّر حذف الصورة.'))}>
+            {t('Remove', 'إزالة')}
+          </Button>
+        )}
+      </div>
+      <p className="mt-1 text-xs text-gray-500">{t(
+        'Square, 600 × 600 px recommended. JPEG, PNG or WebP, up to 5 MB. Saved immediately. Without a picture the tile shows the first product photo of this category.',
+        'مربعة، والمقاس المقترح 600 × 600 بكسل. JPEG أو PNG أو WebP حتى 5 ميجابايت. تُحفظ فورًا. إن لم توجد صورة يعرض المربع صورة أول منتج في القسم.',
+      )}</p>
+      {error && <p role="alert" className="mt-1 text-sm text-red-600">{error}</p>}
+    </div>
+  );
+}
+
+export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, onSaved, onImageChanged }: {
   category?: ProductCategory;
+  /** PD-036: called after the picture was uploaded or removed (it is saved immediately, apart from the form). */
+  onImageChanged?: () => void | Promise<void>;
   /** Required when adding. */
   branchId?: string;
   /** Suggested order for a new category (after the last one). */
@@ -199,6 +264,7 @@ export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, 
         <LabeledInput label={t('Order in the menu (0 = first)', 'الترتيب في المنيو (0 = الأول)')} inputMode="numeric" dir="ltr" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} hint={t('You can also drag categories in the list to reorder them.', 'يمكنك أيضًا سحب الأقسام في القائمة لتغيير ترتيبها.')} />
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </form>
+      {category && <div className="mt-4 border-t pt-3"><CategoryPicture category={category} onChanged={onImageChanged} /></div>}
     </Modal>
   );
 }

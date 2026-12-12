@@ -23,6 +23,13 @@ export class Vendor extends BaseEntity {
   @Column({ name: 'cover_image_url', type: 'varchar', nullable: true })
   coverImageUrl?: string | null;
 
+  /**
+   * Owner decision 2026-12-12 (PD-036): how this store's menu categories appear in the customer app. AUTO: large tiles when the store has
+   * many categories (STORE_TILES_FROM categories or more), small chips otherwise; CHIPS / TILES: always that view. Same for every branch.
+   */
+  @Column({ name: 'category_view', type: 'varchar', length: 10, default: 'AUTO' })
+  categoryView: StoreCategoryView;
+
   @Column({ name: 'commission_percent', type: 'numeric', precision: 5, scale: 2, default: 0 })
   commissionPercent: number;
 
@@ -32,3 +39,6 @@ export class Vendor extends BaseEntity {
   @OneToMany(() => VendorBranch, (branch) => branch.vendor)
   branches: VendorBranch[];
 }
+
+export type StoreCategoryView = 'AUTO' | 'CHIPS' | 'TILES';
+export const STORE_CATEGORY_VIEWS: readonly StoreCategoryView[] = ['AUTO', 'CHIPS', 'TILES'];

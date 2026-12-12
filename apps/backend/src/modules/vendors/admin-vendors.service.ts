@@ -68,6 +68,7 @@ export class AdminVendorsService {
     }
     // An empty string removes the banner.
     if (dto.coverImageUrl !== undefined) vendor.coverImageUrl = dto.coverImageUrl || null;
+    if (dto.categoryView !== undefined) vendor.categoryView = dto.categoryView;
     return this.vendorsRepository.save(vendor);
   }
 

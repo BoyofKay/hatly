@@ -84,68 +84,94 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
           onRetry: () => ref.invalidate(vendorDetailsProvider(widget.vendorId)),
         ),
       ),
-      data: (details) => Scaffold(
-        bottomNavigationBar: const CartSummaryBar(),
-        body: LayoutBuilder(builder: (context, constraints) {
-          // Owner decision 2026-12-04: a store with no items listed shows the "Order with Hatly Service" card and NOT the floating
-          // custom-request bubble; a store with items shows the bubble only. (Same request as the unfiltered menu, so it is shared.)
-          final storeHasNoItems = ref
-                  .watch(productListProvider((
-                    vendorBranchId: details.branch.id,
-                    categoryId: null,
-                    // "Highest rated" lists only items with 5+ ratings; it must not make a store with items look empty.
-                    sort: _sortOption == 'highestRated' ? null : _sortOption,
-                    search: null,
-                    page: null,
-                    limit: null,
-                    availableOnly: ProductFilters.empty.availableOnly,
-                    hasOffers: ProductFilters.empty.hasOffers,
-                    minPriceMinor: ProductFilters.empty.minPriceMinor,
-                    maxPriceMinor: ProductFilters.empty.maxPriceMinor,
-                  )))
-                  .valueOrNull
-                  ?.isEmpty ==
-              true;
-          // Overlay never becomes a menu sliver: lazy paging and cached pages survive.
-          final maxTop = (constraints.maxHeight - 80)
-              .clamp(0.0, double.infinity)
-              .toDouble();
-          final minTop = maxTop < 80 ? 0.0 : 80.0;
-          final top = (_customBubbleY ?? constraints.maxHeight * 0.50)
-              .clamp(minTop, maxTop)
-              .toDouble();
-          return Stack(children: [
-            Positioned.fill(
-                child: _VendorDetailsContent(
-              details: details,
-              selectedCategoryId: _selectedCategoryId,
-              onCategorySelected: (id) =>
-                  setState(() => _selectedCategoryId = id),
-              sortOption: _sortOption,
-              onSortChanged: (sort) => setState(() => _sortOption = sort),
-              searchQuery: _searchQuery,
-              onSearchChanged: (query) => setState(() => _searchQuery = query),
-              filters: _filters,
-              onFiltersChanged: (filters) => setState(() => _filters = filters),
-            )),
-            if (details.branch.allowsCustomRequests &&
-                details.branch.isOpen &&
-                !storeHasNoItems)
-              PositionedDirectional(
-                end: HatlySpacing.sm,
-                top: top,
-                child: GestureDetector(
-                  onVerticalDragUpdate: (d) => setState(() => _customBubbleY =
-                      (top + d.delta.dy).clamp(minTop, maxTop).toDouble()),
-                  child: CustomRequestAction(
-                    vendorBranchId: details.branch.id,
-                    floating: true,
+      data: (details) {
+        // PD-036: a store on large section tiles opens on its sections; back from a section returns to them, not out of the store.
+        final sectionsAsync =
+            ref.watch(productCategoriesProvider(details.branch.id));
+        final sectionCount = (sectionsAsync.valueOrNull ?? const [])
+            .where((c) => c.hasItems)
+            .length;
+        // Until the sections arrive a store that may open on tiles shows a skeleton, not its product list (no jump).
+        final layoutPending =
+            sectionsAsync.isLoading && details.vendor.categoryView != 'CHIPS';
+        final tilesMode =
+            storeUsesCategoryTiles(details.vendor.categoryView, sectionCount);
+        return PopScope(
+          canPop: !(tilesMode && _selectedCategoryId != null),
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) setState(() => _selectedCategoryId = null);
+          },
+          child: Scaffold(
+            bottomNavigationBar: const CartSummaryBar(),
+            body: LayoutBuilder(builder: (context, constraints) {
+              // Owner decision 2026-12-04: a store with no items listed shows the "Order with Hatly Service" card and NOT the floating
+              // custom-request bubble; a store with items shows the bubble only. (Same request as the unfiltered menu, so it is shared.)
+              final storeHasNoItems = ref
+                      .watch(productListProvider((
+                        vendorBranchId: details.branch.id,
+                        categoryId: null,
+                        // "Highest rated" lists only items with 5+ ratings; it must not make a store with items look empty.
+                        sort:
+                            _sortOption == 'highestRated' ? null : _sortOption,
+                        search: null,
+                        page: null,
+                        limit: null,
+                        availableOnly: ProductFilters.empty.availableOnly,
+                        hasOffers: ProductFilters.empty.hasOffers,
+                        minPriceMinor: ProductFilters.empty.minPriceMinor,
+                        maxPriceMinor: ProductFilters.empty.maxPriceMinor,
+                      )))
+                      .valueOrNull
+                      ?.isEmpty ==
+                  true;
+              // Overlay never becomes a menu sliver: lazy paging and cached pages survive.
+              final maxTop = (constraints.maxHeight - 80)
+                  .clamp(0.0, double.infinity)
+                  .toDouble();
+              final minTop = maxTop < 80 ? 0.0 : 80.0;
+              final top = (_customBubbleY ?? constraints.maxHeight * 0.50)
+                  .clamp(minTop, maxTop)
+                  .toDouble();
+              return Stack(children: [
+                Positioned.fill(
+                    child: _VendorDetailsContent(
+                  details: details,
+                  tilesMode: tilesMode,
+                  layoutPending: layoutPending,
+                  selectedCategoryId: _selectedCategoryId,
+                  onCategorySelected: (id) =>
+                      setState(() => _selectedCategoryId = id),
+                  sortOption: _sortOption,
+                  onSortChanged: (sort) => setState(() => _sortOption = sort),
+                  searchQuery: _searchQuery,
+                  onSearchChanged: (query) =>
+                      setState(() => _searchQuery = query),
+                  filters: _filters,
+                  onFiltersChanged: (filters) =>
+                      setState(() => _filters = filters),
+                )),
+                if (details.branch.allowsCustomRequests &&
+                    details.branch.isOpen &&
+                    !storeHasNoItems)
+                  PositionedDirectional(
+                    end: HatlySpacing.sm,
+                    top: top,
+                    child: GestureDetector(
+                      onVerticalDragUpdate: (d) => setState(() =>
+                          _customBubbleY = (top + d.delta.dy)
+                              .clamp(minTop, maxTop)
+                              .toDouble()),
+                      child: CustomRequestAction(
+                        vendorBranchId: details.branch.id,
+                        floating: true,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-          ]);
-        }),
-      ),
+              ]);
+            }),
+          ),
+        );
+      },
     );
   }
 }
@@ -153,6 +179,8 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
 class _VendorDetailsContent extends ConsumerWidget {
   const _VendorDetailsContent({
     required this.details,
+    required this.tilesMode,
+    required this.layoutPending,
     required this.selectedCategoryId,
     required this.onCategorySelected,
     required this.sortOption,
@@ -164,6 +192,12 @@ class _VendorDetailsContent extends ConsumerWidget {
   });
 
   final VendorDetails details;
+
+  /// PD-036: this store's menu opens on large section tiles (store setting TILES, or AUTO with many sections).
+  final bool tilesMode;
+
+  /// PD-036: the sections are still loading and the store may open on tiles — show a skeleton rather than a list that then jumps.
+  final bool layoutPending;
   final String? selectedCategoryId;
   final ValueChanged<String?> onCategorySelected;
   final String? sortOption;
@@ -185,7 +219,9 @@ class _VendorDetailsContent extends ConsumerWidget {
         ref.watch(productCategoriesProvider(details.branch.id));
     final productListParams = (
       vendorBranchId: details.branch.id,
-      categoryId: selectedCategoryId,
+      // The "All items" tile shows the whole menu (no section filter).
+      categoryId:
+          selectedCategoryId == kAllItemsSelection ? null : selectedCategoryId,
       sort: sortOption,
       search: searchQuery.isEmpty ? null : searchQuery,
       page: null,
@@ -199,8 +235,18 @@ class _VendorDetailsContent extends ConsumerWidget {
     // The menu loads 20 at a time: the first page above, then the next pages as the customer nears the end of the list.
     final more = ref.watch(moreProductsProvider(productListParams));
     final firstPage = productsAsync.valueOrNull;
-    final canLoadMore =
-        firstPage != null && firstPage.length >= kMenuPageSize && !more.done;
+    // PD-036: the sections grid shows while the customer has not picked a section, searched, sorted or filtered — and the store has
+    // items (an empty store keeps its "Order with Hatly Service" invite).
+    final showTiles = tilesMode &&
+        selectedCategoryId == null &&
+        searchQuery.isEmpty &&
+        filters.activeCount == 0 &&
+        sortOption == null &&
+        !(firstPage != null && firstPage.isEmpty);
+    final canLoadMore = !showTiles &&
+        firstPage != null &&
+        firstPage.length >= kMenuPageSize &&
+        !more.done;
 
     // Filters V1: real bounds derived from the vendor's own currently-loaded (unfiltered-by-price)
     // product list — never a hardcoded/arbitrary business limit, never a second network call.
@@ -250,134 +296,162 @@ class _VendorDetailsContent extends ConsumerWidget {
               // unfiltered even if this vendor's own category chips fail
               // to load — no need to block the whole screen on it.
               error: (error, stackTrace) => const SizedBox.shrink(),
-              data: (categories) => _CategoryChipsRow(
-                categories: categories,
-                selectedCategoryId: selectedCategoryId,
-                onCategorySelected: onCategorySelected,
-              ),
+              // PD-036: on the sections grid the tiles replace the chips; inside a section the chips switch sections, and their
+              // first chip ("Sections") goes back to the grid.
+              data: (categories) => showTiles
+                  ? const SizedBox.shrink()
+                  : _CategoryChipsRow(
+                      categories: categories,
+                      selectedCategoryId: selectedCategoryId,
+                      onCategorySelected: onCategorySelected,
+                      // In sections mode the first chip goes back to the tiles ("Sections") — except while a search, sort or
+                      // filter already shows the whole menu, where it is the selected "All".
+                      allLabel: tilesMode && selectedCategoryId != null
+                          ? l10n.storeSections
+                          : l10n.allProducts,
+                    ),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 8)),
-          productsAsync.when(
-            loading: () => const SliverToBoxAdapter(
+          if (layoutPending)
+            const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
-                child: Column(
-                  children: [
-                    ProductListTileSkeleton(),
-                    ProductListTileSkeleton(),
-                    ProductListTileSkeleton(),
-                  ],
+                child: Column(children: [
+                  ProductListTileSkeleton(),
+                  ProductListTileSkeleton(),
+                ]),
+              ),
+            )
+          else if (showTiles)
+            _CategoryTilesGrid(
+              categories: (categoriesAsync.valueOrNull ?? const [])
+                  .where((c) => c.hasItems)
+                  .toList(),
+              onCategorySelected: onCategorySelected,
+            )
+          else
+            productsAsync.when(
+              loading: () => const SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 16),
+                  child: Column(
+                    children: [
+                      ProductListTileSkeleton(),
+                      ProductListTileSkeleton(),
+                      ProductListTileSkeleton(),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            error: (error, stackTrace) => SliverToBoxAdapter(
-              child: SizedBox(
-                height: 200,
-                child: HatlyStateView(
-                  icon: Icons.wifi_off_rounded,
-                  title: l10n.somethingWentWrong,
-                  retryLabel: l10n.retry,
-                  onRetry: () =>
-                      ref.invalidate(productListProvider(productListParams)),
+              error: (error, stackTrace) => SliverToBoxAdapter(
+                child: SizedBox(
+                  height: 200,
+                  child: HatlyStateView(
+                    icon: Icons.wifi_off_rounded,
+                    title: l10n.somethingWentWrong,
+                    retryLabel: l10n.retry,
+                    onRetry: () =>
+                        ref.invalidate(productListProvider(productListParams)),
+                  ),
                 ),
               ),
-            ),
-            data: (firstProducts) {
-              final products = [...firstProducts, ...more.items];
-              if (products.isEmpty) {
-                // Owner decision 2026-12-04: a store may have no items listed yet. Instead of "no results", invite the
-                // customer to order from it with Hatly Service. A search or filter with no result keeps the plain message.
-                // Hotfix 2026-12-05: "Highest rated" (5+ ratings) or "Offers" can empty a store that has items — that is
-                // "no matches", not "no items listed".
-                final browsingAll = selectedCategoryId == null &&
-                    searchQuery.isEmpty &&
-                    filters.activeCount == 0 &&
-                    sortOption != 'highestRated' &&
-                    sortOption != 'offers';
-                if (browsingAll) {
-                  // Owner 2026-12-10: also greyed out when Hatly Service itself is switched off in Settings.
-                  final storeClosed = !details.branch.isOpen;
-                  final serviceClosed =
-                      !watchServiceAvailability(ref).hatlyService;
-                  final cardClosed = storeClosed || serviceClosed;
-                  return SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
-                          HatlySpacing.sm, HatlySpacing.md, 96),
-                      // Owner 2026-12-10: a closed store takes no order of any kind — its Hatly Service card is greyed out too.
-                      child: Opacity(
-                        key: const Key('store-no-items-dim'),
-                        opacity: cardClosed ? 0.55 : 1,
-                        child: Greyscale(
-                        enabled: cardClosed,
-                        child: HatlyServiceInvite(
-                        key: const Key('store-no-items-invite'),
-                        icon: Icons.delivery_dining_outlined,
-                        title: isArabic
-                            ? 'قول لهاتلي محتاج إيه من $vendorName وإحنا نجيبهولك.'
-                            : "Tell Hatly what you need from $vendorName and we'll bring it to you.",
-                        description: serviceClosed && !storeClosed
-                            ? l10n.serviceClosedHatly
-                            : storeClosed
-                            ? (isArabic
-                                ? 'المتجر مقفول دلوقتي. تقدر تطلب منه لما يفتح.'
-                                : 'This store is closed now. You can order from it when it opens.')
-                            : isArabic
-                                ? 'خدمة هاتلي بتشتريهولك وتوصّلهولك لحد باب البيت.'
-                                : 'Hatly Service buys it for you and delivers it to your door.',
-                        action: HatlyCtaButton(
-                          key: const Key('store-no-items-hatly-service'),
-                          label: isArabic
-                              ? 'اطلب بخدمة هاتلي'
-                              : 'Order with Hatly Service',
-                          // Owner 2026-12-05: like the store's own bubble — From is this store, To the customer's address.
-                          onPressed: cardClosed
-                              ? null
-                              : () => context.push(storeHatlyServiceRoute(
-                                  placeName: vendorName,
-                                  latitude: details.branch.latitude,
-                                  longitude: details.branch.longitude)),
+              data: (firstProducts) {
+                final products = [...firstProducts, ...more.items];
+                if (products.isEmpty) {
+                  // Owner decision 2026-12-04: a store may have no items listed yet. Instead of "no results", invite the
+                  // customer to order from it with Hatly Service. A search or filter with no result keeps the plain message.
+                  // Hotfix 2026-12-05: "Highest rated" (5+ ratings) or "Offers" can empty a store that has items — that is
+                  // "no matches", not "no items listed".
+                  final browsingAll = (selectedCategoryId == null ||
+                          selectedCategoryId == kAllItemsSelection) &&
+                      searchQuery.isEmpty &&
+                      filters.activeCount == 0 &&
+                      sortOption != 'highestRated' &&
+                      sortOption != 'offers';
+                  if (browsingAll) {
+                    // Owner 2026-12-10: also greyed out when Hatly Service itself is switched off in Settings.
+                    final storeClosed = !details.branch.isOpen;
+                    final serviceClosed =
+                        !watchServiceAvailability(ref).hatlyService;
+                    final cardClosed = storeClosed || serviceClosed;
+                    return SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(HatlySpacing.md,
+                            HatlySpacing.sm, HatlySpacing.md, 96),
+                        // Owner 2026-12-10: a closed store takes no order of any kind — its Hatly Service card is greyed out too.
+                        child: Opacity(
+                          key: const Key('store-no-items-dim'),
+                          opacity: cardClosed ? 0.55 : 1,
+                          child: Greyscale(
+                            enabled: cardClosed,
+                            child: HatlyServiceInvite(
+                              key: const Key('store-no-items-invite'),
+                              icon: Icons.delivery_dining_outlined,
+                              title: isArabic
+                                  ? 'قول لهاتلي محتاج إيه من $vendorName وإحنا نجيبهولك.'
+                                  : "Tell Hatly what you need from $vendorName and we'll bring it to you.",
+                              description: serviceClosed && !storeClosed
+                                  ? l10n.serviceClosedHatly
+                                  : storeClosed
+                                      ? (isArabic
+                                          ? 'المتجر مقفول دلوقتي. تقدر تطلب منه لما يفتح.'
+                                          : 'This store is closed now. You can order from it when it opens.')
+                                      : isArabic
+                                          ? 'خدمة هاتلي بتشتريهولك وتوصّلهولك لحد باب البيت.'
+                                          : 'Hatly Service buys it for you and delivers it to your door.',
+                              action: HatlyCtaButton(
+                                key: const Key('store-no-items-hatly-service'),
+                                label: isArabic
+                                    ? 'اطلب بخدمة هاتلي'
+                                    : 'Order with Hatly Service',
+                                // Owner 2026-12-05: like the store's own bubble — From is this store, To the customer's address.
+                                onPressed: cardClosed
+                                    ? null
+                                    : () => context.push(storeHatlyServiceRoute(
+                                        placeName: vendorName,
+                                        latitude: details.branch.latitude,
+                                        longitude: details.branch.longitude)),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
-                      ),
-                      ),
+                    );
+                  }
+                  return SliverToBoxAdapter(
+                    child: SizedBox(
+                      height: 180,
+                      child: HatlyStateView(
+                          icon: Icons.no_food_outlined,
+                          title: l10n.noProductsFound),
                     ),
                   );
                 }
-                return SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: 180,
-                    child: HatlyStateView(
-                        icon: Icons.no_food_outlined,
-                        title: l10n.noProductsFound),
+                return SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final product = products[index];
+                        return ProductListTile(
+                          product: product,
+                          onTap: () => context.push('/products/${product.id}'),
+                          // Same one-tap add as Home (one unit via the cart controller; hands off to the product
+                          // page when the backend needs an option/weight choice or the cart is another branch's).
+                          onQuickAdd: details.branch.isOpen
+                              ? () => handleQuickAdd(context, ref, product.id)
+                              : null,
+                          orderingDisabled: !details.branch.isOpen,
+                        );
+                      },
+                      childCount: products.length,
+                    ),
                   ),
                 );
-              }
-              return SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final product = products[index];
-                      return ProductListTile(
-                        product: product,
-                        onTap: () => context.push('/products/${product.id}'),
-                        // Same one-tap add as Home (one unit via the cart controller; hands off to the product
-                        // page when the backend needs an option/weight choice or the cart is another branch's).
-                        onQuickAdd: details.branch.isOpen
-                            ? () => handleQuickAdd(context, ref, product.id)
-                            : null,
-                        orderingDisabled: !details.branch.isOpen,
-                      );
-                    },
-                    childCount: products.length,
-                  ),
-                ),
-              );
-            },
-          ),
-          if (more.loading)
+              },
+            ),
+          if (more.loading && !showTiles && !layoutPending)
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
@@ -702,20 +776,118 @@ class _ProductSearchAndSortBar extends StatelessWidget {
   }
 }
 
+/// PD-036 (owner 2026-12-12): a store's menu sections as large picture tiles, two per row — for stores with many sections such as
+/// supermarkets. Tapping a tile shows that section's products.
+class _CategoryTilesGrid extends StatelessWidget {
+  const _CategoryTilesGrid(
+      {required this.categories, required this.onCategorySelected});
+
+  final List<ProductCategoryInfo> categories;
+  final ValueChanged<String?> onCategorySelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final isArabic = Localizations.localeOf(context).languageCode == 'ar';
+    final p = context.palette;
+    return SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      sliver: SliverMainAxisGroup(slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: HatlySpacing.sm),
+            child: Text(l10n.storeSectionsHint,
+                key: const Key('store-sections-hint'),
+                style: TextStyle(fontSize: 13, color: p.textMuted)),
+          ),
+        ),
+        SliverGrid(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 12,
+            crossAxisSpacing: 12,
+            childAspectRatio: 0.9,
+          ),
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              // The last tile opens the whole menu ("All items"), so items of no shown section are never out of reach.
+              final allItems = index == categories.length;
+              final category = allItems
+                  ? ProductCategoryInfo(
+                      id: kAllItemsSelection, name: l10n.storeAllItems)
+                  : categories[index];
+              final label = isArabic && category.nameAr != null
+                  ? category.nameAr!
+                  : category.name;
+              return Semantics(
+                button: true,
+                label: l10n.storeSectionOpen(label),
+                excludeSemantics: true,
+                child: Material(
+                  color: p.surfaceSoft,
+                  borderRadius: BorderRadius.circular(16),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: Key('category-tile-${category.id}'),
+                    onTap: () => onCategorySelected(category.id),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(
+                          child: HatlySoftImage(
+                            url: category.tileImageUrl,
+                            radius: 0,
+                            placeholderIcon: allItems
+                                ? Icons.apps_rounded
+                                : Icons.category_outlined,
+                            placeholderIconSize: 40,
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 10),
+                          child: Text(
+                            label,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: p.textPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+            childCount: categories.length + 1,
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
 class _CategoryChipsRow extends StatelessWidget {
   const _CategoryChipsRow({
     required this.categories,
     required this.selectedCategoryId,
     required this.onCategorySelected,
+    required this.allLabel,
   });
 
   final List<ProductCategoryInfo> categories;
   final String? selectedCategoryId;
   final ValueChanged<String?> onCategorySelected;
 
+  /// "All" — or "Sections" on a store with section tiles, where it goes back to the tiles.
+  final String allLabel;
+
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
 
     if (categories.isEmpty) return const SizedBox.shrink();
@@ -727,7 +899,7 @@ class _CategoryChipsRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
           _CategoryChip(
-            label: l10n.allProducts,
+            label: allLabel,
             selected: selectedCategoryId == null,
             onTap: () => onCategorySelected(null),
           ),

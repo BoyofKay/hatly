@@ -2,11 +2,13 @@ import { approveOnHatlyActivation } from './product-approval';
 import { branchIdsUnderClosure, isWithinOpeningHours, effectiveOpenSql } from '../../common/branch-availability';
 import { setStockContext } from '../orders/stock-context';
 import { returned } from '../admin-platform/common/platform-sql';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { UploadsService } from '../uploads/uploads.service';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, EntityManager } from 'typeorm';
 import { sectorAllowsCustomRequests } from '../sectors/entities/marketplace-sector.entity';
 import { ProductCategory } from './entities/product-category.entity';
+import { StoreCategoryView } from '../vendors/entities/vendor.entity';
 import { Product } from './entities/product.entity';
 import { OPTION_GROUP_ORDER } from './entities/product-option.entity';
 import { VendorBranch } from '../vendors/entities/vendor-branch.entity';
@@ -51,8 +53,20 @@ export interface VendorBranchDetailsView {
     nameAr: string | null;
     logoUrl: string | null;
     coverImageUrl: string | null;
+    /** PD-036: how this store's categories appear (AUTO / CHIPS / TILES); an older app ignores it and keeps the chips. */
+    categoryView: StoreCategoryView;
   };
 }
+
+const MAX_CATEGORY_IMAGE_BYTES = 5 * 1024 * 1024;
+const CATEGORY_IMAGE_EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp' };
+
+/** PD-036: in AUTO, a store with at least this many categories opens on large category tiles. */
+export const STORE_TILES_FROM = 8;
+
+/** A store category as the customer app sees it: the tile picture is the category's own, else the first product photo. */
+/** `hasItems`: the section has at least one item the customer can see — a section without any never becomes a tile (PD-036). */
+export type CustomerCategoryView = ProductCategory & { tileImageUrl: string | null; hasItems: boolean };
 
 /**
  * `sort=bestSelling`'s ORDER BY key (see `getProducts`): the delivered count of the product's own unit. Exported so the Home
@@ -84,6 +98,7 @@ export class ProductsService {
     private readonly productsRepository: Repository<Product>,
     @InjectRepository(VendorBranch)
     private readonly branchesRepository: Repository<VendorBranch>,
+    @Optional() private readonly uploads?: UploadsService,
   ) {}
 
   /**
@@ -127,16 +142,35 @@ export class ProductsService {
         nameAr: branch.vendor.nameAr ?? null,
         logoUrl: branch.vendor.logoUrl ?? null,
         coverImageUrl: branch.vendor.coverImageUrl ?? null,
+        categoryView: branch.vendor.categoryView ?? 'AUTO',
       },
     };
   }
 
-  getCategories(vendorBranchId: string): Promise<ProductCategory[]> {
-    return this.categoriesRepository.find({
+  async getCategories(vendorBranchId: string): Promise<CustomerCategoryView[]> {
+    const categories = await this.categoriesRepository.find({
       where: { vendorBranchId, isActive: true },
       // Same order as the admin menu screen and the store's "All" list.
       order: { sortOrder: 'ASC', createdAt: 'DESC' },
     });
+    // PD-036, one query for the whole store: which sections have items a customer can see (approved, not deleted), and for a tile without
+    // its own picture the first photo in the section's menu order (the same order as the store's list: sort order, then newest first).
+    const stats = new Map<string, string | null>();
+    if (categories.length > 0) {
+      const rows: Array<{ category_id: string; first_photo: string | null }> = await this.productsRepository.query(
+        `SELECT category_id,
+                (array_agg(image_url ORDER BY sort_order ASC, created_at DESC, id ASC)
+                   FILTER (WHERE image_url IS NOT NULL AND image_url <> ''))[1] AS first_photo
+           FROM products
+          WHERE vendor_branch_id = $1 AND category_id = ANY($2) AND approval_status = 'APPROVED' AND deleted_at IS NULL
+          GROUP BY category_id`,
+        [vendorBranchId, categories.map((c) => c.id)],
+      );
+      for (const r of rows) stats.set(r.category_id, r.first_photo);
+    }
+    return categories.map((c) =>
+      Object.assign(c, { tileImageUrl: c.imageUrl || stats.get(c.id) || null, hasItems: stats.has(c.id) }),
+    );
   }
 
   /**
@@ -428,6 +462,36 @@ export class ProductsService {
     if (dto.name !== undefined) category.name = dto.name;
     if (dto.nameAr !== undefined) category.nameAr = dto.nameAr;
     if (dto.sortOrder !== undefined) category.sortOrder = dto.sortOrder;
+    return this.categoriesRepository.save(category);
+  }
+
+  /**
+   * PD-036 (owner 2026-12-12): the category tile's picture. Same boundary as a store logo / product image: JPEG/PNG/WebP only, 5 MB, the
+   * stored name comes from the validated type, the provider checks the real bytes, and the row changes only after storage succeeded.
+   */
+  async adminUploadCategoryImage(
+    id: string,
+    file: { buffer: Buffer; mimetype: string; size: number },
+    uploadedByUserId: string,
+  ): Promise<ProductCategory> {
+    const category = await this.adminGetCategory(id);
+    const extension = CATEGORY_IMAGE_EXTENSIONS[file.mimetype];
+    if (!extension) {
+      throw new BadRequestException({ message: 'Only JPEG, PNG, or WebP images are allowed.', details: { code: 'UNSUPPORTED_IMAGE_TYPE' } });
+    }
+    if (file.size > MAX_CATEGORY_IMAGE_BYTES) {
+      throw new BadRequestException({ message: 'Image exceeds the maximum allowed size of 5MB.', details: { code: 'IMAGE_TOO_LARGE' } });
+    }
+    if (!this.uploads) throw new Error('UploadsService is not available');
+    const upload = await this.uploads.upload(file.buffer.toString('base64'), `category${extension}`, uploadedByUserId);
+    category.imageUrl = upload.url;
+    return this.categoriesRepository.save(category);
+  }
+
+  /** PD-036: remove the tile picture — the tile goes back to the category's first product photo. */
+  async adminRemoveCategoryImage(id: string): Promise<ProductCategory> {
+    const category = await this.adminGetCategory(id);
+    category.imageUrl = null;
     return this.categoriesRepository.save(category);
   }
 
