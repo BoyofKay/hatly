@@ -67,7 +67,7 @@ void main() {
     expect(find.byKey(const Key('order-price-notice')), findsOneWidget);
     expect(find.textContaining('Time left'), findsNothing);
     expect(find.byKey(const Key('order-price-decline')), findsNothing);
-    expect(find.textContaining("you don't need to do anything"), findsOneWidget);
+    expect(find.textContaining('no action needed'), findsOneWidget);
     await tester.tap(find.byKey(const Key('order-price-acknowledge')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
