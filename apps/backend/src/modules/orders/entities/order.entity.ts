@@ -59,6 +59,8 @@ export interface DeliveryAddressSnapshot {
   apartment?: string;
   landmark?: string;
   formattedAddress?: string;
+  /** PD-035: the saved address's MANUAL pin was checked against its neighborhood (or kept by the customer), so it priced the order. */
+  pinConfirmed?: boolean;
 }
 
 @Entity({ name: 'orders' })

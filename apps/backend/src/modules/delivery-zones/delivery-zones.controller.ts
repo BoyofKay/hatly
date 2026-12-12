@@ -28,6 +28,9 @@ export class DeliveryZonesController {
         governorate: z.governorate,
         governorateAr: z.governorateAr,
         deliveryFeeMinor: z.deliveryFeeMinor,
+        /** PD-035: the neighborhood's centre (where the app's map opens when it is chosen first); null when not set yet. */
+        centerLatitude: z.representativeLatitude != null ? Number(z.representativeLatitude) : null,
+        centerLongitude: z.representativeLongitude != null ? Number(z.representativeLongitude) : null,
         /** Backward compatibility for already-installed earlier customer apps. */
         areas: z.areas ?? [],
       })),

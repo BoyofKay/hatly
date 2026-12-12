@@ -33,6 +33,11 @@ describe('AddressValidationService.normalize', () => {
     ).toEqual({ line1: '12 Tahrir St', latitude: 30.05, longitude: 31.24, label: 'Home', governorate: 'القاهرة', buildingNumber: '12', formattedAddress: 'assistive' });
   });
 
+  it('PD-035: a client-sent address cannot claim a kept pin — "pinConfirmed" is dropped', () => {
+    const out = build().service.normalize({ ...inCairo, line1: 'x', pinConfirmed: true } as any);
+    expect(out).not.toHaveProperty('pinConfirmed');
+  });
+
   it.each([[''], ['   '], [undefined]])('rejects a missing / blank line1 (%p) with INVALID_DELIVERY_ADDRESS', (line1) => {
     expect(() => build().service.normalize({ ...inCairo, line1: line1 })).toThrow(BadRequestException);
   });

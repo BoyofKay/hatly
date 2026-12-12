@@ -344,4 +344,16 @@ export enum BusinessConfigKey {
   SMS_DRIVER_RESET_ENABLED = 'SMS_DRIVER_RESET_ENABLED',
   SMS_STORE_STAFF_RESET_ENABLED = 'SMS_STORE_STAFF_RESET_ENABLED',
   SMS_OPS_STAFF_RESET_ENABLED = 'SMS_OPS_STAFF_RESET_ENABLED',
+
+  /**
+   * Address check (owner decision 2026-12-12): when the customer's map pin is far from the centre of the neighborhood / village they
+   * chose AND another centre is clearly nearer, the app asks "Switch or keep?". Metres. TOWN zones: ask when the pin is more than
+   * TOWN_FAR from its own centre and another centre is at least TOWN_MARGIN nearer. VILLAGE zones: the same with the village values,
+   * and always ask beyond VILLAGE_ALWAYS. Unset = 300 / 100 / 700 / 300 / 1500.
+   */
+  ADDRESS_CHECK_TOWN_FAR_METERS = 'ADDRESS_CHECK_TOWN_FAR_METERS',
+  ADDRESS_CHECK_TOWN_MARGIN_METERS = 'ADDRESS_CHECK_TOWN_MARGIN_METERS',
+  ADDRESS_CHECK_VILLAGE_FAR_METERS = 'ADDRESS_CHECK_VILLAGE_FAR_METERS',
+  ADDRESS_CHECK_VILLAGE_MARGIN_METERS = 'ADDRESS_CHECK_VILLAGE_MARGIN_METERS',
+  ADDRESS_CHECK_VILLAGE_ALWAYS_METERS = 'ADDRESS_CHECK_VILLAGE_ALWAYS_METERS',
 }

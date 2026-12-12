@@ -101,6 +101,14 @@ export class Address extends BaseEntity {
   @Column({ name: 'formatted_address', type: 'varchar', length: 500, nullable: true })
   formattedAddress?: string | null;
 
+  /**
+   * Owner decision 2026-12-12 (PD-035): this MANUAL address's map pin prices its orders — it passed the neighborhood check, or the
+   * customer answered "keep". False: its orders use the neighborhood centre (an older app, or a pin never checked). GPS and legacy
+   * addresses ignore it (their pin always prices). Any change of pin or neighborhood resets it unless the save checks it again.
+   */
+  @Column({ name: 'pin_confirmed', type: 'boolean', default: false })
+  pinConfirmed: boolean;
+
   /** At most one default address per customer (partial unique index). */
   @Column({ name: 'is_default', type: 'boolean', default: false })
   isDefault: boolean;

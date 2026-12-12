@@ -93,6 +93,29 @@ export const OPS_ONLY_KEYS: ReadonlySet<string> = new Set([
 export const BLOCKING_APP_STATUSES: ReadonlySet<CustomerAppStatus> = new Set(['MAINTENANCE', 'UPDATE_REQUIRED', 'MIGRATION_REQUIRED', 'REVOKED']);
 
 /** PD-034: the SMS-code switches (Firebase), one per flow. Unset = OFF. */
+/** Owner decision 2026-12-12: the address check ("Switch or keep?") distances in metres and their defaults. */
+export const ADDRESS_CHECK_KEYS: BusinessConfigKey[] = [
+  BusinessConfigKey.ADDRESS_CHECK_TOWN_FAR_METERS,
+  BusinessConfigKey.ADDRESS_CHECK_TOWN_MARGIN_METERS,
+  BusinessConfigKey.ADDRESS_CHECK_VILLAGE_FAR_METERS,
+  BusinessConfigKey.ADDRESS_CHECK_VILLAGE_MARGIN_METERS,
+  BusinessConfigKey.ADDRESS_CHECK_VILLAGE_ALWAYS_METERS,
+];
+export interface AddressCheckThresholds {
+  townFarMeters: number;
+  townMarginMeters: number;
+  villageFarMeters: number;
+  villageMarginMeters: number;
+  villageAlwaysMeters: number;
+}
+export const ADDRESS_CHECK_DEFAULTS: AddressCheckThresholds = {
+  townFarMeters: 300,
+  townMarginMeters: 100,
+  villageFarMeters: 700,
+  villageMarginMeters: 300,
+  villageAlwaysMeters: 1500,
+};
+
 export const SMS_FLOW_KEYS = [
   BusinessConfigKey.SMS_CUSTOMER_SIGNUP_ENABLED,
   BusinessConfigKey.SMS_CUSTOMER_RESET_ENABLED,
@@ -148,6 +171,7 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR,
   BusinessConfigKey.REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS,
   BusinessConfigKey.REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR,
+  ...ADDRESS_CHECK_KEYS, // owner 2026-12-12: unset = ADDRESS_CHECK_DEFAULTS
 ]);
 
 /** Keys whose value has a known shape: a write that does not match is refused (400) instead of breaking pricing later. */
@@ -188,6 +212,12 @@ export function resolveMethodNumbers(value: unknown): Partial<Record<ElectronicP
 }
 
 const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean; message: string }>> = {
+  ...Object.fromEntries(
+    ADDRESS_CHECK_KEYS.map((k) => [k, {
+      valid: (v: unknown) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 20_000,
+      message: 'The address check distance must be whole metres from 0 to 20000; clear it for the default.',
+    }]),
+  ),
   [BusinessConfigKey.CUSTOMER_ANDROID_APP_STATUS]: { valid: isCustomerAppStatus, message: `The app status must be one of ${CUSTOMER_APP_STATUSES.join(', ')}.` },
   [BusinessConfigKey.CUSTOMER_IOS_APP_STATUS]: { valid: isCustomerAppStatus, message: `The app status must be one of ${CUSTOMER_APP_STATUSES.join(', ')}.` },
   [BusinessConfigKey.CUSTOMER_ANDROID_MIN_BUILD]: { valid: isBuildNumber, message: 'The minimum build must be a whole number (the number after "+" in the version).' },
@@ -552,6 +582,21 @@ export class BusinessConfigService {
   /** PD-021 D: one delivery zone per driver (off unless switched on). */
   async isOneZonePerDriverEnabled(): Promise<boolean> {
     return (await this.get<boolean | null>(BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, null)) === true;
+  }
+
+  /** Owner decision 2026-12-12: the address check distances (metres); each unset or invalid value uses its default. */
+  async getAddressCheckThresholds(): Promise<AddressCheckThresholds> {
+    const read = async (k: BusinessConfigKey, d: number) => {
+      const v = await this.get<number | null>(k, null);
+      return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 20_000 ? v : d;
+    };
+    return {
+      townFarMeters: await read(BusinessConfigKey.ADDRESS_CHECK_TOWN_FAR_METERS, ADDRESS_CHECK_DEFAULTS.townFarMeters),
+      townMarginMeters: await read(BusinessConfigKey.ADDRESS_CHECK_TOWN_MARGIN_METERS, ADDRESS_CHECK_DEFAULTS.townMarginMeters),
+      villageFarMeters: await read(BusinessConfigKey.ADDRESS_CHECK_VILLAGE_FAR_METERS, ADDRESS_CHECK_DEFAULTS.villageFarMeters),
+      villageMarginMeters: await read(BusinessConfigKey.ADDRESS_CHECK_VILLAGE_MARGIN_METERS, ADDRESS_CHECK_DEFAULTS.villageMarginMeters),
+      villageAlwaysMeters: await read(BusinessConfigKey.ADDRESS_CHECK_VILLAGE_ALWAYS_METERS, ADDRESS_CHECK_DEFAULTS.villageAlwaysMeters),
+    };
   }
 
   async getDispatchOnTheWayMeters(): Promise<number> {

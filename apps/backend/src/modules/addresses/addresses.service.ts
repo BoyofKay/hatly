@@ -4,13 +4,14 @@ import { Repository } from 'typeorm';
 import { Address } from './entities/address.entity';
 import { CreateAddressDto } from './dto/create-address.dto';
 import { UpdateAddressDto } from './dto/update-address.dto';
-import { DeliveryZone, DeliveryZoneSummary, toDeliveryZoneSummary } from '../delivery-zones/entities/delivery-zone.entity';
+import { DeliveryZone, DeliveryZoneSummary, isZoneServiceable, toDeliveryZoneSummary } from '../delivery-zones/entities/delivery-zone.entity';
 import { ServiceArea } from '../service-areas/entities/service-area.entity';
 import { ServiceAreaResolverService } from '../service-areas/service-area-resolver.service';
 import { DeliveryFeeCalculationService } from '../delivery-fee/delivery-fee-calculation.service';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { BusinessConfigKey } from '../business-config/business-config-key.enum';
 import { AddressMode, isPointInEgypt } from './address-mode';
+import { AddressPinCheckService, PinCheckView, pinPricesOrders } from './address-pin-check.service';
 
 /**
  * Where an address stands with respect to Delivery Zones (PD-009), so the app can ask the customer to (re)select one:
@@ -48,6 +49,13 @@ export interface AddressView {
   deliveryZone: DeliveryZoneSummary | null;
   /** Owner 2026-11-29: where this address is on a Hatly / Wasally route — its pin, else its neighborhood's centre point; null if neither. */
   routePoint: { latitude: number; longitude: number; fromPin: boolean } | null;
+  /** PD-035: true when this address's map pin prices its orders (GPS / legacy pins always; a MANUAL pin once checked or kept). */
+  pinConfirmed: boolean;
+  /**
+   * PD-035: only on the address list, only for a MANUAL address whose pin is not confirmed: does the pin agree with its neighborhood?
+   * MISMATCH → the app asks "Switch or keep?" once at checkout. Null otherwise.
+   */
+  pinCheck: PinCheckView | null;
   zoneStatus: AddressZoneStatus;
   /** Why an existing manual address cannot be used, without changing its historical reference. */
   zoneUnavailableReason: 'SERVICE_AREA_INACTIVE' | 'DELIVERY_ZONE_INACTIVE' | 'NEIGHBORHOOD_INACTIVE' | 'AREA_REMOVED' | null;
@@ -56,9 +64,7 @@ export interface AddressView {
 /** Fields an update may change on a zone-less legacy address without having to choose a zone first. */
 const ZONELESS_EDITABLE_FIELDS = new Set(['isDefault', 'label']);
 
-export function isZoneServiceable(zone: DeliveryZone | null | undefined): boolean {
-  return !!zone && zone.isActive && zone.parentIsActive !== false && zone.isSelectable !== false && !zone.deletedAt && zone.serviceArea?.isActive !== false;
-}
+export { isZoneServiceable };
 
 /**
  * CONFIRMED business decision (Checkout / Address chunk): minimum
@@ -83,6 +89,7 @@ export class AddressesService {
     private readonly serviceAreaResolver: ServiceAreaResolverService,
     private readonly deliveryFeeCalculation: DeliveryFeeCalculationService,
     private readonly businessConfig: BusinessConfigService,
+    private readonly pinCheck: AddressPinCheckService,
   ) {}
 
   /**
@@ -111,6 +118,8 @@ export class AddressesService {
     // Wasally route. The zone still decides store delivery fees; without a pin the neighborhood's centre point stands in.
     const zone = await this.requireActiveZone(dto.deliveryZoneId!);
     const pin = this.pin(dto.latitude, dto.longitude);
+    // PD-035: the pin prices this address's orders only once it is checked against the neighborhood (or the customer kept it).
+    const pinConfirmed = await this.pinCheck.confirmOnSave(pin, zone.id, dto.pinDecision);
     // The customer's FIRST address becomes their default (checkout preselects the default when it is serviceable).
     const isDefault = dto.isDefault ?? (await this.addressesRepository.count({ where: { customerId, isActive: true } })) === 0;
     if (isDefault) await this.clearDefault(customerId);
@@ -122,6 +131,7 @@ export class AddressesService {
         line1: dto.line1!.trim(),
         latitude: pin.latitude,
         longitude: pin.longitude,
+        pinConfirmed,
         instructions: dto.instructions ?? null,
         deliveryZoneId: zone.id,
         governorate: zone.governorateAr,
@@ -229,6 +239,8 @@ export class AddressesService {
     if (dto.mode !== undefined && dto.mode !== address.mode) return this.switchMode(customerId, address, dto);
     if (address.mode === AddressMode.GPS) return this.updateGps(customerId, address, dto);
 
+    // PD-035: what the pin check compares against (taken before the neighborhood or the pin changes below).
+    const before = { latitude: address.latitude, longitude: address.longitude, zoneId: address.deliveryZoneId };
     let zone: DeliveryZone | null = address.deliveryZone ?? null;
     if (dto.deliveryZoneId !== undefined && dto.deliveryZoneId !== address.deliveryZoneId) {
       zone = await this.requireActiveZone(dto.deliveryZoneId);
@@ -249,6 +261,12 @@ export class AddressesService {
       const pin = this.pin(dto.latitude, dto.longitude);
       address.latitude = pin.latitude;
       address.longitude = pin.longitude;
+    }
+    // PD-035: a new pin or neighborhood is checked again (or, from an older app, stops pricing until it is); an explicit decision
+    // on an unchanged address (the one-time checkout question) is applied as given.
+    const pinOrZoneChanged = !samePoint(before.latitude, address.latitude) || !samePoint(before.longitude, address.longitude) || before.zoneId !== address.deliveryZoneId;
+    if (address.deliveryZoneId && (pinOrZoneChanged || dto.pinDecision !== undefined)) {
+      address.pinConfirmed = await this.pinCheck.confirmOnSave(address, address.deliveryZoneId, dto.pinDecision);
     }
     if (dto.label !== undefined) address.label = dto.label;
     if (dto.line1 !== undefined) address.line1 = dto.line1.trim();
@@ -311,6 +329,7 @@ export class AddressesService {
       address.mode = AddressMode.GPS;
       address.latitude = pin.latitude;
       address.longitude = pin.longitude;
+      address.pinConfirmed = false; // a GPS pin always prices; the flag is for MANUAL addresses only
       address.deliveryZoneId = null;
       address.deliveryZone = undefined;
       address.governorate = null;
@@ -337,6 +356,7 @@ export class AddressesService {
         });
       }
       zone = await this.requireActiveZone(dto.deliveryZoneId);
+      address.pinConfirmed = await this.pinCheck.confirmOnSave(manualPin, zone.id, dto.pinDecision);
       address.mode = AddressMode.MANUAL;
       address.latitude = manualPin.latitude;
       address.longitude = manualPin.longitude;
@@ -386,9 +406,27 @@ export class AddressesService {
     return this.addressesRepository.save(address);
   }
 
+  /**
+   * PD-035: the pin checks for the address list — only MANUAL addresses with an unconfirmed pin and a neighborhood are checked (the
+   * app asks "Switch or keep?" once at checkout when one disagrees).
+   */
+  async pinChecksFor(addresses: Address[]): Promise<Map<string, PinCheckView>> {
+    return this.pinCheck.checkMany(
+      addresses
+        .filter((a) => a.mode === AddressMode.MANUAL && !a.pinConfirmed && a.latitude != null && a.longitude != null && a.deliveryZoneId)
+        .map((a) => ({ id: a.id, latitude: Number(a.latitude), longitude: Number(a.longitude), deliveryZoneId: a.deliveryZoneId! })),
+    );
+  }
+
+  /** POST /addresses/pin-check (PD-035). */
+  checkPin(latitude: number, longitude: number, deliveryZoneId?: string | null) {
+    return this.pinCheck.check(latitude, longitude, deliveryZoneId);
+  }
+
   /** The customer-facing shape: the zone as names (never admin metadata) plus whether it can be delivered to. */
-  toView(address: Address): AddressView {
+  toView(address: Address, pinCheck: PinCheckView | null = null): AddressView {
     const zone = address.deliveryZone ?? null;
+    const pinPrices = pinPricesOrders(address);
     return {
       id: address.id,
       mode: address.mode ?? null,
@@ -408,11 +446,15 @@ export class AddressesService {
       isDefault: address.isDefault,
       deliveryZoneId: address.deliveryZoneId ?? null,
       deliveryZone: zone ? toDeliveryZoneSummary(zone) : null,
+      // Where a driver goes when this address is picked as a route place: its pin, else its neighborhood's centre (PD-035 keeps the pin
+      // for the driver; only this address's own delivery fee waits for the check).
       routePoint: address.latitude != null && address.longitude != null
         ? { latitude: Number(address.latitude), longitude: Number(address.longitude), fromPin: true }
         : zone?.representativeLatitude != null && zone?.representativeLongitude != null
           ? { latitude: Number(zone.representativeLatitude), longitude: Number(zone.representativeLongitude), fromPin: false }
           : null,
+      pinConfirmed: pinPrices,
+      pinCheck,
       // A GPS address has no zone by design, so there is nothing for the customer to (re)select.
       zoneStatus: address.mode === AddressMode.GPS ? 'OK' : !address.deliveryZoneId ? 'MISSING' : isZoneServiceable(zone) ? 'OK' : 'UNAVAILABLE',
       zoneUnavailableReason: address.mode === AddressMode.GPS || !address.deliveryZoneId || isZoneServiceable(zone)
@@ -457,4 +499,10 @@ export class AddressesService {
     }
     return address;
   }
+}
+
+/** Two stored coordinates are the same (both absent, or equal). */
+function samePoint(a: number | null | undefined, b: number | null | undefined): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  return Number(a) === Number(b);
 }

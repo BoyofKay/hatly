@@ -148,6 +148,8 @@ export class DeliveryZonesService {
           throw new BadRequestException('Neighborhood record does not belong to this Delivery Zone.');
         }
         const results: DeliveryZone[] = [];
+        // PD-035: one Town / Village type for the whole delivery zone (kept as it was when an older panel does not send it).
+        const areaType = dto.areaType ?? originals.find((z) => z.isSelectable)?.areaType ?? 'VILLAGE';
         for (const [index, entry] of dto.neighborhoods.entries()) {
           let zone = entry.id ? originals.find(z=>z.id===entry.id)! : zones.create({
             serviceAreaId:dto.serviceAreaId, governorate:exemplar.governorate,
@@ -165,6 +167,7 @@ export class DeliveryZonesService {
           zone.areaOrder = index;
           zone.isActive = entry.isActive;
           zone.parentIsActive = dto.isActive;
+          zone.areaType = areaType;
           zone.isSelectable = true;
           if (entry.centerLatitude !== undefined || entry.centerLongitude !== undefined) {
             const c = this.point(entry.centerLatitude, entry.centerLongitude);

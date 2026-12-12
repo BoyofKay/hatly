@@ -117,7 +117,8 @@ describe('E2E — Delivery Zones (PD-009)', () => {
       const list = expectData<any[]>(await world.api('get', '/delivery-zones', { token: c.accessToken }));
       expect(list.map((z) => z.id)).toContain(abuNaseeb.id);
       expect(list.map((z) => z.id)).not.toContain(hidden.id);
-      expect(Object.keys(list.find((z) => z.id === abuNaseeb.id)).sort()).toEqual(['areas', 'city', 'cityAr', 'deliveryFeeMinor', 'governorate', 'governorateAr', 'id', 'name', 'nameAr', 'zoneName', 'zoneNameAr']);
+      // PD-035: the neighborhood centre lets the map open there (neighborhood first); it is not admin metadata.
+      expect(Object.keys(list.find((z) => z.id === abuNaseeb.id)).sort()).toEqual(['areas', 'centerLatitude', 'centerLongitude', 'city', 'cityAr', 'deliveryFeeMinor', 'governorate', 'governorateAr', 'id', 'name', 'nameAr', 'zoneName', 'zoneNameAr']);
     });
   });
 

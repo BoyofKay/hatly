@@ -689,7 +689,7 @@ A Hatly / Wasally request is two points, **From → To**, and the customer's del
 
 1. From and To cannot be the same place (< 50 m → `ROUTE_SAME_POINT`).
 2. **Where an address is on the route**: its map pin; without one, its **neighborhood / village centre point** (Admin → Delivery Zones → each neighborhood → map icon: click the map, paste a Google Maps link or type "lat, lng"; it must lie inside the service area — `ZONE_CENTER_OUTSIDE_SERVICE_AREA`). With neither, checkout refuses with `ADDRESS_LOCATION_UNKNOWN`.
-3. **Manual addresses** (area + written text) may carry an **optional** map pin (OpenStreetMap; no Google key needed). The pin never changes a store order's zone fee.
+3. **Manual addresses** (area + written text) may carry an **optional** map pin (OpenStreetMap; no Google key needed). The pin never changes a store order's zone fee. *(OVERRIDDEN by PD-035 (2026-12-12): the pin prices store, Hatly and Wasaly orders once it passed the neighborhood check or the customer kept it.)*
 4. **Fee** = distance From → To at the rate per 100 m with the minimum (`REGISTERED_VENDOR_PRICE_PER_100M_MINOR`, `REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR`) × `HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER`. Until road routing (Google Routes) is available the distance is the **straight line × 1.3** (road factor); the quote and the frozen order record which method was used. The zone fee is no longer used for Hatly / Wasally.
 5. **No pickup** for Hatly / Wasally (`PICKUP_NOT_AVAILABLE_FOR_SERVICE`) — only the bubble (a store request) keeps its store's pickup rule. **No wallet** for Hatly / Wasally / bubble requests (`WALLET_NOT_ALLOWED_FOR_UNPRICED_ORDER`).
 6. A given rating reads as one compact pill "★ 3/5".
@@ -773,7 +773,7 @@ Principle (owner): **what the customer sees follows the order Hatly arranged in 
 - **A — one delivery-fee formula, with a hub per service area.** Every service area may have a **hub** (a point), a **free radius** and a **far-store surcharge per km** (admin: Service areas → Edit). Every order, store or Hatly / Wasally, is priced the same way:
   `fee = max(minimum fee, store → customer distance × rate) + far-store surcharge + extra-store fee for each additional store`.
   - Distance is the road distance when a routing service is connected, otherwise the straight line × 1.3 (unchanged, 2026-11-29).
-  - The customer's point is the address's map pin (GPS or a saved pin; a hand-typed MANUAL pin is never priced). Without a pin, the **village / neighborhood centre point** is used. Only when the village has no centre point does the zone's fixed fee apply (fallback).
+  - *(This pin rule is OVERRIDDEN by PD-035 (2026-12-12): a MANUAL address's pin is priced once it passed the neighborhood check or the customer kept it.)* The customer's point is the address's map pin (GPS or a saved pin; a hand-typed MANUAL pin is never priced). Without a pin, the **village / neighborhood centre point** is used. Only when the village has no centre point does the zone's fixed fee apply (fallback).
   - Far-store surcharge = (hub → store distance − free radius, never below 0) × surcharge per km, measured to the first store of the route (Hatly / Wasally: to "From"). It is part of the base fee, so a partial cancellation keeps it (PD-003).
   - Hatly / Wasally: (distance fee + far-store surcharge) × the multiplier (PD-012 route kept).
   - A service area with no hub, or a surcharge of 0, has no surcharge.
@@ -993,3 +993,23 @@ none of them changes what is locked above.
   - **Old apps before SMS sign-up goes on:** customer apps 1.12.0 and older do not know the code step, so before `SMS_CUSTOMER_SIGNUP_ENABLED` is turned on, those versions are sent to the store with the PD-033 operations command (`ACTION=app-status`, "update required"). Old apps do not keep signing up without a code.
   - **V1 for existing customers:** parked by the owner ("I will deal with the existing customer later"). Until then the PD-024 rules stand: no voucher on a "new customers only" promotion for accounts older than the promotion, and none after a delivered order.
   - **A stopped customer app** (PD-033 maintenance / update required) still lets customers see their wallet and points and reach support. Approved; not built yet (next iteration).
+
+### PD-035 — Owner decisions of 2026-12-12: the map pin and the neighborhood are checked against each other (APPROVED; `iteration/2026-12-12-address-pin-check`)
+
+Why: customers' pins were sometimes far from the neighborhood they chose, and a hand-placed pin was never used for the price, so fees were wrong in both directions.
+
+- **One address form, both ways (the layout stays).**
+  - *Map first (optional):* the map opens where the phone is (location permission asked) and the customer places the pin. The nearest neighborhood is filled in for them; they can change it.
+  - *Neighborhood first:* the map opens at that neighborhood's centre. The pin must still be moved by the customer: **an untouched pin is not saved.**
+  - *Location refused:* the map opens at the neighborhood centre, else the town centre. Nobody is ever blocked.
+  - **"Use my location"** is one tap: the phone's place becomes the pin and the nearest neighborhood is suggested. It replaces the separate GPS method on this form.
+- **"Switch or keep?"** When the pin is clearly nearer another neighborhood the app asks once: switch to the nearer one, keep both as chosen, or move the pin. It is only a suggestion. **Keep** saves both and is not asked again for that address. The server checks again on save.
+- **Price point (all of store orders, Hatly and Wasaly):** the address pin when it passed the check or the customer kept it; otherwise the neighborhood centre. A neighborhood with no centre yet: store orders use its fixed zone fee (unchanged), Hatly / Wasaly the pin. Client-sent, unsaved addresses are never "kept". Orders already placed keep their frozen price.
+- **The driver always goes to the pin** (store, Hatly and Wasaly). Only the fee waits for the check: an unchecked pin stays the route end the driver navigates to, and its fee is measured from the neighborhood centre. A saved address picked as the *other* end of a Hatly / Wasaly trip (a place, not the delivery address) is that exact place: its pin, else its centre.
+- **Town / Village** is set on each delivery zone (Admin → Delivery Zones). Town: مدينة بلبيس - الشمال الشرقي، مدينة بلبيس - الشمال الغربي، مدينة بلبيس - الجنوب الشرقي، مدينة بلبيس - الجنوب الغربي، سعدون، طريق عبد المنعم رياض، خلف المحطة. Every other zone is Village. The owner can switch any zone.
+- **When to ask** (Settings → Delivery fees & routes → Address check; empty = default):
+  - Town: the pin is more than **300 m** from its own centre **and** another centre is at least **100 m** nearer.
+  - Village: more than **700 m** **and** another centre at least **300 m** nearer; always ask beyond **1.5 km**.
+- **Saved addresses from before:** asked once at checkout ("Switch" or "Keep"; no "move the pin" there). Nothing changes without the customer's answer; until then the neighborhood centre prices the order. Addresses whose pin already passes the check were marked as passed when the change was installed.
+- **Admin help text** for the customer point was corrected to this rule.
+- Overrides: the "hand-typed pin is never priced" rule of PD-024 and "the pin never changes a store order's zone fee" of PD-018 item 3 (both marked, kept as history).
