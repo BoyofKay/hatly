@@ -90,6 +90,10 @@ void main() {
     await tester.tap(find.text('Eid offer'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('message-popup-open')), findsNothing);
+    // Owner 2026-12-12: the title and the message are centred.
+    for (final k in ['message-popup-title', 'message-popup-body']) {
+      expect(tester.widget<Text>(find.byKey(Key(k))).textAlign, TextAlign.center);
+    }
     await tester.tap(find.byKey(const Key('message-popup-close')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('message-popup')), findsNothing);
