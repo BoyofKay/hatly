@@ -1,0 +1,67 @@
+action=qa-update arg= commit=0b28388df3573d960fa7c2491ce5609a1364e699 run=48970976081 started=2026-12-12T11:52:56Z
+uploaded QA source 20261212T115254Z-c2ebe0880783
+
+==== 0. guards (nothing changes yet)  (11:53:04 UTC)
+QA settings carry no SMS / phone-push / browser-push keys
+QA database target: the private QA postgres service; NODE_ENV=development
+
+==== 1. snapshot the current QA data (kept in /opt/hatly-staging/backups)  (11:53:04 UTC)
+3304738 /opt/hatly-staging/backups/sales-20261212T115304Z.dump
+51059620 /opt/hatly-staging/backups/sales-uploads-20261212T115304Z.tar.gz
+
+==== 2. QA source 20261212T115254Z-c2ebe0880783 (verify + extract)  (11:53:07 UTC)
+incoming/20261212T115254Z-c2ebe0880783.tar.gz: OK
+
+==== 3. build the QA images  (11:53:07 UTC)
+#39 [dashboard] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-staging-dashboard:local Built 
+ Image hatly-staging-backend:local Built 
+
+==== 4. stop the QA apps (the database and Redis stay up)  (11:54:49 UTC)
+ Container hatly-staging-dashboard-1 Stopping 
+ Container hatly-staging-dashboard-1 Stopped 
+ Container hatly-staging-backend-1 Stopping 
+ Container hatly-staging-backend-1 Stopped 
+
+==== 5-8. QA data KEPT (qa-update): no Production copy, uploads, queues and sign-ins untouched  (11:54:50 UTC)
+
+==== 9. migrations (guarded to the QA database) and start  (11:54:50 UTC)
+ Container hatly-staging-backend-run-934f0f321806 Creating 
+ Container hatly-staging-backend-run-934f0f321806 Created 
+ Container hatly-staging-backend-run-dc4349058ea0 Creating 
+ Container hatly-staging-backend-run-dc4349058ea0 Created 
+[X] 134 BannerOpensServiceForm1700013300000
+[X] 135 AddressPinCheck1700013412000
+[ ] StoreCategoryView1700013500000
+ Container hatly-staging-backend-run-c07d15dfb006 Creating 
+ Container hatly-staging-backend-run-c07d15dfb006 Created 
+ Container hatly-staging-backend-run-bf30c3feb403 Creating 
+ Container hatly-staging-backend-run-bf30c3feb403 Created 
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1700013500000,"StoreCategoryView1700013500000"]
+Migration StoreCategoryView1700013500000 has been executed successfully.
+query: COMMIT
+ Container hatly-staging-postgres-1 Running 
+ Container hatly-staging-redis-1 Running 
+ Container hatly-staging-backend-1 Recreate 
+ Container hatly-staging-backend-1 Recreated 
+ Container hatly-staging-dashboard-1 Recreate 
+ Container hatly-staging-dashboard-1 Recreated 
+ Container hatly-staging-redis-1 Waiting 
+ Container hatly-staging-postgres-1 Waiting 
+ Container hatly-staging-redis-1 Healthy 
+ Container hatly-staging-postgres-1 Healthy 
+ Container hatly-staging-backend-1 Starting 
+ Container hatly-staging-backend-1 Started 
+ Container hatly-staging-backend-1 Waiting 
+ Container hatly-staging-backend-1 Healthy 
+ Container hatly-staging-dashboard-1 Starting 
+ Container hatly-staging-dashboard-1 Started 
+
+==== 10. verify (QA answers as QA; Production unchanged)  (11:55:03 UTC)
+QA api: {"data":{"status":"ok","release":"20261212T115254Z-c2ebe0880783","environment":"qa"}}
+QA dashboard 307 · Production api 200 · Production admin 307
+PASS: QA runs 20261212T115254Z-c2ebe0880783 on its own kept data
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
