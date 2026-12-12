@@ -203,6 +203,61 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "helpAr": "إلزامي. يُضاف مرة لكل متجر إضافي في نفس الطلب بعد الأول (الخطوة 5). مثال: 5.00 مع 3 متاجر يضيف 10 ج.م. الصفر = بدون رسوم إضافية. إلغاء متجر يحذف رسومه الإضافية."
   },
   {
+    "key": "ADDRESS_CHECK_TOWN_FAR_METERS",
+    "label": "Address check — town: ask when the pin is farther than",
+    "labelAr": "فحص العنوان — المدينة: اسأل إذا كان الدبوس أبعد من",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "Town zones: the app asks \"Switch or keep?\" when the customer's map pin is farther than this from the centre of the neighborhood they chose, AND another neighborhood's centre is nearer by at least the town margin below. Blank = 300 m; allowed 0–20000 m.",
+    "helpAr": "مناطق المدينة: يسأل التطبيق «تغيير أم إبقاء؟» إذا كان دبوس العميل أبعد من هذه المسافة عن منتصف الحي الذي اختاره، وكان منتصف حي آخر أقرب بمقدار هامش المدينة بالأسفل على الأقل. الافتراضي 300 متر؛ المسموح 0–20000 متر.",
+    "clearable": true
+  },
+  {
+    "key": "ADDRESS_CHECK_TOWN_MARGIN_METERS",
+    "label": "Address check — town: another neighborhood nearer by at least",
+    "labelAr": "فحص العنوان — المدينة: حي آخر أقرب بمقدار",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "Town zones: how much nearer another neighborhood's centre must be before the app suggests switching. Blank = 100 m.",
+    "helpAr": "مناطق المدينة: كم يجب أن يكون منتصف حي آخر أقرب قبل أن يقترح التطبيق التغيير. الافتراضي 100 متر.",
+    "clearable": true
+  },
+  {
+    "key": "ADDRESS_CHECK_VILLAGE_FAR_METERS",
+    "label": "Address check — village: ask when the pin is farther than",
+    "labelAr": "فحص العنوان — القرية: اسأل إذا كان الدبوس أبعد من",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "Village zones: the app asks \"Switch or keep?\" when the pin is farther than this from the chosen village's centre AND another centre is nearer by at least the village margin below. Blank = 700 m.",
+    "helpAr": "مناطق القرى: يسأل التطبيق «تغيير أم إبقاء؟» إذا كان الدبوس أبعد من هذه المسافة عن منتصف القرية المختارة وكان منتصف آخر أقرب بمقدار هامش القرية بالأسفل على الأقل. الافتراضي 700 متر.",
+    "clearable": true
+  },
+  {
+    "key": "ADDRESS_CHECK_VILLAGE_MARGIN_METERS",
+    "label": "Address check — village: another village nearer by at least",
+    "labelAr": "فحص العنوان — القرية: قرية أخرى أقرب بمقدار",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "Village zones: how much nearer another centre must be before the app suggests switching. Blank = 300 m.",
+    "helpAr": "مناطق القرى: كم يجب أن يكون منتصف آخر أقرب قبل أن يقترح التطبيق التغيير. الافتراضي 300 متر.",
+    "clearable": true
+  },
+  {
+    "key": "ADDRESS_CHECK_VILLAGE_ALWAYS_METERS",
+    "label": "Address check — village: always ask beyond",
+    "labelAr": "فحص العنوان — القرية: اسأل دائمًا بعد",
+    "type": "integer",
+    "unit": "meters",
+    "unitAr": "متر",
+    "help": "Village zones: the app always asks when the pin is farther than this from the chosen village's centre, even if no other village is nearer. Blank = 1500 m.",
+    "helpAr": "مناطق القرى: يسأل التطبيق دائمًا إذا كان الدبوس أبعد من هذه المسافة عن منتصف القرية المختارة، حتى لو لم تكن هناك قرية أقرب. الافتراضي 1500 متر.",
+    "clearable": true
+  },
+  {
     "key": "PRICE_CONFIRMATION_WINDOW_MINUTES",
     "label": "Time for the customer to accept a price",
     "labelAr": "مهلة موافقة العميل على السعر",
@@ -487,6 +542,7 @@ const GROUP_OF: Record<string, SettingsGroup> = {
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
+  ADDRESS_CHECK_TOWN_FAR_METERS: 'fees', ADDRESS_CHECK_TOWN_MARGIN_METERS: 'fees', ADDRESS_CHECK_VILLAGE_FAR_METERS: 'fees', ADDRESS_CHECK_VILLAGE_MARGIN_METERS: 'fees', ADDRESS_CHECK_VILLAGE_ALWAYS_METERS: 'fees',
   AUTOMATIC_DISPATCH_ENABLED: 'dispatch', EARLY_DISPATCH_ENABLED: 'dispatch', HATLY_SERVICE_ENABLED: 'orders', WASALY_SERVICE_ENABLED: 'orders', STORE_CUSTOM_REQUESTS_ENABLED: 'orders', WASALY_CONSENT_REQUIRED: 'orders', WASALY_PICKUP_PHOTO_REQUIRED: 'dispatch', DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES: 'dispatch', DISPATCH_PREFERRED_RADIUS_METERS: 'dispatch',
   DISPATCH_ONE_ZONE_PER_DRIVER: 'dispatch', DISPATCH_ON_THE_WAY_METERS: 'dispatch',
   DISPATCH_ACKNOWLEDGEMENT_WINDOW_MINUTES: 'dispatch', DRIVER_PRESENCE_STALE_MINUTES: 'dispatch', MAX_BICYCLE_PICKUP_DISTANCE_METERS: 'dispatch',
@@ -817,13 +873,35 @@ function FeeFormulaBox() {
         {steps.map(([en, ar], i) => <li key={i}>{t(en, ar)}</li>)}
       </ol>
       <p className="mt-2">{t(
-        'Distance: the road route (store → customer; with several stores, from the farthest store through the others) when a routing service is connected, otherwise the straight line × 1.3. Rounded to 100 m (20 m or less is dropped). The customer point is the address pin, else the village / neighborhood centre point; only a village with no centre point uses its fixed "fee for this area".',
-        'المسافة: مسار الطريق (المتجر ← العميل؛ ومع عدة متاجر من أبعد متجر مرورًا بالباقي) عند ربط خدمة الخرائط، وإلا الخط المستقيم × 1.3. تُقرَّب إلى 100 متر (20 مترًا أو أقل تُهمل). نقطة العميل هي دبوس العنوان، وإلا نقطة منتصف القرية / الحي؛ والقرية التي ليس لها نقطة منتصف فقط تُحسب برسوم المنطقة الثابتة.',
+        'Distance: the road route (store → customer; with several stores, from the farthest store through the others) when a routing service is connected, otherwise the straight line × 1.3. Rounded to 100 m (20 m or less is dropped). The customer point (store orders, Hatly and Wasally alike) is the address map pin when the customer placed it and it matches the chosen neighborhood / village, or the customer kept it after the address check; otherwise the neighborhood / village centre point. Only a village with no centre point uses its fixed "fee for this area".',
+        'المسافة: مسار الطريق (المتجر ← العميل؛ ومع عدة متاجر من أبعد متجر مرورًا بالباقي) عند ربط خدمة الخرائط، وإلا الخط المستقيم × 1.3. تُقرَّب إلى 100 متر (20 مترًا أو أقل تُهمل). نقطة العميل (لطلبات المتاجر وهاتلي ووصّلي على حد سواء) هي دبوس العنوان على الخريطة إذا وضعه العميل وكان مطابقًا للحي / القرية المختارة، أو أبقاه العميل بعد فحص العنوان؛ وإلا نقطة منتصف الحي / القرية. والقرية التي ليس لها نقطة منتصف فقط تُحسب برسوم المنطقة الثابتة.',
       )}</p>
       <p className="mt-2">{t(
         'Example (1.00 per 100 m, full rate up to 3 km, 0.40 after, minimum 15, store at the hub): 15.6 km → 3 × 10 + 12.6 × 4 = 80.40 EGP; 1.2 km → 12 EGP → minimum 15 EGP. Changes apply to new quotes only; orders already placed keep their fee.',
         'مثال (1.00 لكل 100 متر، السعر الكامل حتى 3 كم، 0.40 بعدها، الحد الأدنى 15، المتجر عند المقر): 15.6 كم ← 3 × 10 + 12.6 × 4 = 80.40 ج.م؛ 1.2 كم ← 12 ج.م ← الحد الأدنى 15 ج.م. التغييرات تسري على الأسعار الجديدة فقط؛ الطلبات القائمة تحتفظ برسومها.',
       )}</p>
+    </div>
+  );
+}
+
+/**
+ * PD-035 (owner decision 2026-12-12): the address check in plain words. Mirrors evaluatePin in the backend's
+ * addresses/address-pin-check.service.ts.
+ */
+function AddressCheckBox() {
+  const { t } = useLang();
+  return (
+    <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3 text-xs text-gray-700" data-testid="address-check-box">
+      <p className="text-sm font-semibold text-gray-900">{t('Address check', 'فحص العنوان')}</p>
+      <p className="mt-1">{t(
+        'When a customer saves an address with a map pin, the app compares the pin with the centre of the neighborhood / village they chose. If the pin is far from it and clearly nearer another one, the app asks "Switch or keep?". It is only a suggestion: the customer can keep both, and is not asked again for that address. Each delivery zone is a Town or a Village (Delivery zones → Edit), which picks the distances below.',
+        'عندما يحفظ العميل عنوانًا بدبوس على الخريطة، يقارن التطبيق الدبوس بمنتصف الحي / القرية المختارة. إذا كان الدبوس بعيدًا عنه وأقرب بوضوح لحي آخر، يسأل التطبيق «تغيير أم إبقاء؟». هو اقتراح فقط: يمكن للعميل الإبقاء على الاثنين، ولا يُسأل مرة أخرى لهذا العنوان. كل منطقة توصيل إما مدينة أو قرى (مناطق التوصيل ← تعديل)، وهذا يحدد المسافات أدناه.',
+      )}</p>
+      <ul className="mt-1 list-disc space-y-1 ps-5">
+        <li>{t('Town: ask when the pin is farther than the town distance AND another centre is nearer by the town margin (defaults 300 m and 100 m).', 'المدينة: اسأل إذا كان الدبوس أبعد من مسافة المدينة وكان منتصف آخر أقرب بهامش المدينة (الافتراضي 300 متر و100 متر).')}</li>
+        <li>{t('Village: the same with the village values (700 m and 300 m), and always ask beyond 1500 m.', 'القرية: نفس الشيء بقيم القرية (700 متر و300 متر)، واسأل دائمًا بعد 1500 متر.')}</li>
+        <li>{t('A pin the customer did not move is not saved. Addresses saved by older app versions keep the neighborhood centre for the price until the customer answers once at checkout.', 'الدبوس الذي لم يحركه العميل لا يُحفظ. العناوين المحفوظة من إصدارات أقدم من التطبيق تُسعَّر من منتصف الحي حتى يجيب العميل مرة واحدة عند الدفع.')}</li>
+      </ul>
     </div>
   );
 }
@@ -1143,7 +1221,7 @@ export default function SettingsPage() {
       </div>
       </div>)}
       {groupCard('orders')}
-      {groupCard('fees', <FeeFormulaBox />)}
+      {groupCard('fees', <><FeeFormulaBox /><AddressCheckBox /></>)}
       <div className="scroll-mt-16"><RouteDefaultsCard /></div>
       {groupCard('dispatch')}
       {groupCard('driverMoney')}

@@ -17,11 +17,13 @@ type Child = { key: string; id?: string; name: string; nameAr: string; fee: stri
 type Draft = {
   original?: { serviceAreaId: string; zoneName: string; zoneNameAr: string };
   serviceAreaId: string; zoneName: string; zoneNameAr: string; displayOrder: string; isActive: boolean;
+  /** PD-035: Town or Village — picks the address check distances for the whole zone. */
+  areaType: 'TOWN' | 'VILLAGE';
   children: Child[];
 };
 type Group = {
   key: string; serviceAreaId: string; zoneName: string; zoneNameAr: string;
-  children: DeliveryZone[]; displayOrder: number; isActive: boolean;
+  children: DeliveryZone[]; displayOrder: number; isActive: boolean; areaType: 'TOWN' | 'VILLAGE';
 };
 const blankChild = (id: number): Child => ({key: 'new-'+id, name: '', nameAr: '', fee: '15.00', isActive: true, lat: null, lng: null});
 const nameIsSingle = (s: string) => !!s.trim() && !/[,،;|\r\n]/.test(s);
@@ -31,7 +33,7 @@ function toDraft(group: Group): Draft {
   return {
     original: {serviceAreaId:group.serviceAreaId,zoneName:group.zoneName,zoneNameAr:group.zoneNameAr},
     serviceAreaId: group.serviceAreaId, zoneName:group.zoneName, zoneNameAr:group.zoneNameAr,
-    displayOrder:String(group.displayOrder), isActive:group.isActive,
+    displayOrder:String(group.displayOrder), isActive:group.isActive, areaType:group.areaType,
     children:[...group.children].sort((a,b)=>(a.areaOrder??0)-(b.areaOrder??0)).map(c=>({key:c.id,id:c.id,name:c.name,nameAr:c.nameAr,fee:formatMinor(c.deliveryFeeMinor),isActive:c.isActive,lat:c.representativeLatitude,lng:c.representativeLongitude})),
   };
 }
@@ -75,7 +77,7 @@ export default function DeliveryZonesPage() {
       let g=map.get(key);
       if(!g) {
         g={key,serviceAreaId:z.serviceAreaId,zoneName:z.zoneName,zoneNameAr:z.zoneNameAr,
-          children:[],displayOrder:z.displayOrder,isActive:z.parentIsActive !== false};
+          children:[],displayOrder:z.displayOrder,isActive:z.parentIsActive !== false,areaType:z.areaType === 'TOWN' ? 'TOWN' : 'VILLAGE'};
         map.set(key,g);
       }
       g.children.push(z);
@@ -108,7 +110,7 @@ export default function DeliveryZonesPage() {
   function newGroup() {
     if(busy) return;
     const areaId=areas.find(a=>a.isActive && zones.some(z=>z.serviceAreaId===a.id))?.id ?? areas[0]?.id ?? '';
-    setDraft({serviceAreaId:areaId,zoneName:'',zoneNameAr:'',displayOrder:String(groups.length+1),isActive:true,children:[blankChild(childCounter)]});
+    setDraft({serviceAreaId:areaId,zoneName:'',zoneNameAr:'',displayOrder:String(groups.length+1),isActive:true,areaType:'VILLAGE',children:[blankChild(childCounter)]});
     setChildCounter(c=>c+1);setExpanded('__new');setFormError(null);setRemoveConfirm(false);
   }
   const change=(patch:Partial<Draft>)=>setDraft(d=>d?{...d,...patch}:d);
@@ -143,7 +145,7 @@ export default function DeliveryZonesPage() {
         ...draft.original && {originalServiceAreaId:draft.original.serviceAreaId,
           originalZoneName:draft.original.zoneName,originalZoneNameAr:draft.original.zoneNameAr},
         serviceAreaId:draft.serviceAreaId,zoneName:draft.zoneName.trim(),zoneNameAr:draft.zoneNameAr.trim(),
-        displayOrder,isActive:draft.isActive,neighborhoods:children
+        displayOrder,isActive:draft.isActive,areaType:draft.areaType,neighborhoods:children
       });
       cancel();await refresh();
     } catch(e) {setFormError(zoneErrorMessage(e,t('Could not save Delivery Zone. No changes were applied.','تعذّر حفظ منطقة التوصيل. لم يُطبَّق أي تغيير.')));}
@@ -182,6 +184,14 @@ export default function DeliveryZonesPage() {
         <label className="block text-sm">
           <span className="font-medium">{t('Display Order','ترتيب العرض')}</span>
           <input data-testid="group-display-order" type="number" min="0" max="100000" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2" value={draft.displayOrder} onChange={e=>change({displayOrder:e.target.value})} disabled={!canSave||busy}/>
+        </label>
+        <label className="block text-sm">
+          <span className="font-medium">{t('Town or villages','مدينة أم قرى')}</span>
+          <select data-testid="group-area-type" className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2" value={draft.areaType} onChange={e=>change({areaType:e.target.value as 'TOWN'|'VILLAGE'})} disabled={!canSave||busy}>
+            <option value="TOWN">{t('Town (neighborhoods close together)','مدينة (أحياء متقاربة)')}</option>
+            <option value="VILLAGE">{t('Villages (far apart)','قرى (متباعدة)')}</option>
+          </select>
+          <span className="mt-1 block text-xs text-gray-500">{t('Picks the address check distances (Settings → Delivery fees & routes).','يحدد مسافات فحص العنوان (الإعدادات ← رسوم التوصيل والمسارات).')}</span>
         </label>
         <div className="flex flex-wrap items-end gap-2 text-sm">
           <span className="font-medium">{t('Status','الحالة')}:</span>
@@ -294,7 +304,7 @@ export default function DeliveryZonesPage() {
     {filtered.map(g=><div key={g.key} className="overflow-hidden rounded-xl border border-gray-200 bg-white" data-testid="group-zone">
       <button type="button" className="flex w-full items-center justify-between gap-3 px-4 py-4 text-start hover:bg-gray-50"
         onClick={()=>openGroup(g)} aria-expanded={expanded===g.key}>
-        <div><p className="font-semibold">{g.zoneName} / {g.zoneNameAr}</p><p className="text-xs text-gray-500">{areaMap.get(g.serviceAreaId)?.name??'Service Area'} · {g.children.length} {t('neighborhoods / villages','حي / قرية')}</p></div>
+        <div><p className="font-semibold">{g.zoneName} / {g.zoneNameAr}</p><p className="text-xs text-gray-500">{areaMap.get(g.serviceAreaId)?.name??'Service Area'} · {g.areaType==='TOWN'?t('Town','مدينة'):t('Villages','قرى')} · {g.children.length} {t('neighborhoods / villages','حي / قرية')}</p></div>
         <div className="flex items-center gap-3"><span className={g.isActive?'text-xs text-green-700':'text-xs text-gray-500'}>{g.isActive?t('Active','نشط'):t('Inactive','غير نشط')}</span><span aria-hidden="true">{expanded===g.key?'▴':'▾'}</span></div>
       </button>
       {expanded===g.key&&editor()}
