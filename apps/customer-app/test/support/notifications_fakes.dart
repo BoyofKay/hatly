@@ -79,3 +79,26 @@ class FakeNotificationsApi implements NotificationsApi {
     }
   }
 }
+
+/// A message from Hatly (a broadcast) as the server lists it with `include=messages`.
+Map<String, dynamic> messageJson({
+  String id = '6f1c2d3e-1111-4222-8333-444455556666',
+  bool isRead = false,
+  String? deepLink,
+  String createdAt = '2026-12-12T10:00:00.000Z',
+}) =>
+    {
+      'id': id,
+      'kind': 'MESSAGE',
+      'type': 'BROADCAST',
+      'orderId': null,
+      'orderNumber': null,
+      'title': 'Eid offer',
+      'body': 'Free delivery all day.',
+      'titleAr': 'عرض العيد',
+      'bodyAr': 'توصيل مجاني طول اليوم.',
+      'deepLink': deepLink,
+      'isRead': isRead,
+      'readAt': null,
+      'createdAt': createdAt,
+    };

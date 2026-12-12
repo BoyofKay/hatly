@@ -3640,4 +3640,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgotNoAccess => 'Can\'t get the SMS on this number?';
+
+  @override
+  String get messageFromHatly => 'A message from Hatly';
+
+  @override
+  String get messageOpen => 'Take me there';
+
+  @override
+  String get messageClose => 'Close';
 }

@@ -56,19 +56,24 @@ final _uuidPattern = RegExp(
 /// one outside [parseNotificationDeepLink] is possible but pointless —
 /// treat the parser as the only real constructor.
 class NotificationDeepLink {
-  const NotificationDeepLink({required this.type, required this.orderId});
+  const NotificationDeepLink(
+      {required this.type, this.orderId = '', this.messageId});
 
   final String type;
   final String orderId;
+
+  /// A message from Hatly (`type: BROADCAST`, owner 2026-12-12): opens the notification list with that message open.
+  final String? messageId;
 
   @override
   bool operator ==(Object other) =>
       other is NotificationDeepLink &&
       other.type == type &&
-      other.orderId == orderId;
+      other.orderId == orderId &&
+      other.messageId == messageId;
 
   @override
-  int get hashCode => Object.hash(type, orderId);
+  int get hashCode => Object.hash(type, orderId, messageId);
 
   @override
   String toString() => 'NotificationDeepLink(type: $type, orderId: $orderId)';
@@ -88,6 +93,11 @@ NotificationDeepLink? parseNotificationDeepLink(Map<String, dynamic>? data) {
   if (data == null) return null;
 
   final type = data['type'];
+  if (type == 'BROADCAST') {
+    final messageId = data['messageId'];
+    if (messageId is! String || !_uuidPattern.hasMatch(messageId)) return null;
+    return NotificationDeepLink(type: 'BROADCAST', messageId: messageId);
+  }
   if (type is! String || !approvedOrderNotificationTypes.contains(type)) {
     return null;
   }
@@ -104,4 +114,6 @@ NotificationDeepLink? parseNotificationDeepLink(Map<String, dynamic>? data) {
 /// screen. Built from an already-validated [NotificationDeepLink]
 /// only, so the interpolated segment is always a well-formed UUID.
 String notificationDeepLinkRoute(NotificationDeepLink link) =>
-    '/orders/${link.orderId}';
+    link.messageId != null
+        ? '/notifications?message=${link.messageId}'
+        : '/orders/${link.orderId}';

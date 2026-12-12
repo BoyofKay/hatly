@@ -3599,4 +3599,13 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get forgotNoAccess => 'لا تصلك الرسالة على هذا الرقم؟';
+
+  @override
+  String get messageFromHatly => 'رسالة من هاتلي';
+
+  @override
+  String get messageOpen => 'ودّيني هناك';
+
+  @override
+  String get messageClose => 'إغلاق';
 }

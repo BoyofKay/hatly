@@ -9,14 +9,55 @@ import '../../../shared_widgets/hatly_state_view.dart';
 import '../data/notifications_providers.dart';
 import '../domain/customer_notification.dart';
 import 'notification_text.dart';
+import 'widgets/message_popup.dart';
 
-/// The customer's order notifications, newest first. Unread rows are marked (dot + weight, not colour alone); tapping a row
-/// marks it read and opens THAT order. Real data only — an empty list says so.
-class NotificationsScreen extends ConsumerWidget {
-  const NotificationsScreen({super.key});
+/// The customer's notifications, newest first: order updates and messages from Hatly. Unread rows are marked (dot + weight, not
+/// colour alone); tapping an order row marks it read and opens THAT order, tapping a message marks it read and opens it in a popup.
+/// [openMessageId]: a phone notification about a message was tapped — that message opens by itself once the list has loaded.
+/// Real data only — an empty list says so.
+class NotificationsScreen extends ConsumerStatefulWidget {
+  const NotificationsScreen({super.key, this.openMessageId});
+
+  final String? openMessageId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<NotificationsScreen> createState() =>
+      _NotificationsScreenState();
+}
+
+void _openNotification(BuildContext context, NotificationsController controller,
+    CustomerNotification n) {
+  controller.markRead(n);
+  if (n.isMessage) {
+    showMessagePopup(context, n);
+  } else {
+    context.push('/orders/${n.orderId}');
+  }
+}
+
+class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
+  bool _openedFromPush = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final ref = this.ref;
+    final target = widget.openMessageId;
+    if (target != null && !_openedFromPush) {
+      final match = ref
+          .watch(notificationsControllerProvider)
+          .valueOrNull
+          ?.where((n) => n.id == target)
+          .firstOrNull;
+      if (match != null) {
+        _openedFromPush = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            _openNotification(context,
+                ref.read(notificationsControllerProvider.notifier), match);
+          }
+        });
+      }
+    }
     final l10n = AppLocalizations.of(context);
     final state = ref.watch(notificationsControllerProvider);
     final controller = ref.read(notificationsControllerProvider.notifier);
@@ -74,10 +115,8 @@ class NotificationsScreen extends ConsumerWidget {
                       separatorBuilder: (_, __) => const Divider(height: 1),
                       itemBuilder: (context, i) => _NotificationTile(
                         notification: items[i],
-                        onTap: () {
-                          controller.markRead(items[i]);
-                          context.push('/orders/${items[i].orderId}');
-                        },
+                        onTap: () =>
+                            _openNotification(context, controller, items[i]),
                       ),
                     ),
                   ),

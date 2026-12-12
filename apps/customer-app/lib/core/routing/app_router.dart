@@ -189,7 +189,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/notifications',
-        builder: (context, state) => const NotificationsScreen(),
+        builder: (context, state) => NotificationsScreen(
+            openMessageId: state.uri.queryParameters['message']),
       ),
       GoRoute(
         path: '/orders/:id',
