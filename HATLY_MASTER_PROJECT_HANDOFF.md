@@ -62,13 +62,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
   - Backend and dashboard healthy; 0 recent backend errors; `api.hatly.dev/api/v1/health/ready` 200; `admin.hatly.dev` 307 → `/login` 200.
   - All 13 listed stores return `vendor.categoryView` = `AUTO` from the public store endpoint.
   - The address (`/addresses`), order (`/orders`) and notification endpoints answer 401 without sign-in (up, not erroring).
-  - **Not done from the session (needs a signed-in staff or customer account):** the "Menu look in the app" card in the admin panel, adding an address with a pin, and placing an order. Owner to check on a device.
+  - **Owner checked on Production (2026-12-12): PASS** — the "Menu look in the app" card in the admin panel, adding an address with a pin, and placing an order.
 - **After the release (not on Production servers; app-only):** PR #99 (`df22d90`): the last store-section tile reads "See All Items" / «عرض كل المنتجات» instead of a blank picture. Customer app **1.17.1+60**. PR #91 (Plan B iOS source package script) merged as `cba21c3`.
 - **App files from `df22d90`** (the server above serves them; no server change after `fe09fd78`):
   - Production customer AAB `1.17.1+60`: Customer app build run 48976217063. Not uploaded to Play.
   - QA customer APK `1.17.1+60`: run 48976215592.
   - Driver app unchanged since `95f454b` (`1.6.0+36`), so it was not rebuilt.
-- **iOS:** not built. Both the provider archive and the Plan B source package need the provider's Apple Team ID. The archive also needs `GOOGLE_SERVICE_INFO_PLIST` replaced with the `dev.hatly.customer` file (the last run, 48773918392, failed on the old `com.hatly.customer` file).
+- **iOS Plan B package (sent to the owner 2026-12-12):** `hatly-customer-ios-source-1.17.1-b60.zip` from `df22d90`, Team `83YH99T3ND` (the provider's, given by the owner 2026-12-11), SHA-256 `050f4c37a50167d837266385a6811acb14c9dbd4cf4e571d6497a93cf60f21c5`; scan passed (359 files). Firebase file NOT included: the owner gives the provider the `dev.hatly.customer` `GoogleService-Info.plist` separately.
+- **iOS provider archive (Plan A):** not built. Both the provider archive and the Plan B source package need the provider's Apple Team ID. The archive also needs `GOOGLE_SERVICE_INFO_PLIST` replaced with the `dev.hatly.customer` file (the last run, 48773918392, failed on the old `com.hatly.customer` file).
 - **Forced update:** after 1.17.1+60 is live on Play at 100%, owner may approve `ACTION=app-status ARG="prod android min 60"`. That blocks builds 52+ below 60 with the update screen. Builds ≤51 send no version header and can only be prompted (`prod android latest 60`).
 
 ### 2026-12-11 — iPhone bundle id `com.hatly.customer` → `dev.hatly.customer` (urgent, owner), by Claude
