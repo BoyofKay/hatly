@@ -1,6 +1,8 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { AddressesService } from './addresses.service';
+import { AddressPinCheckService } from './address-pin-check.service';
+import { ADDRESS_CHECK_DEFAULTS } from '../business-config/business-config.service';
 
 const ACTIVE_AREA = { id: 'area-1', isActive: true };
 function zone(overrides: Partial<any> = {}) {
@@ -59,6 +61,7 @@ function buildHarness(seed: { addresses?: any[]; zones?: any[] } = {}) {
     resolver as any,
     deliveryFee as any,
     businessConfig as any,
+    new AddressPinCheckService(zonesRepository as any, { getAddressCheckThresholds: async () => ADDRESS_CHECK_DEFAULTS } as any),
   );
   return { service, addresses, resolver, deliveryFee, configValues, serviceAreasRepository, zonesRepository };
 }

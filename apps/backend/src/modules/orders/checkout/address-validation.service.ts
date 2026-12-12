@@ -101,7 +101,7 @@ export class AddressValidationService {
     if (!address || address.customerId !== customerId || !address.isActive) {
       throw new NotFoundException({ message: 'Address not found.', details: { code: 'ADDRESS_NOT_FOUND' } });
     }
-    return this.normalize({
+    const snapshot = this.normalize({
       mode: address.mode ?? undefined,
       line1: address.line1,
       latitude: address.latitude,
@@ -118,6 +118,9 @@ export class AddressValidationService {
       landmark: address.landmark ?? undefined,
       formattedAddress: address.formattedAddress ?? undefined,
     });
+    // PD-035: only a SAVED address can carry a confirmed pin (never a client-sent one); set only when true so other quotes keep their hash.
+    if (address.pinConfirmed && snapshot.latitude != null) snapshot.pinConfirmed = true;
+    return snapshot;
   }
 
   /**

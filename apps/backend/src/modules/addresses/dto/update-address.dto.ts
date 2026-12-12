@@ -1,4 +1,4 @@
-import { IsBoolean, IsEnum, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsLatitude, IsLongitude, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { AddressMode } from '../address-mode';
 
 export class UpdateAddressDto {
@@ -82,4 +82,13 @@ export class UpdateAddressDto {
   @IsOptional()
   @IsBoolean()
   isDefault?: boolean;
+
+  /**
+   * Owner decision 2026-12-12 (PD-035), sent only by apps that run the address check, and only with a map pin:
+   * CHECK = the server checks the pin against the neighborhood (409 PIN_NEIGHBORHOOD_MISMATCH when another one is clearly nearer);
+   * KEEP = the customer saw that question and kept both. Absent (older apps): the pin is kept but does not price orders.
+   */
+  @IsOptional()
+  @IsIn(['CHECK', 'KEEP'])
+  pinDecision?: 'CHECK' | 'KEEP';
 }

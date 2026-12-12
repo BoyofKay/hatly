@@ -268,13 +268,18 @@ describe('E2E — address methods (GPS / MANUAL) and their delivery pricing', ()
     });
 
     const wasallyFromAddress = { adHocPlaceName: "Mom's house", adHocServiceType: 'DELIVER_TO_PLACE', destinationLatitude: PLACE.latitude, destinationLongitude: PLACE.longitude, freeTextDescription: 'A forgotten key', quantity: 1 };
-    it.each([['Hatly', hatlyItem], ['Wasally (no start chosen)', wasallyFromAddress]])('%s: quoted and placed; the pin (not the zone centre) is the address end', async (_n, item) => {
+    // PD-035 (owner 2026-12-12, replaces the 2026-11-29 rule): the pin is the address end once it is checked or kept by the customer;
+    // an unchecked pin (an older app) uses the neighborhood centre, the same as store orders.
+    it.each([['Hatly', hatlyItem], ['Wasally (no start chosen)', wasallyFromAddress]])('%s: quoted and placed; a kept pin is the address end, an unchecked one the zone centre', async (_n, item) => {
       const c = await adHocCustomer(item);
       const a = await pinned(c);
+      const endOf = (q: any) => (item === hatlyItem ? q.delivery.route.destination : q.delivery.route.origin);
+      const unchecked = await quote(c, { addressId: a.id, paymentMethod: 'COD' });
+      expect(endOf(unchecked)).toMatchObject({ latitude: CENTER.lat, longitude: CENTER.lng, source: 'ADDRESS' });
+      expectData(await world.api('patch', `/addresses/${a.id}`, { token: c.accessToken, body: { pinDecision: 'KEEP' } }));
       const q = await quote(c, { addressId: a.id, paymentMethod: 'COD' });
       expect(q.canPlaceOrder).toBe(true);
-      const end = item === hatlyItem ? q.delivery.route.destination : q.delivery.route.origin;
-      expect(end).toMatchObject({ latitude: home.latitude, longitude: home.longitude, source: 'ADDRESS' });
+      expect(endOf(q)).toMatchObject({ latitude: home.latitude, longitude: home.longitude, source: 'ADDRESS' });
       const body = await withQuoteToken(world, c.accessToken, { addressId: a.id, paymentMethod: 'COD' });
       expectData<any>(await world.api('post', '/orders', { token: c.accessToken, body }), 201);
     });

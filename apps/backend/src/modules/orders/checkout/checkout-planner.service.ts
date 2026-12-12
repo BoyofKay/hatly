@@ -26,6 +26,7 @@ const PROMO_MESSAGES: Record<string, string> = {
 };
 import { branchIdsUnderClosure, isWithinOpeningHours } from '../../../common/branch-availability';
 import { AddressMode } from '../../addresses/address-mode';
+import { pinPricesOrders } from '../../addresses/address-pin-check.service';
 import { BadRequestException, ConflictException, Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { EntityManager } from 'typeorm';
@@ -766,6 +767,8 @@ export class CheckoutPlannerService {
       // The address method (only when there is one, so legacy quotes keep their fingerprint): switching between GPS and manual can
       // never keep an old quote valid.
       ...(address?.mode ? [address.mode] : []),
+      // PD-035: confirming a pin (or the customer keeping it) moves the price from the neighborhood centre to the pin.
+      ...(address?.pinConfirmed ? ['pin-confirmed'] : []),
       // PD-024: the hub (only when one charges, so other quotes keep their fingerprint) — changing it makes a quote stale.
       ...(hub ? [['hub', hub.latitude, hub.longitude, hub.freeRadiusMeters, hub.perKmMinor]] : []),
       // Hatly / Wasally route (PD-012), only when there is one so every other quote keeps its fingerprint.
@@ -799,14 +802,16 @@ export class CheckoutPlannerService {
   async addressEnd(address: DeliveryAddressSnapshot | null, manager?: EntityManager): Promise<RouteEndpoint | null> {
     if (!address) return null;
     const label = (address as { label?: string | null }).label?.trim() || address.line1 || null;
-    if (address.latitude != null && address.longitude != null) {
-      return { latitude: Number(address.latitude), longitude: Number(address.longitude), label, source: 'ADDRESS' };
-    }
+    const pin = address.latitude != null && address.longitude != null
+      ? { latitude: Number(address.latitude), longitude: Number(address.longitude), label, source: 'ADDRESS' as const }
+      : null;
+    // PD-035 (owner 2026-12-12): the same point as store orders — the pin when it prices (GPS / legacy, or a checked or kept MANUAL
+    // pin), else the neighborhood centre; an unchecked pin is used only when the neighborhood has no centre.
+    if (pin && pinPricesOrders(address)) return pin;
     const zoneId = (address as { deliveryZoneId?: string | null }).deliveryZoneId;
-    if (!zoneId) return null;
-    if (!manager) return null;
+    if (!zoneId || !manager) return pin;
     const [z] = await manager.query(`SELECT representative_latitude AS lat, representative_longitude AS lng FROM delivery_zones WHERE id = $1`, [zoneId]);
-    return z && z.lat != null && z.lng != null ? { latitude: Number(z.lat), longitude: Number(z.lng), label, source: 'ADDRESS' } : null;
+    return z && z.lat != null && z.lng != null ? { latitude: Number(z.lat), longitude: Number(z.lng), label, source: 'ADDRESS' } : pin;
   }
 
   async resolveAdHocLocations(group: CartVendorGroup, manager?: EntityManager, addressEnd?: RouteEndpoint | null): Promise<NonNullable<CheckoutPlan['delivery']['adHocLocations']>> {
@@ -881,12 +886,13 @@ export class CheckoutPlannerService {
  * only when there is no pin and the neighborhood has no centre point yet: the zone fee is then the fallback.
  */
 export function customerPricingPoint(
-  address: { mode?: AddressMode | null; latitude?: number | null; longitude?: number | null },
+  address: { mode?: AddressMode | null; latitude?: number | null; longitude?: number | null; pinConfirmed?: boolean | null },
   eligibility: { deliveryZone?: { centerLatitude?: number; centerLongitude?: number } | null },
 ): { latitude: number; longitude: number; source: 'PIN' | 'ZONE_CENTER' } | null {
   const pin = address.latitude != null && address.longitude != null ? { latitude: Number(address.latitude), longitude: Number(address.longitude) } : null;
-  // A manually entered address's pin (optional, for the driver) is never priced — its neighborhood is (PD-009).
-  if (pin && address.mode !== AddressMode.MANUAL) return { ...pin, source: 'PIN' };
+  // PD-035 (owner 2026-12-12, overrides the PD-009 rule): a MANUAL address's pin prices once it passed the neighborhood check or the
+  // customer kept it; until then its neighborhood's centre does.
+  if (pin && pinPricesOrders(address)) return { ...pin, source: 'PIN' };
   const z = eligibility.deliveryZone;
   if (z?.centerLatitude != null && z.centerLongitude != null) return { latitude: z.centerLatitude, longitude: z.centerLongitude, source: 'ZONE_CENTER' };
   return null;
