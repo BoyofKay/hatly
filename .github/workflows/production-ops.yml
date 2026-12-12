@@ -58,7 +58,7 @@ jobs:
             ACTION="$(sed -n 's/^ACTION=//p' ops/REQUEST | head -1 | tr -d '\r')"
             ARG="$(sed -n 's/^ARG=//p' ops/REQUEST | head -1 | tr -d '\r' | sed 's/^"//; s/"$//')"
           fi
-          case "$ACTION" in status|inspect|edge-move|edge-rollback|rehearsal|qa-refresh|qa-update|deploy|rollback|reset-dry-run|reset-apply|disk-report|cleanup|service-areas|menus|maps-check|maps-on|maps-off|push-check|push-on|push-off|recompress-dry-run|recompress-apply|app-status|fee-matrix) ;; *) echo "unknown ACTION '$ACTION'"; exit 2;; esac
+          case "$ACTION" in status|inspect|edge-move|edge-rollback|rehearsal|qa-refresh|qa-update|deploy|rollback|reset-dry-run|reset-apply|disk-report|cleanup|service-areas|menus|maps-check|maps-on|maps-off|push-check|push-on|push-off|recompress-dry-run|recompress-apply|app-status|fee-matrix|super-admin) ;; *) echo "unknown ACTION '$ACTION'"; exit 2;; esac
           # ARG goes to the server as one argument; allow only release ids and cutoff timestamps.
           [[ -z "$ARG" || "$ARG" =~ ^[0-9A-Za-z:+.\ _-]{1,60}$ ]] || { echo "ARG has characters that are not allowed"; exit 2; }
           # KEEP (rehearsal / cleanup): ROLE:last4 entries only — phone numbers never travel in full.
