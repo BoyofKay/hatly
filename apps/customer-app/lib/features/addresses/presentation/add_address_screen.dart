@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/location/device_location_service.dart';
 import '../../../core/theme/hatly_theme.dart';
 import '../../../core/utils/money_formatter.dart';
 import '../../../shared_widgets/hatly_key_value_row.dart';
@@ -12,6 +13,7 @@ import '../domain/delivery_zone.dart';
 import '../domain/saved_address.dart';
 import 'address_pin_picker.dart';
 import 'map_point_screen.dart';
+import 'widgets/pin_check_dialog.dart';
 
 /// Create / edit a saved address — through ONE of two ALTERNATIVE methods, never both on one form:
 ///
@@ -64,6 +66,15 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
   // Owner 2026-11-29: a MANUAL address may carry an OPTIONAL map pin (separate from the GPS method's point).
   double? _pinLat;
   double? _pinLng;
+
+  // PD-035 (owner 2026-12-12): the address check. The pin or the neighborhood changed on this screen (only then is a decision sent),
+  // the customer's answer to "Switch or keep?", and whether the neighborhood was chosen for them from the pin.
+  bool _pinOrZoneChanged = false;
+  PinDecision? _pinDecision;
+  LocationUnavailableException? _locationFailure;
+  bool _zoneFromPin = false;
+  bool _locating = false;
+  String? _locationError;
 
   /// The address the map provider resolved for the GPS pin (assistive; null when Maps are off or nothing was found — never asked of the customer).
   String? _resolvedAddress;
@@ -173,10 +184,150 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
           zones: zones, arabic: arabic, selectedId: _zoneId),
     );
     if (chosen == null || !mounted) return;
+    final changed = chosen.id != _zoneId;
     setState(() {
       _pick(chosen);
       _zoneAutoSelected = false;
+      _zoneFromPin = false;
+      if (changed) {
+        _pinOrZoneChanged = true;
+        _pinDecision = null;
+      }
     });
+    // Neighborhood changed away from the pin: suggest the nearer one (only a suggestion).
+    if (changed && _pinLat != null) await _checkPinAgainstZone();
+  }
+
+  DeliveryZone? _zoneById(String? id) {
+    if (id == null) return null;
+    final zones = ref.read(deliveryZonesProvider).valueOrNull ?? const [];
+    for (final z in zones) {
+      if (z.id == id) return z;
+    }
+    return null;
+  }
+
+  /// PD-035: a pin was placed (map or "my location"). With no neighborhood yet, the nearest one is chosen for the customer (they can
+  /// change it); with one, the pin is checked against it and "Switch or keep?" is asked when another is clearly nearer.
+  Future<void> _onPinPlaced(double lat, double lng) async {
+    setState(() {
+      _pinLat = lat;
+      _pinLng = lng;
+      _pinOrZoneChanged = true;
+      _pinDecision = null;
+      _locationError = null;
+    });
+    if (_zoneId == null) {
+      try {
+        final r = await ref.read(addressesApiProvider).checkPin(lat, lng);
+        final nearest = _zoneById(r?.nearest?.id);
+        if (!mounted || nearest == null || _zoneId != null) return;
+        setState(() {
+          _pick(nearest);
+          _zoneAutoSelected = false;
+          _zoneFromPin = true;
+        });
+      } catch (_) {/* only a suggestion: the customer chooses */}
+      return;
+    }
+    await _checkPinAgainstZone();
+  }
+
+  Future<void> _checkPinAgainstZone() async {
+    final lat = _pinLat, lng = _pinLng, zoneId = _zoneId;
+    if (lat == null || lng == null || zoneId == null) return;
+    try {
+      final r = await ref
+          .read(addressesApiProvider)
+          .checkPin(lat, lng, deliveryZoneId: zoneId);
+      if (!mounted || r?.check == null || zoneId != _zoneId) return;
+      if (r!.check!.mismatch) {
+        await _askPinCheck(r.check!.suggestedZone);
+      } else {
+        _pinDecision = PinDecision.check;
+      }
+    } catch (_) {/* the server checks again on save */}
+  }
+
+  /// "Switch or keep?" Returns false when the customer chose to move the pin or closed the question (nothing decided).
+  Future<bool> _askPinCheck(DeliveryZone? suggested) async {
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final chosen = _zoneById(_zoneId);
+    final suggestedZone = _zoneById(suggested?.id) ?? suggested;
+    final answer = await showPinCheckDialog(context,
+        chosenName: chosen?.displayName(arabic) ?? '',
+        suggestedName: suggestedZone?.displayName(arabic));
+    if (!mounted) return false;
+    switch (answer) {
+      case PinCheckAnswer.switchZone:
+        final z = _zoneById(suggestedZone?.id);
+        if (z == null) return false;
+        setState(() {
+          _pick(z);
+          _zoneFromPin = false;
+          _pinDecision = PinDecision.check;
+        });
+        return true;
+      case PinCheckAnswer.keep:
+        setState(() => _pinDecision = PinDecision.keep);
+        return true;
+      case PinCheckAnswer.movePin:
+        await _pickOnMap();
+        return false;
+      case null:
+        return false;
+    }
+  }
+
+  /// Opens the map: at the saved pin; else at the chosen neighborhood's centre (owner: neighborhood first); else where the phone is
+  /// (location permission is asked), falling back to the town centre. The pin must be placed by the customer.
+  Future<void> _pickOnMap() async {
+    final zone = _zoneById(_zoneId);
+    final startAtZone = _pinLat == null && zone != null && zone.hasCenter;
+    final point = await pickPointOnMap(context,
+        latitude: _pinLat ?? (startAtZone ? zone.centerLatitude : null),
+        longitude: _pinLng ?? (startAtZone ? zone.centerLongitude : null),
+        requireMove: true,
+        startIsSuggestion: startAtZone);
+    if (point == null || !mounted) return;
+    await _onPinPlaced(point.latitude, point.longitude);
+  }
+
+  /// PD-035: one tap — the phone's location becomes the pin and the nearest neighborhood is suggested.
+  Future<void> _useMyLocation() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _locating = true;
+      _locationError = null;
+      _locationFailure = null;
+    });
+    try {
+      final r =
+          await ref.read(deviceLocationServiceProvider).getCurrentLocation();
+      if (!mounted) return;
+      await _onPinPlaced(r.latitude, r.longitude);
+    } on LocationUnavailableException catch (e) {
+      // Say why and how to fix it (location off / permission refused), as the map screen does; the form still works without it.
+      if (mounted) {
+        setState(() {
+          _locationFailure = e;
+          _locationError = switch (e.reason) {
+            LocationUnavailableReason.servicesDisabled =>
+              l10n.addressLocationServicesDisabled,
+            LocationUnavailableReason.denied =>
+              l10n.addressLocationPermissionDenied,
+            LocationUnavailableReason.permanentlyDenied =>
+              l10n.addressLocationPermissionPermanentlyDenied,
+            LocationUnavailableReason.positionUnavailable =>
+              l10n.addressLocationFailed,
+          };
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _locationError = l10n.addressLocationFailed);
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   /// The GPS method got a point: the coordinates are the whole address. Nothing else is asked.
@@ -315,6 +466,10 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
         // Sent only when there is a pin, or to clear one this address had — an address without a pin sends exactly what it did before.
         sendPin: includeMode &&
             (_pinLat != null || (widget.existing?.hasPin ?? false)),
+        // PD-035: only when the pin or the neighborhood changed here; the server checks it (CHECK) unless the customer kept it.
+        pinDecision: includeMode && _pinLat != null && _pinOrZoneChanged
+            ? (_pinDecision ?? PinDecision.check)
+            : null,
       );
     }
     setState(() {
@@ -329,6 +484,19 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
       ref.invalidate(savedAddressesProvider);
       if (mounted) context.pop(saved);
     } catch (error) {
+      // PD-035: the server found the pin nearer another neighborhood — ask, then save again with the answer.
+      if (error is ApiException &&
+          error.businessCode == 'PIN_NEIGHBORHOOD_MISMATCH' &&
+          mounted) {
+        setState(() => _isSaving = false);
+        final details = error.details;
+        final z = details is Map && details['suggestedZone'] is Map
+            ? DeliveryZone.fromJson(
+                Map<String, dynamic>.from(details['suggestedZone'] as Map))
+            : null;
+        if (await _askPinCheck(z) && mounted) await _save();
+        return;
+      }
       if (mounted) setState(() => _error = _errorMessage(l10n, error));
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -494,6 +662,19 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
                 Text(l10n.addressCityNoZones,
                     key: const Key('address-city-no-zones'),
                     style: context.type.small.copyWith(color: p.urgent)),
+              ],
+              if (_zoneFromPin && selected != null) ...[
+                const SizedBox(height: HatlySpacing.sm),
+                Row(
+                  key: const Key('address-zone-from-pin'),
+                  children: [
+                    Icon(Icons.place_outlined, size: 16, color: p.link),
+                    const SizedBox(width: HatlySpacing.xs),
+                    Expanded(
+                        child: Text(l10n.addressZoneSuggestedFromPin,
+                            style: context.type.small)),
+                  ],
+                ),
               ],
               if (_zoneAutoSelected && selected != null) ...[
                 const SizedBox(height: HatlySpacing.sm),
@@ -805,24 +986,64 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
   /// "Confirm this location". Once chosen it says so and can be changed or removed. Skipping it is fine.
   Widget _mapLocationButton(AppLocalizations l10n) {
     final p = context.palette;
-    Future<void> pick() async {
-      final point =
-          await pickPointOnMap(context, latitude: _pinLat, longitude: _pinLng);
-      if (point == null || !mounted) return;
-      setState(() {
-        _pinLat = point.latitude;
-        _pinLng = point.longitude;
-      });
-    }
+    final pick = _pickOnMap;
 
     if (_pinLat == null) {
-      return OutlinedButton.icon(
-        key: const Key('address-manual-pin-add'),
-        style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
-        icon: const Icon(Icons.add_location_alt_outlined),
-        onPressed: pick,
-        label: Text(l10n.addressPinOptionalButton),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OutlinedButton.icon(
+            key: const Key('address-use-my-location'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
+            icon: _locating
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.my_location),
+            onPressed: _locating ? null : _useMyLocation,
+            label: Text(
+                _locating ? l10n.addressLocating : l10n.addressUseCurrentLocation),
+          ),
+          const SizedBox(height: HatlySpacing.sm),
+          OutlinedButton.icon(
+            key: const Key('address-manual-pin-add'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
+            icon: const Icon(Icons.add_location_alt_outlined),
+            onPressed: pick,
+            label: Text(l10n.addressPinOptionalButton),
+          ),
+          if (_locationError != null) ...[
+            const SizedBox(height: HatlySpacing.xs),
+            Text(_locationError!,
+                key: const Key('address-location-error'),
+                style: context.type.small.copyWith(color: p.urgent)),
+            if (_locationFailure?.canOpenSettings ?? false)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('address-location-open-settings'),
+                  onPressed: () => ref
+                      .read(deviceLocationServiceProvider)
+                      .openAppSettings(),
+                  child: Text(l10n.addressOpenSettings),
+                ),
+              ),
+            if (_locationFailure?.canOpenLocationSettings ?? false)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('address-location-open-location-settings'),
+                  onPressed: () => ref
+                      .read(deviceLocationServiceProvider)
+                      .openLocationSettings(),
+                  child: Text(l10n.addressOpenLocationSettings),
+                ),
+              ),
+          ],
+        ],
       );
     }
     return HatlySurface(
@@ -844,6 +1065,9 @@ class _AddAddressScreenState extends ConsumerState<AddAddressScreen> {
           onPressed: () => setState(() {
             _pinLat = null;
             _pinLng = null;
+            _pinOrZoneChanged = true;
+            _pinDecision = null;
+            _zoneFromPin = false;
           }),
         ),
       ]),

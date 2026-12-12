@@ -11,7 +11,9 @@ import '../../../shared_widgets/hatly_key_value_row.dart';
 import '../../../shared_widgets/hatly_loading_view.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/ltr_text.dart';
+import '../../addresses/data/addresses_providers.dart';
 import '../../addresses/domain/saved_address.dart';
+import '../../addresses/presentation/widgets/pin_check_dialog.dart';
 import '../../cart/data/cart_providers.dart';
 import '../../cart/domain/cart.dart';
 import '../data/checkout_controller.dart';
@@ -45,6 +47,44 @@ class CheckoutScreen extends ConsumerStatefulWidget {
 
 class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
   String? _submitError;
+
+  /// PD-035: addresses already asked "Switch or keep?" in this app session (asked once; answering stops it for good).
+  static final Set<String> _pinAsked = {};
+
+  /// PD-035 (owner 2026-12-12): an address saved before the address check whose pin is nearer another neighborhood is asked about once,
+  /// at checkout. Nothing changes without the customer's answer; closing the question keeps the neighborhood centre for the price.
+  Future<void> _maybeAskPinCheck(String? addressId) async {
+    if (addressId == null || _pinAsked.contains(addressId)) return;
+    final addresses = ref.read(savedAddressesProvider).valueOrNull;
+    if (addresses == null) return;
+    SavedAddress? address;
+    for (final a in addresses) {
+      if (a.id == addressId) address = a;
+    }
+    if (address == null || !address.pinNeedsAnswer) return;
+    _pinAsked.add(addressId);
+    final arabic = Localizations.localeOf(context).languageCode == 'ar';
+    final suggested = address.pinCheck?.suggestedZone;
+    final answer = await showPinCheckDialog(context,
+        chosenName: address.deliveryZone?.displayName(arabic) ?? address.line1,
+        suggestedName: suggested?.displayName(arabic),
+        offerMovePin: false);
+    if (!mounted ||
+        answer == null ||
+        answer == PinCheckAnswer.movePin) {
+      return;
+    }
+    try {
+      await ref.read(addressesApiProvider).answerPinCheck(addressId,
+          switchToZoneId: answer == PinCheckAnswer.switchZone
+              ? suggested?.id
+              : null);
+      ref.invalidate(savedAddressesProvider);
+      if (mounted) {
+        ref.read(checkoutControllerProvider.notifier).selectAddress(addressId);
+      }
+    } catch (_) {/* asked again next time the app opens */}
+  }
 
   Future<void> _pickAddress() async {
     final result = await context.push<SavedAddress>('/checkout/address');
@@ -100,6 +140,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     final checkout = ref.watch(checkoutControllerProvider);
     final controller = ref.read(checkoutControllerProvider.notifier);
     final quote = checkout.quote;
+    // PD-035: watched so the one-time "Switch or keep?" question can run once the saved addresses are loaded.
+    ref.watch(savedAddressesProvider);
+    final quotedAddressId = quote?.address?.addressId;
+    if (quotedAddressId != null && !_pinAsked.contains(quotedAddressId)) {
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => mounted ? _maybeAskPinCheck(quotedAddressId) : null);
+    }
 
     Widget body;
     if (cartAsync.hasError && !cartAsync.hasValue) {

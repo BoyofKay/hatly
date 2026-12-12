@@ -210,7 +210,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "unit": "meters",
     "unitAr": "متر",
     "help": "Town zones: the app asks \"Switch or keep?\" when the customer's map pin is farther than this from the centre of the neighborhood they chose, AND another neighborhood's centre is nearer by at least the town margin below. Blank = 300 m; allowed 0–20000 m.",
-    "helpAr": "مناطق المدينة: يسأل التطبيق «تغيير أم إبقاء؟» إذا كان دبوس العميل أبعد من هذه المسافة عن منتصف الحي الذي اختاره، وكان منتصف حي آخر أقرب بمقدار هامش المدينة بالأسفل على الأقل. الافتراضي 300 متر؛ المسموح 0–20000 متر.",
+    "helpAr": "مناطق المدينة: يسأل التطبيق «غيّر ولا سيبهم؟» إذا كان دبوس العميل أبعد من هذه المسافة عن منتصف الحي الذي اختاره، وكان منتصف حي آخر أقرب بمقدار هامش المدينة بالأسفل على الأقل. الافتراضي 300 متر؛ المسموح من 0 إلى 20000 متر.",
     "clearable": true
   },
   {
@@ -232,7 +232,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "unit": "meters",
     "unitAr": "متر",
     "help": "Village zones: the app asks \"Switch or keep?\" when the pin is farther than this from the chosen village's centre AND another centre is nearer by at least the village margin below. Blank = 700 m.",
-    "helpAr": "مناطق القرى: يسأل التطبيق «تغيير أم إبقاء؟» إذا كان الدبوس أبعد من هذه المسافة عن منتصف القرية المختارة وكان منتصف آخر أقرب بمقدار هامش القرية بالأسفل على الأقل. الافتراضي 700 متر.",
+    "helpAr": "مناطق القرى: يسأل التطبيق «غيّر ولا سيبهم؟» إذا كان الدبوس أبعد من هذه المسافة عن منتصف القرية المختارة وكان منتصف آخر أقرب بمقدار هامش القرية بالأسفل على الأقل. الافتراضي 700 متر.",
     "clearable": true
   },
   {
@@ -249,7 +249,7 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
   {
     "key": "ADDRESS_CHECK_VILLAGE_ALWAYS_METERS",
     "label": "Address check — village: always ask beyond",
-    "labelAr": "فحص العنوان — القرية: اسأل دائمًا بعد",
+    "labelAr": "فحص العنوان — القرية: اسأل دائمًا لو الدبوس أبعد من",
     "type": "integer",
     "unit": "meters",
     "unitAr": "متر",
@@ -894,12 +894,12 @@ function AddressCheckBox() {
     <div className="mt-3 rounded-lg border border-sky-200 bg-sky-50/60 p-3 text-xs text-gray-700" data-testid="address-check-box">
       <p className="text-sm font-semibold text-gray-900">{t('Address check', 'فحص العنوان')}</p>
       <p className="mt-1">{t(
-        'When a customer saves an address with a map pin, the app compares the pin with the centre of the neighborhood / village they chose. If the pin is far from it and clearly nearer another one, the app asks "Switch or keep?". It is only a suggestion: the customer can keep both, and is not asked again for that address. Each delivery zone is a Town or a Village (Delivery zones → Edit), which picks the distances below.',
-        'عندما يحفظ العميل عنوانًا بدبوس على الخريطة، يقارن التطبيق الدبوس بمنتصف الحي / القرية المختارة. إذا كان الدبوس بعيدًا عنه وأقرب بوضوح لحي آخر، يسأل التطبيق «تغيير أم إبقاء؟». هو اقتراح فقط: يمكن للعميل الإبقاء على الاثنين، ولا يُسأل مرة أخرى لهذا العنوان. كل منطقة توصيل إما مدينة أو قرى (مناطق التوصيل ← تعديل)، وهذا يحدد المسافات أدناه.',
+        'When a customer saves an address with a map pin, the app compares the pin with the centre of the neighborhood / village they chose. If the pin is far from it and clearly nearer another one, the app asks "Switch or keep?". It is only a suggestion: the customer can keep both, and is not asked again for that address. Each delivery zone is a Town or Villages (Delivery zones → open the zone), which picks the distances below.',
+        'عندما يحفظ العميل عنوانًا بدبوس على الخريطة، يقارن التطبيق الدبوس بمنتصف الحي / القرية المختارة. إذا كان الدبوس بعيدًا عنه وأقرب بوضوح لحي آخر، يسأل التطبيق «غيّر ولا سيبهم؟». هو اقتراح فقط: يمكن للعميل الإبقاء على الاثنين، ولا يُسأل مرة أخرى لهذا العنوان. كل منطقة توصيل إما مدينة أو قرى (مناطق التوصيل ← افتح المنطقة)، وهذا يحدد المسافات أدناه.',
       )}</p>
       <ul className="mt-1 list-disc space-y-1 ps-5">
         <li>{t('Town: ask when the pin is farther than the town distance AND another centre is nearer by the town margin (defaults 300 m and 100 m).', 'المدينة: اسأل إذا كان الدبوس أبعد من مسافة المدينة وكان منتصف آخر أقرب بهامش المدينة (الافتراضي 300 متر و100 متر).')}</li>
-        <li>{t('Village: the same with the village values (700 m and 300 m), and always ask beyond 1500 m.', 'القرية: نفس الشيء بقيم القرية (700 متر و300 متر)، واسأل دائمًا بعد 1500 متر.')}</li>
+        <li>{t('Village: the same with the village values (700 m and 300 m), and always ask beyond 1500 m.', 'القرية: نفس الشيء بقيم القرية (700 متر و300 متر)، واسأل دائمًا لو أبعد من 1500 متر.')}</li>
         <li>{t('A pin the customer did not move is not saved. Addresses saved by older app versions keep the neighborhood centre for the price until the customer answers once at checkout.', 'الدبوس الذي لم يحركه العميل لا يُحفظ. العناوين المحفوظة من إصدارات أقدم من التطبيق تُسعَّر من منتصف الحي حتى يجيب العميل مرة واحدة عند الدفع.')}</li>
       </ul>
     </div>

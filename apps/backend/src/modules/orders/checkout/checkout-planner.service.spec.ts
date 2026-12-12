@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { CheckoutPlannerService } from './checkout-planner.service';
+import { CheckoutPlannerService, customerPricingPoint } from './checkout-planner.service';
 import { AddressValidationService } from './address-validation.service';
 import { CartPricingService } from '../../cart/cart-pricing.service';
 import { CartGroupType } from '../../cart/cart-group-type.enum';
@@ -632,10 +632,18 @@ describe('CheckoutPlannerService — Maps disabled (PD-009 G: the active zone pr
     expect(b.deliveryFeeMinor).toBe(1800);
   });
 
-  it('PD-024: a manual address pin (kept for the driver) is never priced — its neighborhood centre is', async () => {
+  it('PD-024 / PD-035: an unchecked manual address pin (kept for the driver) is not priced — its neighborhood centre is', async () => {
     const h = disabled({ branches: [branch('b1')], zones: [zoneRow({ representativeLatitude: 30.41, representativeLongitude: 31.55 })] });
     await h.plan(oneVendor(), { address: { ...pinnedZoneAddr, mode: 'MANUAL' } as any });
     expect(h.deliveryFee.calculate).toHaveBeenCalledWith(expect.any(Array), { latitude: 30.41, longitude: 31.55 }, expect.anything());
+  });
+
+  it('PD-035: a MANUAL pin checked or kept by the customer prices the order; an unchecked one, the centre; GPS always', () => {
+    const elig = { deliveryZone: { centerLatitude: 30.41, centerLongitude: 31.55 } };
+    const pin = { latitude: 30.425, longitude: 31.565 };
+    expect(customerPricingPoint({ ...pin, mode: 'MANUAL' as any, pinConfirmed: true }, elig)).toMatchObject({ ...pin, source: 'PIN' });
+    expect(customerPricingPoint({ ...pin, mode: 'MANUAL' as any, pinConfirmed: false }, elig)).toMatchObject({ latitude: 30.41, longitude: 31.55, source: 'ZONE_CENTER' });
+    expect(customerPricingPoint({ ...pin, mode: 'GPS' as any }, elig)).toMatchObject({ ...pin, source: 'PIN' });
   });
 
   it('PD-024: the service area hub is passed to the fee (far-store surcharge); no hub row → null', async () => {

@@ -79,6 +79,47 @@ class AddressesApi {
     );
   }
 
+  /// PD-035 `POST /addresses/pin-check`: the nearest neighborhood to a pin, and — with [deliveryZoneId] — whether the pin agrees with it.
+  /// Null when the server predates the check (404): the app then simply skips the suggestion.
+  Future<({DeliveryZone? nearest, PinCheckResult? check})?> checkPin(
+      double latitude, double longitude,
+      {String? deliveryZoneId}) async {
+    try {
+      return await _client.request(
+        (dio) => dio.post('/addresses/pin-check', data: {
+          'latitude': latitude,
+          'longitude': longitude,
+          if (deliveryZoneId != null) 'deliveryZoneId': deliveryZoneId,
+        }),
+        (data) {
+          final d = data['data'] as Map<String, dynamic>;
+          final n = d['nearestZone'];
+          final c = d['check'];
+          return (
+            nearest: n is Map<String, dynamic> ? DeliveryZone.fromJson(n) : null,
+            check: c is Map<String, dynamic> ? PinCheckResult.fromJson(c) : null,
+          );
+        },
+      );
+    } on ApiException catch (e) {
+      if (e.code == 'NOT_FOUND' || e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  /// PD-035: the customer's answer to "Switch or keep?" for a saved address — switch to [switchToZoneId], or keep both.
+  Future<SavedAddress> answerPinCheck(String addressId,
+      {String? switchToZoneId}) {
+    return _client.request(
+      (dio) => dio.patch('/addresses/$addressId', data: {
+        if (switchToZoneId != null) 'deliveryZoneId': switchToZoneId,
+        // The customer answered (switch or keep): either way their choice is final, so the server does not ask again.
+        'pinDecision': 'KEEP',
+      }),
+      (data) => SavedAddress.fromJson(data['data'] as Map<String, dynamic>),
+    );
+  }
+
   /// Assistive reverse geocoding through the server (the map key never ships in the app for this). Null = no suggestion —
   /// the customer types the address themselves; this never blocks anything.
   Future<String?> reverseGeocode(double latitude, double longitude) {

@@ -289,7 +289,7 @@ export class CheckoutPlannerService {
       eligibility = isAdHocCart
         ? await this.addressValidationService.checkEligibility(address, [], { zoneAuthoritative: true })
         : // PD-009 G: with Maps disabled the active zone is the ONLY serviceability and pricing source, pin or not (the Hatly
-          // Service rule) — a pin stays on the order for the driver but is never priced; no zone -> ADDRESS_ZONE_REQUIRED.
+          // Service rule) — the zone bounds the address (the fee point is the planner's, PD-035); no zone -> ADDRESS_ZONE_REQUIRED.
           this.deliveryFeeCalculationService.roadDistancePricingAvailable === false
           ? await this.addressValidationService.checkEligibility(address, catalogBranches, { zoneAuthoritative: true })
           : await this.addressValidationService.checkEligibility(address, catalogBranches);
@@ -337,8 +337,8 @@ export class CheckoutPlannerService {
           try {
             // PD-024 (owner 2026-12-05) — one formula for every store order:
             //   fee = max(minimum, distance(farthest store → … → customer) × rate) + far-store surcharge + extra-store fees.
-            // The customer point is the GPS pin, else the neighborhood's centre point, else a legacy pin; only a neighborhood with no
-            // centre point yet falls back to its zone fee.
+            // The customer point (PD-035): the pin when it prices (GPS, legacy, or a MANUAL pin checked or kept by the customer), else the
+            // neighborhood's centre point; only a neighborhood with no centre point yet falls back to its zone fee.
             const point = customerPricingPoint(address!, eligibility!);
             const breakdown = point
               ? await this.deliveryFeeCalculationService.calculate(catalogBranches, { latitude: point.latitude, longitude: point.longitude }, {
@@ -805,13 +805,16 @@ export class CheckoutPlannerService {
     const pin = address.latitude != null && address.longitude != null
       ? { latitude: Number(address.latitude), longitude: Number(address.longitude), label, source: 'ADDRESS' as const }
       : null;
-    // PD-035 (owner 2026-12-12): the same point as store orders — the pin when it prices (GPS / legacy, or a checked or kept MANUAL
-    // pin), else the neighborhood centre; an unchecked pin is used only when the neighborhood has no centre.
+    // PD-035 (owner 2026-12-12): priced from the same point as store orders — the pin when it prices (GPS / legacy, or a checked or kept
+    // MANUAL pin), else the neighborhood centre. The driver always goes to the pin: an unchecked pin stays the route end and only its
+    // fee is measured from the centre (`pricedFrom`).
     if (pin && pinPricesOrders(address)) return pin;
     const zoneId = (address as { deliveryZoneId?: string | null }).deliveryZoneId;
     if (!zoneId || !manager) return pin;
     const [z] = await manager.query(`SELECT representative_latitude AS lat, representative_longitude AS lng FROM delivery_zones WHERE id = $1`, [zoneId]);
-    return z && z.lat != null && z.lng != null ? { latitude: Number(z.lat), longitude: Number(z.lng), label, source: 'ADDRESS' } : pin;
+    if (!z || z.lat == null || z.lng == null) return pin;
+    const centre = { latitude: Number(z.lat), longitude: Number(z.lng) };
+    return pin ? { ...pin, pricedFrom: centre } : { ...centre, label, source: 'ADDRESS' };
   }
 
   async resolveAdHocLocations(group: CartVendorGroup, manager?: EntityManager, addressEnd?: RouteEndpoint | null): Promise<NonNullable<CheckoutPlan['delivery']['adHocLocations']>> {

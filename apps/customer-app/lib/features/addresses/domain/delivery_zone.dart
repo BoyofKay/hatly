@@ -13,6 +13,8 @@ class DeliveryZone {
     required this.governorate,
     required this.governorateAr,
     this.deliveryFeeMinor,
+    this.centerLatitude,
+    this.centerLongitude,
   });
 
   final String id;
@@ -29,6 +31,11 @@ class DeliveryZone {
 
   /// The zone's current base fee (informational — only present on the zone list, never on a frozen snapshot).
   final int? deliveryFeeMinor;
+
+  /// PD-035: the neighborhood's centre point (the map opens there when it is chosen first); null when not set.
+  final double? centerLatitude;
+  final double? centerLongitude;
+  bool get hasCenter => centerLatitude != null && centerLongitude != null;
 
   /// The zone name in the app's language.
   String displayName(bool arabic) => arabic ? nameAr : name;
@@ -58,6 +65,8 @@ class DeliveryZone {
             json['governorate'] as String? ??
             '',
         deliveryFeeMinor: (json['deliveryFeeMinor'] as num?)?.toInt(),
+        centerLatitude: (json['centerLatitude'] as num?)?.toDouble(),
+        centerLongitude: (json['centerLongitude'] as num?)?.toDouble(),
       );
 
   @override

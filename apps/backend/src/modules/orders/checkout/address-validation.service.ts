@@ -188,7 +188,7 @@ export class AddressValidationService {
       return blocked('INVALID_DELIVERY_LOCATION', 'The selected location is not valid.');
     }
 
-    // MANUAL METHOD: the selected zone is the boundary and its fixed fee the base fee — a pin (there should be none) is never priced.
+    // MANUAL METHOD: the selected zone is the boundary and its fixed fee the base fee — the zone bounds the address; the fee point is chosen by the planner (PD-035: a checked or kept pin, else the zone centre).
     if (options.zoneAuthoritative || address.mode === AddressMode.MANUAL) {
       if (!zone) return blocked('ADDRESS_ZONE_REQUIRED', 'Choose the delivery area (zone) of this address.');
       serviceAreaId = zoneServiceAreaId!;

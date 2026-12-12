@@ -93,7 +93,7 @@ describe('E2E — address pin check (PD-035)', () => {
     const c = await s.customer('Pin old app');
     const old = expectData<any>(await create(c, north(400)), 201);
     expect(old.pinConfirmed).toBe(false);
-    expect(old.routePoint).toMatchObject({ fromPin: false });
+    expect(old.routePoint).toMatchObject({ fromPin: true }); // the driver still goes to the pin
     const [listed] = expectData<any[]>(await world.api('get', '/addresses', { token: c.accessToken }));
     expect(listed.pinCheck).toMatchObject({ status: 'MISMATCH', suggestedZone: { id: zoneB } });
 
@@ -109,6 +109,11 @@ describe('E2E — address pin check (PD-035)', () => {
     // moving the pin from an older app stops it pricing again
     const moved = expectData<any>(await world.api('patch', `/addresses/${old.id}`, { token: c.accessToken, body: north(420) }));
     expect(moved.pinConfirmed).toBe(false);
+
+    // so does changing only the neighborhood from an older app (the kept pin was kept for the old one)
+    expectData(await world.api('patch', `/addresses/${old.id}`, { token: c.accessToken, body: { pinDecision: 'KEEP' } }));
+    const rezoned = expectData<any>(await world.api('patch', `/addresses/${old.id}`, { token: c.accessToken, body: { deliveryZoneId: zoneB } }));
+    expect(rezoned).toMatchObject({ deliveryZoneId: zoneB, pinConfirmed: false });
   });
 
   it('the Address check settings are validated and used; the zone type can be switched', async () => {

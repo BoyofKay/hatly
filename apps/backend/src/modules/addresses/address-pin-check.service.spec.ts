@@ -119,14 +119,14 @@ describe('AddressesService with the pin check (PD-035)', () => {
     expect(addresses.size).toBe(0);
   });
 
-  it('KEEP confirms; no decision (older app) does not, and the view routes from the centre', async () => {
+  it('KEEP confirms; no decision (older app) does not, and the driver still goes to the pin', async () => {
     const { service } = harness();
     expect((await service.create('c1', dto(north(400), { pinDecision: 'KEEP' }))).pinConfirmed).toBe(true);
     const old = await service.create('c1', dto(north(400)));
     expect(old.pinConfirmed).toBe(false);
     const view = service.toView({ ...old, deliveryZone: mk('own', 'TOWN', north(0)) } as any);
     expect(view.pinConfirmed).toBe(false);
-    expect(view.routePoint).toMatchObject({ fromPin: false });
+    expect(view.routePoint).toMatchObject({ fromPin: true });
   });
 
   it('moving the pin from an older app resets the confirmation; the list asks about a disagreeing pin', async () => {

@@ -39,10 +39,11 @@ export class AddressPinCheck1700013412000 implements MigrationInterface {
     // Default distances: town 300 m / 100 m nearer; village 700 m / 300 m nearer, always beyond 1500 m.
     await q.query(`
       WITH z AS (
-        SELECT id, representative_latitude AS lat, representative_longitude AS lng, area_type
-        FROM delivery_zones
-        WHERE deleted_at IS NULL AND is_active AND parent_is_active AND is_selectable
-          AND representative_latitude IS NOT NULL AND representative_longitude IS NOT NULL
+        SELECT dz.id, dz.representative_latitude AS lat, dz.representative_longitude AS lng, dz.area_type
+        FROM delivery_zones dz
+        JOIN service_areas sa ON sa.id = dz.service_area_id AND sa.is_active
+        WHERE dz.deleted_at IS NULL AND dz.is_active AND dz.parent_is_active AND dz.is_selectable
+          AND dz.representative_latitude IS NOT NULL AND dz.representative_longitude IS NOT NULL
       ), a AS (
         SELECT ad.id, own.area_type,
           ${meters('ad.latitude', 'ad.longitude', 'own.lat', 'own.lng')} AS d_own,

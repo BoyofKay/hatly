@@ -2248,7 +2248,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addressMethodManualHint =>
-      'Choose your area and write your address. Delivery uses your area\'s fixed fee. We never ask for your location.';
+      'Choose your area and write your address. Adding your place on the map is optional and makes the delivery fee more accurate.';
 
   @override
   String get addressMethodGpsUnavailable =>
@@ -3031,7 +3031,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addressPinOptionalHelp =>
-      'Helps the driver find you and prices Hatly / Wasally trips more accurately. Without it, the centre of your area is used.';
+      'Helps the driver find you and makes the delivery fee more accurate. Without it, the centre of your area is used.';
 
   @override
   String get addressPinOptionalAdd => 'Select a location on the map';
@@ -3649,4 +3649,55 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageClose => 'Close';
+
+  @override
+  String get addressLocating => 'Finding your location…';
+
+  @override
+  String get addressLocationFailed =>
+      'We couldn\'t find your location. Choose your area, or place the pin on the map yourself.';
+
+  @override
+  String get addressZoneSuggestedFromPin =>
+      'We picked this area from your pin — you can change it.';
+
+  @override
+  String get pinCheckTitle => 'Is the pin in the right area?';
+
+  @override
+  String pinCheckCloserTo(String suggested, String chosen) {
+    return 'Your pin is closer to “$suggested” than to “$chosen”.';
+  }
+
+  @override
+  String pinCheckFarFrom(String chosen) {
+    return 'Your pin is far from “$chosen”.';
+  }
+
+  @override
+  String get pinCheckQuestion =>
+      'The delivery fee is worked out from the pin. Change the area, or keep both as they are?';
+
+  @override
+  String pinCheckSwitch(String name) {
+    return 'Switch to “$name”';
+  }
+
+  @override
+  String get pinCheckKeep => 'Keep both';
+
+  @override
+  String get pinCheckMovePin => 'Move the pin';
+
+  @override
+  String get mapPointMoveFirst =>
+      'Move the map until the pin is exactly on your place, or tap the my-location button.';
+
+  @override
+  String get pinCheckQuestionFar =>
+      'The delivery fee is worked out from the pin. Move the pin, or keep both as they are?';
+
+  @override
+  String get pinCheckQuestionKeepOnly =>
+      'The delivery fee will be worked out from the pin. If it\'s wrong, edit the address in My addresses.';
 }

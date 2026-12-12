@@ -239,6 +239,8 @@ export class AddressesService {
     if (dto.mode !== undefined && dto.mode !== address.mode) return this.switchMode(customerId, address, dto);
     if (address.mode === AddressMode.GPS) return this.updateGps(customerId, address, dto);
 
+    // PD-035: what the pin check compares against (taken before the neighborhood or the pin changes below).
+    const before = { latitude: address.latitude, longitude: address.longitude, zoneId: address.deliveryZoneId };
     let zone: DeliveryZone | null = address.deliveryZone ?? null;
     if (dto.deliveryZoneId !== undefined && dto.deliveryZoneId !== address.deliveryZoneId) {
       zone = await this.requireActiveZone(dto.deliveryZoneId);
@@ -255,7 +257,6 @@ export class AddressesService {
       }
     }
 
-    const before = { latitude: address.latitude, longitude: address.longitude, zoneId: address.deliveryZoneId };
     if (dto.latitude !== undefined || dto.longitude !== undefined) {
       const pin = this.pin(dto.latitude, dto.longitude);
       address.latitude = pin.latitude;
@@ -445,14 +446,13 @@ export class AddressesService {
       isDefault: address.isDefault,
       deliveryZoneId: address.deliveryZoneId ?? null,
       deliveryZone: zone ? toDeliveryZoneSummary(zone) : null,
-      // PD-035: the route end is the point that prices the order — the pin when it prices, else the neighborhood centre, else the pin.
-      routePoint: pinPrices
+      // Where a driver goes when this address is picked as a route place: its pin, else its neighborhood's centre (PD-035 keeps the pin
+      // for the driver; only this address's own delivery fee waits for the check).
+      routePoint: address.latitude != null && address.longitude != null
         ? { latitude: Number(address.latitude), longitude: Number(address.longitude), fromPin: true }
         : zone?.representativeLatitude != null && zone?.representativeLongitude != null
           ? { latitude: Number(zone.representativeLatitude), longitude: Number(zone.representativeLongitude), fromPin: false }
-          : address.latitude != null && address.longitude != null
-            ? { latitude: Number(address.latitude), longitude: Number(address.longitude), fromPin: true }
-            : null,
+          : null,
       pinConfirmed: pinPrices,
       pinCheck,
       // A GPS address has no zone by design, so there is nothing for the customer to (re)select.
