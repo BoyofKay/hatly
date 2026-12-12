@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-12 15:36 UTC — Second super admin on Production (owner-approved), by Claude
+- **Why:** the owner and his brother shared one super admin account, and staff accounts allow one sign-in at a time (PD-032 D), so each sign-in signed the other out. Owner chose option 1b: a second super admin with the same powers.
+- **How:** new ops action `ACTION=super-admin` (PR #104): `show`, `promote <last4>`, `demote <last4>`. Each change is one transaction with a guard (exactly one match; never leaves zero super admins), a session-version bump and an `admin_audit_logs` row. No password passes through it.
+- **Done:** the owner created staff account "Ahmed Superadmin" (…0619, Admin level) in the panel with a temporary password Ahmed must change. `prod promote 0619` (run 48992409500) made it SUPER_ADMIN. Super admins now: Hatly Admin (…9903) and Ahmed Superadmin (…0619).
+- **To undo:** `ACTION=super-admin ARG="prod demote 0619"`.
+
 ### 2026-12-12 12:45 UTC — PRODUCTION RELEASE of `fe09fd78` (PRs #94–#98: PD-035 address pin check, PD-036 store category view), by Claude (owner-approved)
 - **Owner UAT:** accepted QA for main `fe09fd783e03f788008bef5fdd385bac4a2ea058`, customer QA `1.17.0+59` (release `customer-qa-v1.17.0-b59-run48971019491`): PD-035 + PD-036 pass in Arabic and English; PRs #94, #95, #96 accepted in the same source. Production release authorized 2026-12-12.
 - **Approval tag** `approved-2026-12-12` on `fe09fd78`: the session proxy refused the push (git and API) — **owner to add it**.
