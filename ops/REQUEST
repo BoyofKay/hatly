@@ -1,2 +1,2 @@
-ACTION=service-areas
-# requested 2026-12-12T08:35:24Z (read-only: neighborhood centre spacing)
+ACTION=qa-update
+# requested 2026-12-12T11:26:03Z (address pin check, PR #97, main 151bfef6)
