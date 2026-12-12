@@ -62,17 +62,20 @@ class MessagePopup extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(HatlySpacing.lg,
                     HatlySpacing.md, HatlySpacing.lg, HatlySpacing.sm),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(notification.messageTitle(arabic),
                         key: const Key('message-popup-title'),
+                        textAlign: TextAlign.center,
                         style: context.type.title),
                     const SizedBox(height: HatlySpacing.sm),
                     Text(notification.messageBody(arabic),
                         key: const Key('message-popup-body'),
+                        textAlign: TextAlign.center,
                         style: context.type.body),
                     const SizedBox(height: HatlySpacing.sm),
                     Text(when,
+                        textAlign: TextAlign.center,
                         style: context.type.caption
                             .copyWith(color: p.textMuted)),
                   ],
