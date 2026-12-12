@@ -6443,7 +6443,7 @@ abstract class AppLocalizations {
   /// No description provided for @storeAllItems.
   ///
   /// In ar, this message translates to:
-  /// **'كل المنتجات'**
+  /// **'عرض كل المنتجات'**
   String get storeAllItems;
 }
 

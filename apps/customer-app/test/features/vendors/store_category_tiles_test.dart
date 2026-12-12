@@ -237,6 +237,12 @@ void main() {
         await _open(tester, view: 'TILES', sections: 2, emptySections: 1);
     expect(find.byKey(const Key('category-tile-e0')), findsNothing);
     expect(find.byKey(const Key('category-tile-c1')), findsOneWidget);
+    // Owner 2026-12-12: the last tile is the words, not a blank picture.
+    expect(
+        find.descendant(
+            of: find.byKey(const Key('category-tile-all-text')),
+            matching: find.text('See All Items')),
+        findsOneWidget);
     await tester.tap(find.byKey(const Key('category-tile-$kAllItemsSelection')));
     await tester.pumpAndSettle();
     expect(repo.requestedCategories.last, isNull);

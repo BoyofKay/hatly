@@ -830,35 +830,52 @@ class _CategoryTilesGrid extends StatelessWidget {
                   child: InkWell(
                     key: Key('category-tile-${category.id}'),
                     onTap: () => onCategorySelected(category.id),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(
-                          child: HatlySoftImage(
-                            url: category.tileImageUrl,
-                            radius: 0,
-                            placeholderIcon: allItems
-                                ? Icons.apps_rounded
-                                : Icons.category_outlined,
-                            placeholderIconSize: 40,
+                    // Owner 2026-12-12: the last tile is the words "See All Items" / «عرض كل المنتجات», not a blank picture.
+                    child: allItems
+                        ? Container(
+                            key: const Key('category-tile-all-text'),
+                            color: p.accentSoft,
+                            alignment: Alignment.center,
+                            padding: const EdgeInsets.all(HatlySpacing.md),
+                            child: Text(
+                              label,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.3,
+                                  color: p.accent),
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: HatlySoftImage(
+                                  url: category.tileImageUrl,
+                                  radius: 0,
+                                  placeholderIcon: Icons.category_outlined,
+                                  placeholderIconSize: 40,
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 10),
+                                child: Text(
+                                  label,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.textPrimary),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 10),
-                          child: Text(
-                            label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: p.textPrimary),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 ),
               );
