@@ -86,11 +86,14 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
       ),
       data: (details) {
         // PD-036: a store on large section tiles opens on its sections; back from a section returns to them, not out of the store.
-        final sectionCount = ref
-                .watch(productCategoriesProvider(details.branch.id))
-                .valueOrNull
-                ?.length ??
-            0;
+        final sectionsAsync =
+            ref.watch(productCategoriesProvider(details.branch.id));
+        final sectionCount = (sectionsAsync.valueOrNull ?? const [])
+            .where((c) => c.hasItems)
+            .length;
+        // Until the sections arrive a store that may open on tiles shows a skeleton, not its product list (no jump).
+        final layoutPending =
+            sectionsAsync.isLoading && details.vendor.categoryView != 'CHIPS';
         final tilesMode =
             storeUsesCategoryTiles(details.vendor.categoryView, sectionCount);
         return PopScope(
@@ -134,6 +137,7 @@ class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
                     child: _VendorDetailsContent(
                   details: details,
                   tilesMode: tilesMode,
+                  layoutPending: layoutPending,
                   selectedCategoryId: _selectedCategoryId,
                   onCategorySelected: (id) =>
                       setState(() => _selectedCategoryId = id),
@@ -176,6 +180,7 @@ class _VendorDetailsContent extends ConsumerWidget {
   const _VendorDetailsContent({
     required this.details,
     required this.tilesMode,
+    required this.layoutPending,
     required this.selectedCategoryId,
     required this.onCategorySelected,
     required this.sortOption,
@@ -190,6 +195,9 @@ class _VendorDetailsContent extends ConsumerWidget {
 
   /// PD-036: this store's menu opens on large section tiles (store setting TILES, or AUTO with many sections).
   final bool tilesMode;
+
+  /// PD-036: the sections are still loading and the store may open on tiles — show a skeleton rather than a list that then jumps.
+  final bool layoutPending;
   final String? selectedCategoryId;
   final ValueChanged<String?> onCategorySelected;
   final String? sortOption;
@@ -211,7 +219,9 @@ class _VendorDetailsContent extends ConsumerWidget {
         ref.watch(productCategoriesProvider(details.branch.id));
     final productListParams = (
       vendorBranchId: details.branch.id,
-      categoryId: selectedCategoryId,
+      // The "All items" tile shows the whole menu (no section filter).
+      categoryId:
+          selectedCategoryId == kAllItemsSelection ? null : selectedCategoryId,
       sort: sortOption,
       search: searchQuery.isEmpty ? null : searchQuery,
       page: null,
@@ -294,15 +304,30 @@ class _VendorDetailsContent extends ConsumerWidget {
                       categories: categories,
                       selectedCategoryId: selectedCategoryId,
                       onCategorySelected: onCategorySelected,
-                      allLabel:
-                          tilesMode ? l10n.storeSections : l10n.allProducts,
+                      // In sections mode the first chip goes back to the tiles ("Sections") — except while a search, sort or
+                      // filter already shows the whole menu, where it is the selected "All".
+                      allLabel: tilesMode && selectedCategoryId != null
+                          ? l10n.storeSections
+                          : l10n.allProducts,
                     ),
             ),
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 8)),
-          if (showTiles)
+          if (layoutPending)
+            const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: Column(children: [
+                  ProductListTileSkeleton(),
+                  ProductListTileSkeleton(),
+                ]),
+              ),
+            )
+          else if (showTiles)
             _CategoryTilesGrid(
-              categories: categoriesAsync.valueOrNull ?? const [],
+              categories: (categoriesAsync.valueOrNull ?? const [])
+                  .where((c) => c.hasItems)
+                  .toList(),
               onCategorySelected: onCategorySelected,
             )
           else
@@ -338,7 +363,8 @@ class _VendorDetailsContent extends ConsumerWidget {
                   // customer to order from it with Hatly Service. A search or filter with no result keeps the plain message.
                   // Hotfix 2026-12-05: "Highest rated" (5+ ratings) or "Offers" can empty a store that has items — that is
                   // "no matches", not "no items listed".
-                  final browsingAll = selectedCategoryId == null &&
+                  final browsingAll = (selectedCategoryId == null ||
+                          selectedCategoryId == kAllItemsSelection) &&
                       searchQuery.isEmpty &&
                       filters.activeCount == 0 &&
                       sortOption != 'highestRated' &&
@@ -425,7 +451,7 @@ class _VendorDetailsContent extends ConsumerWidget {
                 );
               },
             ),
-          if (more.loading && !showTiles)
+          if (more.loading && !showTiles && !layoutPending)
             const SliverToBoxAdapter(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 16),
@@ -784,7 +810,12 @@ class _CategoryTilesGrid extends StatelessWidget {
           ),
           delegate: SliverChildBuilderDelegate(
             (context, index) {
-              final category = categories[index];
+              // The last tile opens the whole menu ("All items"), so items of no shown section are never out of reach.
+              final allItems = index == categories.length;
+              final category = allItems
+                  ? ProductCategoryInfo(
+                      id: kAllItemsSelection, name: l10n.storeAllItems)
+                  : categories[index];
               final label = isArabic && category.nameAr != null
                   ? category.nameAr!
                   : category.name;
@@ -806,7 +837,9 @@ class _CategoryTilesGrid extends StatelessWidget {
                           child: HatlySoftImage(
                             url: category.tileImageUrl,
                             radius: 0,
-                            placeholderIcon: Icons.category_outlined,
+                            placeholderIcon: allItems
+                                ? Icons.apps_rounded
+                                : Icons.category_outlined,
                             placeholderIconSize: 40,
                           ),
                         ),
@@ -830,7 +863,7 @@ class _CategoryTilesGrid extends StatelessWidget {
                 ),
               );
             },
-            childCount: categories.length,
+            childCount: categories.length + 1,
           ),
         ),
       ]),

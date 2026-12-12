@@ -85,6 +85,7 @@ class ApiProductRepository implements ProductRepository {
       name: json['name'] as String,
       nameAr: json['nameAr'] as String?,
       tileImageUrl: json['tileImageUrl'] as String?,
+      hasItems: json['hasItems'] as bool? ?? true,
     );
   }
 

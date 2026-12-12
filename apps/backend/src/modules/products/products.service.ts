@@ -65,7 +65,8 @@ const CATEGORY_IMAGE_EXTENSIONS: Record<string, string> = { 'image/jpeg': '.jpg'
 export const STORE_TILES_FROM = 8;
 
 /** A store category as the customer app sees it: the tile picture is the category's own, else the first product photo. */
-export type CustomerCategoryView = ProductCategory & { tileImageUrl: string | null };
+/** `hasItems`: the section has at least one item the customer can see — a section without any never becomes a tile (PD-036). */
+export type CustomerCategoryView = ProductCategory & { tileImageUrl: string | null; hasItems: boolean };
 
 /**
  * `sort=bestSelling`'s ORDER BY key (see `getProducts`): the delivered count of the product's own unit. Exported so the Home
@@ -152,21 +153,24 @@ export class ProductsService {
       // Same order as the admin menu screen and the store's "All" list.
       order: { sortOrder: 'ASC', createdAt: 'DESC' },
     });
-    // PD-036: a tile without its own picture shows the first photo of the category's menu (approved items, in the menu's order) — one
-    // query for the whole store.
-    const missing = categories.filter((c) => !c.imageUrl).map((c) => c.id);
-    const firstPhotos = new Map<string, string>();
-    if (missing.length > 0) {
-      const rows: Array<{ category_id: string; image_url: string }> = await this.productsRepository.query(
-        `SELECT DISTINCT ON (category_id) category_id, image_url FROM products
+    // PD-036, one query for the whole store: which sections have items a customer can see (approved, not deleted), and for a tile without
+    // its own picture the first photo in the section's menu order (the same order as the store's list: sort order, then newest first).
+    const stats = new Map<string, string | null>();
+    if (categories.length > 0) {
+      const rows: Array<{ category_id: string; first_photo: string | null }> = await this.productsRepository.query(
+        `SELECT category_id,
+                (array_agg(image_url ORDER BY sort_order ASC, created_at DESC, id ASC)
+                   FILTER (WHERE image_url IS NOT NULL AND image_url <> ''))[1] AS first_photo
+           FROM products
           WHERE vendor_branch_id = $1 AND category_id = ANY($2) AND approval_status = 'APPROVED' AND deleted_at IS NULL
-            AND image_url IS NOT NULL AND image_url <> ''
-          ORDER BY category_id, sort_order ASC, created_at ASC`,
-        [vendorBranchId, missing],
+          GROUP BY category_id`,
+        [vendorBranchId, categories.map((c) => c.id)],
       );
-      for (const r of rows) firstPhotos.set(r.category_id, r.image_url);
+      for (const r of rows) stats.set(r.category_id, r.first_photo);
     }
-    return categories.map((c) => Object.assign(c, { tileImageUrl: c.imageUrl || firstPhotos.get(c.id) || null }));
+    return categories.map((c) =>
+      Object.assign(c, { tileImageUrl: c.imageUrl || stats.get(c.id) || null, hasItems: stats.has(c.id) }),
+    );
   }
 
   /**

@@ -9,7 +9,11 @@
 /// "section of one vendor's menu".
 class ProductCategoryInfo {
   const ProductCategoryInfo(
-      {required this.id, required this.name, this.nameAr, this.tileImageUrl});
+      {required this.id,
+      required this.name,
+      this.nameAr,
+      this.tileImageUrl,
+      this.hasItems = true});
 
   final String id;
   final String name;
@@ -17,7 +21,13 @@ class ProductCategoryInfo {
 
   /// PD-036: the picture on this section's large tile — its own picture, else the first product photo (chosen by the server); null = an icon.
   final String? tileImageUrl;
+
+  /// PD-036: the section has items the customer can see; an empty section never becomes a tile (nor counts towards AUTO).
+  final bool hasItems;
 }
+
+/// PD-036: the selection behind the "All items" tile — the whole menu, without leaving the store's sections mode.
+const String kAllItemsSelection = '*all-items*';
 
 /// PD-036 (owner 2026-12-12): in AUTO, a store with at least this many sections opens on large tiles (same number as the server).
 const int kStoreTilesFrom = 8;

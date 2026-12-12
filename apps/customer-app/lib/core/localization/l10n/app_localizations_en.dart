@@ -3712,4 +3712,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String storeSectionOpen(String name) {
     return 'Open the $name section';
   }
+
+  @override
+  String get storeAllItems => 'All items';
 }

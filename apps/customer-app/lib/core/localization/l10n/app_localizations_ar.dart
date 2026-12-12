@@ -3671,4 +3671,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String storeSectionOpen(String name) {
     return 'افتح قسم $name';
   }
+
+  @override
+  String get storeAllItems => 'كل المنتجات';
 }

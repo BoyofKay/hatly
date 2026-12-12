@@ -19,8 +19,11 @@ import 'package:hatly_customer/features/vendors/presentation/vendor_details_scre
 /// PD-036 (owner 2026-12-12): a store's menu sections appear as small chips (today) or as large picture tiles — chosen per store
 /// (AUTO / CHIPS / TILES; AUTO = tiles from 8 sections). Tapping a tile shows that section's products, with the chips to switch sections.
 class _Repo implements ProductRepository {
-  _Repo(this.sectionCount);
+  _Repo(this.sectionCount, {this.emptySections = 0});
   final int sectionCount;
+
+  /// Extra sections with no visible items (e.g. only items waiting for approval).
+  final int emptySections;
   final requestedCategories = <String?>[];
 
   @override
@@ -80,12 +83,15 @@ VendorDetails _details(String view) => VendorDetails(
     );
 
 Future<_Repo> _open(WidgetTester tester,
-    {required String view, required int sections, String lang = 'en'}) async {
+    {required String view,
+    required int sections,
+    int emptySections = 0,
+    String lang = 'en'}) async {
   HatlyTypography.useGoogleFonts = false;
   tester.view.physicalSize = const Size(390 * 3, 900 * 3);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  final repo = _Repo(sections);
+  final repo = _Repo(sections, emptySections: emptySections);
   final router = GoRouter(initialLocation: '/home', routes: [
     GoRoute(
         path: '/home',
@@ -196,6 +202,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('category-tile-c0')), findsNothing);
     expect(find.text('Item of section 0'), findsOneWidget);
+    // The whole matching menu shows, so the first chip is the selected "All", not "Sections".
+    expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'All'))
+            .selected,
+        isTrue);
+    expect(find.widgetWithText(ChoiceChip, 'Sections'), findsNothing);
   });
 
   testWidgets('Arabic: tiles use the Arabic section names', (tester) async {
@@ -206,5 +219,32 @@ void main() {
     await tester.tap(find.byKey(const Key('category-tile-c1')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(ChoiceChip, 'الأقسام'), findsOneWidget);
+  });
+
+  testWidgets(
+      'empty sections never become tiles nor count for AUTO; the "All items" tile opens the whole menu',
+      (tester) async {
+    // 7 sections with items + 3 empty ones: AUTO stays on chips.
+    await _open(tester, view: 'AUTO', sections: 7, emptySections: 3);
+    expect(find.byKey(const Key('category-tile-c0')), findsNothing);
+    expect(find.widgetWithText(ChoiceChip, 'All'), findsOneWidget);
+  });
+
+  testWidgets(
+      'TILES: empty sections are hidden; "All items" shows every item, Back returns to the tiles',
+      (tester) async {
+    final repo =
+        await _open(tester, view: 'TILES', sections: 2, emptySections: 1);
+    expect(find.byKey(const Key('category-tile-e0')), findsNothing);
+    expect(find.byKey(const Key('category-tile-c1')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('category-tile-$kAllItemsSelection')));
+    await tester.pumpAndSettle();
+    expect(repo.requestedCategories.last, isNull);
+    expect(find.text('Item of section 0'), findsOneWidget);
+    expect(find.text('Item of section 1'), findsOneWidget);
+    expect(find.widgetWithText(ChoiceChip, 'Sections'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('category-tile-c1')), findsOneWidget);
   });
 }

@@ -59,12 +59,20 @@ describe('E2E — store category view (PD-036)', () => {
   });
 
   it('a category without a picture or photographed products has no tile picture; then it takes the first product photo in menu order', async () => {
-    expect((await categoryInList(vendor.categoryId)).tileImageUrl).toBeNull();
+    expect(await categoryInList(vendor.categoryId)).toMatchObject({ tileImageUrl: null, hasItems: false });
 
     const first = await s.product(vendor, { name: 'First' });
     const second = await s.product(vendor, { name: 'Second' });
     await world.ds.query("UPDATE products SET sort_order = 2, image_url = '/uploads/files/second.webp' WHERE id = $1", [second.id]);
     await world.ds.query("UPDATE products SET sort_order = 1, image_url = '/uploads/files/first.webp' WHERE id = $1", [first.id]);
+    expect(await categoryInList(vendor.categoryId)).toMatchObject({ tileImageUrl: '/uploads/files/first.webp', hasItems: true });
+
+    // Same sort order: the newest comes first, exactly like the store's list.
+    await world.ds.query("UPDATE products SET sort_order = 0 WHERE id = ANY($1)", [[first.id, second.id]]);
+    await world.ds.query("UPDATE products SET created_at = now() - interval '1 day' WHERE id = $1", [first.id]);
+    expect((await categoryInList(vendor.categoryId)).tileImageUrl).toBe('/uploads/files/second.webp');
+    await world.ds.query("UPDATE products SET sort_order = 1 WHERE id = $1", [first.id]);
+    await world.ds.query("UPDATE products SET sort_order = 2 WHERE id = $1", [second.id]);
     expect((await categoryInList(vendor.categoryId)).tileImageUrl).toBe('/uploads/files/first.webp');
 
     // A product Hatly has not approved never lends its photo (R7: customers never see it).

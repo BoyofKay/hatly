@@ -6439,6 +6439,12 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'افتح قسم {name}'**
   String storeSectionOpen(String name);
+
+  /// No description provided for @storeAllItems.
+  ///
+  /// In ar, this message translates to:
+  /// **'كل المنتجات'**
+  String get storeAllItems;
 }
 
 class _AppLocalizationsDelegate

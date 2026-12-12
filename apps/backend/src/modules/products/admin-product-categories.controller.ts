@@ -75,6 +75,7 @@ export class AdminProductCategoriesController {
   /** PD-036: remove the picture; the tile shows the category's first product photo again. */
   @Delete(':id/image')
   @RequiresPermission(Permission.MANAGE_CATALOG)
+  @Throttled(RateLimitPolicies.productImageUpload)
   async removeImage(@Param('id', ParseUUIDPipe) id: string) {
     return { data: await this.productsService.adminRemoveCategoryImage(id) };
   }
