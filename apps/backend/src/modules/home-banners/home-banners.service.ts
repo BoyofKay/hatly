@@ -52,6 +52,9 @@ export interface PublicHomeBannerView {
   sectorId: string | null;
 }
 
+/** NONE (informative) and SERVICE (the general Hatly / Wasaly form) open no particular record, so they carry no target. */
+const actionNeedsTarget = (t: HomeBannerActionType) => t !== HomeBannerActionType.NONE && t !== HomeBannerActionType.SERVICE;
+
 @Injectable()
 export class HomeBannersService {
   constructor(
@@ -107,7 +110,7 @@ export class HomeBannersService {
     if (dto.actionType !== undefined) {
       banner.actionType = dto.actionType;
       // Switching to NONE drops the target unless the same request (wrongly) sends one — which assertAction then refuses.
-      if (dto.actionType === HomeBannerActionType.NONE && dto.actionTargetId === undefined) banner.actionTargetId = null;
+      if (!actionNeedsTarget(dto.actionType) && dto.actionTargetId === undefined) banner.actionTargetId = null;
     }
     if (dto.actionTargetId !== undefined) banner.actionTargetId = dto.actionTargetId;
     if (dto.sectorId !== undefined) banner.sectorId = dto.sectorId;
@@ -196,7 +199,7 @@ export class HomeBannersService {
       [HomeBannerActionType.VENDOR]: await this.usableIds(this.branches, rows, HomeBannerActionType.VENDOR, { isActive: true }),
       [HomeBannerActionType.SECTOR]: await this.usableIds(this.sectors, rows, HomeBannerActionType.SECTOR, { isActive: true }),
     };
-    const live = rows.filter((b) => b.actionType === HomeBannerActionType.NONE || usable[b.actionType].has(b.actionTargetId ?? ''));
+    const live = rows.filter((b) => !actionNeedsTarget(b.actionType) || usable[b.actionType as keyof typeof usable].has(b.actionTargetId ?? ''));
     return shuffleTies(live, (b) => b.sortOrder)
       .slice(0, MAX_PUBLIC_BANNERS)
       .map((b) => ({
@@ -245,9 +248,9 @@ export class HomeBannersService {
 
   /** NONE has no target; anything else needs one that exists today. (Whether it is still usable is re-checked when customers read.) */
   private async assertAction(type: HomeBannerActionType, targetId: string | null): Promise<void> {
-    if (type === HomeBannerActionType.NONE) {
+    if (!actionNeedsTarget(type)) {
       if (targetId) {
-        throw new BadRequestException({ message: 'A banner with no action cannot have a target.', details: { code: 'BANNER_ACTION_TARGET_UNEXPECTED' } });
+        throw new BadRequestException({ message: 'This kind of banner cannot have a target.', details: { code: 'BANNER_ACTION_TARGET_UNEXPECTED' } });
       }
       return;
     }

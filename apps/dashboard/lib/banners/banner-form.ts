@@ -1,6 +1,9 @@
 // Pure helpers for the Home-banner form (no React, no network) so they can be tested with the plain Node test runner.
 import type { BannerActionType, CreateHomeBannerInput, UpdateHomeBannerInput } from '../api/admin-home-banners';
 
+/** NONE (not tappable) and SERVICE (the general Hatly / Wasaly request form) open no particular record, so they have no target. */
+export const bannerActionHasTarget = (a: BannerActionType) => a !== 'NONE' && a !== 'SERVICE';
+
 export interface BannerFormState {
   title: string;
   titleAr: string;
@@ -70,7 +73,7 @@ function checked(f: BannerFormState): BannerValidation<{ title: string; sortOrde
   const endsAt = localInputToIso(f.endsAt);
   if (startsAt && endsAt && new Date(endsAt).getTime() <= new Date(startsAt).getTime()) return { ok: false, error: 'The end time must be after the start time.' };
   const target = bannerTargetId(f).trim();
-  if (f.actionType !== 'NONE' && !target) {
+  if (bannerActionHasTarget(f.actionType) && !target) {
     const what = f.actionType === 'PRODUCT' ? 'product' : f.actionType === 'VENDOR' ? 'vendor branch' : 'sector';
     return { ok: false, error: `Choose the ${what} this banner opens, or set the action to "None".` };
   }
@@ -84,7 +87,7 @@ export function buildCreateBody(f: BannerFormState): BannerValidation<CreateHome
   const { title, sortOrder, startsAt, endsAt, target } = v.body;
   const body: CreateHomeBannerInput = { title, sortOrder, actionType: f.actionType };
   if (f.titleAr.trim()) body.titleAr = f.titleAr.trim();
-  if (f.actionType !== 'NONE') body.actionTargetId = target;
+  if (bannerActionHasTarget(f.actionType)) body.actionTargetId = target;
   if (f.linkedSectorId?.trim()) body.sectorId = f.linkedSectorId.trim();
   if (startsAt) body.startsAt = startsAt;
   if (endsAt) body.endsAt = endsAt;
@@ -102,7 +105,7 @@ export function buildUpdateBody(f: BannerFormState): BannerValidation<UpdateHome
       title,
       titleAr: f.titleAr.trim() ? f.titleAr.trim() : null,
       actionType: f.actionType,
-      actionTargetId: f.actionType === 'NONE' ? null : target,
+      actionTargetId: bannerActionHasTarget(f.actionType) ? target : null,
       sectorId: f.linkedSectorId?.trim() || null,
       sortOrder,
       startsAt,

@@ -55,7 +55,7 @@ export default function BroadcastDetailPage() {
               <dt className="text-gray-500">{t('Opens', 'يفتح')}</dt><dd>{d.deepLink ?? '—'}</dd>
               <dt className="text-gray-500">{t('Scheduled', 'مجدولة')}</dt><dd>{d.scheduledAt ? dateTime(d.scheduledAt) : t('Immediately after approval', 'فور الموافقة')}</dd>
               <dt className="text-gray-500">{t('Created by', 'أنشأها')}</dt><dd><bdi>{hatlyLabel(d.createdByName, locale)}</bdi> · {dateTime(d.createdAt)}</dd>
-              {d.approvedAt && <><dt className="text-gray-500">{t('Approved', 'اعتُمدت')}</dt><dd>{dateTime(d.approvedAt)}</dd></>}
+              {d.approvedAt && <><dt className="text-gray-500">{t('Approved', 'اعتُمدت')}</dt><dd>{dateTime(d.approvedAt)}{d.selfApproved && <> · {t('by the super admin who created it', 'بواسطة المدير العام الذي أنشأها')}</>}</dd></>}
             </dl>
             {d.stats.recipients > 0 && (
               <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-5">

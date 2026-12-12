@@ -13,7 +13,9 @@ bool cartHasWasaly(Cart cart) =>
     cart.groups.any((g) => g.isDeliveryOnly && g.items.isNotEmpty);
 
 /// F-17 (owner 2026-12-10): before a Wasaly ("وصّلي لمكان") request is placed, the customer reads the conditions — fetched fresh
-/// from the server every time — and ticks one box per group. "I agree" is enabled only when every box is ticked. Returns the
+/// from the server every time — and ticks ONE box, "I accept the terms and conditions" (owner 2026-12-12; it accepts every group
+/// shown). "I agree" is enabled only when it is ticked. The text is set a little smaller than the app's usual sizes so it fits on one
+/// screen where possible; the pull-up sheet itself behaves as before. Returns the
 /// acceptance (with app version, platform and language for the record) or null when the customer closes the sheet.
 Future<WasalyConsentAcceptance?> showWasalyConsentSheet(BuildContext context) {
   return showModalBottomSheet<WasalyConsentAcceptance>(
@@ -33,7 +35,7 @@ class WasalyConsentSheet extends ConsumerStatefulWidget {
 
 class _WasalyConsentSheetState extends ConsumerState<WasalyConsentSheet> {
   late Future<WasalyConsentText> _text;
-  final Set<String> _ticked = {};
+  bool _accepted = false;
 
   @override
   void initState() {
@@ -42,7 +44,7 @@ class _WasalyConsentSheetState extends ConsumerState<WasalyConsentSheet> {
   }
 
   void _load() {
-    _ticked.clear();
+    _accepted = false;
     _text = ref.read(ordersApiProvider).getWasalyConsent();
   }
 
@@ -93,7 +95,8 @@ class _WasalyConsentSheetState extends ConsumerState<WasalyConsentSheet> {
             ]),
           );
         }
-        final allTicked = text.groups.every((g) => _ticked.contains(g.code));
+        // Same styles as before (title / body / bold heading / small text), about 10% smaller so the conditions fit one screen.
+        TextStyle smaller(TextStyle t) => t.copyWith(fontSize: (t.fontSize ?? 14) * 0.9);
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.9,
@@ -107,28 +110,34 @@ class _WasalyConsentSheetState extends ConsumerState<WasalyConsentSheet> {
                 children: [
                   Text(l10n.wasalyConsentTitle,
                       key: const Key('wasaly-consent-title'),
-                      style: context.type.title),
-                  const SizedBox(height: HatlySpacing.sm),
-                  Text(text.intro(arabic), style: context.type.body),
-                  const SizedBox(height: HatlySpacing.sm),
-                  for (final g in text.groups)
-                    CheckboxListTile(
-                      key: Key('wasaly-consent-${g.code}'),
-                      value: _ticked.contains(g.code),
-                      onChanged: (v) => setState(() =>
-                          v == true ? _ticked.add(g.code) : _ticked.remove(g.code)),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(g.title(arabic), style: context.type.body.copyWith(fontWeight: FontWeight.w600)),
-                      subtitle: Text(g.text(arabic), style: context.type.small),
-                    ),
+                      style: smaller(context.type.title)),
+                  const SizedBox(height: HatlySpacing.xs),
+                  Text(text.intro(arabic), style: smaller(context.type.body)),
+                  for (final g in text.groups) ...[
+                    const SizedBox(height: HatlySpacing.sm),
+                    Text(g.title(arabic),
+                        key: Key('wasaly-consent-${g.code}'),
+                        style: smaller(context.type.body).copyWith(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(g.text(arabic), style: smaller(context.type.small)),
+                  ],
                 ],
               ),
             ),
+            CheckboxListTile(
+              key: const Key('wasaly-consent-all'),
+              value: _accepted,
+              onChanged: (v) => setState(() => _accepted = v == true),
+              controlAffinity: ListTileControlAffinity.leading,
+              dense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: HatlySpacing.sm),
+              title: Text(l10n.wasalyConsentAcceptAll,
+                  style: context.type.body.copyWith(fontWeight: FontWeight.w600)),
+            ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(HatlySpacing.md, HatlySpacing.sm, HatlySpacing.md, HatlySpacing.md),
+              padding: const EdgeInsets.fromLTRB(HatlySpacing.md, 0, HatlySpacing.md, HatlySpacing.md),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                if (!allTicked)
+                if (!_accepted)
                   Padding(
                     padding: const EdgeInsets.only(bottom: HatlySpacing.sm),
                     child: Text(l10n.wasalyConsentTickAll,
@@ -137,7 +146,7 @@ class _WasalyConsentSheetState extends ConsumerState<WasalyConsentSheet> {
                   ),
                 ElevatedButton(
                   key: const Key('wasaly-consent-accept'),
-                  onPressed: allTicked ? () => _accept(text) : null,
+                  onPressed: _accepted ? () => _accept(text) : null,
                   child: Text(l10n.wasalyConsentAccept),
                 ),
               ]),

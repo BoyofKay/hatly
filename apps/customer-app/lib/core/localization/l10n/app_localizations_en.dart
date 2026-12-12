@@ -3447,7 +3447,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get wasalyConsentAccept => 'I agree, place the order';
 
   @override
-  String get wasalyConsentTickAll => 'Tick every box to continue.';
+  String get wasalyConsentTickAll => 'Tick the box to continue.';
+
+  @override
+  String get wasalyConsentAcceptAll => 'I accept the terms and conditions';
 
   @override
   String get wasalyConsentLoadError =>

@@ -77,7 +77,7 @@ void main() {
     ..checkout.respond = (_) => wasallyQuoteJson();
 
   testWidgets(
-      'Arabic: the conditions open on confirm; "I agree" stays off until every group is ticked; the order carries the consent',
+      'Arabic: the conditions open on confirm; "I agree" stays off until the one box is ticked; the order carries the consent',
       (tester) async {
     final h = await _pump(tester, wasaly());
     await _tapConfirm(tester);
@@ -89,12 +89,19 @@ void main() {
     expect(h.orders.created, isEmpty);
     expect(_acceptEnabled(tester), isFalse);
 
-    await tester.tap(find.byKey(const Key('wasaly-consent-MONEY_VALUABLES')));
-    await tester.pump();
-    expect(_acceptEnabled(tester), isFalse, reason: 'one group is still not ticked');
-    await tester.tap(find.byKey(const Key('wasaly-consent-RESPONSIBILITY')));
+    // every group is shown as a heading + text (no box of its own); ONE box accepts them all (owner 2026-12-12)
+    expect(find.byKey(const Key('wasaly-consent-MONEY_VALUABLES')), findsOneWidget);
+    expect(find.byKey(const Key('wasaly-consent-RESPONSIBILITY')), findsOneWidget);
+    expect(find.byType(CheckboxListTile), findsOneWidget);
+    expect(find.text('أوافق على الشروط والأحكام'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('wasaly-consent-all')));
     await tester.pump();
     expect(_acceptEnabled(tester), isTrue);
+    await tester.tap(find.byKey(const Key('wasaly-consent-all')));
+    await tester.pump();
+    expect(_acceptEnabled(tester), isFalse, reason: 'unticking turns "I agree" off again');
+    await tester.tap(find.byKey(const Key('wasaly-consent-all')));
+    await tester.pump();
 
     await tester.tap(find.byKey(const Key('wasaly-consent-accept')));
     await tester.pumpAndSettle();
@@ -139,8 +146,7 @@ void main() {
           details: {'code': 'WASALY_CONSENT_OUTDATED'});
     await _pump(tester, h);
     await _tapConfirm(tester);
-    await tester.tap(find.byKey(const Key('wasaly-consent-MONEY_VALUABLES')));
-    await tester.tap(find.byKey(const Key('wasaly-consent-RESPONSIBILITY')));
+    await tester.tap(find.byKey(const Key('wasaly-consent-all')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('wasaly-consent-accept')));
     await tester.pumpAndSettle();
