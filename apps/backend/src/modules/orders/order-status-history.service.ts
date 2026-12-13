@@ -30,7 +30,7 @@ export async function loadOrderTimeline(
   if (!query) return timeline;
   // UAT 2026-11-28: the order's own milestones besides status changes, in the same list (customer and admin).
   const [facts] = await query(
-    `SELECT o.price_confirmed_at,
+    `SELECT o.price_confirmed_at, o.price_confirmed_by_user_id,
             (SELECT max(r.created_at) FROM ad_hoc_purchase_records r JOIN order_items i ON i.id = r.order_item_id
                JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
               WHERE g.order_id = o.id AND r.recorded_by_role IN ('ADMIN', 'VENDOR')) AS priced_at,
@@ -47,7 +47,8 @@ export async function loadOrderTimeline(
   if (facts.store_parts === 0) timeline = timeline.filter((e) => !['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP'].includes(e.status));
   const extra: OrderTimelineEntry[] = [];
   if ((facts.requires_price_confirmation || facts.price_acknowledgement_only) && facts.priced_at) extra.push({ status: 'PRICE_SET', at: new Date(facts.priced_at), actorRole: 'ADMIN', ...(withActors ? { actorUserId: facts.priced_by ?? null } : {}) });
-  if (facts.price_confirmed_at) extra.push({ status: 'PRICE_ACCEPTED', at: new Date(facts.price_confirmed_at), actorRole: 'CUSTOMER' });
+  // PD-038: Operations may accept for the customer — shown as an Operations step (with who, on the admin timeline).
+  if (facts.price_confirmed_at) extra.push({ status: 'PRICE_ACCEPTED', at: new Date(facts.price_confirmed_at), actorRole: facts.price_confirmed_by_user_id ? 'ADMIN' : 'CUSTOMER', ...(withActors && facts.price_confirmed_by_user_id ? { actorUserId: facts.price_confirmed_by_user_id } : {}) });
   // PD-037: the customer's optional acknowledgement of a price that did not need accepting.
   if (facts.price_acknowledged_at) extra.push({ status: 'PRICE_ACKNOWLEDGED', at: new Date(facts.price_acknowledged_at), actorRole: 'CUSTOMER' });
   const refunds = await query(

@@ -217,6 +217,11 @@ export enum Permission {
   VIEW_TEAM_PERFORMANCE = 'VIEW_TEAM_PERFORMANCE',
   /** PD-028 B: set the weekly shift schedule of staff at LOWER levels, and the KPI targets (green / amber limits). */
   MANAGE_STAFF_SCHEDULES = 'MANAGE_STAFF_SCHEDULES',
+  /**
+   * PD-039 (owner 2026-12-13): create, edit and cancel External orders (a store that needs a Hatly driver) and Direct orders (a customer
+   * who ordered by phone/WhatsApp) in the admin panel. A separate decision from handling app orders.
+   */
+  MANAGE_EXTERNAL_ORDERS = 'MANAGE_EXTERNAL_ORDERS',
 }
 
 /**

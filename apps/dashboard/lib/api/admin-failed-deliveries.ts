@@ -101,6 +101,11 @@ export interface AdminOrderDetail {
   electronicPaymentMethod?: string | null;
   /** VN-09: Operations price an unpriced request, the customer accepts it in time (null = not required for this order). */
   priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
+  /** PD-039: EXTERNAL (a store needs a driver) / DIRECT (phone / WhatsApp customer), created by Operations. Null for app orders. */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | null;
+  externalDetails?: { pickup: { text: string; latitude?: number | null; longitude?: number | null; vendorBranchId?: string | null }; dropoff: { text: string; latitude?: number | null; longitude?: number | null; deliveryZoneId?: string | null }; description: string } | null;
+  /** PD-038: Operations accepted the price for the customer. */
+  priceConfirmedByStaff?: boolean;
   /** PD-037: an order not held for acceptance — the customer is told the price and may acknowledge it. */
   priceNotice?: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
   /** Hatly Service pricing Admin UI: at least one Hatly Service request is still PENDING. */
@@ -264,4 +269,14 @@ export async function executeFailedDeliveryRefund(orderId: string): Promise<Fail
 export async function setOrderDriverNote(orderId: string, note: string): Promise<string | null> {
   const res = await apiClient.patch(`/admin/orders/${orderId}/driver-note`, { note });
   return res.data.data.operationsNoteForDriver ?? null;
+}
+
+/** PD-038: Operations accept the price for the customer (the customer agreed by phone / WhatsApp, or a Direct order). */
+export async function acceptPriceForCustomer(orderId: string): Promise<void> {
+  await apiClient.post(`/admin/orders/${orderId}/price/accept-for-customer`, {});
+}
+
+/** PD-038: Operations record that the customer declined the price — the order is cancelled. */
+export async function declinePriceForCustomer(orderId: string, note?: string): Promise<void> {
+  await apiClient.post(`/admin/orders/${orderId}/price/decline-for-customer`, { note: note ?? null });
 }

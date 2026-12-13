@@ -38,6 +38,8 @@ const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 
 export interface AdminOrderListItemView {
+  /** PD-039: EXTERNAL / DIRECT (created by Operations), null for app orders. */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | null;
   id: string;
   orderNumber: string;
   status: string;
@@ -66,6 +68,8 @@ export interface AdminOrderSearchResult {
 
 export interface SearchAdminOrdersParams {
   vendorBranchId?: string;
+  /** PD-039: only External / Direct orders (ANY = both). */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | 'ANY';
   /** Africa/Cairo calendar dates (YYYY-MM-DD, inclusive). */
   from?: string;
   to?: string;
@@ -222,6 +226,11 @@ export interface AdminOrderPaymentView {
 }
 
 export interface AdminOrderDetailView {
+  /** PD-039: EXTERNAL / DIRECT (created by Operations), null for app orders, with what Operations typed. */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | null;
+  externalDetails?: unknown;
+  /** PD-038: the price was accepted by Operations for the customer. */
+  priceConfirmedByStaff?: boolean;
   id: string;
   /** Operations' note for the driver (null = none). */
   operationsNoteForDriver: string | null;
@@ -461,13 +470,17 @@ export class AdminOrdersService {
       failedAt: order.failedAt ?? null,
       createdAt: (order as any).createdAt,
       updatedAt: (order as any).updatedAt,
+      // PD-039: an External / Direct order shows the contact Operations entered, not the system account it belongs to.
       customer: customer
         ? {
             id: customer.id,
-            fullName: customer.fullName,
-            phone: customer.phone,
+            fullName: order.externalKind ? order.externalContactName ?? '' : customer.fullName,
+            phone: order.externalKind ? order.externalContactPhone ?? '' : customer.phone,
           }
         : null,
+      externalKind: order.externalKind ?? null,
+      externalDetails: order.externalDetails ?? null,
+      priceConfirmedByStaff: Boolean(order.priceConfirmedByUserId),
       driver,
       // Control Tower milestone (additive): what happened, and the dispatch facts behind the current state.
       timeline,
@@ -626,6 +639,9 @@ export class AdminOrdersService {
     if (params.status) qb.andWhere('o.status = :status', { status: params.status });
     if (params.statuses?.length) qb.andWhere('o.status IN (:...statusList)', { statusList: params.statuses });
     if (params.fulfillmentType) qb.andWhere('o.fulfillment_type = :fulfillmentType', { fulfillmentType: params.fulfillmentType });
+    // PD-039: EXTERNAL / DIRECT orders, or ANY of the two.
+    if (params.externalKind === 'ANY') qb.andWhere('o.external_kind IS NOT NULL');
+    else if (params.externalKind === 'EXTERNAL' || params.externalKind === 'DIRECT') qb.andWhere('o.external_kind = :externalKind', { externalKind: params.externalKind });
     if (params.dateFrom) qb.andWhere('o.created_at >= :dateFrom', { dateFrom: params.dateFrom });
     if (params.dateTo) qb.andWhere('o.created_at <= :dateTo', { dateTo: params.dateTo });
     if (params.vendorBranchId) {
@@ -684,10 +700,11 @@ export class AdminOrdersService {
         customer: order.customer
           ? {
               id: order.customer.id,
-              fullName: order.customer.fullName,
-              phone: order.customer.phone,
+              fullName: order.externalKind ? order.externalContactName ?? '' : order.customer.fullName,
+              phone: order.externalKind ? order.externalContactPhone ?? '' : order.customer.phone,
             }
           : null,
+        externalKind: order.externalKind ?? null,
         segmentCount: segmentCounts.get(order.id) ?? 0,
         hasPendingHatlyServicePricing: pendingHatlyServiceOrderIds.has(order.id),
         vendorNames: vendorNamesByOrder.get(order.id) ?? [],

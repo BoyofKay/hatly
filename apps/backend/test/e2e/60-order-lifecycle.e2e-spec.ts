@@ -208,7 +208,7 @@ describe('E2E — order lifecycle', () => {
       expect((await go('PREPARING')).status).toBe(400); // cancelled is terminal
     });
 
-    it('VN-09 (owner 2026-11-28): a custom request is priced first (store or Operations), the customer accepts, then the store accepts and hands over; pricing is once-only', async () => {
+    it('PD-038 (owner 2026-12-13): the store accepts and prepares a custom request before its price; READY waits for the price and the customer\'s acceptance; pricing is once-only', async () => {
       const vendor = await s.vendor({ serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
       await s.allowCustomRequests(vendor);
       const product = await s.product(vendor, { inventoryMode: 'OPEN', priceMinor: 10000 });
@@ -220,17 +220,20 @@ describe('E2E — order lifecycle', () => {
       const segmentId = view.segments[0].id;
       const custom = view.segments[0].items.find((i: any) => i.productId === null);
       const go = (status: string) => world.api('patch', `/vendor/orders/segments/${segmentId}/status`, { token: vendor.manager.accessToken, body: { status, ...(status === 'CANCELLED' ? { reason: 'Out of stock' } : {}) } });
-      const early = await go('CONFIRMED');
-      expect(early.status).toBe(409);
-      expect(early.body.error.details.code).toBe('PRICE_NOT_CONFIRMED');
+      expectData(await go('CONFIRMED')); // not held any more
+      expectData(await go('PREPARING'));
+      const unpriced = await go('READY_FOR_PICKUP');
+      expect(unpriced.status).toBe(400);
+      expect(unpriced.body.error.details.code).toBe('UNPRICED_CUSTOM_ITEMS_REMAIN');
       const priced = await world.api('post', `/vendor/orders/order-items/${custom.id}/price`, { token: vendor.manager.accessToken, body: { amountMinor: 4500 } });
       expect(priced.status).toBeLessThan(300);
       const again = await world.api('post', `/vendor/orders/order-items/${custom.id}/price`, { token: vendor.manager.accessToken, body: { amountMinor: 1 } });
       expect(again.status).toBe(409);
       expect(again.body.error.details.code).toBe('PURCHASE_ALREADY_RECORDED');
+      const notAccepted = await go('READY_FOR_PICKUP');
+      expect(notAccepted.status).toBe(409);
+      expect(notAccepted.body.error.details.code).toBe('PRICE_NOT_CONFIRMED');
       expectData(await world.api('post', `/orders/${order.id}/price/accept`, { token: customer.accessToken, body: {} }), 201);
-      expectData(await go('CONFIRMED'));
-      expectData(await go('PREPARING'));
       expectData(await go('READY_FOR_PICKUP'));
       const stored = await orderRow(order.id);
       expect(Number(stored.subtotal_minor)).toBe(14500); // 100.00 + the 45.00 the vendor priced

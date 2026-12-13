@@ -17,6 +17,8 @@ export interface AdminOrderListItem {
   hasPendingHatlyServicePricing: boolean;
   /** Names of the vendor branches with a part in this order. */
   vendorNames?: string[];
+  /** PD-039: EXTERNAL / DIRECT order created by Operations (null for app orders). */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | null;
   /** The driver on the order while one is on record; null while it waits for a driver. */
   driver?: { id: string; fullName: string } | null;
 }
@@ -41,6 +43,8 @@ export interface AdminOrderSearchParams {
   /** Africa/Cairo calendar dates, YYYY-MM-DD, inclusive. */
   from?: string;
   to?: string;
+  /** PD-039: EXTERNAL, DIRECT or ANY (both). */
+  externalKind?: 'EXTERNAL' | 'DIRECT' | 'ANY';
 }
 
 export interface AdminOrderSearchResult {

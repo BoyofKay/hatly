@@ -376,10 +376,17 @@ class Delivery {
     this.payStoresTotalMinor,
     this.walletPaidMinor = 0,
     this.creditPaidMinor = 0,
+    this.externalKind,
   });
 
   final String id;
   final String orderId;
+
+  /// PD-039 (owner 2026-12-13): 'EXTERNAL' — a store asked Hatly for a driver (collect only the delivery fee; the goods money is
+  /// between the store and the driver); 'DIRECT' — a customer ordered by phone / WhatsApp. Null for every app order.
+  final String? externalKind;
+  bool get isExternalOrder => externalKind == 'EXTERNAL';
+  bool get isDirectOrder => externalKind == 'DIRECT';
 
   /// The human order number (HT-…). Null only for an older backend that does not send it; the UI then falls back to a short id.
   final String? orderNumber;
@@ -522,6 +529,7 @@ class Delivery {
       payStoresTotalMinor: (json['payStoresTotalMinor'] as num?)?.toInt(),
       walletPaidMinor: (json['walletPaidMinor'] as num?)?.toInt() ?? 0,
       creditPaidMinor: (json['creditPaidMinor'] as num?)?.toInt() ?? 0,
+      externalKind: json['externalKind'] as String?,
     );
   }
 }

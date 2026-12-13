@@ -383,8 +383,8 @@ export class OrderCreationService {
     for (const seg of plan.segments) {
       const { group, groupView, branch, groupIndex: i } = seg;
       // R12: AUTO accepts on placement (every checkout check has already passed); VENDOR and HATLY start PENDING.
-      // VN-09: an order with an unpriced request waits for the customer to accept the price — an AUTO branch accepts it then instead.
-      const autoAcceptEnabled = !needsPriceConfirmation && (branch ? (branch.acceptanceMode ? branch.acceptanceMode === 'AUTO' : branch.autoAcceptEnabled === true) : false);
+      // PD-038: an order waiting for a price is accepted at once too — only READY waits for the price (and the customer's acceptance).
+      const autoAcceptEnabled = (branch ? (branch.acceptanceMode ? branch.acceptanceMode === 'AUTO' : branch.autoAcceptEnabled === true) : false);
       const subtotalPlan = plan.subtotalPlansByGroupIndex.get(i);
       const adHocLocations = plan.delivery.adHocLocations ?? {
         pickupLatitude: null,
