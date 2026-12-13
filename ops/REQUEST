@@ -1,2 +1,2 @@
-ACTION=status
-# 2026-12-13T15:19:48Z: branch code restored to main 90f1c10d + QA download redirect (as QA runs). Production stays on 20261213T151638Z (live source 5be8626c + /download only); PD-040 waits for owner approval after QA app UAT.
+ACTION=qa-update
+# requested 2026-12-13T16:13:46Z (PD-041: a declined custom price removes only the custom items, customer told when time runs out, reasons translated, clear admin totals; PR #112, main 061f7353; no migration)
