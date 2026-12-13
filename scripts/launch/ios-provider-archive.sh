@@ -77,7 +77,12 @@ plutil -lint "$ARCH/Info.plist"
 [ "$(pl ApplicationProperties:Team "$ARCH/Info.plist")" = "$TEAM_ID" ] || { echo "::error::Team ID not recorded in the archive"; exit 1; }
 [ "$(pl ApplicationProperties:CFBundleIdentifier "$ARCH/Info.plist")" = "$BUNDLE_ID" ] || { echo "::error::archive metadata names another bundle id"; exit 1; }
 if [ "$PUSH" = on ]; then
-  ATT="$(codesign -d --entitlements :- "$APP" 2>/dev/null | plutil -extract com.apple.developer.devicecheck.appattest-environment raw -o - - 2>/dev/null || echo none)"
+  # plutil -extract reads dots as nesting ("com" → "apple" → …), so it can never find this dotted key: read it with PlistBuddy.
+  SIGNED_ENT="$(mktemp)"
+  codesign -d --entitlements :- "$APP" > "$SIGNED_ENT" 2>/dev/null || true
+  ATT="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.developer.devicecheck.appattest-environment' "$SIGNED_ENT" 2>/dev/null || echo none)"
+  rm -f "$SIGNED_ENT"
+  echo "entitlements in the archive: appattest-environment=$ATT"
   [ "$ATT" = production ] || { echo "::error::App Attest entitlement missing (App Check for SMS codes)"; exit 1; }
   [ -n "$(pl CFBundleURLTypes:0:CFBundleURLSchemes:0 "$APP/Info.plist")" ] || { echo "::error::Firebase URL scheme missing (SMS codes)"; exit 1; }
 fi
