@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-13 by owner: QA = main e159e2ae (PR #115 customer neighbourhood + driver order zone; PR #114 iOS check). No migrations.
+ACTION=deploy
+# requested 2026-12-13 by owner ("Release to both QA and production"): Production = main e159e2ae (PR #115 customer neighbourhood on orders + delivery zone of each driver's current order; PR #114 iOS build check). QA updated first (run 49158710080). No migrations; apps unchanged.
