@@ -148,6 +148,10 @@ describe('E2E — Wasaly consent and pickup photo (F-17)', () => {
   });
 
   describe('driver pickup photo', () => {
+    // PD-042: the photo is optional by default; these checks cover the switch turned ON.
+    beforeAll(() => s.setConfig('WASALY_PICKUP_PHOTO_REQUIRED', true));
+    afterAll(() => s.setConfig('WASALY_PICKUP_PHOTO_REQUIRED', false));
+
     it('"picked up" is refused until a photo is added; the driver sees the step; then pickup works', async () => {
       const { order, delivery, segmentId } = await assignedWasaly();
       const part = delivery.segments.find((x: any) => x.id === segmentId);
@@ -233,6 +237,18 @@ describe('E2E — Wasaly consent and pickup photo (F-17)', () => {
       const { delivery } = await assignedWasaly();
       await s.setConfig('WASALY_PICKUP_PHOTO_REQUIRED', false);
       try {
+        expectData(await pickUp(delivery.id));
+      } finally {
+        await s.setConfig('WASALY_PICKUP_PHOTO_REQUIRED', true);
+      }
+    });
+
+    it('PD-042: with the setting never saved, the photo is optional and the driver app is told so', async () => {
+      await world.ds.query("DELETE FROM business_config WHERE key = 'WASALY_PICKUP_PHOTO_REQUIRED'");
+      try {
+        const { delivery, segmentId } = await assignedWasaly();
+        const part = delivery.segments.find((x: any) => x.id === segmentId);
+        expect(part.pickupPhotoRequired).toBe(false);
         expectData(await pickUp(delivery.id));
       } finally {
         await s.setConfig('WASALY_PICKUP_PHOTO_REQUIRED', true);

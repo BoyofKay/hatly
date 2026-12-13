@@ -647,8 +647,11 @@ export function priceConfirmationView(
 }
 
 /** PD-037: an order placed while the customer's acceptance was off — told the price, may acknowledge it (optional, no deadline). */
-export function priceNoticeView(order: { priceAcknowledgementOnly?: boolean; priceReadyAt?: Date | null; priceAcknowledgedAt?: Date | null }) {
+export function priceNoticeView(order: { priceAcknowledgementOnly?: boolean; priceReadyAt?: Date | null; priceAcknowledgedAt?: Date | null; status?: string }) {
   if (!order.priceAcknowledgementOnly) return null;
   const status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED' = order.priceAcknowledgedAt ? 'ACKNOWLEDGED' : order.priceReadyAt ? 'PRICE_SET' : 'PRICING';
+  // PD-042: an order that ended without a price (delivered — the goods were paid to the driver — or cancelled) no longer shows
+  // "Hatly is pricing your request".
+  if (status === 'PRICING' && order.status && ['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY', 'COLLECTED'].includes(order.status)) return null;
   return { status, readyAt: order.priceReadyAt?.toISOString() ?? null, acknowledgedAt: order.priceAcknowledgedAt?.toISOString() ?? null };
 }

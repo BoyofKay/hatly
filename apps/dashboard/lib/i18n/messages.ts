@@ -118,6 +118,7 @@ export const en = {
   hsPermissionLoading: 'Checking your permissions...',
   hsAllConfirmed: 'No Hatly Service prices are pending for this order.',
   hsPendingCount: '{count} Hatly Service price(s) pending',
+  hsDeliveredNoPrice: 'Delivered without a price — the driver collected the goods money from the customer directly; only the delivery fee is recorded.',
 
   // ---- price confirmation errors
   errEmpty: 'Enter the price first.',
@@ -381,6 +382,7 @@ export const ar: Record<MessageKey, string> = {
   hsPermissionLoading: 'جارٍ التحقق من صلاحياتك...',
   hsAllConfirmed: 'لا توجد أسعار معلّقة لخدمة هاتلي في هذا الطلب.',
   hsPendingCount: 'عدد أسعار خدمة هاتلي المعلّقة: {count}',
+  hsDeliveredNoPrice: 'تم التسليم بدون سعر — حصّل المندوب ثمن المشتريات من العميل مباشرة، ويُسجَّل رسم التوصيل فقط.',
 
   errEmpty: 'أدخل السعر أولًا.',
   errFormat: 'أدخل مبلغًا صحيحًا بالجنيه المصري، بحد أقصى منزلتين عشريتين.',
