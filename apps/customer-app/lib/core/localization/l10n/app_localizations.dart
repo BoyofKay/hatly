@@ -4346,6 +4346,18 @@ abstract class AppLocalizations {
   /// **'تعذّر على أحد البائعين تجهيز جزئه من الطلب رقم {orderNumber}. يستمر باقي طلبك.'**
   String notificationOrderPartCancelledBody(String orderNumber);
 
+  /// No description provided for @notificationCustomItemsRemovedTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'أُزيلت الأصناف الخاصة من طلبك'**
+  String get notificationCustomItemsRemovedTitle;
+
+  /// No description provided for @notificationCustomItemsRemovedBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'لم تتم الموافقة على سعر الأصناف الخاصة في الطلب رقم {orderNumber} في الوقت المحدد، فأُزيلت من الطلب. يستمر باقي طلبك.'**
+  String notificationCustomItemsRemovedBody(String orderNumber);
+
   /// No description provided for @itemUnavailableTitle.
   ///
   /// In ar, this message translates to:

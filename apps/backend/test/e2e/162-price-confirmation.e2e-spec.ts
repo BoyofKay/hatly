@@ -325,6 +325,33 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
       }
     });
 
+    it('owner 2026-12-13: the time running out removes only the custom item, and the customer is told (in-app and push)', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, customStoreProductId, 1);
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Zinc' } }), 201);
+      const order = await s.checkout(c, home);
+      const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 2500), 201);
+      await world.ds.query(`UPDATE orders SET price_confirmation_due_at = now() - interval '1 minute' WHERE id = $1`, [order.id]);
+      await world.app.get(PriceConfirmationService).cancelExpired();
+      expect((await orderRow(order.id)).status).not.toBe('CANCELLED');
+      const notes = await world.ds.query(`SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_CUSTOM_ITEMS_REMOVED'`, [order.id]);
+      expect(notes).toHaveLength(1);
+      const pushes = await world.ds.query(`SELECT 1 FROM notification_outbox WHERE event_key = $1`, [`customer:custom-items-removed:${order.id}`]);
+      expect(pushes).toHaveLength(1);
+    });
+
+    it('a customer who declines themselves gets no extra message (they did it)', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, customStoreProductId, 1);
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Iron' } }), 201);
+      const order = await s.checkout(c, home);
+      const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 2500), 201);
+      expectData(await decline(c, order.id), 201);
+      expect(await world.ds.query(`SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_CUSTOM_ITEMS_REMOVED'`, [order.id])).toHaveLength(0);
+    });
+
     it('a single store with a custom request is still cancelled whole', async () => {
       const c = await s.customer();
       expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Vitamin C' } }), 201);

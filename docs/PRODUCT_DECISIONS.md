@@ -1098,6 +1098,8 @@ Why: waiting for the price before a store starts or a driver is sent slows every
   - a store part's discount or coupon is not recalculated: a custom item had no price at checkout, so it never counted toward it;
   - a case the approved money rules do not settle automatically (a second Manual Transfer refund on the same part) changes nothing and is left to Operations.
   - *Amends* PD-040 ("only the store parts with a custom request are cancelled") and PD-017 A.2 / PD-038.
+  - **When the acceptance time runs out** and only custom items are removed, the customer gets a message (in-app and push): *"Custom items removed from your order"* / «أُزيلت الأصناف الخاصة من طلبك», saying the rest of the order continues. A customer who declines themselves gets no extra message.
+  - **Older customer apps** still say "if you decline, the order is cancelled". The owner decided (2026-12-13) to force customers to update once the new app is published in the stores; the owner will say when, and the minimum build is then raised (`ACTION=app-status`).
 - **Cancellation reasons in the reader's language:** an automatic store-part cancellation is stored as a code (`PRICE_DECLINED`, `PRICE_NOT_CONFIRMED`, `OUT_OF_STOCK`) and the customer app shows its own Arabic / English sentence for it, for the store part as for the whole order. A store's own written reason is still shown as written.
 - **Admin order totals:** *Vendor items* counts only what is still charged. A cancelled store part and removed items are listed below it as *Not charged*, with their amounts struck through, so *Vendor items + delivery fee − discount = Total* can be read at a glance.
 

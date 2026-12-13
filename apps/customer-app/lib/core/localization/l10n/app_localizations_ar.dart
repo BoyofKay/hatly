@@ -2423,6 +2423,14 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String get notificationCustomItemsRemovedTitle => 'أُزيلت الأصناف الخاصة من طلبك';
+
+  @override
+  String notificationCustomItemsRemovedBody(String orderNumber) {
+    return 'لم تتم الموافقة على سعر الأصناف الخاصة في الطلب رقم $orderNumber في الوقت المحدد، فأُزيلت من الطلب. يستمر باقي طلبك.';
+  }
+
+  @override
   String get itemUnavailableTitle => 'بعض المنتجات غير متوفرة';
 
   @override

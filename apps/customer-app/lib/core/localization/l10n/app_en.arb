@@ -1200,6 +1200,15 @@
       }
     }
   },
+  "notificationCustomItemsRemovedTitle": "Custom items removed from your order",
+  "notificationCustomItemsRemovedBody": "The price of the custom items in order {orderNumber} was not accepted in time, so they were removed. The rest of your order continues.",
+  "@notificationCustomItemsRemovedBody": {
+    "placeholders": {
+      "orderNumber": {
+        "type": "String"
+      }
+    }
+  },
   "itemUnavailableTitle": "Some items are unavailable",
   "itemUnavailableBody": "These items can't be prepared. Choose how to continue — nothing changes until you decide.",
   "itemUnavailableContinue": "Continue without them",

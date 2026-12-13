@@ -14,6 +14,8 @@ import { OrderItem } from '../../orders/entities/order-item.entity';
 import { OrderItemRemovalService } from '../../orders/exceptions/order-item-removal.service';
 import { StaffAlertsService } from '../../notifications/staff-alerts.service';
 import { In } from 'typeorm';
+import { CUSTOMER_NOTIFICATION_FALLBACK_TEXT, CustomerNotificationType, recordOrderNotification } from '../../notifications/customer-notification-events';
+import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
 
 /** What a decline (or the time running out) did: the whole order, or only the custom items (and any store part left with nothing). */
 export type PriceDeclineResult = { orderId: string; scope: 'ORDER' | 'PART'; cancelledSegmentIds: string[]; removedItemIds: string[] };
@@ -40,6 +42,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
     private readonly config: ConfigService,
     private readonly removal: OrderItemRemovalService,
     private readonly alerts: StaffAlertsService,
+    private readonly outbox: NotificationOutboxService,
   ) {}
 
   onModuleInit(): void {
@@ -204,6 +207,17 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
           reason: partReason,
         });
         if (r.afterOrderCancelled) afterOrderCancelled.push(r.afterOrderCancelled);
+      }
+      // Owner 2026-12-13: when the time ran out, the customer did not see it happen — they are told the custom items were removed.
+      if (code === 'PRICE_NOT_CONFIRMED' && removedItemIds.length > 0) {
+        const type = CustomerNotificationType.ORDER_CUSTOM_ITEMS_REMOVED;
+        if (await recordOrderNotification(m, { id: locked.id, customerId: locked.customerId, orderNumber: locked.orderNumber }, type)) {
+          const text = CUSTOMER_NOTIFICATION_FALLBACK_TEXT[type];
+          await this.outbox.enqueue(m, {
+            eventKey: `customer:custom-items-removed:${locked.id}`, recipientUserId: locked.customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: type, severity: 'INFO',
+            title: text.title, body: text.body, data: { type, orderId: locked.id },
+          });
+        }
       }
       // What remains is menu items only, whose prices were known at checkout: no acceptance is waited for any more.
       await m.update(Order, { id: orderId }, { requiresPriceConfirmation: false, priceConfirmationDueAt: null });

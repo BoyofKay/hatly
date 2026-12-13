@@ -2448,6 +2448,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationCustomItemsRemovedTitle => 'Custom items removed from your order';
+
+  @override
+  String notificationCustomItemsRemovedBody(String orderNumber) {
+    return 'The price of the custom items in order $orderNumber was not accepted in time, so they were removed. The rest of your order continues.';
+  }
+
+  @override
   String get itemUnavailableTitle => 'Some items are unavailable';
 
   @override

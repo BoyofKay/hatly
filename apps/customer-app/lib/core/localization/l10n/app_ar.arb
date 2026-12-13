@@ -1214,6 +1214,15 @@
       }
     }
   },
+  "notificationCustomItemsRemovedTitle": "أُزيلت الأصناف الخاصة من طلبك",
+  "notificationCustomItemsRemovedBody": "لم تتم الموافقة على سعر الأصناف الخاصة في الطلب رقم {orderNumber} في الوقت المحدد، فأُزيلت من الطلب. يستمر باقي طلبك.",
+  "@notificationCustomItemsRemovedBody": {
+    "placeholders": {
+      "orderNumber": {
+        "type": "String"
+      }
+    }
+  },
   "itemUnavailableTitle": "بعض المنتجات غير متوفرة",
   "itemUnavailableBody": "لا يمكن تجهيز هذه المنتجات. اختر كيف تريد المتابعة — لن يتغير شيء حتى تقرر.",
   "itemUnavailableContinue": "المتابعة بدونها",
