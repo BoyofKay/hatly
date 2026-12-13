@@ -52,6 +52,15 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-13 16:42 UTC — PRODUCTION RELEASE of main `061f7353` (PD-040 PR #109, download link PR #110, PD-041 PR #112) + Android bundles, by Claude (owner-authorized after QA UAT)
+- **Owner authorization (2026-12-13):** "Test on QA, release everything to the production and give me Android AAB / iOS provider package".
+- **QA evidence:** QA release `20261213T161358Z-a29a1f42341c` (run 49132683093) + QA customer app 1.21.0+64 (run 49132681470); owner UAT passed.
+- **Deployed:** run 49135283806 (ops-request `13c0135` = main `061f7353` + `ops/REQUEST`), release **`20261213T163811Z-5117a4ffabb7`**. Migration `1700013800000` (ZeroPriceReason) applied. Backup `hatly-prod-20261213T164108Z.dump`, restore drill OK; 0 backend errors after deploy. Rollback target: `20261213T151638Z-3b0532382291`.
+- **Smoke checks:** API health ok with the new release id; `hatly.dev/login` 200; `hatly.dev/download` 302 to the stores.
+- **Android bundles (upload-key signed, not uploaded anywhere):** customer **1.21.0+64** AAB (run 49135281715, artifact `customer-app-1.21.0+64-aab`), driver **1.7.0+37** AAB (run 49135283829, artifact `driver-app-1.7.0+37-aab`). Artifacts expire 2027-01-12.
+- **iOS provider archive:** waiting for the provider's Apple Team ID (none recorded; earlier run 48755381956 had none).
+- **Pending:** owner uploads the bundles; once the new customer app is published, raise the minimum customer build (`ACTION=app-status`, PD-041 decision); tag `approved-2026-12-13` on `061f7353` (tag push blocked from the session — owner to add).
+
 ### 2026-12-13 15:19 UTC — PRODUCTION RELEASE of the app download link only (`/download`, PR #110) on top of the live source `5be8626c`, by Claude (owner-authorized)
 - **Owner authorization (2026-12-13):** release only the download link now so the printed QR (`https://hatly.dev/download`) works; everything else waits for QA app UAT.
 - **Source:** ops-request `86cfde3` = tree of the previous Production source (ops-request `2a12f67`, main `5be8626c`) + the three files of PR #110 (`apps/dashboard/app/download/route.ts`, `lib/download/store-redirect.ts` + test). **Not** a main SHA: PD-040 (PR #109, main `90f1c10d`) and migration `1700013800000` are NOT on Production.
