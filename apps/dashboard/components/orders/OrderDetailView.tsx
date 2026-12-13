@@ -168,7 +168,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                 <div><dt className="text-xs text-gray-500">{tl('Drop-off', 'التسليم')}</dt><dd><bdi>{detail.externalDetails.dropoff.text || '—'}</bdi></dd></div>
                 <div className="sm:col-span-2"><dt className="text-xs text-gray-500">{tl('Description', 'الوصف')}</dt><dd className="whitespace-pre-line"><bdi>{detail.externalDetails.description}</bdi></dd></div>
                 <div><dt className="text-xs text-gray-500">{tl('Contact', 'جهة الاتصال')}</dt><dd><bdi>{detail.customer?.fullName || '—'}</bdi> <span dir="ltr">{detail.customer?.phone || ''}</span></dd></div>
-                <div><dt className="text-xs text-gray-500">{tl('Cash', 'النقدية')}</dt><dd className="text-xs text-gray-700">{detail.externalKind === 'EXTERNAL'
+                <div><dt className="text-xs text-gray-500">{tl('Collection', 'التحصيل')}</dt><dd className="text-xs text-gray-700">{detail.externalKind === 'EXTERNAL'
                   ? tl('The driver collects the delivery fee for Hatly. The goods money is between the store and the driver.', 'يحصّل المندوب رسوم التوصيل لهاتلي. ثمن البضاعة بين المتجر والمندوب.')
                   : tl('Cash on delivery: the goods and the delivery fee are Hatly\'s.', 'الدفع عند الاستلام: ثمن البضاعة ورسوم التوصيل لهاتلي.')}</dd></div>
               </dl>
@@ -186,7 +186,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               data-status={detail.priceConfirmation.status}
             >
               {detail.priceConfirmation.status === 'PRICING'
-                ? tl('Enter the price of each custom request below. The order is not held: the store can accept and prepare and a driver is sent — but the store cannot mark it Ready, and the driver cannot pick it up, until the customer accepts the price.', 'أدخل سعر كل طلب مخصص أدناه. الطلب لا يتوقف: يمكن للمتجر القبول والتحضير ويُرسل مندوب — لكن لا يمكن للمتجر تعليمه "جاهز" ولا للمندوب استلامه قبل موافقة العميل على السعر.')
+                ? tl('Enter the price of each custom request below. The order is not held: the store can accept and prepare and a driver is sent — but the store cannot mark it Ready for pickup, and the driver cannot pick it up, until the customer accepts the price.', 'أدخل سعر كل طلب مخصص أدناه. الطلب لا يتوقف: يمكن للمتجر القبول والتحضير ويُرسَل مندوب، لكن لا يمكن للمتجر تحويله إلى «جاهز للاستلام» ولا للمندوب استلامه قبل موافقة العميل على السعر.')
                 : detail.priceConfirmation.status === 'AWAITING_CUSTOMER'
                   ? tl(`Waiting for the customer to accept the price, until ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. Not accepted in time = the order is cancelled.`, `بانتظار موافقة العميل على السعر حتى ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. إذا لم يوافق في الوقت يُلغى الطلب.`)
                   : detail.priceConfirmedByStaff

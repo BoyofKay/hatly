@@ -2873,7 +2873,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String orderPriceReadyBody(String amount, String time) {
-    return 'قامت هاتلي بتسعير طلبك. الإجمالي: $amount. وافق ليتم استلام الطلب؛ إذا لم توافق قبل $time يُلغى الطلب.';
+    return 'قامت هاتلي بتسعير طلبك. الإجمالي: $amount. وافق حتى يستلم المندوب طلبك؛ إذا لم توافق قبل $time يُلغى الطلب.';
   }
 
   @override
@@ -2896,7 +2896,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get orderPricingBody =>
-      'يتم تجهيز طلبك أثناء تسعيره. سيصلك إشعار للموافقة على السعر — ولا يُستلم الطلب إلا بعد موافقتك.';
+      'طلبك مستمر أثناء تسعيره. سيصلك إشعار للموافقة على السعر، ولن يستلم المندوب طلبك إلا بعد موافقتك.';
 
   @override
   String orderPriceTimeLeft(String time) {

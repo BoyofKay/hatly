@@ -579,11 +579,11 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     const p1: unknown[] = []; const w1: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account'];
     addCairoRange(w1, p1, 'u.created_at', from, to);
     const [reg] = await this.ds.query(`SELECT count(*)::int AS n FROM users u WHERE ${w1.join(' AND ')}`, p1);
-    const p2: unknown[] = []; const w2: string[] = ['true'];
+    const p2: unknown[] = []; const w2: string[] = ['o.external_kind IS NULL']; // PD-039: External / Direct orders are not app customers
     addCairoRange(w2, p2, 'o.created_at', from, to);
     const [ord] = await this.ds.query(
       `SELECT count(*)::int AS orders, count(DISTINCT o.customer_id)::int AS customers,
-         count(DISTINCT o.customer_id) FILTER (WHERE (SELECT count(*) FROM orders x WHERE x.customer_id = o.customer_id AND x.created_at < o.created_at) > 0)::int AS returning_customers,
+         count(DISTINCT o.customer_id) FILTER (WHERE (SELECT count(*) FROM orders x WHERE x.customer_id = o.customer_id AND x.created_at < o.created_at AND x.external_kind IS NULL) > 0)::int AS returning_customers,
          count(*) FILTER (WHERE o.coupon_snapshot IS NOT NULL)::int AS coupon_orders FROM orders o WHERE ${w2.join(' AND ')}`,
       p2,
     );
@@ -603,8 +603,8 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   async retention(months = 6) {
     const m = Math.min(24, Math.max(1, Math.floor(months) || 6));
     const rows = await this.ds.query(
-      `WITH first AS (SELECT customer_id, date_trunc('month', min(created_at) AT TIME ZONE '${REPORTING_TIMEZONE}')::date AS cohort FROM orders WHERE status <> 'CANCELLED' GROUP BY 1),
-            act AS (SELECT DISTINCT customer_id, date_trunc('month', created_at AT TIME ZONE '${REPORTING_TIMEZONE}')::date AS month FROM orders WHERE status <> 'CANCELLED')
+      `WITH first AS (SELECT customer_id, date_trunc('month', min(created_at) AT TIME ZONE '${REPORTING_TIMEZONE}')::date AS cohort FROM orders WHERE status <> 'CANCELLED' AND external_kind IS NULL GROUP BY 1),
+            act AS (SELECT DISTINCT customer_id, date_trunc('month', created_at AT TIME ZONE '${REPORTING_TIMEZONE}')::date AS month FROM orders WHERE status <> 'CANCELLED' AND external_kind IS NULL)
        SELECT to_char(f.cohort, 'YYYY-MM') AS cohort, ((extract(year FROM a.month) - extract(year FROM f.cohort)) * 12 + extract(month FROM a.month) - extract(month FROM f.cohort))::int AS offset, count(*)::int AS customers
          FROM first f JOIN act a ON a.customer_id = f.customer_id WHERE f.cohort >= (date_trunc('month', now() AT TIME ZONE '${REPORTING_TIMEZONE}') - ($1 || ' months')::interval)::date GROUP BY 1, 2 ORDER BY 1, 2`,
       [String(m)],

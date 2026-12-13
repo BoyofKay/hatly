@@ -70,7 +70,9 @@ export const REPORTS: ReportDefinition[] = [
       const branch = assertUuid(p.vendorBranchId, 'vendorBranchId');
       if (branch) { v.push(branch); w.push(`EXISTS (SELECT 1 FROM order_vendor_segments f WHERE f.order_id = o.id AND f.vendor_branch_id = $${v.length})`); }
       return {
-        sql: `SELECT o.order_number AS "orderNumber", ${dt('o.created_at')} AS "createdAt", o.status AS status, o.payment_method AS "paymentMethod", u.full_name AS "customerName", u.phone AS "customerPhone",
+        sql: `SELECT o.order_number AS "orderNumber", ${dt('o.created_at')} AS "createdAt", o.status AS status, o.payment_method AS "paymentMethod",
+                CASE WHEN o.external_kind IS NOT NULL THEN o.external_contact_name ELSE u.full_name END AS "customerName",
+                CASE WHEN o.external_kind IS NOT NULL THEN o.external_contact_phone ELSE u.phone END AS "customerPhone",
                 (SELECT string_agg(DISTINCT coalesce(s.vendor_name_snapshot, s.branch_name_snapshot), ', ') FROM order_vendor_segments s WHERE s.order_id = o.id) AS vendors,
                 o.subtotal_minor AS "subtotalMinor", o.discount_minor AS "discountMinor", o.delivery_fee_minor AS "deliveryFeeMinor", o.total_minor AS "totalMinor", o.cancelled_by_role AS "cancelledBy"
               FROM orders o LEFT JOIN users u ON u.id = o.customer_id ${clause(w)} ORDER BY o.created_at DESC, o.id`,

@@ -33,4 +33,4 @@ class ExternalKindChip extends StatelessWidget {
 /// What the driver collects on an External order — said plainly, because the goods money never passes through Hatly.
 String externalOrderMoneyNote(BuildContext context) => context.t(
     'External order: collect only the delivery fee for Hatly. The goods money is between the store and you, outside the app.',
-    'طلب خارجي: حصّل رسوم التوصيل فقط لهاتلي. ثمن البضاعة بينك وبين المتجر خارج التطبيق.');
+    'طلب خارجي: حصّل رسوم التوصيل فقط لصالح هاتلي. ثمن البضاعة بينك وبين المتجر خارج التطبيق.');

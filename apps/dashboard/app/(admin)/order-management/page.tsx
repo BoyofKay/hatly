@@ -376,7 +376,7 @@ function OrdersWorkspace() {
                     >
                       <td className="whitespace-nowrap px-3 py-2.5">
                         <span className="font-mono text-xs font-semibold text-gray-900"><bdi>{o.orderNumber}</bdi></span>
-                        <ExternalKindBadge kind={o.externalKind} />
+                        {o.externalKind && <span className="ms-2"><ExternalKindBadge kind={o.externalKind} /></span>}
                         <span className={`ms-2 text-xs ${o.status === 'PENDING' && now - new Date(o.createdAt).getTime() > (summary?.operations?.pendingAcceptanceAlertMinutes ?? 5) * 60000 ? 'font-semibold text-red-600' : 'text-gray-400'}`} title={o.status === 'PENDING' ? `${dateTime(o.createdAt)} — ${t('still waiting for the store to accept', 'ما زال بانتظار قبول المتجر')}` : dateTime(o.createdAt)}>{age(o.createdAt, now)}</span>
                         <span className="ms-1.5 inline-flex gap-1">
                           {o.hasPendingHatlyServicePricing && <span data-testid="pending-price-badge"><Badge tone="amber">{t('Price pending', 'سعر معلّق')}</Badge></span>}

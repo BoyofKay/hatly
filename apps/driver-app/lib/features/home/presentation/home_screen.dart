@@ -321,7 +321,8 @@ class _DeliveryCard extends StatelessWidget {
                 size: 18, color: Color(0xFF6B6B6B)),
             const SizedBox(width: 6),
             Expanded(
-                child: Text(delivery.customerName,
+                child: Text(
+                    delivery.customerName.isEmpty ? '—' : delivery.customerName,
                     style: const TextStyle(fontWeight: FontWeight.w600)))
           ]),
           if (area != null)

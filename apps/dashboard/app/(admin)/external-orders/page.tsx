@@ -71,7 +71,8 @@ export default function ExternalOrdersPage() {
   const submit = async () => {
     setError(null);
     if (kind === 'DIRECT' && !contactPhone.trim()) return setError(t('A Direct order needs the customer\'s phone number.', 'الطلب المباشر يحتاج رقم هاتف العميل.'));
-    if (!zoneId) return setError(t('Choose the drop-off neighbourhood or village.', 'اختر منطقة التسليم.'));
+    if (!zoneId) return setError(t('Choose the drop-off neighbourhood or village.', 'اختر حي أو قرية التسليم.'));
+    if (!dropoffText.trim()) return setError(t('Write the drop-off address.', 'اكتب عنوان التسليم.'));
     if (!description.trim()) return setError(t('Write what the driver should pick up or buy.', 'اكتب ما يجب أن يستلمه المندوب أو يشتريه.'));
     setBusy(true);
     try {
@@ -97,7 +98,7 @@ export default function ExternalOrdersPage() {
     return (
       <div className="max-w-3xl">
         <PageHeader title={t('External and direct orders', 'الطلبات الخارجية والمباشرة')} />
-        <p className="text-sm text-gray-600">{t('You need the "External and direct orders" permission.', 'تحتاج صلاحية "الطلبات الخارجية والمباشرة".')}</p>
+        <p className="text-sm text-gray-600">{t('You need the "External and direct orders" permission.', 'تحتاج صلاحية «الطلبات الخارجية والمباشرة».')}</p>
       </div>
     );
   }
@@ -111,7 +112,7 @@ export default function ExternalOrdersPage() {
 
       {created && (
         <div role="status" className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-800" data-testid="external-created">
-          {t(`Order ${created.orderNumber} created — delivery fee ${money(created.deliveryFeeMinor)}.`, `تم إنشاء الطلب ${created.orderNumber} — رسوم التوصيل ${money(created.deliveryFeeMinor)}.`)}{' '}
+          {t('Order created:', 'تم إنشاء الطلب:')} <bdi className="font-mono font-semibold">{created.orderNumber}</bdi> — {t('delivery fee', 'رسوم التوصيل')} {money(created.deliveryFeeMinor)}.{' '}
           <Link className="font-semibold underline" href={`/order-management?order=${created.orderId}`}>{t('Open the order', 'افتح الطلب')}</Link>
         </div>
       )}
@@ -129,7 +130,7 @@ export default function ExternalOrdersPage() {
                     <span className="block font-semibold">{k === 'EXTERNAL' ? t('External order', 'طلب خارجي') : t('Direct order', 'طلب مباشر')}</span>
                     <span className="block text-xs text-gray-600">
                       {k === 'EXTERNAL'
-                        ? t('A store needs a Hatly driver. The driver collects the delivery fee; the goods money is between the store and the driver.', 'متجر يحتاج مندوب هاتلي. يحصّل المندوب رسوم التوصيل؛ ثمن البضاعة بين المتجر والمندوب.')
+                        ? t('A store needs a Hatly driver. The driver collects the delivery fee; the goods money is between the store and the driver.', 'متجر يحتاج مندوبًا من هاتلي. يحصّل المندوب رسوم التوصيل، وثمن البضاعة بين المتجر والمندوب.')
                         : t('A customer ordered by phone or WhatsApp. Cash on delivery; Operations enter the price.', 'عميل طلب بالهاتف أو واتساب. الدفع عند الاستلام؛ فريق العمليات يُدخل السعر.')}
                     </span>
                   </span>
@@ -161,7 +162,7 @@ export default function ExternalOrdersPage() {
                 {pickupPin.lat != null ? t('Pin set — change', 'تم تحديد الموقع — تغيير') : t('Add a pin or a maps link (optional)', 'أضف موقعًا أو رابط خرائط (اختياري)')}
               </button>
               {showPickupMap && <LocationFromLink lat={pickupPin.lat} lng={pickupPin.lng} onChange={(lat, lng) => setPickupPin({ lat, lng })} />}
-              <p className="text-xs text-gray-500">{t('No pin: the store\'s location, else Hatly\'s default starting point, prices the fee.', 'بدون موقع: يُحسب السعر من موقع المتجر، وإلا من نقطة البداية الافتراضية لهاتلي.')}</p>
+              <p className="text-xs text-gray-500">{t('No pin: the store\'s location, else Hatly\'s default starting point, prices the fee.', 'بدون موقع: تُحسب رسوم التوصيل من موقع المتجر، وإن لم يوجد فمن نقطة البداية الافتراضية لهاتلي.')}</p>
             </div>
 
             <div className="space-y-2">
@@ -182,7 +183,7 @@ export default function ExternalOrdersPage() {
                 {dropoffPin.lat != null ? t('Pin set — change', 'تم تحديد الموقع — تغيير') : t('Add a pin or a maps link (optional)', 'أضف موقعًا أو رابط خرائط (اختياري)')}
               </button>
               {showDropoffMap && <LocationFromLink lat={dropoffPin.lat} lng={dropoffPin.lng} onChange={(lat, lng) => setDropoffPin({ lat, lng })} />}
-              <p className="text-xs text-gray-500">{t('No pin: the neighbourhood\'s centre point prices the fee.', 'بدون موقع: يُحسب السعر من مركز الحي.')}</p>
+              <p className="text-xs text-gray-500">{t('No pin: the neighbourhood\'s centre point prices the fee.', 'بدون موقع: تُحسب رسوم التوصيل من مركز الحي.')}</p>
             </div>
           </div>
 
@@ -198,7 +199,7 @@ export default function ExternalOrdersPage() {
           </div>
 
           <label className="block text-xs font-medium text-gray-600">
-            {kind === 'EXTERNAL' ? t('What to deliver', 'ما الذي يُوصَّل') : t('What to buy', 'ما الذي يُشترى')} <span className="text-red-600">*</span>
+            {kind === 'EXTERNAL' ? t('What to deliver', 'المطلوب توصيله') : t('What to buy', 'المطلوب شراؤه')} <span className="text-red-600">*</span>
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} rows={3} className={input} data-testid="description" />
           </label>
 

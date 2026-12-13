@@ -31,7 +31,8 @@ export class AdminCustomersExtService {
 
   private async customer(id: string) {
     assertUuid(id, 'id');
-    const [u] = await this.ds.query(`SELECT id, full_name, phone, email, is_active, is_phone_verified, created_at FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL`, [id]);
+    const [u] = await this.ds.query(`SELECT id, full_name, phone, email, is_active, is_phone_verified, created_at FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL AND NOT is_system_account`, [id]);
+    // PD-039: the External / Direct system accounts are never a customer an admin can activate, sign out or reveal.
     if (!u) throw new NotFoundException('Customer not found.');
     return u;
   }

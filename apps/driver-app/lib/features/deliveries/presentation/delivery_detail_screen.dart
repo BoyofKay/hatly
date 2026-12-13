@@ -77,12 +77,12 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
     if (code == 'PRICE_NOT_ENTERED') {
       return context.t(
           'Operations have not entered the price yet. Wait, or call Operations, before leaving the shop.',
-          'لم يُدخل فريق العمليات السعر بعد. انتظر أو اتصل بالعمليات قبل مغادرة المحل.');
+          'لم يُدخل فريق العمليات السعر بعد. انتظر أو اتصل بفريق العمليات قبل مغادرة المحل.');
     }
     if (code == 'PRICE_NOT_CONFIRMED') {
       return context.t(
           'The customer has not accepted the price yet. Wait, or call Operations, before leaving the shop.',
-          'لم يوافق العميل على السعر بعد. انتظر أو اتصل بالعمليات قبل مغادرة المحل.');
+          'لم يوافق العميل على السعر بعد. انتظر أو اتصل بفريق العمليات قبل مغادرة المحل.');
     }
     final message = data is Map ? data['message'] : null;
     return message is String && message.isNotEmpty ? message : fallback;
