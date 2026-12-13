@@ -368,11 +368,18 @@ SQL
   order-trace)
     # Read-only (owner request 2026-12-13): why an order is stuck. ARG = order number (HT-100158 or 158). Statuses, flags, counts and
     # times only — no names, phones, addresses, item text or money details, so it is safe in the (possibly public) Actions log.
-    num="${arg#HT-}"; num="${num#ht-}"
+    # ARG may start with "qa" or "prod" (default prod) and may list up to 6 orders: "qa 186 187 189" (owner request 2026-12-13).
+    read -r -a words <<<"$arg"
+    PG=hatly-prod-postgres-1; BE=hatly-prod-backend-1
+    case "${words[0]:-}" in qa) PG=hatly-staging-postgres-1; BE=hatly-staging-backend-1; words=("${words[@]:1}");; prod) words=("${words[@]:1}");; esac
+    (( ${#words[@]} >= 1 && ${#words[@]} <= 6 )) || { echo "ARG: [qa|prod] then 1 to 6 order numbers"; exit 2; }
+    for w in "${words[@]}"; do
+    num="${w#HT-}"; num="${num#ht-}"
     [[ "$num" =~ ^[0-9]{1,9}$ ]] || { echo "ARG must be an order number like HT-100158"; exit 2; }
     (( num < 100000 )) && num=$((100000 + num))
     ord="HT-$num"
-    $SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -P pager=off -v ord=$ord" <<'SQL'
+    step "order $ord ($PG)"
+    $SUDO docker exec -i "$PG" sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -P pager=off -v ord=$ord" <<'SQL'
 \echo '== order'
 SELECT o.order_number, o.status, o.fulfillment_type, o.payment_method, o.has_pending_ad_hoc_pricing, o.requires_price_confirmation,
        o.price_acknowledgement_only, o.price_confirmation_due_at, o.price_confirmed_at, o.created_at, o.updated_at
@@ -408,16 +415,53 @@ SELECT d.created_at, d.reason, d.resolved_at FROM orders o JOIN dispatch_alerts 
 SELECT e.created_at, left(e.segment_id::text, 8) AS segment, e.to_status, split_part(coalesce(e.reason, ''), ':', 1) AS reason_code
   FROM orders o JOIN order_vendor_segments s ON s.order_id = o.id JOIN order_vendor_segment_events e ON e.segment_id = s.id
  WHERE o.order_number = :'ord' ORDER BY e.created_at;
+\echo '== automatic assignment settings'
+SELECT key, value FROM business_config WHERE key IN ('AUTOMATIC_DISPATCH_ENABLED', 'EARLY_DISPATCH_ENABLED', 'DISPATCH_ONE_ZONE_PER_DRIVER',
+       'DISPATCH_PREFERRED_RADIUS_METERS', 'MAX_BICYCLE_PICKUP_DISTANCE_METERS', 'MAPS_ENABLED') ORDER BY key;
+\echo '== where automatic assignment starts (same rules as the server: store / Hatly pickup / External start / Wasaly customer address)'
+WITH o AS (SELECT * FROM orders WHERE order_number = :'ord'),
+ seg AS (SELECT s.* FROM order_vendor_segments s JOIN o ON s.order_id = o.id WHERE s.deleted_at IS NULL ORDER BY s.created_at LIMIT 1),
+ pt AS (
+  SELECT CASE
+     WHEN seg.group_type::text = 'AD_HOC_SERVICE' AND (seg.ad_hoc_service_type_snapshot::text = 'BUY_FROM_PLACE' OR o.external_kind IS NOT NULL) THEN seg.ad_hoc_pickup_latitude_snapshot
+     WHEN seg.group_type::text = 'AD_HOC_SERVICE' THEN (o.delivery_address_snapshot->>'latitude')::double precision
+     ELSE (SELECT b.latitude FROM vendor_branches b WHERE b.id = coalesce((o.delivery_fee_breakdown_snapshot->'vendorSequence'->0->>'vendorBranchId')::uuid, seg.vendor_branch_id)) END AS lat,
+   CASE
+     WHEN seg.group_type::text = 'AD_HOC_SERVICE' AND (seg.ad_hoc_service_type_snapshot::text = 'BUY_FROM_PLACE' OR o.external_kind IS NOT NULL) THEN seg.ad_hoc_pickup_longitude_snapshot
+     WHEN seg.group_type::text = 'AD_HOC_SERVICE' THEN (o.delivery_address_snapshot->>'longitude')::double precision
+     ELSE (SELECT b.longitude FROM vendor_branches b WHERE b.id = coalesce((o.delivery_fee_breakdown_snapshot->'vendorSequence'->0->>'vendorBranchId')::uuid, seg.vendor_branch_id)) END AS lng,
+   seg.group_type, seg.ad_hoc_service_type_snapshot AS service, o.external_kind
+  FROM o, seg)
+SELECT pt.group_type, pt.service, pt.external_kind, (pt.lat IS NOT NULL) AS has_start_point,
+       (SELECT a.name FROM service_areas a WHERE a.is_active AND pt.lat IS NOT NULL
+           AND 2 * 6371000 * asin(sqrt(power(sin(radians(pt.lat - a.center_latitude) / 2), 2) + cos(radians(a.center_latitude)) * cos(radians(pt.lat)) * power(sin(radians(pt.lng - a.center_longitude) / 2), 2))) <= a.radius_meters
+         ORDER BY 2 * 6371000 * asin(sqrt(power(sin(radians(pt.lat - a.center_latitude) / 2), 2) + cos(radians(a.center_latitude)) * cos(radians(pt.lat)) * power(sin(radians(pt.lng - a.center_longitude) / 2), 2))) LIMIT 1) AS start_service_area
+  FROM pt;
+\echo '== every driver switched online: each rule automatic assignment checks (short ids, yes/no only)'
+SELECT left(d.id::text, 8) AS driver, d.is_available AS available, d.verification_status AS verified, d.accepting_new_orders AS accepting,
+       CASE WHEN d.last_seen_at IS NULL THEN 'never' ELSE (extract(epoch FROM now() - d.last_seen_at)::int)::text || ' s ago' END AS app_last_seen,
+       (d.last_seen_at IS NOT NULL AND d.last_seen_at >= now() - interval '3 minutes') AS app_fresh,
+       (d.last_latitude IS NOT NULL) AS has_location,
+       coalesce(v.is_bicycle, false) AS bicycle,
+       (SELECT a.name FROM service_areas a WHERE a.is_active AND d.last_latitude IS NOT NULL
+           AND 2 * 6371000 * asin(sqrt(power(sin(radians(d.last_latitude - a.center_latitude) / 2), 2) + cos(radians(a.center_latitude)) * cos(radians(d.last_latitude)) * power(sin(radians(d.last_longitude - a.center_longitude) / 2), 2))) <= a.radius_meters
+         ORDER BY 2 * 6371000 * asin(sqrt(power(sin(radians(d.last_latitude - a.center_latitude) / 2), 2) + cos(radians(a.center_latitude)) * cos(radians(d.last_latitude)) * power(sin(radians(d.last_longitude - a.center_longitude) / 2), 2))) LIMIT 1) AS driver_service_area,
+       (SELECT count(*) FROM deliveries x JOIN orders oo ON oo.id = x.order_id WHERE x.driver_id = d.id AND x.deleted_at IS NULL
+           AND oo.status::text IN ('ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY')) AS active_orders,
+       GREATEST(1, coalesce(d.capacity_override, v.max_active_deliveries, 1)) AS capacity
+  FROM drivers d LEFT JOIN vehicle_types v ON v.id = d.vehicle_type_id
+ WHERE d.is_online ORDER BY d.last_seen_at DESC NULLS LAST;
 SQL
     step "server errors for this order (last 3 days; 5xx only — refusals are not logged)"
-    oid="$($SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -At -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v ord=$ord" <<<"SELECT o.id || ' ' || coalesce(string_agg(d.id::text, ' '), '') FROM orders o LEFT JOIN deliveries d ON d.order_id = o.id WHERE o.order_number = :'ord' GROUP BY o.id;")"
+    oid="$($SUDO docker exec -i "$PG" sh -c "psql -X -At -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v ord=$ord" <<<"SELECT o.id || ' ' || coalesce(string_agg(d.id::text, ' '), '') FROM orders o LEFT JOIN deliveries d ON d.order_id = o.id WHERE o.order_number = :'ord' GROUP BY o.id;")"
     if [ -n "$oid" ]; then
       pat="$(echo $oid | tr ' ' '|')"
-      $SUDO docker logs --since 72h hatly-prod-backend-1 2>&1 | grep -E "$pat" | grep -iE 'error|exception|status 5' \
+      $SUDO docker logs --since 72h "$BE" 2>&1 | grep -E "$pat" | grep -iE 'error|exception|status 5' \
         | sed -E 's/"ip":"[^"]*"/"ip":"-"/g; s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/<id>/g' | cut -c1-300 | tail -20 || echo "(none)"
     else
       echo "order $ord not found"
     fi
+    done
     ;;
 
   fee-matrix)
