@@ -1408,9 +1408,9 @@
   "orderPriceDecline": "رفض وإلغاء الطلب",
   "orderPriceDeclineConfirmTitle": "إلغاء هذا الطلب؟",
   "orderPriceDeclineConfirmBody": "إذا رفضت السعر يُلغى الطلب.",
-  "orderPriceDeclinePart": "رفض وإلغاء جزء المتجر",
+  "orderPriceDeclinePart": "رفض وإلغاء هذا الجزء",
   "orderPriceDeclinePartConfirmTitle": "إلغاء جزء من الطلب؟",
-  "orderPriceDeclinePartConfirmBody": "إذا رفضت السعر يُلغى جزء {stores} فقط، ويستمر باقي طلبك.",
+  "orderPriceDeclinePartConfirmBody": "إذا رفضت السعر يُلغى الجزء الخاص بـ {stores} فقط، ويستمر باقي طلبك.",
   "@orderPriceDeclinePartConfirmBody": {
     "placeholders": {
       "stores": {

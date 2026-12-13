@@ -134,11 +134,12 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{t('Pickup', 'الاستلام')}</h3>
             {kind === 'EXTERNAL' && (
-              <label className="block text-xs font-medium text-gray-600">
-                {t('Registered store (optional)', 'متجر مسجّل (اختياري)')}
+              <div className="block text-xs font-medium text-gray-600">
+                <span aria-hidden>{t('Registered store (optional)', 'متجر مسجّل (اختياري)')}</span>
                 <SearchableSelect value={storeId} onChange={setStoreId} options={storeOptions} allowEmpty className={input} testId="pickup-store"
+                  ariaLabel={t('Registered store (optional)', 'متجر مسجّل (اختياري)')}
                   emptyLabel={t('— Not a registered store —', '— ليس متجرًا مسجّلًا —')} placeholder={t('Type to search stores…', 'اكتب للبحث عن متجر…')} />
-              </label>
+              </div>
             )}
             <label className="block text-xs font-medium text-gray-600">
               {t('Pickup place', 'مكان الاستلام')}
@@ -154,11 +155,12 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
 
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{t('Drop-off', 'التسليم')}</h3>
-            <label className="block text-xs font-medium text-gray-600">
-              {t('Neighbourhood / village', 'الحي / القرية')} <span className="text-red-600">*</span>
+            <div className="block text-xs font-medium text-gray-600">
+              <span aria-hidden>{t('Neighbourhood / village', 'الحي / القرية')} <span className="text-red-600">*</span></span>
               <SearchableSelect value={zoneId} onChange={setZoneId} options={zoneOptions} className={input} testId="dropoff-zone"
-                placeholder={t('Type to search neighbourhoods…', 'اكتب للبحث عن حي أو قرية…')} />
-            </label>
+                ariaLabel={t('Neighbourhood / village (required)', 'الحي / القرية (مطلوب)')}
+                placeholder={t('Type to search neighbourhoods or villages…', 'اكتب للبحث عن حي أو قرية…')} />
+            </div>
             <label className="block text-xs font-medium text-gray-600">
               {t('Address', 'العنوان')} <span className="text-red-600">*</span>
               <input value={dropoffText} onChange={(e) => setDropoffText(e.target.value)} maxLength={300} className={input} data-testid="dropoff-text"

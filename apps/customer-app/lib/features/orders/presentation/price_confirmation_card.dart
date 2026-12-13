@@ -48,14 +48,24 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
     if (!accept) {
       final pc = widget.order.priceConfirmation;
       final partOnly = pc != null && pc.declineCancelsPart;
-      final stores = (pc?.declineStores ?? const <String>[]).join('، ');
+      // The store names in the customer's language (from the order's own store parts), joined with that language's comma.
+      final lang = Localizations.localeOf(context).languageCode;
+      final names = pc == null
+          ? const <String>[]
+          : widget.order.segments
+              .where((g) => pc.declineSegmentIds.contains(g.id))
+              .map((g) => g.vendorNameFor(lang) ?? '')
+              .where((n) => n.isNotEmpty)
+              .toList();
+      final stores = (names.isNotEmpty ? names : (pc?.declineStores ?? const <String>[]))
+          .join(lang == 'ar' ? '، ' : ', ');
       final sure = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
           title: Text(partOnly
               ? l10n.orderPriceDeclinePartConfirmTitle
               : l10n.orderPriceDeclineConfirmTitle),
-          content: Text(partOnly
+          content: Text(partOnly && stores.isNotEmpty
               ? l10n.orderPriceDeclinePartConfirmBody(stores)
               : l10n.orderPriceDeclineConfirmBody),
           actions: [

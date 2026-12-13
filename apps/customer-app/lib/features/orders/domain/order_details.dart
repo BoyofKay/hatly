@@ -719,7 +719,8 @@ class OrderPriceConfirmation {
       this.dueAt,
       this.confirmedAt,
       this.declineCancelsPart = false,
-      this.declineStores = const []});
+      this.declineStores = const [],
+      this.declineSegmentIds = const []});
 
   final String status;
   final DateTime? dueAt;
@@ -729,6 +730,7 @@ class OrderPriceConfirmation {
   /// the stores with a custom request ([declineStores]); the rest continues.
   final bool declineCancelsPart;
   final List<String> declineStores;
+  final List<String> declineSegmentIds;
 
   bool get awaitingCustomer => status == 'AWAITING_CUSTOMER';
   bool get pricing => status == 'PRICING';
@@ -746,5 +748,9 @@ class OrderPriceConfirmation {
         declineStores: (json['declineStores'] as List<dynamic>? ?? const [])
             .whereType<String>()
             .toList(),
+        declineSegmentIds:
+            (json['declineSegmentIds'] as List<dynamic>? ?? const [])
+                .whereType<String>()
+                .toList(),
       );
 }

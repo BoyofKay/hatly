@@ -664,7 +664,7 @@ Status: **IMPLEMENTED**. No migration.
 
 ---
 
-### PD-017 — Owner decisions of 2026-11-28 (UAT round 4): Operations price unpriced requests, the customer accepts; weight margin; per-app transfer numbers (APPROVED; implemented on `feature/uat-fixes-20261127`)
+### PD-017 — Owner decisions of 2026-11-28 (UAT round 4): Operations price unpriced requests, the customer accepts; weight margin; per-app transfer numbers (APPROVED; implemented on `feature/uat-fixes-20261127`) — *A.2 decline on several-store orders amended by PD-040*
 
 **A. Prices of unpriced requests (VN-09).** Applies to a Hatly request (هاتلي من مكان) and to a store's custom request (the bubble).
 1. Operations enter the price, on behalf of the store until the vendor app exists (the store may still enter it from its own side). The **driver no longer enters or changes a price** (`PRICE_SET_BY_OPERATIONS`); a different price at the shop is reported to Operations by phone.
@@ -1042,7 +1042,7 @@ Why: holding every priced request until the customer accepts slows orders down; 
 - Older customer app versions show no card for orders placed while it is off (the order still continues normally).
 - Open question for the owner (not built): when off, the customer may learn the price only after a driver is assigned, when ordinary rules no longer let them cancel a Hatly request.
 
-### PD-038 — Owner decisions of 2026-12-13: price-needed orders are never held while being priced (APPROVED; `iteration/2026-12-13-price-flow-checkout-external-orders`)
+### PD-038 — Owner decisions of 2026-12-13: price-needed orders are never held while being priced (APPROVED; `iteration/2026-12-13-price-flow-checkout-external-orders`) — *decline on several-store orders amended by PD-040*
 
 Why: waiting for the price before a store starts or a driver is sent slows every priced order down. The owner accepts that a driver may wait at the shop and the customer may then decline ("usually the driver calls the customer at once"); no cancellation fee.
 
@@ -1084,4 +1084,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
   - only the store with the custom request waits for the customer's acceptance before **Ready**; a menu-only store marks Ready and hands its part to the driver at once;
   - if the customer declines, Operations record a decline, or the time runs out, **only the store parts with a custom request are cancelled**. This happens exactly as when a store rejects its own part (PD-002/PD-003/PD-004): its items and the extra-store fee leave the total, the base delivery fee stays, any prepaid amount is refunded, and the customer is told part of the order was cancelled. The rest of the order continues with no further acceptance;
   - the whole order is still cancelled when nothing would be left, and for Hatly / Wasaly requests (always a single place);
-  - the customer app and the admin order say in advance which store's part a decline cancels.
+  - the customer app and the admin order say in advance which store's part a decline cancels (store names in the reader's language).
+  - *Amends* PD-017 A.2 and PD-038 ("declining cancels the order") for orders from several stores.
+- **Driver goods in settlement and the cash limit** count only the Hatly / Wasaly prices of parts that were not cancelled. A store's custom-request price is already part of that store's total and is no longer added a second time. A cancelled part is never counted.
+- **Item names:** the admin order screens and the store panel show the product's Arabic name in Arabic and its English name in English.

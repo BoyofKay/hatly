@@ -206,13 +206,6 @@ export function HatlyServiceItem({
                   dir="ltr"
                 />
               </div>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="mt-[18px] rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40"
-              >
-                {submitting ? t('hsConfirming') : t('hsConfirmPrice')}
-              </button>
               {isZero && (
                 <div className="basis-full">
                   <label htmlFor={`${inputId}-zero`} className="block text-xs text-gray-600">
@@ -229,10 +222,19 @@ export function HatlyServiceItem({
                     }}
                     disabled={submitting}
                     data-testid="price-zero-reason-input"
+                    aria-required="true"
+                    dir="auto"
                     className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
                   />
                 </div>
               )}
+              <button
+                type="submit"
+                disabled={submitting}
+                className="mt-[18px] rounded-lg bg-hatly-orange px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50 shadow-sm hover:bg-hatly-orangeDark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hatly-orange/40"
+              >
+                {submitting ? t('hsConfirming') : t('hsConfirmPrice')}
+              </button>
               <p id={`${inputId}-hint`} className="basis-full text-xs text-gray-500">
                 {t('hsPriceInputHint')}
               </p>

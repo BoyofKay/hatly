@@ -2889,14 +2889,14 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orderPriceDeclineConfirmBody => 'إذا رفضت السعر يُلغى الطلب.';
 
   @override
-  String get orderPriceDeclinePart => 'رفض وإلغاء جزء المتجر';
+  String get orderPriceDeclinePart => 'رفض وإلغاء هذا الجزء';
 
   @override
   String get orderPriceDeclinePartConfirmTitle => 'إلغاء جزء من الطلب؟';
 
   @override
   String orderPriceDeclinePartConfirmBody(String stores) {
-    return 'إذا رفضت السعر يُلغى جزء $stores فقط، ويستمر باقي طلبك.';
+    return 'إذا رفضت السعر يُلغى الجزء الخاص بـ $stores فقط، ويستمر باقي طلبك.';
   }
 
   @override

@@ -219,7 +219,7 @@ export interface CustomerOrderDetailsView {
   payment: CustomerOrderPaymentView | null;
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
-  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[] } | null;
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[]; declineSegmentIds: string[] } | null;
   /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
   priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
   cancelledByRole: string | null;
@@ -254,7 +254,7 @@ export interface CustomerOrderTrackingView {
   customerCanCancel: boolean;
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
-  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[] } | null;
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[]; declineSegmentIds: string[] } | null;
   /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
   priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
 }
@@ -641,6 +641,8 @@ export function priceConfirmationView(
     confirmedAt: order.priceConfirmedAt?.toISOString() ?? null,
     declineCancels: scope.partial ? ('PART' as const) : ('ORDER' as const),
     declineStores: scope.declinedStoreNames,
+    // The store parts a decline cancels — the apps name them from their own (Arabic / English) store names.
+    declineSegmentIds: scope.declinedSegmentIds,
   };
 }
 

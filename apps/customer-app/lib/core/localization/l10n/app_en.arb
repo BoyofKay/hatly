@@ -1404,7 +1404,7 @@
   "orderPriceDecline": "Decline and cancel",
   "orderPriceDeclineConfirmTitle": "Cancel this order?",
   "orderPriceDeclineConfirmBody": "If you decline the price, the order is cancelled.",
-  "orderPriceDeclinePart": "Decline and cancel that store's part",
+  "orderPriceDeclinePart": "Decline and cancel this part",
   "orderPriceDeclinePartConfirmTitle": "Cancel part of the order?",
   "orderPriceDeclinePartConfirmBody": "If you decline the price, only the part from {stores} is cancelled. The rest of your order continues.",
   "orderPriceAccepted": "Price accepted. Your order continues.",

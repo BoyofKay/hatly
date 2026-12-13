@@ -175,7 +175,7 @@ export class AdHocPurchaseRecordService {
       throw new BadRequestException({ message: 'amountMinor must be 0 or a positive integer.', details: { code: 'INVALID_FINAL_AMOUNT' } });
     }
     if (amountMinor === 0 && reason.length < 5) {
-      throw new BadRequestException({ message: 'A price of 0 needs a reason (at least 5 characters). — السعر صفر يحتاج سببًا (5 أحرف على الأقل).', details: { code: 'ZERO_PRICE_REASON_REQUIRED' } });
+      throw new BadRequestException({ message: 'A price of 0 needs a reason of at least 5 characters.', details: { code: 'ZERO_PRICE_REASON_REQUIRED' } });
     }
     return this.dataSource.transaction(async (manager) => {
       const item = await this.lockOrderThenItem(manager, orderItemId);

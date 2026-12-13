@@ -101,7 +101,7 @@ export interface AdminOrderDetail {
   electronicPaymentMethod?: string | null;
   /** VN-09: Operations price an unpriced request, the customer accepts it in time (null = not required for this order). */
   /** Owner 2026-12-13: `declineCancels` PART = a decline cancels only `declineStores` (the stores with a custom request); the rest continues. */
-  priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels?: 'ORDER' | 'PART'; declineStores?: string[] } | null;
+  priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels?: 'ORDER' | 'PART'; declineStores?: string[]; declineSegmentIds?: string[] } | null;
   /** PD-039: EXTERNAL (a store needs a driver) / DIRECT (phone / WhatsApp customer), created by Operations. Null for app orders. */
   externalKind?: 'EXTERNAL' | 'DIRECT' | null;
   externalDetails?: { pickup: { text: string; latitude?: number | null; longitude?: number | null; vendorBranchId?: string | null }; dropoff: { text: string; latitude?: number | null; longitude?: number | null; deliveryZoneId?: string | null }; description: string } | null;

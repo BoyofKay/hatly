@@ -12,7 +12,14 @@ export class ZeroPriceReason1700013800000 implements MigrationInterface {
     await q.query(`ALTER TABLE "ad_hoc_purchase_records" ADD CONSTRAINT "chk_ad_hoc_purchase_record_zero_reason" CHECK (
       "amount_minor" > 0 OR ("amount_minor" = 0 AND "recorded_by_role" = 'ADMIN' AND length(btrim(coalesce("zero_price_reason", ''))) >= 5)
     ) NOT VALID`);
-    await q.query(`ALTER TABLE "ad_hoc_purchase_records" VALIDATE CONSTRAINT "chk_ad_hoc_purchase_record_zero_reason"`);
+    // There was no database check on the amount before: validate the existing rows only when they all comply, so an old row can
+    // never stop a deploy. New and updated rows are checked either way (NOT VALID still applies to every write).
+    const [{ n }] = await q.query(`SELECT count(*)::int AS n FROM "ad_hoc_purchase_records" WHERE NOT ("amount_minor" > 0)`);
+    if (Number(n) === 0) {
+      await q.query(`ALTER TABLE "ad_hoc_purchase_records" VALIDATE CONSTRAINT "chk_ad_hoc_purchase_record_zero_reason"`);
+    } else {
+      console.log(`ad_hoc_purchase_records: ${n} existing row(s) with an amount of 0 or less were kept; the zero-price rule applies to new rows.`);
+    }
   }
 
   public async down(q: QueryRunner): Promise<void> {
