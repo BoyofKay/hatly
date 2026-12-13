@@ -19,6 +19,8 @@ export class ExternalOrdersAndPriceFlow1700013700000 implements MigrationInterfa
 
   public async up(q: QueryRunner): Promise<void> {
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "price_confirmed_by_user_id" uuid NULL`);
+    await q.query(`ALTER TABLE "orders" ADD CONSTRAINT "fk_orders_price_confirmed_by_user" FOREIGN KEY ("price_confirmed_by_user_id") REFERENCES "users"("id") ON DELETE SET NULL NOT VALID`);
+    await q.query(`ALTER TABLE "orders" VALIDATE CONSTRAINT "fk_orders_price_confirmed_by_user"`);
 
     await q.query(`ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "is_system_account" boolean NOT NULL DEFAULT false`);
     await q.query(
@@ -34,6 +36,8 @@ export class ExternalOrdersAndPriceFlow1700013700000 implements MigrationInterfa
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "external_contact_phone" varchar(20) NULL`);
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "external_details" jsonb NULL`);
     await q.query(`ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "created_by_user_id" uuid NULL`);
+    await q.query(`ALTER TABLE "orders" ADD CONSTRAINT "fk_orders_created_by_user" FOREIGN KEY ("created_by_user_id") REFERENCES "users"("id") ON DELETE SET NULL NOT VALID`);
+    await q.query(`ALTER TABLE "orders" VALIDATE CONSTRAINT "fk_orders_created_by_user"`);
     // New nullable columns: every existing row passes, so the checks are added NOT VALID and validated right away (short lock, re-runnable).
     await q.query(`ALTER TABLE "orders" DROP CONSTRAINT IF EXISTS "chk_orders_external_kind"`);
     await q.query(
