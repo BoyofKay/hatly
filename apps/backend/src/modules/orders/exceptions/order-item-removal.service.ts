@@ -80,6 +80,7 @@ export class OrderItemRemovalService {
     if (!ITEM_REMOVAL_ORDER_STATUSES.includes(order.status) || segment.status === OrderVendorSegmentStatus.CANCELLED) {
       return isolate('ORDER_NOT_EDITABLE', 'The order can no longer be changed.');
     }
+    if (items.length === 0 || items.some((i) => i.removedAt)) return isolate('ORDER_NOT_EDITABLE', 'An item was already taken off the order.');
     if (segment.groupType !== CartGroupType.CATALOG) {
       return isolate('ITEM_AMOUNT_UNKNOWN', 'Only catalogue items of a vendor part can be removed.');
     }

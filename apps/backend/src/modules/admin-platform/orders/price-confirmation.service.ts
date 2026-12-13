@@ -173,10 +173,16 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
       if (!locked || locked.priceConfirmedAt) {
         throw new ConflictException({ message: 'The price was already accepted.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
       }
+      // A second decline at the same moment (a double tap, the customer and Operations, the expiry sweep) finds the first one done: the
+      // order no longer waits for a price. Nothing is taken off twice.
+      if (!locked.requiresPriceConfirmation) {
+        throw new ConflictException({ message: 'This price was already declined.', details: { code: 'NO_PRICE_TO_CONFIRM' } });
+      }
       for (const { segmentId, itemIds } of scope.removeItems) {
         const order = await m.findOneOrFail(Order, { where: { id: orderId } });
         const segment = await m.findOneOrFail(OrderVendorSegment, { where: { id: segmentId } });
-        const items = await m.find(OrderItem, { where: { id: In(itemIds), orderVendorSegmentId: segmentId } });
+        const items = (await m.find(OrderItem, { where: { id: In(itemIds), orderVendorSegmentId: segmentId } })).filter((i) => !i.removedAt);
+        if (items.length === 0) continue;
         const outcome = await this.removal.removeItems(m, { order, segment, items, exceptionId: null, actorUserId: actor.id, cause: 'PRICE_DECLINED' });
         if (!outcome.ok) {
           // A case the approved money rules do not settle (e.g. a second transfer refund on this part): nothing is changed, a person decides.
@@ -185,7 +191,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
         removedItemIds.push(...items.map((i) => i.id));
         await this.alerts.alert(m, {
           eventKey: `price-decline:${orderId}:items-removed:${segmentId}`, category: 'VENDOR_ITEMS_REMOVED', recipients: await this.alerts.vendorRecipients(m, segment.vendorBranchId),
-          orderId, orderNumber: order.orderNumber, vendorBranchId: segment.vendorBranchId ?? null, requiredAction: 'PREPARE_WITHOUT_ITEMS', note: partReason,
+          orderId, orderNumber: order.orderNumber, vendorBranchId: segment.vendorBranchId ?? null, requiredAction: 'PREPARE_WITHOUT_ITEMS', note: null,
         });
       }
       for (const segmentId of scope.cancelSegmentIds) {

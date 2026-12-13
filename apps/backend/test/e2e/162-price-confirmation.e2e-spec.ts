@@ -309,7 +309,12 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
       const order = await s.checkout(c, home);
       const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
       expectData(await price(itemId, 3000), 201);
-      expect(expectData<any>(await decline(c, order.id), 201)).toMatchObject({ scope: 'PART', removedItemIds: [itemId] });
+      // Two declines at the same moment (a double tap, or the customer and Operations): the item leaves once, never twice.
+      const both = await Promise.all([decline(c, order.id), decline(c, order.id)]);
+      const ok = both.filter((r: any) => r.status === 201);
+      expect(ok).toHaveLength(1);
+      expect(ok[0].body.data).toMatchObject({ scope: 'PART', removedItemIds: [itemId] });
+      expect(both.find((r: any) => r.status !== 201)!.status).toBe(409);
       const after = await orderRow(order.id);
       expect(after.status).not.toBe('CANCELLED');
       expect(Number(after.subtotal_minor)).toBe(5000);
