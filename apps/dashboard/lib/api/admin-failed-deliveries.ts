@@ -24,6 +24,8 @@ export interface FailedDeliveryQueueItem {
 export interface AdminHatlyService {
   serviceType: string | null;
   placeName: string | null;
+  /** Arabic form of the place (External / Direct orders from a registered store). */
+  placeNameAr?: string | null;
   pickupLatitude: number | null;
   pickupLongitude: number | null;
   destinationLatitude: number | null;
@@ -50,6 +52,7 @@ export interface AdminHatlyService {
 
 export interface AdminRoutePoint {
   latitude: number;
+  labelAr?: string | null;
   longitude: number;
   label: string | null;
   source: 'CUSTOMER' | 'DEFAULT' | 'ADDRESS';
@@ -104,7 +107,7 @@ export interface AdminOrderDetail {
   priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels?: 'ORDER' | 'PART'; declineStores?: string[]; declineSegmentIds?: string[] } | null;
   /** PD-039: EXTERNAL (a store needs a driver) / DIRECT (phone / WhatsApp customer), created by Operations. Null for app orders. */
   externalKind?: 'EXTERNAL' | 'DIRECT' | null;
-  externalDetails?: { pickup: { text: string; latitude?: number | null; longitude?: number | null; vendorBranchId?: string | null }; dropoff: { text: string; latitude?: number | null; longitude?: number | null; deliveryZoneId?: string | null }; description: string } | null;
+  externalDetails?: { pickup: { text: string; textAr?: string | null; latitude?: number | null; longitude?: number | null; vendorBranchId?: string | null }; dropoff: { text: string; textAr?: string | null; latitude?: number | null; longitude?: number | null; deliveryZoneId?: string | null }; description: string } | null;
   /** PD-038: Operations accepted the price for the customer. */
   priceConfirmedByStaff?: boolean;
   /** PD-037: an order not held for acceptance — the customer is told the price and may acknowledge it. */

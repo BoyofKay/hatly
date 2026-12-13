@@ -7,6 +7,7 @@ import { In, Not, Repository } from 'typeorm';
 import { OrderStatus } from '../orders/order-status.enum';
 import { Delivery } from './entities/delivery.entity';
 import { VendorBranch } from '../vendors/entities/vendor-branch.entity';
+import { externalLabels, pickupBranchNames } from '../admin-platform/orders/external-order-labels';
 import { DriverAuthorizationService } from './driver-authorization.service';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { FrozenRoutePoint } from '../orders/frozen-route';
@@ -14,7 +15,8 @@ import { haversineDistanceMeters } from '../service-areas/service-area-resolver.
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { mayContinueWithoutPrice, totalsWithoutPrice } from '../orders/hatly-no-price';
 
-type RoutePointView = FrozenRoutePoint & { address?: DeliveryAddressSnapshot | null };
+/** `labelAr`: the Arabic form of `label` when it differs (External / Direct orders: store and neighbourhood names — owner 2026-12-13). */
+type RoutePointView = FrozenRoutePoint & { address?: DeliveryAddressSnapshot | null; labelAr?: string | null };
 /** A point picked from a saved address lies on it (the app sends the address's own pin or centre). */
 const SAME_ADDRESS_METERS = 30;
 
@@ -291,7 +293,24 @@ export class DriverDeliveriesService {
       apartment: a.apartment ?? undefined,
       landmark: a.landmark ?? undefined,
     });
+    // Owner 2026-12-13: External / Direct orders read in the driver's language (store name, neighbourhood name).
+    const externalBranches = await pickupBranchNames(
+      (q, v) => this.deliveriesRepository.manager.query(q, v),
+      deliveries.map((d) => d.order.externalDetails?.pickup?.vendorBranchId ?? '').filter(Boolean),
+    );
+    const extLabels = new Map(deliveries.map((d) => [d.id, externalLabels(d.order, externalBranches)]));
+    const extAddress = (d: Delivery): DeliveryAddressSnapshot | null => {
+      const ext = extLabels.get(d.id);
+      const a = d.order.deliveryAddressSnapshot ?? null;
+      // the stored line is only the neighbourhood's (Arabic) name when Operations typed no address: the app shows the area by language
+      return ext && a ? { ...a, label: ext.typedDropoff || undefined, line1: ext.typedDropoff } : a;
+    };
     const withAddress = (point: FrozenRoutePoint, d: Delivery): RoutePointView => {
+      const ext = extLabels.get(d.id);
+      if (ext) {
+        const names = point.source === 'ADDRESS' ? ext.dropoff : ext.pickup;
+        return { ...point, label: names.en || point.label, labelAr: names.ar || null, ...(point.source === 'ADDRESS' ? { address: extAddress(d) } : {}) };
+      }
       if (point.source === 'ADDRESS') return { ...point, address: d.order.deliveryAddressSnapshot ?? null };
       if (point.source !== 'CUSTOMER') return point;
       const match = saved.find((a) => {
@@ -344,7 +363,7 @@ export class DriverDeliveriesService {
       customerName: delivery.order.externalKind ? delivery.order.externalContactName ?? '' : delivery.order.customer.fullName,
       customerPhone: delivery.order.externalKind ? delivery.order.externalContactPhone ?? '' : delivery.order.customer.phone,
       externalKind: delivery.order.externalKind ?? null,
-      deliveryAddress: delivery.order.deliveryAddressSnapshot,
+      deliveryAddress: extAddress(delivery),
       serviceRoute: (() => {
         const r = routes.get(delivery.id);
         return r ? { ...r, origin: withAddress(r.origin, delivery), destination: withAddress(r.destination, delivery) } : null;
@@ -363,11 +382,11 @@ export class DriverDeliveriesService {
           vendorBranchId: segment.vendorBranchId ?? null,
           vendorBranchName: branch?.name ?? null,
           // Owner 2026-12-13: the Arabic name for the Arabic view (branch's own, else the store's; null = only the English name exists).
-          vendorBranchNameAr: branch?.nameAr || branch?.vendor?.nameAr || null,
+          vendorBranchNameAr: branch?.nameAr || branch?.vendor?.nameAr || (segment.groupType === CartGroupType.AD_HOC_SERVICE ? extLabels.get(delivery.id)?.pickup.ar || null : null),
           vendorBranchAddress: branch?.address ?? null,
           vendorBranchLatitude: branch?.latitude ?? null,
           vendorBranchLongitude: branch?.longitude ?? null,
-          adHocPlaceNameSnapshot: segment.adHocPlaceNameSnapshot ?? null,
+          adHocPlaceNameSnapshot: (segment.groupType === CartGroupType.AD_HOC_SERVICE ? extLabels.get(delivery.id)?.pickup.en : null) || (segment.adHocPlaceNameSnapshot ?? null),
           adHocServiceTypeSnapshot: segment.adHocServiceTypeSnapshot ?? null,
           adHocPickupLatitudeSnapshot: segment.adHocPickupLatitudeSnapshot ?? null,
           adHocPickupLongitudeSnapshot: segment.adHocPickupLongitudeSnapshot ?? null,

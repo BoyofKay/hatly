@@ -129,7 +129,8 @@ describe('E2E — PD-039 External and Direct orders', () => {
   it('owner 2026-12-13: a Direct order can start at a registered store; the driver sees the store and the neighbourhood in both languages', async () => {
     const area = (await world.ds.query('SELECT service_area_id FROM delivery_zones WHERE id = $1', [zoneId]))[0].service_area_id;
     const vendor = await s.vendor({ name: 'Direct Source', serviceAreaId: area, lat: 30.31, lng: 31.46 });
-    await world.ds.query("UPDATE vendor_branches SET name_ar = 'مصدر مباشر' WHERE id = $1", [vendor.branchId]);
+    // the branch has its own English name (different from the store's) — the order saves the branch name; both languages still follow the store
+    await world.ds.query("UPDATE vendor_branches SET name = 'Direct Source - Main', name_ar = 'مصدر مباشر' WHERE id = $1", [vendor.branchId]);
     const { pickup, ...rest } = base();
     const res = expectData<any>(await create(superAdmin.accessToken, { kind: 'DIRECT', contactPhone: '01001112223', ...rest, pickup: { vendorBranchId: vendor.branchId } }), 201);
     const row = await orderRow(res.orderId);
@@ -143,6 +144,27 @@ describe('E2E — PD-039 External and Direct orders', () => {
     const zone = delivery.deliveryAddress.deliveryZone;
     expect(zone.name).toBeTruthy();
     expect(zone.nameAr).toBeTruthy();
+    // owner 2026-12-13 (QA): names in each language — the store's Arabic name, the neighbourhood's English name
+    expect(delivery.segments[0].vendorBranchNameAr).toBe('مصدر مباشر');
+    expect(delivery.serviceRoute.origin.labelAr).toBe('مصدر مباشر');
+    expect(delivery.serviceRoute.origin.label).toBe('Direct Source');
+    expect(delivery.serviceRoute.destination.label).toBe('Building 5, 2nd floor'); // typed text is kept as typed
+    const admin = expectData<any>(await world.api('get', `/admin/orders/${res.orderId}`, { token: superAdmin.accessToken }));
+    expect(admin.externalDetails.pickup).toMatchObject({ text: 'Direct Source', textAr: 'مصدر مباشر' });
+    expect(admin.externalDetails.dropoff.text).toBe('Building 5, 2nd floor'); // typed text is kept as typed
+
+    // no written address: the driver gets no Arabic text as the "address line" in English, only the neighbourhood by language
+    const { dropoff, ...noText } = base();
+    await world.ds.query('UPDATE drivers SET capacity_override = 2, is_available = true WHERE id = $1', [driver.driverId]);
+    const res2 = expectData<any>(await create(superAdmin.accessToken, { kind: 'EXTERNAL', ...noText, dropoff: { latitude: dropoff.latitude, longitude: dropoff.longitude, deliveryZoneId: zoneId } }), 201);
+    expectData(await world.api('post', `/admin/orders/${res2.orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+    const d2 = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === res2.orderId);
+    expect(d2.deliveryAddress.line1).toBe('');
+    expect(d2.serviceRoute.destination.label).toContain(zone.name);
+    expect(d2.serviceRoute.destination.labelAr).toContain(zone.nameAr);
+    const admin2 = expectData<any>(await world.api('get', `/admin/orders/${res2.orderId}`, { token: superAdmin.accessToken }));
+    expect(admin2.externalDetails.dropoff.text).toContain(zone.name);
+    expect(admin2.externalDetails.dropoff.textAr).toContain(zone.nameAr);
   });
 
   it('validation: drop-off neighbourhood and description are required; pickup and drop-off cannot be the same place', async () => {

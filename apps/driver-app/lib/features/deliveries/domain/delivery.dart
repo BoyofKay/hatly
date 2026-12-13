@@ -280,7 +280,8 @@ class DeliveryAddress {
       // A GPS address has no written line (the server stores ''): show its coordinates instead of a blank.
       line1: ((json['line1'] as String?)?.trim().isNotEmpty ?? false)
           ? json['line1'] as String
-          : (json['latitude'] is num && json['longitude'] is num
+          // a neighbourhood with no written address shows the neighbourhood (areaLabel), not coordinates
+          : (zone is! Map && json['latitude'] is num && json['longitude'] is num
               ? 'GPS ${(json['latitude'] as num).toStringAsFixed(5)}, ${(json['longitude'] as num).toStringAsFixed(5)}'
               : ''),
       // A half pin is treated as no pin.
@@ -339,7 +340,8 @@ class RoutePoint {
       required this.label,
       required this.isDefault,
       this.isAddress = false,
-      this.address});
+      this.address,
+      this.labelAr});
 
   /// Owner UAT 2026-11-29: the customer's address details when this end is one of their addresses (else null).
   final DeliveryAddress? address;
@@ -347,7 +349,14 @@ class RoutePoint {
   final double latitude;
   final double longitude;
   final String label;
+
+  /// The Arabic form of [label] when the server has one (External / Direct orders: store and neighbourhood names).
+  final String? labelAr;
   final bool isDefault;
+
+  /// [label] in the screen's language.
+  String labelFor({required bool arabic}) =>
+      arabic && labelAr != null && labelAr!.trim().isNotEmpty ? labelAr! : label;
 
   /// Owner 2026-11-29: this end is the customer's delivery address (Hatly's To; Wasally's From unless another place was chosen).
   final bool isAddress;
@@ -369,6 +378,7 @@ class RoutePoint {
       address: json['address'] is Map<String, dynamic>
           ? DeliveryAddress.fromJson(json['address'] as Map<String, dynamic>)
           : null,
+      labelAr: json['labelAr'] as String?,
     );
   }
 }
@@ -433,18 +443,6 @@ class Delivery {
   final String? externalKind;
   bool get isExternalOrder => externalKind == 'EXTERNAL';
   bool get isDirectOrder => externalKind == 'DIRECT';
-
-  /// What Operations wrote on an External / Direct order (null on any other order, or when nothing was written).
-  String? get externalDescription {
-    if (externalKind == null) return null;
-    for (final seg in segments) {
-      for (final item in seg.items) {
-        final t = item.freeTextDescriptionSnapshot?.trim();
-        if (t != null && t.isNotEmpty) return t;
-      }
-    }
-    return null;
-  }
 
   /// The human order number (HT-…). Null only for an older backend that does not send it; the UI then falls back to a short id.
   final String? orderNumber;
