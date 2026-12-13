@@ -126,6 +126,25 @@ describe('E2E — PD-039 External and Direct orders', () => {
     expect(row.external_details.dropoff.text).toContain(zone.name_ar);
   });
 
+  it('owner 2026-12-13: a Direct order can start at a registered store; the driver sees the store and the neighbourhood in both languages', async () => {
+    const area = (await world.ds.query('SELECT service_area_id FROM delivery_zones WHERE id = $1', [zoneId]))[0].service_area_id;
+    const vendor = await s.vendor({ name: 'Direct Source', serviceAreaId: area, lat: 30.31, lng: 31.46 });
+    await world.ds.query("UPDATE vendor_branches SET name_ar = 'مصدر مباشر' WHERE id = $1", [vendor.branchId]);
+    const { pickup, ...rest } = base();
+    const res = expectData<any>(await create(superAdmin.accessToken, { kind: 'DIRECT', contactPhone: '01001112223', ...rest, pickup: { vendorBranchId: vendor.branchId } }), 201);
+    const row = await orderRow(res.orderId);
+    expect(row.external_details.pickup.vendorBranchId).toBe(vendor.branchId);
+    expect(row.price_acknowledgement_only || row.requires_price_confirmation).toBe(true); // Direct follows the price switch
+    const driver = await s.driver({ lat: 30.3101, lng: 31.4601 });
+    expectData(await world.api('post', `/admin/orders/${res.orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+    const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === res.orderId);
+    expect(delivery.segments[0].items[0].freeTextDescriptionSnapshot).toBe('One bag, already paid to the shop');
+    expect(delivery.segments[0].items[0].productNameArSnapshot).toBe('طلب مباشر');
+    const zone = delivery.deliveryAddress.deliveryZone;
+    expect(zone.name).toBeTruthy();
+    expect(zone.nameAr).toBeTruthy();
+  });
+
   it('validation: drop-off neighbourhood and description are required; pickup and drop-off cannot be the same place', async () => {
     const noZone = await create(superAdmin.accessToken, { kind: 'EXTERNAL', ...base(), dropoff: { text: 'x', latitude: 30.42, longitude: 31.56 } });
     expect(noZone.body.error.details.code).toBe('ZONE_REQUIRED');

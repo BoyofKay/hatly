@@ -290,11 +290,11 @@ class _DeliveryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pickups = delivery.segments
-        .map((s) => s.vendorBranchName ?? s.adHocPlaceNameSnapshot)
+        .map((s) => s.placeName(arabic: context.isArabic))
         .whereType<String>()
         .toSet()
         .toList();
-    final area = delivery.deliveryAddress.areaLabel;
+    final area = delivery.deliveryAddress.areaLabel(arabic: context.isArabic);
     return DriverCard(
       key: Key('delivery-${delivery.id}'),
       onTap: () => context.push('/deliveries/${delivery.id}'),

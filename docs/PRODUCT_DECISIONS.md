@@ -1117,3 +1117,11 @@ Why: waiting for the price before a store starts or a driver is sent slows every
   - The customer app stops showing "being priced" once the order is delivered, cancelled or failed.
   - Orders placed before the price flags existed (PD-017 A.4) keep their old flow.
   - *Amends*, for Hatly requests placed with the switch OFF: PD-037 ("the driver cannot mark the order picked up until Operations have entered the price") and PD-017 A.5 / PD-038 (the driver's repayment is recorded at pickup — now at pickup or when the price is entered later, and none when there is no price).
+
+### PD-043 — Owner decisions of 2026-12-13 (QA of PD-042): Direct orders from a registered store, names in the reader's language, fewer notes in the driver app (APPROVED; `iteration/2026-12-13e-driver-polish`)
+
+- **Direct orders follow the price switch and its rules**, exactly like a Hatly request (PD-037/PD-038/PD-042): with the switch OFF they may be picked up and delivered without a price. *Amends* PD-039 ("the driver's repayment for the goods is recorded at pickup") accordingly.
+- **Direct orders can start at a registered store**, like External orders: Operations may pick the store from the list (optional). The store's location is the pickup and prices the fee; the goods are still priced by Operations. The store does not see the order in its panel.
+- **The driver app shows names in the reader's language:** store names (the branch's Arabic name, else the store's, else the English name), product names, and the customer's neighbourhood / zone (English names in English, Arabic in Arabic).
+- **External / Direct orders:** the order details show what Operations wrote — *What to buy* (Direct) / *What to deliver* (External) — and the item line shows the same text instead of "External order" / "Direct order".
+- **Fewer explanatory sentences in the driver app:** the "No price: pay the store yourself…" sentence (PD-042) and the "External order: collect only the delivery fee…" note (PD-039) are removed; the money box already shows what to pay and what to collect.

@@ -52,7 +52,9 @@ void main() {
       });
       expect(a.hasPin, isFalse);
       expect(a.latitude, isNull);
-      expect(a.areaLabel, 'بلبيس | أبو نصيب');
+      expect(a.areaLabel(arabic: true), 'بلبيس | أبو نصيب');
+      // owner 2026-12-13: English names in the English view
+      expect(a.areaLabel(arabic: false), 'Belbeis | Abu Naseeb');
       expect(a.floor, '2');
     });
 
@@ -62,7 +64,8 @@ void main() {
           {'line1': '12 Market St', 'latitude': 30.1, 'longitude': 31});
       expect(a.hasPin, isTrue);
       expect(a.longitude, 31.0);
-      expect(a.areaLabel, isNull);
+      expect(a.areaLabel(arabic: true), isNull);
+      expect(a.areaLabel(arabic: false), isNull);
     });
 
     test('half a pin is treated as no pin — never a partial coordinate', () {
