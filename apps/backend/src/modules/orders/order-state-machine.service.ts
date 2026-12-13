@@ -26,6 +26,7 @@ import { PushNotificationService } from '../notifications/push-notification.serv
 import { StaffAlertsService } from '../notifications/staff-alerts.service';
 import { Permission } from '../permissions/permission.enum';
 import { OrderPaymentGateService, priceHoldBlocks } from './order-payment-gate.service';
+import { mayContinueWithoutPrice, totalsWithoutPrice, unpricedStoreCustomItemCount } from './hatly-no-price';
 import { CUSTOMER_CANCELLABLE_ORDER_STATUSES, customerCancellationBlock, servicePurchaseRecordedFor } from './customer-cancellation-rule';
 import { OrderStatusHistoryService } from './order-status-history.service';
 import { OrderWalletRefundService } from './order-wallet-refund.service';
@@ -320,7 +321,14 @@ export class OrderStateMachineService {
     // driver's repayment ("Hatly owes the driver", recorded at pickup — PD-017 A.5) and the cash to collect are known.
     // PD-038 (owner 2026-12-13): the driver is sent before the price is known in both switch positions, so the pickup waits for every
     // price and — switch ON — for the customer's acceptance (or Operations accepting on the customer's behalf).
-    if ((params.to === OrderStatus.PICKED_UP || params.to === OrderStatus.COLLECTED) && (order.priceAcknowledgementOnly || order.requiresPriceConfirmation) && order.hasPendingAdHocPricing) {
+    // PD-042 (owner 2026-12-13): with the switch OFF when the order was placed, a Hatly request may leave the shop without a price — only a
+    // registered store's custom item still blocks (its store cannot even mark it Ready unpriced). Switch ON: unchanged (PD-038).
+    const unpricedBlocksPickup =
+      (params.to === OrderStatus.PICKED_UP || params.to === OrderStatus.COLLECTED) &&
+      order.hasPendingAdHocPricing &&
+      (order.requiresPriceConfirmation ||
+        (order.priceAcknowledgementOnly && !mayContinueWithoutPrice(order, await unpricedStoreCustomItemCount((q, v) => manager.query(q, v), order.id))));
+    if (unpricedBlocksPickup) {
       throw new ConflictException({
         message: 'Hatly Operations have not entered the price yet. Call Operations before leaving the shop. — لم يُدخل فريق عمليات هاتلي السعر بعد. اتصل بالعمليات قبل مغادرة المحل.',
         details: { code: 'PRICE_NOT_ENTERED', orderId: order.id },
@@ -366,6 +374,23 @@ export class OrderStateMachineService {
         `UPDATE order_vendor_segments SET picked_up_at = now() WHERE order_id = $1 AND picked_up_at IS NULL AND status <> 'CANCELLED' AND deleted_at IS NULL`,
         [order.id],
       );
+    }
+
+    // PD-042: delivered while its Hatly request is still unpriced (allowed only when the order may continue without a price) — the goods
+    // count as 0 and the totals are closed now, so the cash collected (the delivery fee) and the driver's settlement are known.
+    // Orders placed before either price flag existed (PD-017 A.4) keep their old flow and are not touched here.
+    if (params.to === OrderStatus.DELIVERED && order.hasPendingAdHocPricing && (order.priceAcknowledgementOnly || order.requiresPriceConfirmation)) {
+      const storeUnpriced = await unpricedStoreCustomItemCount((q, v) => manager.query(q, v), order.id);
+      const totals = mayContinueWithoutPrice(order, storeUnpriced) ? totalsWithoutPrice(order) : null;
+      if (!totals) {
+        throw new ConflictException({
+          message: 'Hatly Operations have not entered the price yet. Call Operations. — لم يُدخل فريق عمليات هاتلي السعر بعد. اتصل بالعمليات.',
+          details: { code: 'PRICE_NOT_ENTERED', orderId: order.id },
+        });
+      }
+      order.totalMinor = totals.totalMinor;
+      if (order.amountDueMinor == null) order.amountDueMinor = totals.amountDueMinor;
+      order.hasPendingAdHocPricing = false;
     }
 
     fromStatus = order.status;

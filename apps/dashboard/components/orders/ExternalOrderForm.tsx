@@ -78,7 +78,6 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
     setError(null);
     if (kind === 'DIRECT' && !contactPhone.trim()) return setError(t('A Direct order needs the customer\'s phone number.', 'الطلب المباشر يحتاج رقم هاتف العميل.'));
     if (!zoneId) return setError(t('Choose the drop-off neighbourhood or village.', 'اختر حي أو قرية التسليم.'));
-    if (!dropoffText.trim()) return setError(t('Write the drop-off address.', 'اكتب عنوان التسليم.'));
     if (!description.trim()) return setError(t('Write what the driver should pick up or buy.', 'اكتب ما يجب أن يستلمه المندوب أو يشتريه.'));
     setBusy(true);
     try {
@@ -162,7 +161,7 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
                 placeholder={t('Type to search neighbourhoods or villages…', 'اكتب للبحث عن حي أو قرية…')} />
             </div>
             <label className="block text-xs font-medium text-gray-600">
-              {t('Address', 'العنوان')} <span className="text-red-600">*</span>
+              {t('Address (optional)', 'العنوان (اختياري)')}
               <input value={dropoffText} onChange={(e) => setDropoffText(e.target.value)} maxLength={300} className={input} data-testid="dropoff-text"
                 placeholder={t('Street, building, floor, landmark', 'الشارع، العمارة، الدور، علامة مميزة')} />
             </label>

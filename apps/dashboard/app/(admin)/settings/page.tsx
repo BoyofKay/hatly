@@ -421,8 +421,8 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "label": "Wasaly pickup photo required",
     "labelAr": "صورة إلزامية عند استلام «وصّلي لمكان»",
     "type": "boolean",
-    "help": "On: the driver must take at least one photo of a Wasaly item before marking it picked up. Turn off only in an emergency (a driver whose camera or upload fails). Unset defaults to On. Requires driver app 1.5.0 or later.",
-    "helpAr": "عند التفعيل يجب على المندوب التقاط صورة واحدة على الأقل للغرض قبل تسجيل الاستلام. أوقفه في الطوارئ فقط (تعطل الكاميرا أو الرفع). الافتراضي مفعّل. يتطلب تطبيق المندوب 1.5.0 أو أحدث.",
+    "help": "On: the driver must take at least one photo of a Wasaly item before marking it picked up. Off (owner decision 2026-12-13, PD-042): the photo is optional — the driver may still take one. Unset defaults to Off.",
+    "helpAr": "عند التفعيل يجب على المندوب التقاط صورة واحدة على الأقل للغرض قبل تسجيل الاستلام. عند الإيقاف (قرار المالك 2026-12-13): الصورة اختيارية ويمكن للمندوب التقاطها. الافتراضي موقوف.",
     "clearable": true
   },
   {

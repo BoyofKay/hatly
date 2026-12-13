@@ -1,5 +1,5 @@
 import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { FrozenRoute, readFrozenRoute } from '../orders/frozen-route';
 import { DeliveryAddressSnapshot } from '../orders/entities/order.entity';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -11,6 +11,8 @@ import { DriverAuthorizationService } from './driver-authorization.service';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { FrozenRoutePoint } from '../orders/frozen-route';
 import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
+import { BusinessConfigService } from '../business-config/business-config.service';
+import { mayContinueWithoutPrice, totalsWithoutPrice } from '../orders/hatly-no-price';
 
 type RoutePointView = FrozenRoutePoint & { address?: DeliveryAddressSnapshot | null };
 /** A point picked from a saved address lies on it (the app sends the address's own pin or centre). */
@@ -85,7 +87,7 @@ export interface DriverDeliverySegmentView {
   payStoreMinor: number | null;
   /** When the driver marked this store picked up (multi-store orders: one store at a time). Null = not yet. */
   pickedUpAt: Date | null;
-  /** F-17: true for a Wasaly part — the driver must add at least one pickup photo before marking it picked up. */
+  /** F-17: true for a Wasaly part while the admin setting requires a pickup photo (PD-042: off by default) — a photo before "picked up". */
   pickupPhotoRequired: boolean;
   pickupPhotoUrls: string[];
   items: DriverDeliverySegmentItemView[];
@@ -104,6 +106,11 @@ export interface DriverDeliveryView {
   paymentMethod: string;
   electronicPaymentMethod: string | null;
   totalMinor: number | null;
+  /**
+   * PD-042: true while a Hatly request has no price but may finish without one — "Pay the store: No price" and collect only
+   * `collectFromCustomerMinor` (the delivery fee, after discounts / wallet). `totalMinor` / `amountDueMinor` are then the fee-only amounts.
+   */
+  priceMissing: boolean;
   /**
    * Driver Core + Dispatch Foundation milestone. The amount the driver must actually collect on delivery —
    * NEVER `totalMinor` (which can overstate it once wallet credit has already covered part of the order).
@@ -156,6 +163,8 @@ export class DriverDeliveriesService {
     @InjectRepository(Delivery) private readonly deliveriesRepository: Repository<Delivery>,
     @InjectRepository(VendorBranch) private readonly vendorBranchesRepository: Repository<VendorBranch>,
     private readonly driverAuthorizationService: DriverAuthorizationService,
+    // PD-042: whether the Wasaly pickup photo is required follows the admin setting (default off).
+    @Optional() private readonly config?: BusinessConfigService,
   ) {}
 
   /**
@@ -255,6 +264,7 @@ export class DriverDeliveriesService {
     );
     const photosBySegment = new Map<string, string[]>();
     for (const r of photoRows) photosBySegment.set(r.seg, [...(photosBySegment.get(r.seg) ?? []), r.url]);
+    const photoRequired = this.config ? await this.config.isWasalyPickupPhotoRequired() : false;
 
     // Owner UAT 2026-11-29: the driver sees the customer's address details ON the route end that is one of the customer's addresses —
     // the delivery address (source ADDRESS), or a customer-chosen point that is one of their saved addresses.
@@ -296,6 +306,13 @@ export class DriverDeliveriesService {
       segment.groupType === 'CATALOG' && segment.vendorBranchId && segment.status !== 'CANCELLED' && segment.subtotalMinor != null
         ? Math.max(0, Number(segment.subtotalMinor) - Number(segment.storePaidDiscountMinor ?? 0))
         : null;
+    // PD-042: a Hatly request that may finish without a price (switch OFF when placed, only Hatly parts unpriced): the driver pays the shop
+    // himself ("No price") and collects the delivery fee — the same amounts the server closes the order with at delivery.
+    const noPrice = (o: Delivery['order']) => {
+      const storeUnpriced = (o.segments ?? []).filter((g) => g.groupType !== CartGroupType.AD_HOC_SERVICE && g.status !== 'CANCELLED')
+        .reduce((n, g) => n + (g.items ?? []).filter((i) => !i.removedAt && !i.productId && i.actualAmountMinor == null).length, 0);
+      return mayContinueWithoutPrice(o, storeUnpriced) ? totalsWithoutPrice(o) : null;
+    };
     return deliveries.map((delivery) => ({
       id: delivery.id,
       orderId: delivery.orderId,
@@ -306,11 +323,19 @@ export class DriverDeliveriesService {
       operationsNote: delivery.order.operationsNoteForDriver ?? null,
       paymentMethod: delivery.order.paymentMethod,
       electronicPaymentMethod: delivery.order.electronicPaymentMethod ?? null,
-      totalMinor: delivery.order.totalMinor ?? null,
-      amountDueMinor: delivery.order.amountDueMinor ?? null,
-      collectFromCustomerMinor: isCash(String(delivery.order.paymentMethod))
-        ? delivery.order.amountDueMinor != null ? Number(delivery.order.amountDueMinor) : delivery.order.totalMinor != null ? Number(delivery.order.totalMinor) : null
-        : 0,
+      ...(() => {
+        const np = noPrice(delivery.order);
+        const totalMinor = np ? np.totalMinor : delivery.order.totalMinor ?? null;
+        const amountDueMinor = np ? np.amountDueMinor : delivery.order.amountDueMinor ?? null;
+        return {
+          priceMissing: np !== null,
+          totalMinor,
+          amountDueMinor,
+          collectFromCustomerMinor: isCash(String(delivery.order.paymentMethod))
+            ? amountDueMinor != null ? Number(amountDueMinor) : totalMinor != null ? Number(totalMinor) : null
+            : 0,
+        };
+      })(),
       payStoresTotalMinor: delivery.order.segments.reduce((t, seg) => t + (payStore(seg) ?? 0), 0),
       walletPaidMinor: Number(delivery.order.walletAmountMinor ?? 0),
       creditPaidMinor: Number(delivery.order.creditAmountMinor ?? 0),
@@ -348,7 +373,7 @@ export class DriverDeliveriesService {
           payStoreMinor: payStore(segment),
           pickedUpAt: segment.pickedUpAt ?? null,
           // F-17: a Wasaly item is photographed by the driver before "picked up".
-          pickupPhotoRequired: !delivery.order.externalKind && segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.DELIVER_TO_PLACE,
+          pickupPhotoRequired: photoRequired && !delivery.order.externalKind && segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.DELIVER_TO_PLACE,
           pickupPhotoUrls: photosBySegment.get(segment.id) ?? [],
           items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
             id: item.id,

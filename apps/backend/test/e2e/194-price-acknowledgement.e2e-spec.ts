@@ -75,14 +75,12 @@ describe('E2E — PD-037 price acceptance switch (acknowledge only when off)', (
       expect(row.price_acknowledgement_only).toBe(true);
       expect(row.status).toBe('READY_FOR_PICKUP'); // a Hatly request has no store: not held, ready for a driver
       expect((await acknowledge(c, orderId)).body.error.details.code).toBe('PRICE_NOT_READY');
-      // not held, but the driver cannot leave the shop before the price is in (the driver's repayment is recorded at pickup)
+      // PD-042: the price may be entered before pickup (or never — see the next test)
       const driver = await s.driver({ lat: 30.4212, lng: 31.5612 });
       expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
       const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
       const pickup = () => world.api('patch', `/driver/deliveries/${delivery.id}/status`, { token: driver.accessToken, body: { status: 'PICKED_UP' } });
-      const early = await pickup();
-      expect(early.status).toBe(409);
-      expect(early.body.error.details.code).toBe('PRICE_NOT_ENTERED');
+      expect(delivery.priceMissing).toBe(true);
 
       expectData(await price(itemId, 5000), 201);
       const priced = await details(c, orderId);
@@ -118,6 +116,56 @@ describe('E2E — PD-037 price acceptance switch (acknowledge only when off)', (
     }
   });
 
+  it('PD-042 OFF: a Hatly request with no price is picked up and delivered; the driver collects the delivery fee only', async () => {
+    const onOrder = await hatlyOrder(); // placed while ON: still needs the price and the customer's acceptance
+    await s.setConfig('PRICE_CONFIRMATION_REQUIRED', false);
+    try {
+      const { c, orderId } = await hatlyOrder();
+      const fee = Number((await orderRow(orderId)).delivery_fee_minor);
+      expect(fee).toBeGreaterThan(0);
+      const driver = await s.driver({ lat: 30.4213, lng: 31.5613 });
+      expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+      const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
+      expect(delivery).toMatchObject({ priceMissing: true, collectFromCustomerMinor: fee, payStoresTotalMinor: 0 });
+      const move = (body: Record<string, unknown>) => world.api('patch', `/driver/deliveries/${delivery.id}/status`, { token: driver.accessToken, body });
+      for (const status of ['PICKED_UP', 'ON_THE_WAY']) expectData(await move({ status }));
+      expectData(await move({ status: 'DELIVERED', proofPhotoUrl: await s.uploadFakePhoto(driver.accessToken), recipientName: 'Customer' }));
+      const row = await orderRow(orderId);
+      expect(row.status).toBe('DELIVERED');
+      expect(row.has_pending_ad_hoc_pricing).toBe(false);
+      expect(Number(row.total_minor)).toBe(fee);
+      expect(Number(row.amount_due_minor)).toBe(fee);
+      expect(await world.ds.query(`SELECT 1 FROM financial_events WHERE order_id = $1 AND type = 'DRIVER_REIMBURSEMENT_OWED'`, [orderId])).toHaveLength(0);
+      expect((await details(c, orderId)).priceNotice).toBeNull(); // nothing left to price or acknowledge
+
+      // priced after the driver left the shop: the price counts, and the driver is credited for paying the shop
+      const late = await hatlyOrder();
+      const d3 = await s.driver({ lat: 30.4216, lng: 31.5616 });
+      expectData(await world.api('post', `/admin/orders/${late.orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: d3.driverId } }), 201);
+      const del3 = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: d3.accessToken })).find((d) => d.orderId === late.orderId);
+      expectData(await world.api('patch', `/driver/deliveries/${del3.id}/status`, { token: d3.accessToken, body: { status: 'PICKED_UP' } }));
+      expectData(await price(late.itemId, 5000), 201);
+      const owed = await world.ds.query(`SELECT amount_minor, driver_id FROM financial_events WHERE order_id = $1 AND type = 'DRIVER_REIMBURSEMENT_OWED'`, [late.orderId]);
+      expect(owed).toHaveLength(1);
+      expect(Number(owed[0].amount_minor)).toBe(5000);
+      expect(owed[0].driver_id).toBe(d3.driverId);
+      const lateRow = await orderRow(late.orderId);
+      expect(Number(lateRow.amount_due_minor)).toBe(5000 + Number(lateRow.delivery_fee_minor));
+      const del3After = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: d3.accessToken })).find((d) => d.orderId === late.orderId);
+      expect(del3After.priceMissing).toBe(false);
+
+      // an order placed while the switch was ON is unchanged: no pickup before the price is accepted
+      const d2 = await s.driver({ lat: 30.4214, lng: 31.5614 });
+      expectData(await world.api('post', `/admin/orders/${onOrder.orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: d2.driverId } }), 201);
+      const del2 = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: d2.accessToken })).find((d) => d.orderId === onOrder.orderId);
+      expect(del2.priceMissing).toBe(false);
+      const refused = await world.api('patch', `/driver/deliveries/${del2.id}/status`, { token: d2.accessToken, body: { status: 'PICKED_UP' } });
+      expect(refused.status).toBe(409);
+    } finally {
+      await s.setConfig('PRICE_CONFIRMATION_REQUIRED', true);
+    }
+  });
+
   it('OFF, store custom request: the store can accept at once; the board still asks Operations for the price', async () => {
     const vendor = await s.vendor({ name: 'PD037 Vendor', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
     await s.assignSector(vendor, (await s.sector('PD037 Pharmacy', { customRequestsEnabled: true })).id);
@@ -137,6 +185,12 @@ describe('E2E — PD-037 price acceptance switch (acknowledge only when off)', (
       const res = await world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status: 'CONFIRMED' } });
       expect(res.status).toBeLessThan(300);
       const itemId = (await details(c, order.id)).segments[0].items[0].id;
+      // PD-042: a store's custom item is not a Hatly request — it still needs its price (the store cannot mark it Ready without one)
+      const vendorStatus = (status: string) => world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status } });
+      expect((await vendorStatus('PREPARING')).status).toBeLessThan(300);
+      const notReady = await vendorStatus('READY_FOR_PICKUP');
+      expect(notReady.status).toBeGreaterThanOrEqual(400);
+      expect(notReady.body.error.details.code).toBe('UNPRICED_CUSTOM_ITEMS_REMAIN');
       expectData(await price(itemId, 4000), 201);
       expect((await details(c, order.id)).priceNotice.status).toBe('PRICE_SET');
       const after = expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken }));

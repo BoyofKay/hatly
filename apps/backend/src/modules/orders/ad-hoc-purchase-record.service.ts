@@ -161,7 +161,8 @@ export class AdHocPurchaseRecordService {
    *  - Idempotent: repeating the SAME confirmation (same item, same amount) returns the existing record with
    *    `alreadyApplied: true` and changes nothing. A DIFFERENT amount for an already-priced item is refused (409) — a recorded
    *    price is historical evidence and is never rewritten.
-   *  - Never fires DRIVER_REIMBURSEMENT_OWED: no driver advanced any money through this path.
+   *  - Fires DRIVER_REIMBURSEMENT_OWED only for a Hatly request priced AFTER its driver picked it up (PD-042: the switch was OFF and
+   *    the driver left the shop without a price) — the same entry pickup would have recorded, so the driver is credited for the goods.
    */
   async confirmHatlyServicePrice(
     orderItemId: string,
@@ -177,7 +178,7 @@ export class AdHocPurchaseRecordService {
     if (amountMinor === 0 && reason.length < 5) {
       throw new BadRequestException({ message: 'A price of 0 needs a reason of at least 5 characters.', details: { code: 'ZERO_PRICE_REASON_REQUIRED' } });
     }
-    return this.dataSource.transaction(async (manager) => {
+    const result = await this.dataSource.transaction(async (manager) => {
       const item = await this.lockOrderThenItem(manager, orderItemId);
       if (item.productId !== null && item.productId !== undefined) {
         throw new BadRequestException({ message: 'Only a product-less custom item can have a recorded final price.', details: { code: 'NOT_A_CUSTOM_ITEM' } });
@@ -214,8 +215,19 @@ export class AdHocPurchaseRecordService {
         recordedByUserId: adminUserId,
         recordedByDriverId: null,
       }, amountMinor === 0 ? reason : null);
-      return { record, alreadyApplied: false };
+      // PD-042: priced after the driver already left the shop — "Hatly owes the driver" is recorded below (same key as at pickup).
+      const [carried]: Array<{ order_id: string; driver_id: string }> = await manager.query(
+        `SELECT d.order_id, d.driver_id FROM order_vendor_segments s
+           JOIN deliveries d ON d.order_id = s.order_id AND d.deleted_at IS NULL AND d.driver_id IS NOT NULL
+          WHERE s.id = $1 AND s.group_type::text = 'AD_HOC_SERVICE' AND (d.picked_up_at IS NOT NULL OR s.picked_up_at IS NOT NULL)
+          LIMIT 1`,
+        [segment.id],
+      );
+      return { record, alreadyApplied: false, carried: carried ?? null };
     });
+    const { carried, ...out } = result as typeof result & { carried?: { order_id: string; driver_id: string } | null };
+    if (carried) await this.recordServiceReimbursementsAtPickup(carried.order_id, carried.driver_id);
+    return out;
   }
 
   /**

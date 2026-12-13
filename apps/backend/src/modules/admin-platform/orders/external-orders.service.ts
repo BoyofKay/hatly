@@ -113,19 +113,21 @@ export class ExternalOrdersService {
     if (kind === 'DIRECT' && branchId) throw bad('A registered store can be chosen for an External order only.');
     const zoneId = input.dropoff?.deliveryZoneId || null;
     if (!zoneId || !UUID_RE.test(zoneId)) throw bad('Choose the drop-off neighbourhood or village. — اختر منطقة التسليم.', 'ZONE_REQUIRED');
-    if (!dropoffText) throw bad('Write the drop-off address. — اكتب عنوان التسليم.', 'DROPOFF_REQUIRED');
     const pickupPin = point(input.pickup?.latitude, input.pickup?.longitude);
     const dropoffPin = point(input.dropoff?.latitude, input.dropoff?.longitude);
 
     const created = await this.ds.transaction(async (m) => {
       const [zone] = await m.query(
-        `SELECT z.id, z.name, z.name_ar, z.city, z.city_ar, z.governorate, z.governorate_ar, z.service_area_id, z.delivery_fee_minor,
+        `SELECT z.id, z.name, z.name_ar, z.zone_name_ar, z.city, z.city_ar, z.governorate, z.governorate_ar, z.service_area_id, z.delivery_fee_minor,
                 z.representative_latitude AS lat, z.representative_longitude AS lng
            FROM delivery_zones z JOIN service_areas a ON a.id = z.service_area_id
           WHERE z.id = $1 AND z.is_active AND z.parent_is_active AND a.is_active AND z.deleted_at IS NULL`,
         [zoneId],
       );
       if (!zone) throw bad('This neighbourhood is not active. Choose another one.', 'ZONE_NOT_ACTIVE');
+      // PD-042 (owner 2026-12-13): the written drop-off address is optional — without it the driver sees the neighbourhood's name.
+      const zoneLabel = zone.name_ar || zone.name;
+      const dropoffLabel = dropoffText || (zone.zone_name_ar ? `${zone.zone_name_ar} | ${zoneLabel}` : zoneLabel);
 
       let branch: { id: string; name: string; latitude: number; longitude: number } | null = null;
       if (branchId) {
@@ -151,8 +153,8 @@ export class ExternalOrdersService {
       if (!origin) throw bad('Hatly\'s default starting point is not set up. Add a pin for the pickup.', 'HATLY_DEFAULT_PICKUP_NOT_CONFIGURED');
       const centre = zone.lat != null && zone.lng != null ? { latitude: Number(zone.lat), longitude: Number(zone.lng) } : null;
       const destination: RouteEndpoint | null =
-        (dropoffPin && { ...dropoffPin, label: dropoffText, source: 'ADDRESS' }) ||
-        (centre && { ...centre, label: dropoffText, source: 'ADDRESS' }) ||
+        (dropoffPin && { ...dropoffPin, label: dropoffLabel, source: 'ADDRESS' }) ||
+        (centre && { ...centre, label: dropoffLabel, source: 'ADDRESS' }) ||
         (await defaultEnd(BusinessConfigKey.HATLY_SERVICE_DEFAULT_DESTINATION_LOCATION));
       if (!destination) throw bad('This neighbourhood has no centre point yet. Add a pin for the drop-off.', 'ADDRESS_LOCATION_UNKNOWN');
       if (haversineDistanceMeters(origin.latitude, origin.longitude, destination.latitude, destination.longitude) < 50) {
@@ -176,12 +178,12 @@ export class ExternalOrdersService {
       const totalMinor = needsPricing ? null : feeMinor;
       const details: ExternalOrderDetails = {
         pickup: { text: pickupText || branch?.name || '', latitude: pickupPin?.latitude ?? null, longitude: pickupPin?.longitude ?? null, vendorBranchId: branch?.id ?? null },
-        dropoff: { text: dropoffText, latitude: dropoffPin?.latitude ?? null, longitude: dropoffPin?.longitude ?? null, deliveryZoneId: zone.id },
+        dropoff: { text: dropoffLabel, latitude: dropoffPin?.latitude ?? null, longitude: dropoffPin?.longitude ?? null, deliveryZoneId: zone.id },
         description,
       };
       const address: DeliveryAddressSnapshot = {
-        label: dropoffText,
-        line1: dropoffText,
+        label: dropoffLabel,
+        line1: dropoffLabel,
         ...(dropoffPin ? { latitude: dropoffPin.latitude, longitude: dropoffPin.longitude } : {}),
         deliveryZoneId: zone.id,
         deliveryZone: { id: zone.id, name: zone.name, nameAr: zone.name_ar, city: zone.city, cityAr: zone.city_ar, governorate: zone.governorate, governorateAr: zone.governorate_ar },

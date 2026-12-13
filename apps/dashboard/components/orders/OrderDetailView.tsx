@@ -246,7 +246,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           <Card title={t('detailItems')}>
             {hasHatlyService && (
               <p className={`mb-2 text-xs ${pendingHatlyCount > 0 ? 'font-medium text-amber-800' : 'text-gray-500'}`} data-testid="hatly-pending-summary">
-                {pendingHatlyCount > 0 ? t('hsPendingCount', { count: pendingHatlyCount }) : t('hsAllConfirmed')}
+                {pendingHatlyCount > 0 ? (detail.status === 'DELIVERED' ? t('hsDeliveredNoPrice') : t('hsPendingCount', { count: pendingHatlyCount })) : t('hsAllConfirmed')}
               </p>
             )}
             <div className="space-y-3 text-sm">

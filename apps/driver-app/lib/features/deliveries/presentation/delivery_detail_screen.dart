@@ -655,11 +655,19 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
               ),
             Text(
                 '${context.t('Payment', 'الدفع')}: ${_paymentLabel(context, delivery.paymentMethod)}${delivery.electronicPaymentMethod != null ? ' (${delivery.electronicPaymentMethod})' : ''}'),
-            Text(delivery.totalMinor == null
-                ? context.t(
-                    'Total: price pending (confirmed during preparation)',
-                    'الإجمالي: السعر قيد التأكيد أثناء التجهيز')
-                : '${context.t('Total', 'الإجمالي')}: ${formatMinor(delivery.totalMinor, arabic: ar)}'),
+            if (delivery.priceMissing)
+              Text(
+                  context.t(
+                      'No price: pay the store yourself and collect the goods money from the customer, plus the delivery fee below.',
+                      'بدون سعر: ادفع للمتجر بنفسك وحصّل ثمن المشتريات من العميل، بالإضافة إلى رسوم التوصيل أدناه.'),
+                  key: const Key('no-price-note'),
+                  style: const TextStyle(fontWeight: FontWeight.w600))
+            else
+              Text(delivery.totalMinor == null
+                  ? context.t(
+                      'Total: price pending (confirmed during preparation)',
+                      'الإجمالي: السعر قيد التأكيد أثناء التجهيز')
+                  : '${context.t('Total', 'الإجمالي')}: ${formatMinor(delivery.totalMinor, arabic: ar)}'),
             // The amount to actually collect — distinct from Total whenever a wallet credit already covered part of the order. Only when there
             // is something to collect at the door; a Manual Transfer order was already paid, so nothing is shown for it.
             if (delivery.collectFromCustomerMinor != null)
@@ -970,6 +978,20 @@ class _MoneyBox extends StatelessWidget {
           color: const Color(0xFFFFF3E8),
           borderRadius: BorderRadius.circular(12)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // PD-042: no price yet, and the order may finish without one.
+        if (delivery.priceMissing)
+          Padding(
+            key: const Key('money-pay-store-no-price'),
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              Expanded(child: Text(context.t('Pay the store', 'ادفع للمتجر'))),
+              Text(context.t('No price', 'بدون سعر'),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 16,
+                      color: Color(0xFF1F5FBF))),
+            ]),
+          ),
         if (delivery.payStoresTotalMinor != null &&
             delivery.payStoresTotalMinor! > 0)
           line(
@@ -983,7 +1005,10 @@ class _MoneyBox extends StatelessWidget {
         collect > 0
             ? line(
                 'money-collect',
-                context.t('Collect from the customer', 'حصّل من العميل'),
+                delivery.priceMissing
+                    ? context.t('Collect from the customer (delivery fee)',
+                        'حصّل من العميل (رسوم التوصيل)')
+                    : context.t('Collect from the customer', 'حصّل من العميل'),
                 collect,
                 const Color(0xFFE0650A))
             : Padding(
