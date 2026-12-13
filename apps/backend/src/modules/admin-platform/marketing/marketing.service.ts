@@ -27,7 +27,7 @@ const bad = (message: string, code = 'VALIDATION_FAILED', extra: Record<string, 
 export function compileAudience(rules: AudienceRules): { sql: string; values: unknown[] } {
   const known = new Set(['lastOrderWithinDays', 'noOrderForDays', 'minOrders', 'neverOrdered', 'registeredFrom', 'registeredTo', 'usedOfferId']);
   for (const k of Object.keys(rules ?? {})) if (!known.has(k)) throw bad(`Unknown audience rule "${k}".`, 'UNKNOWN_RULE');
-  const w: string[] = [`u.role = 'CUSTOMER'`, 'u.is_active', 'u.deleted_at IS NULL'];
+  const w: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account', 'u.is_active', 'u.deleted_at IS NULL'];
   const v: unknown[] = [];
   const posInt = (n: unknown, name: string, max = 3650) => {
     if (!Number.isInteger(n) || (n as number) < 1 || (n as number) > max) throw bad(`${name} must be a whole number between 1 and ${max}.`);
@@ -576,7 +576,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
 
   async growth(from?: string, to?: string) {
     assertMaxRange(from, to, 366);
-    const p1: unknown[] = []; const w1: string[] = [`u.role = 'CUSTOMER'`];
+    const p1: unknown[] = []; const w1: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account'];
     addCairoRange(w1, p1, 'u.created_at', from, to);
     const [reg] = await this.ds.query(`SELECT count(*)::int AS n FROM users u WHERE ${w1.join(' AND ')}`, p1);
     const p2: unknown[] = []; const w2: string[] = ['true'];

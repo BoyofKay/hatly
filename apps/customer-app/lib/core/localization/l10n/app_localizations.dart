@@ -5147,7 +5147,7 @@ abstract class AppLocalizations {
   /// No description provided for @orderPriceReadyBody.
   ///
   /// In ar, this message translates to:
-  /// **'قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. وافق للمتابعة؛ إذا لم توافق قبل {time} يُلغى الطلب.'**
+  /// **'قامت هاتلي بتسعير طلبك. الإجمالي: {amount}. وافق ليتم استلام الطلب؛ إذا لم توافق قبل {time} يُلغى الطلب.'**
   String orderPriceReadyBody(String amount, String time);
 
   /// No description provided for @orderPriceAccept.
@@ -5189,7 +5189,7 @@ abstract class AppLocalizations {
   /// No description provided for @orderPricingBody.
   ///
   /// In ar, this message translates to:
-  /// **'سيصلك إشعار للموافقة على السعر قبل أن يستمر الطلب.'**
+  /// **'يتم تجهيز طلبك أثناء تسعيره. سيصلك إشعار للموافقة على السعر — ولا يُستلم الطلب إلا بعد موافقتك.'**
   String get orderPricingBody;
 
   /// No description provided for @orderPriceTimeLeft.

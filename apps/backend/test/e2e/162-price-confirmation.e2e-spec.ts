@@ -53,20 +53,32 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     }
   });
 
-  it('waits for Operations; the driver cannot price; Operations price → the customer is asked; accepting releases the order', async () => {
+  it('PD-038: a driver is sent at once; the driver cannot price; the pickup waits for Operations\' price and the customer\'s acceptance', async () => {
     const { c, orderId, itemId } = await hatlyOrder();
-    expect(await details(c, orderId)).toMatchObject({ status: 'PENDING', priceConfirmation: { status: 'PRICING', dueAt: null } });
+    // PD-038 (owner 2026-12-13): not held — ready for a driver at once, the price still to enter.
+    expect(await details(c, orderId)).toMatchObject({ status: 'READY_FOR_PICKUP', priceConfirmation: { status: 'PRICING', dueAt: null } });
     expect((await world.api('post', `/orders/${orderId}/price/accept`, { token: c.accessToken, body: {} })).body.error.details.code).toBe('PRICE_NOT_READY');
 
     const driver = await s.driver({ lat: 30.4212, lng: 31.5612 });
     const refused = await world.api('post', `/driver/order-items/${itemId}/purchase-amount`, { token: driver.accessToken, body: { amountMinor: 5000 } });
     expect(refused.status).toBe(403);
     expect(refused.body.error.details.code).toBe('PRICE_SET_BY_OPERATIONS');
+    // The driver can be assigned now, but cannot leave the shop before the price is entered…
+    expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+    const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
+    const pickup = () => world.api('patch', `/driver/deliveries/${delivery.id}/status`, { token: driver.accessToken, body: { status: 'PICKED_UP' } });
+    const unpriced = await pickup();
+    expect(unpriced.status).toBe(409);
+    expect(unpriced.body.error.details.code).toBe('PRICE_NOT_ENTERED');
 
     const before = Date.now();
     expectData(await price(itemId, 5000), 201);
     const waiting = await details(c, orderId);
-    expect(waiting).toMatchObject({ status: 'PENDING', priceConfirmation: { status: 'AWAITING_CUSTOMER' } });
+    expect(waiting).toMatchObject({ status: 'ASSIGNED_TO_DRIVER', priceConfirmation: { status: 'AWAITING_CUSTOMER' } });
+    // …nor before the customer accepted it (switch ON).
+    const notAccepted = await pickup();
+    expect(notAccepted.status).toBe(409);
+    expect(notAccepted.body.error.details.code).toBe('PRICE_NOT_CONFIRMED');
     const due = new Date(waiting.priceConfirmation.dueAt).getTime() - before;
     expect(due).toBeGreaterThan(9 * 60_000);
     expect(due).toBeLessThan(11 * 60_000);
@@ -77,19 +89,41 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     expectData(await accept(c, orderId), 201); // a repeated tap is harmless
     const after = await details(c, orderId);
     expect(after.priceConfirmation.status).toBe('ACCEPTED');
-    expect((await orderRow(orderId)).status).toBe('READY_FOR_PICKUP'); // a Hatly request has no store: ready for a driver
+    expect((await orderRow(orderId)).status).toBe('ASSIGNED_TO_DRIVER'); // still with its driver; the pickup is now allowed
     expect(after.customerCanCancel).toBe(true); // an Operations price is not a purchase: the customer may still cancel before pickup
     // UAT 2026-11-28: the price steps are in the timeline; a Hatly order has no store, so the store steps are not shown
     const steps = after.timeline.map((t: any) => t.status);
     expect(steps).toEqual(expect.arrayContaining(['PENDING', 'PRICE_SET', 'PRICE_ACCEPTED']));
     expect(steps).not.toContain('READY_FOR_PICKUP');
     // Owner UAT 2026-11-29: the driver sees the customer's address details ON the route end that is the delivery address.
-    expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
-    const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
     expect(delivery.serviceRoute.destination).toMatchObject({ source: 'ADDRESS', address: { line1: 'Customer Home' } });
     expect(delivery.serviceRoute.origin.address).toBeUndefined(); // a place the customer chose (not one of their addresses)
     const list = expectData<any>(await world.api('get', '/orders', { token: c.accessToken }));
     expect((list.data ?? list).find((o: any) => o.id === orderId).serviceRequestNames).toEqual(['Corner Pharmacy']);
+    expectData(await pickup()); // priced and accepted: the driver leaves the shop
+  });
+
+  it('PD-038: Operations accept the price for the customer (recorded as Operations), or record the decline (the order is cancelled)', async () => {
+    const one = await hatlyOrder();
+    const forCustomer = (id: string, what: 'accept' | 'decline') => world.api('post', `/admin/orders/${id}/price/${what}-for-customer`, { token: superAdmin.accessToken, body: what === 'decline' ? { note: 'by phone' } : {} });
+    expect((await forCustomer(one.orderId, 'accept')).body.error.details.code).toBe('PRICE_NOT_READY'); // nothing to accept yet
+    expectData(await price(one.itemId, 3000), 201);
+    expectData(await forCustomer(one.orderId, 'accept'), 201);
+    const row = await orderRow(one.orderId);
+    expect(row.price_confirmed_at).not.toBeNull();
+    expect(row.price_confirmed_by_user_id).toBe(superAdmin.id);
+    const timeline = (await details(one.c, one.orderId)).timeline;
+    expect(timeline.find((t: any) => t.status === 'PRICE_ACCEPTED')).toMatchObject({ actorRole: 'ADMIN' });
+    expect((await forCustomer(one.orderId, 'decline')).body.error.details.code).toBe('PRICE_ALREADY_ACCEPTED');
+
+    const two = await hatlyOrder();
+    expectData(await price(two.itemId, 3000), 201);
+    expectData(await forCustomer(two.orderId, 'decline'), 201);
+    const declined = await orderRow(two.orderId);
+    expect(declined.status).toBe('CANCELLED');
+    expect(declined.cancellation_reason).toMatch(/^PRICE_DECLINED/);
+    // Customer-side routes stay the customer's own: Operations need their own permission (an ordinary customer is refused).
+    expect((await world.api('post', `/admin/orders/${two.orderId}/price/accept-for-customer`, { token: two.c.accessToken, body: {} })).status).toBe(403);
   });
 
   it('declining cancels the order; another customer can neither accept nor decline it', async () => {
@@ -137,7 +171,7 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     expect(Number(o.total_minor)).toBe(order.totalMinor + 10000);
   });
 
-  it('a store custom request at an AUTO store: held at placement (the store cannot accept), Operations price it, the customer accepts → the store accepts automatically', async () => {
+  it('PD-038: a store custom request at an AUTO store is accepted at once; "Enter the price" next to the store actions; READY waits for the price and acceptance', async () => {
     await s.assignSector(vendor, (await s.sector('VN09 Pharmacy', { customRequestsEnabled: true })).id);
     await world.ds.query(`UPDATE vendor_branches SET acceptance_mode = 'AUTO' WHERE id = $1`, [vendor.branchId]);
     const c = await s.customer();
@@ -149,19 +183,22 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
     const order = await s.checkout(c, home);
     const segment = (await world.ds.query('SELECT id, status FROM order_vendor_segments WHERE order_id = $1', [order.id]))[0];
     const board = expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken }));
-    expect((board.items ?? board).find((o: any) => o.id === order.id)?.priceHold).toBe('PRICING');
-    expect(segment.status).toBe('PENDING');
-    // Owner UAT 2026-11-29: its alert says "enter the price" — no "accept for the store" while the price is not accepted.
+    expect((board.items ?? board).find((o: any) => o.id === order.id)?.priceHold).toBe('PRICE_NEEDED');
+    expect(segment.status).toBe('CONFIRMED'); // automatic acceptance is not held any more
     await world.app.get(OpsAlertsService).raiseNewOrder(world.ds.manager, { id: order.id, orderNumber: order.orderNumber });
     const alerts = expectData<any[]>(await world.api('get', '/admin/ops-alerts', { token: superAdmin.accessToken }));
-    expect(alerts.find((a) => a.orderId === order.id)).toMatchObject({ priceHold: 'PRICING', pendingParts: [] });
-    const tooEarly = await world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status: 'CONFIRMED' } });
-    expect(tooEarly.body.error?.details?.code).toBe('PRICE_NOT_CONFIRMED');
+    expect(alerts.find((a) => a.orderId === order.id)).toMatchObject({ priceHold: 'PRICE_NEEDED' });
+    const go = (status: string) => world.api('patch', `/vendor/orders/segments/${segment.id}/status`, { token: vendor.manager.accessToken, body: { status } });
+    expectData(await go('PREPARING'));
+    expect((await go('READY_FOR_PICKUP')).body.error?.details?.code).toBe('UNPRICED_CUSTOM_ITEMS_REMAIN');
 
     const itemId = (await details(c, order.id)).segments[0].items[0].id;
     expectData(await price(itemId, 4000), 201); // Operations, on behalf of the store
+    expect((await go('READY_FOR_PICKUP')).body.error?.details?.code).toBe('PRICE_NOT_CONFIRMED');
+    const waiting = expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken }));
+    expect((waiting.items ?? waiting).find((o: any) => o.id === order.id)?.priceHold).toBe('AWAITING_CUSTOMER');
     expectData(await accept(c, order.id), 201);
-    expect((await world.ds.query('SELECT status FROM order_vendor_segments WHERE id = $1', [segment.id]))[0].status).toBe('CONFIRMED');
+    expectData(await go('READY_FOR_PICKUP'));
     await world.ds.query(`UPDATE vendor_branches SET acceptance_mode = 'VENDOR' WHERE id = $1`, [vendor.branchId]);
   });
 });

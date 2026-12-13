@@ -25,7 +25,7 @@ import { ManualTransferRefundService } from '../payments/manual-transfer-refund.
 import { PushNotificationService } from '../notifications/push-notification.service';
 import { StaffAlertsService } from '../notifications/staff-alerts.service';
 import { Permission } from '../permissions/permission.enum';
-import { OrderPaymentGateService } from './order-payment-gate.service';
+import { OrderPaymentGateService, priceHoldBlocks } from './order-payment-gate.service';
 import { CUSTOMER_CANCELLABLE_ORDER_STATUSES, customerCancellationBlock, servicePurchaseRecordedFor } from './customer-cancellation-rule';
 import { OrderStatusHistoryService } from './order-status-history.service';
 import { OrderWalletRefundService } from './order-wallet-refund.service';
@@ -316,10 +316,18 @@ export class OrderStateMachineService {
     // a cancelled segment's items were never going to be picked up.
     // PD-037: an order not held for acceptance still needs every price entered by Operations before it leaves the shop, so the
     // driver's repayment ("Hatly owes the driver", recorded at pickup — PD-017 A.5) and the cash to collect are known.
-    if ((params.to === OrderStatus.PICKED_UP || params.to === OrderStatus.COLLECTED) && order.priceAcknowledgementOnly && order.hasPendingAdHocPricing) {
+    // PD-038 (owner 2026-12-13): the driver is sent before the price is known in both switch positions, so the pickup waits for every
+    // price and — switch ON — for the customer's acceptance (or Operations accepting on the customer's behalf).
+    if ((params.to === OrderStatus.PICKED_UP || params.to === OrderStatus.COLLECTED) && (order.priceAcknowledgementOnly || order.requiresPriceConfirmation) && order.hasPendingAdHocPricing) {
       throw new ConflictException({
         message: 'Hatly Operations have not entered the price yet. Call Operations before leaving the shop. — لم يُدخل فريق عمليات هاتلي السعر بعد. اتصل بالعمليات قبل مغادرة المحل.',
         details: { code: 'PRICE_NOT_ENTERED', orderId: order.id },
+      });
+    }
+    if ((params.to === OrderStatus.PICKED_UP || params.to === OrderStatus.COLLECTED) && priceHoldBlocks(order)) {
+      throw new ConflictException({
+        message: 'The customer has not accepted the price yet. Wait, or call Operations, before leaving the shop. — لم يوافق العميل على السعر بعد. انتظر أو اتصل بالعمليات قبل مغادرة المحل.',
+        details: { code: 'PRICE_NOT_CONFIRMED', orderId: order.id },
       });
     }
     // U2: a pickup order leaves the vendor at COLLECTED — the same "finally picked up" moment, so the same gate applies.

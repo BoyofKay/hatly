@@ -137,8 +137,8 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
     it('creating the order succeeds with an explicit pending state: item PENDING, total/amount due unknown, COD, no payment row, and success is not payment', async () => {
       const { c, order } = await pendingOrder('Create Pending');
       expect(order).toMatchObject({
-        // VN-09 (owner 2026-11-28): an unpriced request waits (PENDING) until Operations price it and the customer accepts
-        status: 'PENDING',
+        // PD-038 (owner 2026-12-13): an unpriced request is not held — it is ready for a driver at once; the pickup waits for the price
+        status: 'READY_FOR_PICKUP',
         priceConfirmation: { status: 'PRICING', dueAt: null, confirmedAt: null },
         paymentMethod: 'COD',
         hasPendingPricing: true,
@@ -244,8 +244,8 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
       });
       expect(res.status).toBe(201);
       expect(await details(c, res.body.data.id)).toMatchObject({
-        // VN-09: waits for Operations' price and the customer's acceptance
-        status: 'PENDING',
+        // PD-038: a driver is sent at once; the pickup waits for Operations' price and the customer's acceptance
+        status: 'READY_FOR_PICKUP',
         hasPendingPricing: true,
         totalMinor: null,
       });

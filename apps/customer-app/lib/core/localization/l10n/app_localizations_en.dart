@@ -2904,7 +2904,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String orderPriceReadyBody(String amount, String time) {
-    return 'Hatly priced your request. Total: $amount. Accept it to continue; if you don\'t accept by $time, the order is cancelled.';
+    return 'Hatly priced your request. Total: $amount. Accept it so the order can be collected; if you don\'t accept by $time, the order is cancelled.';
   }
 
   @override
@@ -2928,7 +2928,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get orderPricingBody =>
-      'You will get a notification to accept the price before the order continues.';
+      'Your order is being prepared while Hatly prices it. You will get a notification to accept the price — the order is collected only after you accept.';
 
   @override
   String orderPriceTimeLeft(String time) {

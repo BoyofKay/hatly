@@ -93,6 +93,11 @@ export class SearchAdminOrdersQueryDto {
   @IsEnum(FulfillmentType)
   fulfillmentType?: FulfillmentType;
 
+  /** PD-039 — External / Direct orders created by Operations (ANY = both kinds). */
+  @IsOptional()
+  @IsIn(['EXTERNAL', 'DIRECT', 'ANY'])
+  externalKind?: 'EXTERNAL' | 'DIRECT' | 'ANY';
+
   /** Enterprise Admin Panel — orders that include a part from this vendor branch. */
   @IsOptional()
   @IsUUID()

@@ -86,7 +86,7 @@ export class OperationsBoardService {
   async board(opts: { withSuggestions?: boolean } = {}) {
     const rows: any[] = await this.ds.query(
       `SELECT o.id, o.order_number, o.status, o.fulfillment_type, o.payment_method, o.total_minor, o.amount_due_minor, o.created_at,
-              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at, o.price_acknowledgement_only, o.price_ready_at,
+              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at, o.price_acknowledgement_only, o.price_ready_at, o.external_kind,
               o.delivery_address_snapshot ->> 'areaLabel' AS area, o.delivery_address_snapshot ->> 'line1' AS line1,
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status,
               d.id AS delivery_id, d.driver_id, d.assigned_at, d.acknowledged_at, d.accept_deadline_at, u.full_name AS driver_name, u.phone AS driver_phone,
@@ -136,7 +136,8 @@ export class OperationsBoardService {
         createdAt: iso(r.created_at), area: r.area ?? r.line1 ?? null,
         // UAT 2026-11-29 (PC-02): an order waiting for its price (Operations) or for the customer's acceptance cannot be accepted yet.
         // PD-037: an order not held for acceptance still needs Operations to enter its price.
-        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING') : r.price_acknowledgement_only && !r.price_ready_at ? 'PRICE_NEEDED' : null, // PD-037: not held, price still to enter
+        externalKind: r.external_kind ?? null, // PD-039: External / Direct order label
+        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICE_NEEDED') : r.price_acknowledgement_only && !r.price_ready_at ? 'PRICE_NEEDED' : null, // PD-038: never held — price to enter, or the customer's acceptance
         priceDueAt: iso(r.price_confirmation_due_at),
         reason, score: SCORE[reason],
         segments: segments.map((s) => ({ ...s, createdAt: iso(s.createdAt), expectedReadyAt: iso(s.expectedReadyAt), subtotalMinor: num(s.subtotalMinor) })),
@@ -169,7 +170,7 @@ export class OperationsBoardService {
       `SELECT b.id AS branch_id, b.name AS branch_name, b.is_open, b.acceptance_mode, v.name AS vendor_name, v.name_ar AS vendor_name_ar,
               s.id AS segment_id, s.status AS segment_status, s.created_at AS segment_created_at, s.expected_ready_at, s.subtotal_minor,
               o.id AS order_id, o.order_number, o.status AS order_status, o.fulfillment_type, o.payment_method,
-              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at, o.price_acknowledgement_only, o.price_ready_at,
+              o.requires_price_confirmation, o.price_confirmation_due_at, o.price_confirmed_at, o.price_acknowledgement_only, o.price_ready_at, o.external_kind,
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status
          FROM order_vendor_segments s
          JOIN orders o ON o.id = s.order_id AND o.deleted_at IS NULL
@@ -230,7 +231,8 @@ export class OperationsBoardService {
         // R2: no store action before a manual transfer is verified — the page shows "verify the transfer" instead
         unverifiedTransfer: r.payment_method === 'MANUAL_TRANSFER' && r.payment_status !== 'PAID',
         // PD-037: an order not held for acceptance still needs Operations to enter its price.
-        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING') : r.price_acknowledgement_only && !r.price_ready_at ? 'PRICE_NEEDED' : null, // PD-037: not held, price still to enter
+        externalKind: r.external_kind ?? null, // PD-039: External / Direct order label
+        priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICE_NEEDED') : r.price_acknowledgement_only && !r.price_ready_at ? 'PRICE_NEEDED' : null, // PD-038: never held — price to enter, or the customer's acceptance
         lateAccept, latePreparation,
       });
     }

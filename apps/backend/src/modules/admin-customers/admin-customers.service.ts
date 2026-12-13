@@ -72,6 +72,7 @@ export class AdminCustomersService {
       .getRepository(User)
       .createQueryBuilder('u')
       .where('u.role = :role', { role: Role.CUSTOMER }) // never drivers/vendor staff/admins — customer management only
+      .andWhere('u.is_system_account = false') // PD-039: the External / Direct order accounts are not customers
       .orderBy('u.createdAt', 'DESC') // entity property name — see AdminOrdersService.search's own comment on why
       .addOrderBy('u.id', 'DESC') // deterministic tie-break
       .skip((page - 1) * limit)

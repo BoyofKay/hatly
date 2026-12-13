@@ -28,7 +28,8 @@ import { UpdateVendorBranchDto } from './dto/update-vendor-branch.dto';
 export class AdminGeoController {
   @Get('maps-link')
   @Throttle({ default: { limit: 30, ttl: 60_000 } })
-  @RequiresAnyPermission(Permission.MANAGE_VENDORS, Permission.MANAGE_SERVICE_AREAS)
+  // PD-039: Operations creating an External / Direct order paste the pickup / drop-off link too.
+  @RequiresAnyPermission(Permission.MANAGE_VENDORS, Permission.MANAGE_SERVICE_AREAS, Permission.MANAGE_EXTERNAL_ORDERS)
   async mapsLink(@Query('url') url: string) {
     const point = await resolveMapsLink(String(url ?? '').slice(0, 2000)).catch(() => null);
     if (!point) throw new BadRequestException({ message: 'No location found in this link. In Google Maps: Share → Copy link, or long-press the place and copy the coordinates.', details: { code: 'MAPS_LINK_NO_LOCATION' } });

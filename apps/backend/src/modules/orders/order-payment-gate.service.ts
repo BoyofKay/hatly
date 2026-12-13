@@ -25,8 +25,9 @@ export function paymentBlocksFulfilment(paymentMethod: string, payment: Pick<Pay
 }
 
 /**
- * Owner UAT 2026-11-28 (VN-09): an order placed with an unpriced request is ON HOLD until the customer accepted the price Operations
- * entered — the store cannot accept it, it is not prepared and no driver is sent. Orders placed before the rule never require it.
+ * VN-09, narrowed by PD-038 (owner 2026-12-13): an order whose price the customer must accept (switch ON) is not held any more at
+ * acceptance, preparation or dispatch — only the store's READY and the driver's pickup wait until the customer (or Operations on the
+ * customer's behalf) accepted the price. Orders placed before the rule never require it.
  */
 export function priceHoldBlocks(order: Pick<Order, 'requiresPriceConfirmation' | 'priceConfirmedAt'>): boolean {
   return order.requiresPriceConfirmation === true && !order.priceConfirmedAt;
@@ -35,7 +36,7 @@ export function priceHoldBlocks(order: Pick<Order, 'requiresPriceConfirmation' |
 export function assertNoPriceHold(order: Pick<Order, 'requiresPriceConfirmation' | 'priceConfirmedAt'>): void {
   if (priceHoldBlocks(order)) {
     throw new ConflictException({
-      message: 'This order waits for the customer to accept its price. It continues once the customer accepts.',
+      message: 'The customer has not accepted the price yet. — لم يوافق العميل على السعر بعد.',
       details: { code: 'PRICE_NOT_CONFIRMED' },
     });
   }

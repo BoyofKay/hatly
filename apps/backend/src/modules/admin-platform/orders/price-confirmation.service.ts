@@ -48,21 +48,46 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
   }
 
   async accept(customerId: string, orderId: string): Promise<{ orderId: string; priceConfirmedAt: string }> {
+    return this.acceptAs(orderId, { customerId });
+  }
+
+  /**
+   * PD-038 (owner 2026-12-13): Operations accept the price for the customer — the customer agreed by phone or WhatsApp, or a Direct order
+   * whose customer has no app. Same rules and same effect as the customer's own tap; the staff member is recorded.
+   */
+  async acceptForCustomer(staffUserId: string, orderId: string): Promise<{ orderId: string; priceConfirmedAt: string }> {
+    return this.acceptAs(orderId, { staffUserId });
+  }
+
+  /** PD-038: Operations record the customer's decline — the order is cancelled exactly as when the customer declines in the app. */
+  async declineForCustomer(staffUserId: string, orderId: string, note?: string): Promise<{ orderId: string }> {
+    const order = await this.ds.getRepository(Order).findOne({ where: { id: orderId } });
+    if (!order) throw new NotFoundException('Order not found.');
+    if (order.priceConfirmedAt) {
+      throw new ConflictException({ message: 'The price was already accepted.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
+    }
+    this.assertOpen(order);
+    const text = typeof note === 'string' ? note.trim().slice(0, 300) : '';
+    await this.orders.cancel(orderId, { id: staffUserId, role: Role.ADMIN }, 'PRICE_DECLINED', `Operations recorded that the customer declined the price${text ? ` (${text})` : ''}`);
+    return { orderId };
+  }
+
+  private async acceptAs(orderId: string, by: { customerId?: string; staffUserId?: string }): Promise<{ orderId: string; priceConfirmedAt: string }> {
     const at = await this.ds.transaction(async (m) => {
       const order = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
-      if (!order || order.customerId !== customerId) throw new NotFoundException('Order not found.');
+      if (!order || (by.customerId !== undefined && order.customerId !== by.customerId)) throw new NotFoundException('Order not found.');
       if (order.priceConfirmedAt) return order.priceConfirmedAt; // a repeated tap: already accepted
       this.assertOpen(order);
       const now = new Date();
       if (order.priceConfirmationDueAt!.getTime() < now.getTime()) {
         throw new ConflictException({ message: 'The time to accept this price has passed; the order is being cancelled.', details: { code: 'PRICE_CONFIRMATION_EXPIRED' } });
       }
-      await m.update(Order, { id: orderId }, { priceConfirmedAt: now });
+      await m.update(Order, { id: orderId }, { priceConfirmedAt: now, priceConfirmedByUserId: by.staffUserId ?? null });
       return now;
     });
     // The order continues: a Hatly / Wasally part becomes ready for a driver (after the usual payment gate); a store part can be accepted.
     await this.adHocFulfilment.advanceOrder(orderId).catch((e) => this.logger.warn(`advance after price acceptance failed for ${orderId}: ${(e as Error).message}`));
-    // A store on automatic acceptance (R12) accepts now — it was held at placement only because the price was not known.
+    // A store on automatic acceptance (R12) accepts now if it is still waiting (orders placed before PD-038 were held at placement).
     const auto: Array<{ id: string }> = await this.ds.query(
       `SELECT g.id FROM order_vendor_segments g JOIN vendor_branches b ON b.id = g.vendor_branch_id
         WHERE g.order_id = $1 AND g.status = 'PENDING' AND (b.acceptance_mode = 'AUTO' OR (b.acceptance_mode IS NULL AND b.auto_accept_enabled = true))`,

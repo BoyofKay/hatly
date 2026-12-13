@@ -60,6 +60,17 @@ const egp = (minor: unknown) => (typeof minor === 'number' ? `${(minor / 100).to
 
 export const AR_ERRORS: Record<string, Entry> = {
   OVERRIDE_DISPATCH_REQUIRED: 'الإسناد فوق سعة المندوب يحتاج صلاحية تجاوز التوزيع (OVERRIDE_DISPATCH).',
+  // ---- PD-039 external / direct orders
+  DESCRIPTION_REQUIRED: 'اكتب وصف الطلب.',
+  PHONE_REQUIRED: 'الطلب المباشر يحتاج رقم هاتف العميل.',
+  INVALID_PHONE: 'رقم الهاتف غير صحيح.',
+  ZONE_REQUIRED: 'اختر منطقة التسليم.',
+  ZONE_NOT_ACTIVE: 'منطقة التسليم غير مفعّلة.',
+  DROPOFF_REQUIRED: 'اكتب عنوان التسليم.',
+  PICKUP_REQUIRED: 'اكتب مكان الاستلام أو اختر متجرًا.',
+  BRANCH_NOT_FOUND: 'المتجر غير موجود.',
+  INVALID_LOCATION: 'الموقع غير صحيح.',
+  ORDER_CANCELLED: 'هذا الطلب ملغى.',
   // ---- the rest of the backend's business codes (owner UAT 2026-11-29: every admin message in the screen's language)
   ADDRESS_NOT_FOUND: 'العنوان غير موجود.',
   ADDRESS_NOT_SERVICEABLE: 'لا يتوفر توصيل لهذا العنوان.',

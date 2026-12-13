@@ -54,10 +54,11 @@ describe('E2E — PD-037 price acceptance switch (acknowledge only when off)', (
     expect(bad.status).toBe(400);
   });
 
-  it('ON (unset): unchanged — the order waits for acceptance', async () => {
+  it('ON (unset): the customer must accept (PD-038: the pickup waits, not the order)', async () => {
     const { c, orderId } = await hatlyOrder();
     const d = await details(c, orderId);
-    expect(d).toMatchObject({ status: 'PENDING', priceConfirmation: { status: 'PRICING' }, priceNotice: null });
+    // PD-038: not held either — a driver is sent at once; the acceptance gates the pickup instead
+    expect(d).toMatchObject({ status: 'READY_FOR_PICKUP', priceConfirmation: { status: 'PRICING' }, priceNotice: null });
     expect((await acknowledge(c, orderId)).body.error.details.code).toBe('NO_PRICE_TO_ACKNOWLEDGE');
   });
 
@@ -110,7 +111,7 @@ describe('E2E — PD-037 price acceptance switch (acknowledge only when off)', (
       // the order placed while ON still waits for acceptance and gets its timer
       expectData(await price(waiting.itemId, 4000), 201);
       const w = await details(waiting.c, waiting.orderId);
-      expect(w).toMatchObject({ status: 'PENDING', priceConfirmation: { status: 'AWAITING_CUSTOMER' }, priceNotice: null });
+      expect(w).toMatchObject({ status: 'READY_FOR_PICKUP', priceConfirmation: { status: 'AWAITING_CUSTOMER' }, priceNotice: null });
       expect(w.priceConfirmation.dueAt).not.toBeNull();
     } finally {
       await s.setConfig('PRICE_CONFIRMATION_REQUIRED', true);

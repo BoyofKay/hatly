@@ -13,6 +13,7 @@ import 'proof_of_delivery_sheet.dart';
 import 'status_labels.dart';
 import '../../../core/media/media_url.dart';
 import '../../../shared_widgets/voice_note_player.dart';
+import 'external_kind_chip.dart';
 
 /// CONFIRMED (locked decision): the lifecycle action buttons below are the ONLY status-changing actions this screen offers — no Accept, no
 /// Reject/Decline. `_nextActions` mirrors the approved lifecycle only for which buttons to show; the backend's own OrderStateMachineService
@@ -66,6 +67,23 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
 
   String _serverMessage(DioException error, String fallback) {
     final data = error.response?.data;
+    final details = data is Map
+        ? ((data['error'] is Map ? (data['error'] as Map)['details'] : null) ??
+            data['details'])
+        : null;
+    final code = details is Map ? details['code'] : null;
+    // PD-038 (owner 2026-12-13): the driver goes to the shop at once, but cannot leave with the goods until the order is priced (and,
+    // with the price switch ON, accepted). Said in the app's language rather than the server's two-language text.
+    if (code == 'PRICE_NOT_ENTERED') {
+      return context.t(
+          'Operations have not entered the price yet. Wait, or call Operations, before leaving the shop.',
+          'لم يُدخل فريق العمليات السعر بعد. انتظر أو اتصل بالعمليات قبل مغادرة المحل.');
+    }
+    if (code == 'PRICE_NOT_CONFIRMED') {
+      return context.t(
+          'The customer has not accepted the price yet. Wait, or call Operations, before leaving the shop.',
+          'لم يوافق العميل على السعر بعد. انتظر أو اتصل بالعمليات قبل مغادرة المحل.');
+    }
     final message = data is Map ? data['message'] : null;
     return message is String && message.isNotEmpty ? message : fallback;
   }
@@ -634,6 +652,23 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           title: context.t('Order', 'الطلب'),
           icon: Icons.receipt_long_outlined,
           children: [
+            if (delivery.externalKind != null)
+              Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ExternalKindChip(delivery.externalKind))),
+            if (delivery.isExternalOrder)
+              Container(
+                key: const Key('external-money-note'),
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                    color: const Color(0xFFEDE7F6),
+                    borderRadius: BorderRadius.circular(10)),
+                child: Text(externalOrderMoneyNote(context),
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
+              ),
             Text(
                 '${context.t('Payment', 'الدفع')}: ${_paymentLabel(context, delivery.paymentMethod)}${delivery.electronicPaymentMethod != null ? ' (${delivery.electronicPaymentMethod})' : ''}'),
             Text(delivery.totalMinor == null
@@ -695,7 +730,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           title: context.t('Customer', 'العميل'),
           icon: Icons.person_outline,
           children: [
-            Text(delivery.customerName,
+            Text(delivery.customerName.isEmpty ? '—' : delivery.customerName,
                 style: const TextStyle(fontWeight: FontWeight.w600)),
             if (delivery.customerPhone != null)
               Row(

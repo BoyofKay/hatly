@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../deliveries/data/driver_providers.dart';
 import '../../deliveries/domain/delivery.dart';
+import '../../deliveries/presentation/external_kind_chip.dart';
 import '../../deliveries/presentation/status_labels.dart';
 import '../../../core/localization/bilingual.dart';
 import '../../../core/utils/money.dart';
@@ -310,6 +311,10 @@ class _DeliveryCard extends StatelessWidget {
               StatusChip(delivery.orderStatus),
             ],
           ),
+          if (delivery.externalKind != null)
+            Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: ExternalKindChip(delivery.externalKind)),
           const SizedBox(height: 8),
           Row(children: [
             const Icon(Icons.person_outline,

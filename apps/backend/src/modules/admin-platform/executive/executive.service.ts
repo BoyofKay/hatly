@@ -73,7 +73,7 @@ export class ExecutiveService {
     );
 
     const pc: unknown[] = [];
-    const wc: string[] = [`u.role = 'CUSTOMER'`];
+    const wc: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account'];
     addCairoRange(wc, pc, 'u.created_at', from, to);
     const [cust] = await this.ds.query(`SELECT count(*)::int AS n FROM users u WHERE ${wc.join(' AND ')}`, pc);
 
@@ -309,7 +309,7 @@ export class ExecutiveService {
     }
     if (allow.customers) {
       const rows = await this.ds.query(
-        `SELECT u.id, u.full_name, u.phone FROM users u WHERE u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND (u.phone ILIKE $1 ESCAPE '\\' OR u.full_name ILIKE $1 ESCAPE '\\') ORDER BY u.created_at DESC LIMIT 5`,
+        `SELECT u.id, u.full_name, u.phone FROM users u WHERE u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.deleted_at IS NULL AND (u.phone ILIKE $1 ESCAPE '\\' OR u.full_name ILIKE $1 ESCAPE '\\') ORDER BY u.created_at DESC LIMIT 5`,
         [term],
       );
       groups.push({

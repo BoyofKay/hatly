@@ -227,13 +227,6 @@ export class OrderVendorSegmentStateMachineService {
       if ((params.to === OrderVendorSegmentStatus.CONFIRMED || params.to === OrderVendorSegmentStatus.PREPARING) && parentOrder) {
         await this.orderPaymentGateService.assertFulfilmentMayProceed(manager, parentOrder);
       }
-      // VN-09: nothing moves forward until the customer accepted the price.
-      if (
-        parentOrder &&
-        [OrderVendorSegmentStatus.CONFIRMED, OrderVendorSegmentStatus.PREPARING, OrderVendorSegmentStatus.READY_FOR_PICKUP].includes(params.to)
-      ) {
-        assertNoPriceHold(parentOrder);
-      }
 
       // (only a vendor's segment carries vendor custom items; a Hatly/Wasally service segment is priced by the driver's purchase record)
       if (params.to === OrderVendorSegmentStatus.READY_FOR_PICKUP && segment.groupType !== CartGroupType.AD_HOC_SERVICE) {
@@ -247,6 +240,12 @@ export class OrderVendorSegmentStateMachineService {
             details: { code: 'UNPRICED_CUSTOM_ITEMS_REMAIN' },
           });
         }
+      }
+      // PD-038 (owner 2026-12-13, replaces the VN-09 hold): the store accepts and prepares an order that waits for a price, and the
+      // driver is sent — only READY waits: every custom item priced (above) and, with the acceptance switch ON, the customer's acceptance.
+      // A Hatly/Wasally service segment is ready for a driver at once; its gate is the driver's pickup (order state machine).
+      if (parentOrder && params.to === OrderVendorSegmentStatus.READY_FOR_PICKUP && segment.groupType !== CartGroupType.AD_HOC_SERVICE) {
+        assertNoPriceHold(parentOrder);
       }
 
       // Cancelling (rejecting) a segment recomputes the order's money from the remaining segments (PD-002/PD-003/PD-004): the segment's

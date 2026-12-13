@@ -182,7 +182,7 @@ export const REPORTS: ReportDefinition[] = [
       { key: 'active', en: 'Active', ar: 'نشط', type: 'bool' },
     ],
     build: (p) => {
-      const v: unknown[] = []; const w: string[] = [`u.role = 'CUSTOMER'`, 'u.deleted_at IS NULL'];
+      const v: unknown[] = []; const w: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account', 'u.deleted_at IS NULL'];
       range(p, 'u.created_at', v, w, 3660);
       return {
         sql: `SELECT u.full_name AS name, u.phone AS phone, ${dt('u.created_at')} AS "registeredAt", count(o.id)::int AS orders, count(o.id) FILTER (WHERE o.status IN ('DELIVERED','COLLECTED'))::int AS delivered,

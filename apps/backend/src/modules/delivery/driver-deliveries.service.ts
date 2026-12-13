@@ -125,6 +125,12 @@ export interface DriverDeliveryView {
   creditPaidMinor: number;
   customerName: string;
   customerPhone: string;
+  /**
+   * PD-039: EXTERNAL (a store needs a driver — collect only the delivery fee; the goods money is between the store and you) or DIRECT (a
+   * customer who ordered by phone / WhatsApp). Null for app orders. For these orders `customerName` / `customerPhone` are the contact
+   * Operations entered (empty when none was given).
+   */
+  externalKind: 'EXTERNAL' | 'DIRECT' | null;
   /** The order's frozen address snapshot, with the structured details drivers need to find the door. Null for a pickup order. */
   deliveryAddress: DeliveryAddressSnapshot | null;
   /** Hatly / Wasally orders (PD-012): where to go first and where to deliver — the frozen route. Null for every other order. */
@@ -308,8 +314,9 @@ export class DriverDeliveriesService {
       payStoresTotalMinor: delivery.order.segments.reduce((t, seg) => t + (payStore(seg) ?? 0), 0),
       walletPaidMinor: Number(delivery.order.walletAmountMinor ?? 0),
       creditPaidMinor: Number(delivery.order.creditAmountMinor ?? 0),
-      customerName: delivery.order.customer.fullName,
-      customerPhone: delivery.order.customer.phone,
+      customerName: delivery.order.externalKind ? delivery.order.externalContactName ?? '' : delivery.order.customer.fullName,
+      customerPhone: delivery.order.externalKind ? delivery.order.externalContactPhone ?? '' : delivery.order.customer.phone,
+      externalKind: delivery.order.externalKind ?? null,
       deliveryAddress: delivery.order.deliveryAddressSnapshot,
       serviceRoute: (() => {
         const r = routes.get(delivery.id);
@@ -341,7 +348,7 @@ export class DriverDeliveriesService {
           payStoreMinor: payStore(segment),
           pickedUpAt: segment.pickedUpAt ?? null,
           // F-17: a Wasaly item is photographed by the driver before "picked up".
-          pickupPhotoRequired: segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.DELIVER_TO_PLACE,
+          pickupPhotoRequired: !delivery.order.externalKind && segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.DELIVER_TO_PLACE,
           pickupPhotoUrls: photosBySegment.get(segment.id) ?? [],
           items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
             id: item.id,
