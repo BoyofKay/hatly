@@ -52,6 +52,13 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-13 20:35 UTC — PRODUCTION RELEASE of main `e159e2ae` (PR #115 neighbourhood + driver order zone; PR #114 iOS check) + iOS provider archive, by Claude (owner-authorized)
+- **Owner authorization (2026-12-13):** "Release to both QA and production".
+- **Change (PR #115, display only, no migration):** admin order page shows "Customer's neighbourhood" (zone | village from the frozen address), also under Hatly/Wasaly routes; Delivery & fleet → Live shows the delivery zone of each driver's current order. Tests: e2e 177 (new) + 124 21/21, dashboard unit 102/102, CI green.
+- **QA:** `ACTION=qa-update` run 49158710080 — success.
+- **Production:** run 49160246516, release **`20261213T203240Z-cdbeedef7c08`**; health ready 200. Rollback target: `20261213T163811Z-5117a4ffabb7`.
+- **iOS provider archive 1.21.0+64:** run 49148524663 (Team ID 83YH99T3ND, push + App Attest verified in the archive), artifact `hatly-ios-provider-1.21.0+64` (expires 2026-12-20; owner to download). PR #114 fixed the App Attest check (plutil read dotted keys as nesting) and added a plain error when the `GOOGLE_SERVICE_INFO_PLIST` secret is not the plist text. Owner replaced that secret with the `dev.hatly.customer` plist. Nothing uploaded to Apple.
+
 ### 2026-12-13 16:42 UTC — PRODUCTION RELEASE of main `061f7353` (PD-040 PR #109, download link PR #110, PD-041 PR #112) + Android bundles, by Claude (owner-authorized after QA UAT)
 - **Owner authorization (2026-12-13):** "Test on QA, release everything to the production and give me Android AAB / iOS provider package".
 - **QA evidence:** QA release `20261213T161358Z-a29a1f42341c` (run 49132683093) + QA customer app 1.21.0+64 (run 49132681470); owner UAT passed.
