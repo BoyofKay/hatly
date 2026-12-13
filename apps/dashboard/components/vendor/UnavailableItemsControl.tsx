@@ -4,14 +4,13 @@ import { useState } from 'react';
 import { VendorOrderSegment, markItemsUnavailable } from '../../lib/api/vendor-orders';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
-import { itemName } from '../../lib/orders/item-name';
 
 /**
  * "An item is not available" (PD-016). The vendor ticks the items and sends; the customer is asked to continue without them or cancel the
  * order. The vendor does not choose a replacement and does not decide anything else — there is no substitution. Only the vendor's own part.
  */
 export function UnavailableItemsControl({ segment, onDone }: { segment: VendorOrderSegment; onDone: () => void }) {
-  const { t, locale } = useLang();
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -43,7 +42,7 @@ export function UnavailableItemsControl({ segment, onDone }: { segment: VendorOr
       {removed.length > 0 && (
         <div className="mb-2 rounded border border-gray-200 bg-gray-50 p-2 text-sm text-gray-700" data-testid="vendor-removed-items">
           <p className="font-medium">{t('Taken off this order (the customer chose to continue without them):', 'حُذفت من هذا الطلب (اختار العميل المتابعة بدونها):')}</p>
-          <ul className="list-disc ps-5">{removed.map((r) => <li key={r.id}><bdi>{itemName(r, locale) ?? t('Item', 'صنف')}</bdi> × {r.quantity}</li>)}</ul>
+          <ul className="list-disc ps-5">{removed.map((r) => <li key={r.id}>{r.productNameSnapshot ?? t('Item', 'صنف')} × {r.quantity}</li>)}</ul>
         </div>
       )}
       {sent && <p role="status" className="mb-2 rounded border border-green-200 bg-green-50 p-2 text-sm text-green-900">{t('Sent. The customer was asked whether to continue without these items or cancel the order; Hatly will follow up if they do not answer.', 'تم الإرسال. سُئل العميل هل يتابع بدون هذه الأصناف أم يلغي الطلب؛ وستتابع هاتلي إن لم يرد.')}</p>}
@@ -58,7 +57,7 @@ export function UnavailableItemsControl({ segment, onDone }: { segment: VendorOr
               <li key={i.id}>
                 <label className="flex items-center gap-2">
                   <input type="checkbox" checked={selected.includes(i.id)} onChange={() => setSelected((s) => (s.includes(i.id) ? s.filter((x) => x !== i.id) : [...s, i.id]))} />
-                  <bdi>{itemName(i, locale) ?? t('Item', 'صنف')}</bdi> × {i.quantity}
+                  {i.productNameSnapshot ?? t('Item', 'صنف')} × {i.quantity}
                 </label>
               </li>
             ))}

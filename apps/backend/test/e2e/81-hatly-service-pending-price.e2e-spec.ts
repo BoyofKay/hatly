@@ -397,29 +397,6 @@ describe('E2E — Hatly Service: pending price → confirmed price', () => {
       });
     });
 
-    it('owner 2026-12-13: 0 WITH a written reason is accepted — total = the delivery fee only, the reason is stored and shown on the admin order; 0 with a too-short reason is a 400', async () => {
-      const { c, order, itemIds, deliveryFeeMinor } = await pendingOrder('Zero Price');
-      const short = await world.api('post', `/admin/orders/items/${itemIds[0]}/confirm-price`, { token: pricer.accessToken, body: { amountMinor: 0, zeroPriceReason: 'abc' } });
-      expect(short.status).toBe(400);
-      expect(short.body.error.details.code).toBe('ZERO_PRICE_REASON_REQUIRED');
-      const ok = await world.api('post', `/admin/orders/items/${itemIds[0]}/confirm-price`, { token: pricer.accessToken, body: { amountMinor: 0, zeroPriceReason: 'Customer paid the pharmacy directly' } });
-      expect(ok.status).toBe(201);
-      expect(await details(c, order.id)).toMatchObject({ hasPendingPricing: false, subtotalMinor: 0, totalMinor: deliveryFeeMinor });
-      const [row] = await world.ds.query('SELECT amount_minor, zero_price_reason, recorded_by_role FROM ad_hoc_purchase_records WHERE order_item_id = $1', [itemIds[0]]);
-      expect(Number(row.amount_minor)).toBe(0);
-      expect(row).toMatchObject({ zero_price_reason: 'Customer paid the pharmacy directly', recorded_by_role: 'ADMIN' });
-      const adminView = expectData<any>(await world.api('get', `/admin/orders/${order.id}`, { token: (await s.superAdmin()).accessToken }));
-      const item = adminView.segments.flatMap((sg: any) => sg.items).find((i: any) => i.id === itemIds[0]);
-      expect(item).toMatchObject({ actualAmountMinor: 0, priceStatus: 'CONFIRMED', zeroPriceReason: 'Customer paid the pharmacy directly' });
-    });
-
-    it('the database itself refuses a 0 price with no reason (check constraint), whatever path writes it', async () => {
-      const { itemIds } = await pendingOrder('Zero Guard');
-      await expect(
-        world.ds.query(`INSERT INTO ad_hoc_purchase_records (order_item_id, amount_minor, recorded_by_role) VALUES ($1, 0, 'ADMIN')`, [itemIds[0]]),
-      ).rejects.toThrow(/chk_ad_hoc_purchase_record_zero_reason/);
-    });
-
     it('is refused for an order that was cancelled, and for an item that is not a Hatly Service request', async () => {
       const { c, order, itemIds } = await pendingOrder('Cancelled');
       // (the customer's own cancel window closes at READY_FOR_PICKUP; an admin cancels)

@@ -18,7 +18,6 @@ import { OrderStateMachineService } from './order-state-machine.service';
 import { OrderSegmentCancellationService } from './order-segment-cancellation.service';
 import { OrderPaymentGateService, assertNoPriceHold } from './order-payment-gate.service';
 import { recordSegmentEvent } from './segment-events.util';
-import { segmentHasCustomItem } from './price-decline-scope';
 import { RequestContextService } from '../../common/request-context/request-context.service';
 
 /**
@@ -245,11 +244,8 @@ export class OrderVendorSegmentStateMachineService {
       // PD-038 (owner 2026-12-13, replaces the VN-09 hold): the store accepts and prepares an order that waits for a price, and the
       // driver is sent — only READY waits: every custom item priced (above) and, with the acceptance switch ON, the customer's acceptance.
       // A Hatly/Wasally service segment is ready for a driver at once; its gate is the driver's pickup (order state machine).
-      // Owner 2026-12-13: only a store part that HAS a custom request waits for the acceptance — a menu-only store of the same order
-      // marks Ready (and hands over to the driver) at once; if the customer declines, only the custom-request parts are cancelled.
       if (parentOrder && params.to === OrderVendorSegmentStatus.READY_FOR_PICKUP && segment.groupType !== CartGroupType.AD_HOC_SERVICE) {
-        const live = (await manager.find(OrderItem, { where: { orderVendorSegmentId: segment.id } })).filter((i) => !i.removedAt);
-        if (segmentHasCustomItem({ items: live })) assertNoPriceHold(parentOrder);
+        assertNoPriceHold(parentOrder);
       }
 
       // Cancelling (rejecting) a segment recomputes the order's money from the remaining segments (PD-002/PD-003/PD-004): the segment's

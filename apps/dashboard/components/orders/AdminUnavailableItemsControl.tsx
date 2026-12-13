@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { send } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
-import { itemName } from '../../lib/orders/item-name';
 
 /** The order statuses in which an item can still be taken off (the backend's ITEM_REMOVAL_ORDER_STATUSES; it re-checks). */
 const EDITABLE_ORDER_STATUSES = ['PENDING', 'CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP', 'ASSIGNED_TO_DRIVER'];
@@ -18,10 +17,10 @@ export function AdminUnavailableItemsControl({ segmentId, segmentStatus, orderSt
   segmentId: string;
   segmentStatus: string;
   orderStatus: string;
-  items: Array<{ id: string; productId: string | null; productNameSnapshot: string | null; productNameArSnapshot?: string | null; quantity: number }>;
+  items: Array<{ id: string; productId: string | null; productNameSnapshot: string | null; quantity: number }>;
   onDone: () => void;
 }) {
-  const { t, locale } = useLang();
+  const { t } = useLang();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [note, setNote] = useState('');
@@ -74,7 +73,7 @@ export function AdminUnavailableItemsControl({ segmentId, segmentStatus, orderSt
               <li key={i.id}>
                 <label className="flex min-h-[36px] items-center gap-2">
                   <input type="checkbox" checked={selected.includes(i.id)} onChange={() => setSelected((s) => (s.includes(i.id) ? s.filter((x) => x !== i.id) : [...s, i.id]))} />
-                  <bdi>{itemName(i, locale) ?? t('Item', 'منتج')}</bdi> × {i.quantity}
+                  <bdi>{i.productNameSnapshot ?? t('Item', 'منتج')}</bdi> × {i.quantity}
                 </label>
               </li>
             ))}

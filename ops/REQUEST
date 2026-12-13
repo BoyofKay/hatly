@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-13T15:01:49Z (PD-040: zero price with reason, external order form button/popup, searchable lists, External auto-dispatch, multi-store part decline, driver goods fix, Arabic item names, no double Hatly/Wasaly add; PR #109, main 90f1c10d; migration 1700013800000). Keeps the QA-only app download redirect already on this branch.
+ACTION=deploy
+# requested 2026-12-13T15:16:19Z by owner: Production = the live release (main 5be8626c, release 20261213T115911Z) + ONLY the app download link /download (PR #110). PD-040 (PR #109) and migration 1700013800000 are NOT included; they wait for QA app UAT.

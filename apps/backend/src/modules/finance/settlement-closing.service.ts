@@ -188,10 +188,7 @@ export class SettlementClosingService {
               coalesce((SELECT sum(s.subtotal_minor - s.store_paid_discount_minor) FROM order_vendor_segments s
                          WHERE s.order_id = o.id AND s.deleted_at IS NULL AND s.group_type = 'CATALOG' AND s.vendor_branch_id IS NOT NULL AND s.status <> 'CANCELLED'), 0)
               + coalesce((SELECT sum(a.amount_minor) FROM ad_hoc_purchase_records a JOIN order_items i ON i.id = a.order_item_id
-                         JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
-                         -- 2026-12-13: only live Hatly/Wasaly parts — a store's custom-request price is already in that store's subtotal above,
-                         -- and a cancelled part (e.g. a store whose price the customer declined) was never collected.
-                         WHERE g.order_id = o.id AND g.group_type = 'AD_HOC_SERVICE' AND g.status <> 'CANCELLED' AND g.deleted_at IS NULL), 0) AS goods,
+                         JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id WHERE g.order_id = o.id), 0) AS goods,
               coalesce((SELECT sum(r.remainder_amount_minor) FROM driver_cash_remainders r WHERE r.order_id = o.id AND r.status = 'APPROVED'), 0) AS change_approved,
               EXISTS (SELECT 1 FROM driver_cash_remainders r WHERE r.order_id = o.id AND r.status = 'PENDING_REVIEW') AS change_pending,
               e.id AS commission_event_id, e.amount_minor AS commission, (e.rate_snapshot ->> 'baseAmountMinor') AS fee

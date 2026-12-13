@@ -11,7 +11,6 @@ import { VendorOrderDetailView } from '../../../components/vendor/VendorOrderDet
 import { useLang } from '../../../lib/ui/lang';
 import { useVendorOrdersFeed } from '../../../lib/vendor/orders-feed';
 import { FULFILLMENT, PAYMENT_METHOD, pick } from '../../../lib/vendor/labels';
-import { itemName } from '../../../lib/orders/item-name';
 
 /**
  * The vendor's incoming-orders board. Every card is one of YOUR parts of an order (the server only ever sends those), sitting in the column for
@@ -123,7 +122,7 @@ export default function VendorOrdersBoard() {
         <ul className="mt-2 space-y-0.5 text-sm text-gray-800">
           {segment.items.slice(0, 4).map((i) => (
             <li key={i.id} className="flex justify-between gap-2">
-              <span className="min-w-0 truncate"><bdi>{itemName(i, locale) ?? i.freeTextDescriptionSnapshot ?? '—'}</bdi></span>
+              <span className="min-w-0 truncate"><bdi>{i.productNameSnapshot ?? i.freeTextDescriptionSnapshot ?? '—'}</bdi></span>
               <span className="shrink-0 tabular-nums text-gray-500">{i.pricingUnitSnapshot === 'WEIGHT' && i.requestedWeightGrams ? grams(i.actualWeightGrams ?? i.requestedWeightGrams) : `× ${i.quantity}`}</span>
             </li>
           ))}

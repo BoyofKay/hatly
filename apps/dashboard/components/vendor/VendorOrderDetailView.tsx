@@ -15,7 +15,6 @@ import { apiErrorMessage } from '../../lib/api/errors';
 import { markOrderCollected } from '../../lib/api/order-collection';
 import { UnavailableItemsControl } from '../../components/vendor/UnavailableItemsControl';
 import { useLang } from '../../lib/ui/lang';
-import { itemName } from '../../lib/orders/item-name';
 
 /**
  * CONFIRMED (closed rule — segment lifecycle is authoritative,
@@ -52,7 +51,7 @@ const SEGMENT_LOCKED_ORDER_STATUSES = ['PICKED_UP', 'ON_THE_WAY', 'DELIVERED', '
 
 /** The vendor's own order view: the full page (`/orders/:id`) and the quick-view drawer on the incoming-orders board share this body. */
 export function VendorOrderDetailView({ id, embedded = false, onChanged }: { id: string; embedded?: boolean; onChanged?: () => void }) {
-  const { t, locale } = useLang();
+  const { t } = useLang();
   const loadedOnce = useRef(false);
   const [order, setOrder] = useState<VendorOrder | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -273,7 +272,7 @@ export function VendorOrderDetailView({ id, embedded = false, onChanged }: { id:
                 <li key={item.id} className="py-2">
                   <div className="flex items-center justify-between">
                     <span>
-                      <bdi>{itemName(item, locale) ?? item.freeTextDescriptionSnapshot ?? t('Item', 'صنف')}</bdi>
+                      {item.productNameSnapshot ?? item.freeTextDescriptionSnapshot ?? t('Item', 'صنف')}
                       {!isWeighted && ` x${item.quantity}`}
                     </span>
                     {item.unitPriceMinor != null && (

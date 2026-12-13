@@ -46,28 +46,11 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     if (!accept) {
-      final pc = widget.order.priceConfirmation;
-      final partOnly = pc != null && pc.declineCancelsPart;
-      // The store names in the customer's language (from the order's own store parts), joined with that language's comma.
-      final lang = Localizations.localeOf(context).languageCode;
-      final names = pc == null
-          ? const <String>[]
-          : widget.order.segments
-              .where((g) => pc.declineSegmentIds.contains(g.id))
-              .map((g) => g.vendorNameFor(lang) ?? '')
-              .where((n) => n.isNotEmpty)
-              .toList();
-      final stores = (names.isNotEmpty ? names : (pc?.declineStores ?? const <String>[]))
-          .join(lang == 'ar' ? '، ' : ', ');
       final sure = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(partOnly
-              ? l10n.orderPriceDeclinePartConfirmTitle
-              : l10n.orderPriceDeclineConfirmTitle),
-          content: Text(partOnly && stores.isNotEmpty
-              ? l10n.orderPriceDeclinePartConfirmBody(stores)
-              : l10n.orderPriceDeclineConfirmBody),
+          title: Text(l10n.orderPriceDeclineConfirmTitle),
+          content: Text(l10n.orderPriceDeclineConfirmBody),
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(c).pop(false),
@@ -75,9 +58,7 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
             TextButton(
                 key: const Key('order-price-decline-confirm'),
                 onPressed: () => Navigator.of(c).pop(true),
-                child: Text(partOnly
-                    ? l10n.orderPriceDeclinePart
-                    : l10n.orderPriceDecline)),
+                child: Text(l10n.orderPriceDecline)),
           ],
         ),
       );
@@ -184,11 +165,8 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
         TextButton(
           key: const Key('order-price-decline'),
           onPressed: _busy ? null : () => _answer(false),
-          child: Text(
-              pc.declineCancelsPart
-                  ? l10n.orderPriceDeclinePart
-                  : l10n.orderPriceDecline,
-              style: TextStyle(color: p.urgent)),
+          child:
+              Text(l10n.orderPriceDecline, style: TextStyle(color: p.urgent)),
         ),
       ]),
     );

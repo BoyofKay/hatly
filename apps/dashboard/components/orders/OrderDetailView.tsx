@@ -31,7 +31,6 @@ import { StoreMessageButton } from './StoreMessageButton';
 import { AdminUnavailableItemsControl } from './AdminUnavailableItemsControl';
 import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/orders/store-message';
 import { resolveMediaUrl } from '../../lib/media-url';
-import { itemName } from '../../lib/orders/item-name';
 
 /**
  * M3b (Launch-Readiness Gap Audit, G-04). Reuses the EXISTING
@@ -207,21 +206,12 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                   </button>
                   <button type="button" disabled={priceBusy !== null} data-testid="price-decline-for-customer"
                     onClick={async () => {
-                      const ids = detail.priceConfirmation?.declineSegmentIds ?? [];
-                      const names = detail.segments.filter((g) => ids.includes(g.id))
-                        .map((g) => (locale === 'ar' ? g.storeContact?.vendorNameAr || g.vendorName : g.vendorName || g.storeContact?.vendorNameAr) ?? '').filter(Boolean);
-                      const stores = (names.length ? names : detail.priceConfirmation?.declineStores ?? []).join(locale === 'ar' ? '، ' : ', ');
-                      const partOnly = detail.priceConfirmation?.declineCancels === 'PART';
-                      if (!window.confirm(partOnly
-                        ? tl(`The customer declined the price? Only the part from ${stores} will be cancelled; the other stores continue.`, `العميل رفض السعر؟ سيُلغى الجزء الخاص بـ ${stores} فقط، وتستمر باقي المتاجر.`)
-                        : tl('The customer declined the price? The order will be cancelled.', 'العميل رفض السعر؟ سيتم إلغاء الطلب.'))) return;
+                      if (!window.confirm(tl('The customer declined the price? The order will be cancelled.', 'العميل رفض السعر؟ سيتم إلغاء الطلب.'))) return;
                       setPriceBusy('decline'); setPriceError(null);
                       try { await declinePriceForCustomer(detail.id); await refresh(); } catch (e) { setPriceError(apiErrorMessage(e, tl('Could not record the decline.', 'تعذّر تسجيل الرفض.'))); } finally { setPriceBusy(null); }
                     }}
                     className="min-h-[40px] rounded-lg border border-red-300 bg-white px-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                    {priceBusy === 'decline' ? '…' : detail.priceConfirmation?.declineCancels === 'PART'
-                      ? tl('Customer declined — cancel the custom-request part', 'العميل رفض — إلغاء جزء الطلب المخصص')
-                      : tl('Customer declined — cancel the order', 'العميل رفض — إلغاء الطلب')}
+                    {priceBusy === 'decline' ? '…' : tl('Customer declined — cancel the order', 'العميل رفض — إلغاء الطلب')}
                   </button>
                   {priceError && <p role="alert" className="w-full text-xs text-red-700">{priceError}</p>}
                 </div>
@@ -288,7 +278,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                         ) : (
                         <li key={item.id} className={isSpecialItem(item) ? 'my-1 rounded-lg border border-red-200 bg-red-50 px-2 py-1.5' : 'py-1.5'} data-testid={isSpecialItem(item) ? `special-item-${item.id}` : undefined}>
                           <div className="flex items-baseline justify-between gap-3">
-                            <span className="min-w-0"><bdi>{itemName(item, locale) ?? item.freeTextDescription ?? t('detailCustomItem')}</bdi> <span className="text-gray-500">&times; {item.quantity}</span></span>
+                            <span className="min-w-0">{item.productNameSnapshot ?? item.freeTextDescription ?? t('detailCustomItem')} <span className="text-gray-500">&times; {item.quantity}</span></span>
                             {/* UAT 2026-11-29: the LINE amount (as ordered), not the unit price — a weighed item's unit price is per kg. */}
                             {(item.estimatedAmountMinor ?? (item.unitPriceMinor != null ? item.unitPriceMinor * item.quantity : null)) != null && (
                               <span className="shrink-0 tabular-nums text-gray-600" data-testid={`item-amount-${item.id}`}>{money((item.estimatedAmountMinor ?? item.unitPriceMinor! * item.quantity)!)}</span>

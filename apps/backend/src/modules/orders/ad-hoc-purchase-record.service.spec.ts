@@ -346,25 +346,10 @@ describe('AdHocPurchaseRecordService.confirmHatlyServicePrice (operations confir
     await expect(service.confirmHatlyServicePrice('item-1', 25000, 'admin-1')).rejects.toBeInstanceOf(ConflictException);
   });
 
-  it.each([-5, 1.5, NaN])('rejects a negative or non-integer amount (%s) before touching anything', async (amount) => {
+  it.each([0, -5, 1.5, NaN])('rejects a non-positive-integer amount (%s) before touching anything', async (amount) => {
     const { service, records } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
     await expect(service.confirmHatlyServicePrice('item-1', amount, 'admin-1')).rejects.toMatchObject({ response: { details: { code: 'INVALID_FINAL_AMOUNT' } } });
     expect(records.size).toBe(0);
-  });
-
-  it.each([undefined, '', '   ', 'abc '])('owner 2026-12-13: a price of 0 without a real reason (%p) is refused with ZERO_PRICE_REASON_REQUIRED', async (reason) => {
-    const { service, records } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
-    await expect(service.confirmHatlyServicePrice('item-1', 0, 'admin-1', reason as any)).rejects.toMatchObject({ response: { details: { code: 'ZERO_PRICE_REASON_REQUIRED' } } });
-    expect(records.size).toBe(0);
-  });
-
-  it('owner 2026-12-13: a price of 0 WITH a reason is recorded (reason kept), totals finalize and nothing is owed to the driver', async () => {
-    const { service, orders, items, financialEventService } = buildHarness({ items: [hatlyItem()], segments: [hatlySegment()], orders: [pendingOrder()] });
-    const { record } = await service.confirmHatlyServicePrice('item-1', 0, 'admin-1', '  Customer already paid the shop  ');
-    expect(record).toMatchObject({ amountMinor: 0, recordedByRole: 'ADMIN', zeroPriceReason: 'Customer already paid the shop' });
-    expect(items.get('item-1').actualAmountMinor).toBe(0);
-    expect(orders.get('order-1')).toMatchObject({ subtotalMinor: 0, totalMinor: 11000, amountDueMinor: 11000, hasPendingAdHocPricing: false });
-    expect(financialEventService.record).not.toHaveBeenCalled();
   });
 
   it('VN-09: operations also price a store custom request (on behalf of the store) — but never a catalog product', async () => {

@@ -298,12 +298,6 @@ export class DriverRankingService {
           longitude: firstSegment.adHocPickupLongitudeSnapshot,
         };
       }
-      // PD-039: an External / Direct order created by Operations starts where Operations said (the pin, the store or the default point),
-      // stored on the segment — never the drop-off address (which may have no point at all).
-      if (order.externalKind) {
-        if (firstSegment.adHocPickupLatitudeSnapshot == null || firstSegment.adHocPickupLongitudeSnapshot == null) return null;
-        return { latitude: firstSegment.adHocPickupLatitudeSnapshot, longitude: firstSegment.adHocPickupLongitudeSnapshot };
-      }
       // DELIVER_TO_PLACE — starting point is the customer's own address. PD-009: an address located only by its Delivery Zone
       // has no point to rank from; no coordinate is invented (not even the zone's representative one), so the order is left to
       // manual dispatch — the same fail-closed outcome as any other unresolvable pickup.

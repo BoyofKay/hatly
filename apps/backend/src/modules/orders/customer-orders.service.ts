@@ -1,5 +1,4 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { priceDeclineScope } from './price-decline-scope';
 import { OrderVendorSegmentStatus } from './order-vendor-segment-status.enum';
 import { loadRefundSummary, OrderRefundSummary } from './order-refund-summary';
 import { loadSegmentHistory, SegmentHistoryEntry } from './order-segment-history';
@@ -219,7 +218,7 @@ export interface CustomerOrderDetailsView {
   payment: CustomerOrderPaymentView | null;
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
-  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[]; declineSegmentIds: string[] } | null;
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
   /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
   priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
   cancelledByRole: string | null;
@@ -254,7 +253,7 @@ export interface CustomerOrderTrackingView {
   customerCanCancel: boolean;
   cancellationReason: string | null;
   /** VN-09: Operations price the request, the customer accepts it before this time (null = no price to accept). */
-  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels: 'ORDER' | 'PART'; declineStores: string[]; declineSegmentIds: string[] } | null;
+  priceConfirmation: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
   /** PD-037: an order not held for acceptance — the price, once set, and the customer's optional acknowledgement. Null otherwise. */
   priceNotice: { status: 'PRICING' | 'PRICE_SET' | 'ACKNOWLEDGED'; readyAt: string | null; acknowledgedAt: string | null } | null;
 }
@@ -406,7 +405,7 @@ export class CustomerOrdersService {
       customerCanCancel: customerCancellationBlock(order.status, order.segments, (await servicePurchaseRecordedFor((q, v) => this.ordersRepository.query(q, v), [order.id])).has(order.id)) === null,
       payment: this.paymentView(order, payment),
       cancellationReason: order.cancellationReason ?? null,
-      priceConfirmation: priceConfirmationView(order, order.segments),
+      priceConfirmation: priceConfirmationView(order),
       priceNotice: priceNoticeView(order),
       cancelledByRole: order.cancelledByRole ?? null,
       failureReason: order.failureReason ?? null,
@@ -508,7 +507,7 @@ export class CustomerOrdersService {
       },
       customerCanCancel: customerCancellationBlock(order.status, order.segments, (await servicePurchaseRecordedFor((q, v) => this.ordersRepository.query(q, v), [order.id])).has(order.id)) === null,
       cancellationReason: order.cancellationReason ?? null,
-      priceConfirmation: priceConfirmationView(order, order.segments),
+      priceConfirmation: priceConfirmationView(order),
       priceNotice: priceNoticeView(order),
     };
   }
@@ -627,23 +626,10 @@ export class CustomerOrdersService {
 }
 
 /** VN-09: where the customer's price acceptance stands. */
-export function priceConfirmationView(
-  order: { requiresPriceConfirmation?: boolean; priceConfirmationDueAt?: Date | null; priceConfirmedAt?: Date | null },
-  segments: Parameters<typeof priceDeclineScope>[0] = [],
-) {
+export function priceConfirmationView(order: { requiresPriceConfirmation?: boolean; priceConfirmationDueAt?: Date | null; priceConfirmedAt?: Date | null }) {
   if (!order.requiresPriceConfirmation) return null;
   const status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED' = order.priceConfirmedAt ? 'ACCEPTED' : order.priceConfirmationDueAt ? 'AWAITING_CUSTOMER' : 'PRICING';
-  // Owner 2026-12-13: on an order from several stores a decline cancels only the stores with a custom request — the app says which.
-  const scope = priceDeclineScope(segments);
-  return {
-    status,
-    dueAt: order.priceConfirmationDueAt?.toISOString() ?? null,
-    confirmedAt: order.priceConfirmedAt?.toISOString() ?? null,
-    declineCancels: scope.partial ? ('PART' as const) : ('ORDER' as const),
-    declineStores: scope.declinedStoreNames,
-    // The store parts a decline cancels — the apps name them from their own (Arabic / English) store names.
-    declineSegmentIds: scope.declinedSegmentIds,
-  };
+  return { status, dueAt: order.priceConfirmationDueAt?.toISOString() ?? null, confirmedAt: order.priceConfirmedAt?.toISOString() ?? null };
 }
 
 /** PD-037: an order placed while the customer's acceptance was off — told the price, may acknowledge it (optional, no deadline). */

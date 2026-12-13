@@ -13,10 +13,8 @@ export interface ConfirmedPrice {
 }
 
 /** `POST admin/orders/items/:itemId/confirm-price` — the backend validates, authorizes and recomputes the order totals. */
-export async function confirmHatlyServicePrice(itemId: string, amountMinor: number, zeroPriceReason?: string): Promise<ConfirmedPrice> {
-  // Owner 2026-12-13: a price of 0 is allowed only with a written reason (at least 5 characters, checked again by the backend).
-  const body = amountMinor === 0 ? { amountMinor, zeroPriceReason } : { amountMinor };
-  const res = await apiClient.post(`/admin/orders/items/${itemId}/confirm-price`, body);
+export async function confirmHatlyServicePrice(itemId: string, amountMinor: number): Promise<ConfirmedPrice> {
+  const res = await apiClient.post(`/admin/orders/items/${itemId}/confirm-price`, { amountMinor });
   return res.data.data;
 }
 
@@ -43,8 +41,6 @@ export function classifyPricingError(err: unknown): PricingFailure {
       return { kind: 'ERROR', message: 'errNotHatlyService' };
     case 'INVALID_FINAL_AMOUNT':
       return { kind: 'ERROR', message: 'errInvalidAmount' };
-    case 'ZERO_PRICE_REASON_REQUIRED':
-      return { kind: 'ERROR', message: 'errZeroReason' };
   }
   switch (response.status) {
     case 403:

@@ -190,7 +190,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   void _backToForm() => setState(() => _phase = _Phase.form);
 
   Future<void> _submit(String? existingGroupId) async {
-    if (_isSubmitting || _addedHere) return;
+    if (_isSubmitting) return;
     final l10n = AppLocalizations.of(context);
     setState(() {
       _isSubmitting = true;
@@ -252,9 +252,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       final router = GoRouter.of(context);
       messenger.showSnackBar(
           SnackBar(content: Text(l10n.hatlyServiceAddedConfirmation)));
-      // The cart REPLACES this screen (owner 2026-12-13): Back from the cart or checkout must not return to a filled-in
-      // request whose "Add to cart" would add the same request a second time.
-      router.pushReplacement('/cart');
+      router.push('/cart');
     } catch (_) {
       if (mounted) setState(() => _errorMessage = l10n.somethingWentWrong);
     } finally {

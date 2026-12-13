@@ -167,15 +167,9 @@ export class AdHocPurchaseRecordService {
     orderItemId: string,
     amountMinor: number,
     adminUserId: string,
-    zeroPriceReason?: string | null,
   ): Promise<{ record: AdHocPurchaseRecord; alreadyApplied: boolean }> {
-    // Owner 2026-12-13: Operations may enter 0 (free item, the store gave it, nothing to buy…) but only with a written reason.
-    const reason = typeof zeroPriceReason === 'string' ? zeroPriceReason.trim().slice(0, 500) : '';
-    if (!Number.isInteger(amountMinor) || amountMinor < 0) {
-      throw new BadRequestException({ message: 'amountMinor must be 0 or a positive integer.', details: { code: 'INVALID_FINAL_AMOUNT' } });
-    }
-    if (amountMinor === 0 && reason.length < 5) {
-      throw new BadRequestException({ message: 'A price of 0 needs a reason of at least 5 characters.', details: { code: 'ZERO_PRICE_REASON_REQUIRED' } });
+    if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
+      throw new BadRequestException({ message: 'amountMinor must be a positive integer.', details: { code: 'INVALID_FINAL_AMOUNT' } });
     }
     return this.dataSource.transaction(async (manager) => {
       const item = await this.lockOrderThenItem(manager, orderItemId);
@@ -213,7 +207,7 @@ export class AdHocPurchaseRecordService {
         recordedByRole: 'ADMIN',
         recordedByUserId: adminUserId,
         recordedByDriverId: null,
-      }, amountMinor === 0 ? reason : null);
+      });
       return { record, alreadyApplied: false };
     });
   }
@@ -269,11 +263,8 @@ export class AdHocPurchaseRecordService {
     segment: OrderVendorSegment,
     amountMinor: number,
     recorder: { recordedByRole: 'DRIVER' | 'VENDOR' | 'ADMIN'; recordedByDriverId: string | null; recordedByUserId: string | null },
-    zeroPriceReason: string | null = null,
   ): Promise<AdHocPurchaseRecord> {
-    // Only Operations may record 0, and only with a reason (checked by the caller); every other path stays strictly positive.
-    const zeroAllowed = recorder.recordedByRole === 'ADMIN' && amountMinor === 0 && !!zeroPriceReason;
-    if (!Number.isInteger(amountMinor) || (amountMinor <= 0 && !zeroAllowed)) {
+    if (!Number.isInteger(amountMinor) || amountMinor <= 0) {
       throw new BadRequestException({
         message: 'amountMinor must be a positive integer.',
         details: { code: 'INVALID_FINAL_AMOUNT' },
@@ -296,7 +287,6 @@ export class AdHocPurchaseRecordService {
       manager.create(AdHocPurchaseRecord, {
         orderItemId: item.id,
         amountMinor,
-        zeroPriceReason: amountMinor === 0 ? zeroPriceReason : null,
         recordedByRole: recorder.recordedByRole,
         recordedByDriverId: recorder.recordedByDriverId,
         recordedByUserId: recorder.recordedByUserId,
@@ -382,8 +372,7 @@ export class AdHocPurchaseRecordService {
       `SELECT r.order_item_id, r.amount_minor FROM ad_hoc_purchase_records r
          JOIN order_items i ON i.id = r.order_item_id
          JOIN order_vendor_segments g ON g.id = i.order_vendor_segment_id
-        WHERE g.order_id = $1 AND g.group_type = 'AD_HOC_SERVICE' AND r.recorded_by_role = 'ADMIN' AND i.removed_at IS NULL
-          AND r.amount_minor > 0`,
+        WHERE g.order_id = $1 AND g.group_type = 'AD_HOC_SERVICE' AND r.recorded_by_role = 'ADMIN' AND i.removed_at IS NULL`,
       [orderId],
     );
     for (const r of rows) {

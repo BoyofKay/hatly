@@ -52,16 +52,6 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
-### 2026-12-13 12:01 UTC — PRODUCTION RELEASE of backend + admin panel `5be8626c` (PR #107: PD-038 price flow, PD-039 External & Direct orders, checkout clean-up; also PD-037 from PR #106), by Claude (owner-authorized)
-- **Owner authorization (2026-12-13):** "Push the changes to the admin panel prod and the database until I finish the testing for the QA customer and the driver" — to remove the price-acceptance bottleneck now. **Server + database + admin panel only; the customer and driver apps are NOT released** (QA UAT of customer `1.19.0+62` and driver `1.7.0+37` in progress).
-- **No approval tag**: the owner released ahead of device UAT; tag `approved-YYYY-MM-DD` after the apps pass (tag push is blocked from the session — owner to add).
-- **Deployed:** `ACTION=deploy`, run 49106749841 (ops-request `2a12f67` = main `5be8626c` + `ops/REQUEST`). Production release **`20261213T115911Z-5906d49ec835`**. Rollback target: `20261212T124118Z-e0c80026021b` (`ACTION=rollback RELEASE=20261212T124118Z-e0c80026021b`; the migrations are additive, the old release works with them).
-- **Backup:** `hatly-prod-20261213T120109Z.dump` + uploads `hatly-prod-uploads-20261213T120111Z.tar.gz`; restore drill OK (125 tables, 136 migrations, 270 users); migrate took a second backup `hatly-prod-20261213T120119Z.dump`. Off-site copy still NOT CONFIGURED.
-- **Migrations applied (136 → 138):** `1700013600000-PriceAcknowledgementOption` (PD-037 switch; default ON = unchanged behaviour until turned off), `1700013700000-ExternalOrdersAndPriceFlow` (system accounts, external order columns, price-confirmed-by). No pending migrations remain.
-- **Smoke:** backend and dashboard healthy; readiness `{"database":"up","redis":"up"}`; dashboard `/privacy` 200; 0 recent backend errors.
-- **Compatibility with the apps in the field:** additive API only. Older driver apps show the server's two-language "price not accepted / not entered" message at pickup and do not show the External / Direct label (a blank customer name on an External order without a contact name) until driver `1.7.0` is released. Older customer apps keep the earlier pricing wording and do not offer the Wasaly "To" change at checkout.
-- **Open owner question:** in a multi-store order with the switch ON, a store with no custom request also waits for the customer's acceptance before Ready (kept, safer).
-
 ### 2026-12-12 15:36 UTC — Second super admin on Production (owner-approved), by Claude
 - **Why:** the owner and his brother shared one super admin account, and staff accounts allow one sign-in at a time (PD-032 D), so each sign-in signed the other out. Owner chose option 1b: a second super admin with the same powers.
 - **How:** new ops action `ACTION=super-admin` (PR #104): `show`, `promote <last4>`, `demote <last4>`. Each change is one transaction with a guard (exactly one match; never leaves zero super admins), a session-version bump and an `admin_audit_logs` row. No password passes through it.

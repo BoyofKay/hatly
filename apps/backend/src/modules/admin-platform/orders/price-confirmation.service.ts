@@ -8,11 +8,6 @@ import { OrderVendorSegmentStateMachineService } from '../../orders/order-vendor
 import { OrderVendorSegmentStatus } from '../../orders/order-vendor-segment-status.enum';
 import { AdminOrderExtrasService, ADMIN_CANCELLABLE_STATUSES } from './admin-order-extras.service';
 import { Role } from '../../../common/enums/role.enum';
-import { OrderVendorSegment } from '../../orders/entities/order-vendor-segment.entity';
-import { priceDeclineScope } from '../../orders/price-decline-scope';
-
-/** What a decline (or the time running out) did: the whole order, or only the store parts with a custom request. */
-export type PriceDeclineResult = { orderId: string; scope: 'ORDER' | 'PART'; cancelledSegmentIds: string[] };
 
 /**
  * Owner UAT 2026-11-28 (VN-09). An order placed with an unpriced request (Hatly, or a store's custom request) is priced by Operations;
@@ -65,7 +60,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** PD-038: Operations record the customer's decline — the order is cancelled exactly as when the customer declines in the app. */
-  async declineForCustomer(staffUserId: string, orderId: string, note?: string): Promise<PriceDeclineResult> {
+  async declineForCustomer(staffUserId: string, orderId: string, note?: string): Promise<{ orderId: string }> {
     const order = await this.ds.getRepository(Order).findOne({ where: { id: orderId } });
     if (!order) throw new NotFoundException('Order not found.');
     if (order.priceConfirmedAt) {
@@ -73,7 +68,8 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
     }
     this.assertOpen(order);
     const text = typeof note === 'string' ? note.trim().slice(0, 300) : '';
-    return this.cancelForPrice(orderId, { id: staffUserId, role: Role.ADMIN }, 'PRICE_DECLINED', `Operations recorded that the customer declined the price${text ? ` (${text})` : ''}`);
+    await this.orders.cancel(orderId, { id: staffUserId, role: Role.ADMIN }, 'PRICE_DECLINED', `Operations recorded that the customer declined the price${text ? ` (${text})` : ''}`);
+    return { orderId };
   }
 
   private async acceptAs(orderId: string, by: { customerId?: string; staffUserId?: string }): Promise<{ orderId: string; priceConfirmedAt: string }> {
@@ -130,59 +126,15 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
     return { orderId, priceAcknowledgedAt: at.toISOString() };
   }
 
-  async decline(customerId: string, orderId: string): Promise<PriceDeclineResult> {
+  async decline(customerId: string, orderId: string): Promise<{ orderId: string }> {
     const order = await this.ds.getRepository(Order).findOne({ where: { id: orderId } });
     if (!order || order.customerId !== customerId) throw new NotFoundException('Order not found.');
     if (order.priceConfirmedAt) {
       throw new ConflictException({ message: 'You already accepted this price.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
     }
     this.assertOpen(order);
-    return this.cancelForPrice(orderId, { id: null, role: Role.ADMIN }, 'PRICE_DECLINED', 'the customer declined the price');
-  }
-
-  /**
-   * Owner 2026-12-13: a decline / expiry on an order from several stores cancels ONLY the store parts with a custom request (each exactly as
-   * a store rejecting its own part: its items and the additional-store fee leave the total, the base delivery fee stays — PD-002/003/004 —
-   * and the customer is told that part was cancelled). The rest continues without waiting for an acceptance. When nothing would be left,
-   * or for a Hatly / Wasaly request, the whole order is cancelled as before.
-   */
-  private async cancelForPrice(orderId: string, actor: { id: string | null; role: Role }, code: 'PRICE_DECLINED' | 'PRICE_NOT_CONFIRMED', reason: string): Promise<PriceDeclineResult> {
-    const segments = await this.ds.getRepository(OrderVendorSegment).find({ where: { orderId }, relations: { items: true } });
-    const scope = priceDeclineScope(segments);
-    if (!scope.partial) {
-      await this.orders.cancel(orderId, actor, code, reason);
-      return { orderId, scope: 'ORDER', cancelledSegmentIds: [] };
-    }
-    const partReason = code === 'PRICE_DECLINED' ? `Price declined — ${reason}` : `Price not accepted in time — ${reason}`;
-    let partiallyCancelled = false;
-    const afterOrderCancelled: Array<() => Promise<void>> = [];
-    await this.ds.transaction(async (m) => {
-      // Each part through the store-part state machine (part row, then order row: the same lock order as a store rejecting its part).
-      for (const segmentId of scope.declinedSegmentIds) {
-        const r = await this.segments.transitionInTransaction(m, {
-          segmentId,
-          to: OrderVendorSegmentStatus.CANCELLED,
-          actorUserId: actor.id,
-          actorRole: actor.role,
-          system: actor.id === null,
-          reason: partReason,
-        });
-        partiallyCancelled ||= r.partiallyCancelled;
-        if (r.afterOrderCancelled) afterOrderCancelled.push(r.afterOrderCancelled);
-      }
-      // Under the order lock taken above: the customer may have accepted in the meantime — then nothing is cancelled.
-      const order = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
-      if (!order || order.priceConfirmedAt) {
-        throw new ConflictException({ message: 'The price was already accepted.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
-      }
-      // What remains is menu items only, whose prices were known at checkout: no acceptance is waited for any more.
-      await m.update(Order, { id: orderId }, { requiresPriceConfirmation: false, priceConfirmationDueAt: null });
-    });
-    for (const run of afterOrderCancelled) await run();
-    if (partiallyCancelled) {
-      await this.segments.afterPartCancelled(orderId).catch((e) => this.logger.warn(`advance after partial decline failed for ${orderId}: ${(e as Error).message}`));
-    }
-    return { orderId, scope: 'PART', cancelledSegmentIds: scope.declinedSegmentIds };
+    await this.orders.cancel(orderId, { id: null, role: Role.ADMIN }, 'PRICE_DECLINED', 'the customer declined the price');
+    return { orderId };
   }
 
   private assertOpen(order: Order): void {
@@ -215,7 +167,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
         );
         for (const { id } of due) {
           try {
-            await this.cancelForPrice(id, { id: null, role: Role.ADMIN }, 'PRICE_NOT_CONFIRMED', 'the customer did not accept the price in time');
+            await this.orders.cancel(id, { id: null, role: Role.ADMIN }, 'PRICE_NOT_CONFIRMED', 'the customer did not accept the price in time');
             result.cancelled.push(id);
           } catch (e) {
             result.skipped++;

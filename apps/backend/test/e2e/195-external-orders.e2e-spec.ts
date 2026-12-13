@@ -10,7 +10,6 @@ import { bootWorld, World } from './support/world';
 import { Scenario, Actor, expectData } from './support/actors';
 import { Permission } from '../../src/modules/permissions/permission.enum';
 import { DIRECT_ORDERS_CUSTOMER_ID, EXTERNAL_ORDERS_CUSTOMER_ID } from '../../src/modules/admin-platform/orders/external-orders.service';
-import { AutomaticDispatchService } from '../../src/modules/delivery/automatic-dispatch.service';
 
 describe('E2E — PD-039 External and Direct orders', () => {
   let world: World;
@@ -97,24 +96,6 @@ describe('E2E — PD-039 External and Direct orders', () => {
     expect(Number(after.amount_due_minor)).toBe(8000 + res.deliveryFeeMinor);
     // The driver bought the goods with their own money: Hatly owes it back (as for a Hatly request).
     expect(await world.ds.query(`SELECT 1 FROM financial_events WHERE order_id = $1 AND type = 'DRIVER_REIMBURSEMENT_OWED'`, [res.orderId])).toHaveLength(1);
-  });
-
-  it('owner 2026-12-13 (HT-100168): an External order WITHOUT a drop-off pin is offered to a driver automatically, starting at the pickup', async () => {
-    await world.ds.query('UPDATE drivers SET is_online = false, is_available = false');
-    const driver = await s.driver({ lat: 30.3003, lng: 31.4503 });
-    // The drop-off is priced from the neighbourhood's centre point (no pin) — exactly the HT-100168 case.
-    await world.ds.query('UPDATE delivery_zones SET representative_latitude = 30.42, representative_longitude = 31.56 WHERE id = $1', [zoneId]);
-    const { dropoff, ...rest } = base();
-    const res = expectData<any>(await create(superAdmin.accessToken, { kind: 'EXTERNAL', ...rest, dropoff: { text: dropoff.text, deliveryZoneId: zoneId } }), 201);
-    await s.setConfig('AUTOMATIC_DISPATCH_ENABLED', true);
-    try {
-      await world.app.get(AutomaticDispatchService).attemptAutomaticDispatch(res.orderId);
-    } finally {
-      await s.setConfig('AUTOMATIC_DISPATCH_ENABLED', false);
-    }
-    const [carrier] = await world.ds.query('SELECT driver_id FROM deliveries WHERE order_id = $1 AND deleted_at IS NULL', [res.orderId]);
-    expect(carrier?.driver_id).toBe(driver.driverId);
-    expect(await world.ds.query(`SELECT id FROM dispatch_alerts WHERE order_id = $1 AND reason = 'NO_ELIGIBLE_DRIVER' AND resolved_at IS NULL`, [res.orderId])).toHaveLength(0);
   });
 
   it('validation: drop-off neighbourhood and description are required; pickup and drop-off cannot be the same place', async () => {

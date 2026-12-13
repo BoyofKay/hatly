@@ -307,23 +307,6 @@ describe('DriverRankingService', () => {
     );
   });
 
-  it('PD-039: an External order starts at the pickup Operations gave (stored on the segment), even with no drop-off pin', async () => {
-    const order = {
-      id: 'order-ext',
-      externalKind: 'EXTERNAL',
-      deliveryAddressSnapshot: { line1: 'Main St' }, // drop-off without a pin
-      deliveryFeeBreakdownSnapshot: null,
-      segments: [{
-        groupType: CartGroupType.AD_HOC_SERVICE, adHocServiceTypeSnapshot: AdHocServiceType.DELIVER_TO_PLACE,
-        adHocPickupLatitudeSnapshot: 30.7, adHocPickupLongitudeSnapshot: 31.7,
-      }],
-    };
-    const drivers = [makeDriver({ id: 'driver-1', lastLatitude: 30.69, lastLongitude: 31.69 })];
-    const distances = { '30.69,31.69->30.7,31.7': 150 };
-    const { service } = buildHarness({ drivers, distances });
-    expect(await service.rankCandidates(order as any)).toEqual(['driver-1']);
-  });
-
   it('REGRESSION: driver location is only ever used as an INPUT to MapProvider ranking distance — the only BusinessConfig call made is the bicycle-limit lookup, never anything resembling a fee/pricing computation', async () => {
     const branches = [{ id: 'branch-1', latitude: 30.1, longitude: 31.1 }];
     const drivers = [makeDriver({ id: 'driver-1' })];

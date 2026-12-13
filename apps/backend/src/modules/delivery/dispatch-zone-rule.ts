@@ -54,10 +54,10 @@ const ROUTE_JOINS = `
     SELECT
       (s.group_type = 'AD_HOC_SERVICE' AND s.ad_hoc_service_type_snapshot = 'DELIVER_TO_PLACE') AS deliver_to_place,
       s.ad_hoc_destination_latitude_snapshot AS dest_lat, s.ad_hoc_destination_longitude_snapshot AS dest_lng,
-      CASE WHEN s.group_type = 'AD_HOC_SERVICE' AND (s.ad_hoc_service_type_snapshot = 'BUY_FROM_PLACE' OR o.external_kind IS NOT NULL) THEN s.ad_hoc_pickup_latitude_snapshot
+      CASE WHEN s.group_type = 'AD_HOC_SERVICE' AND s.ad_hoc_service_type_snapshot = 'BUY_FROM_PLACE' THEN s.ad_hoc_pickup_latitude_snapshot
            WHEN s.group_type = 'AD_HOC_SERVICE' THEN (o.delivery_address_snapshot->>'latitude')::float8
            ELSE b.latitude::float8 END AS lat,
-      CASE WHEN s.group_type = 'AD_HOC_SERVICE' AND (s.ad_hoc_service_type_snapshot = 'BUY_FROM_PLACE' OR o.external_kind IS NOT NULL) THEN s.ad_hoc_pickup_longitude_snapshot
+      CASE WHEN s.group_type = 'AD_HOC_SERVICE' AND s.ad_hoc_service_type_snapshot = 'BUY_FROM_PLACE' THEN s.ad_hoc_pickup_longitude_snapshot
            WHEN s.group_type = 'AD_HOC_SERVICE' THEN (o.delivery_address_snapshot->>'longitude')::float8
            ELSE b.longitude::float8 END AS lng
       FROM order_vendor_segments s
