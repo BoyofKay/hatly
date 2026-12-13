@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../../../core/error/server_refusal.dart';
 import '../../../core/localization/bilingual.dart';
 import '../../../core/utils/maps_helper.dart';
 import '../../../core/utils/money.dart';
@@ -65,28 +66,11 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
   final Map<String, String> _weightInputs = {};
   final Map<String, String> _purchaseInputs = {};
 
-  String _serverMessage(DioException error, String fallback) {
-    final data = error.response?.data;
-    final details = data is Map
-        ? ((data['error'] is Map ? (data['error'] as Map)['details'] : null) ??
-            data['details'])
-        : null;
-    final code = details is Map ? details['code'] : null;
-    // PD-038 (owner 2026-12-13): the driver goes to the shop at once, but cannot leave with the goods until the order is priced (and,
-    // with the price switch ON, accepted). Said in the app's language rather than the server's two-language text.
-    if (code == 'PRICE_NOT_ENTERED') {
-      return context.t(
-          'Operations have not entered the price yet. Wait, or call Operations, before leaving the shop.',
-          'لم يُدخل فريق العمليات السعر بعد. انتظر أو اتصل بفريق العمليات قبل مغادرة المحل.');
-    }
-    if (code == 'PRICE_NOT_CONFIRMED') {
-      return context.t(
-          'The customer has not accepted the price yet. Wait, or call Operations, before leaving the shop.',
-          'لم يوافق العميل على السعر بعد. انتظر أو اتصل بفريق العمليات قبل مغادرة المحل.');
-    }
-    final message = data is Map ? data['message'] : null;
-    return message is String && message.isNotEmpty ? message : fallback;
-  }
+  String _serverMessage(DioException error, String fallback) =>
+      serverRefusalText(error.response?.data,
+          httpStatus: error.response?.statusCode,
+          arabic: context.isArabic,
+          fallback: fallback);
 
   Future<void> _updateStatus(
     String status, {
