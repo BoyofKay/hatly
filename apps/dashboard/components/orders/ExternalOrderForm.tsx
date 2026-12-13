@@ -86,7 +86,7 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
         contactName: contactName.trim() || null,
         contactPhone: contactPhone.trim() || null,
         description: description.trim(),
-        pickup: { text: pickupText.trim(), latitude: pickupPin.lat, longitude: pickupPin.lng, vendorBranchId: kind === 'EXTERNAL' && storeId ? storeId : null },
+        pickup: { text: pickupText.trim(), latitude: pickupPin.lat, longitude: pickupPin.lng, vendorBranchId: storeId || null },
         dropoff: { text: dropoffText.trim(), latitude: dropoffPin.lat, longitude: dropoffPin.lng, deliveryZoneId: zoneId },
       });
       setCreated(result);
@@ -132,14 +132,12 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-2">
             <h3 className="text-sm font-semibold">{t('Pickup', 'الاستلام')}</h3>
-            {kind === 'EXTERNAL' && (
-              <div className="block text-xs font-medium text-gray-600">
-                <span aria-hidden>{t('Registered store (optional)', 'متجر مسجّل (اختياري)')}</span>
-                <SearchableSelect value={storeId} onChange={setStoreId} options={storeOptions} allowEmpty className={input} testId="pickup-store"
-                  ariaLabel={t('Registered store (optional)', 'متجر مسجّل (اختياري)')}
-                  emptyLabel={t('— Not a registered store —', '— ليس متجرًا مسجّلًا —')} placeholder={t('Type to search stores…', 'اكتب للبحث عن متجر…')} />
-              </div>
-            )}
+            <div className="block text-xs font-medium text-gray-600">
+              <span aria-hidden>{t('Registered store (optional)', 'متجر مسجّل (اختياري)')}</span>
+              <SearchableSelect value={storeId} onChange={setStoreId} options={storeOptions} allowEmpty className={input} testId="pickup-store"
+                ariaLabel={t('Registered store (optional)', 'متجر مسجّل (اختياري)')}
+                emptyLabel={t('— Not a registered store —', '— ليس متجرًا مسجّلًا —')} placeholder={t('Type to search stores…', 'اكتب للبحث عن متجر…')} />
+            </div>
             <label className="block text-xs font-medium text-gray-600">
               {t('Pickup place', 'مكان الاستلام')}
               <input value={pickupText} onChange={(e) => setPickupText(e.target.value)} maxLength={300} className={input} data-testid="pickup-text"

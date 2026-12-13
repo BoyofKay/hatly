@@ -465,8 +465,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
             '${point.label}${point.isAddress || address != null ? ' (${context.t('customer address', 'عنوان العميل')})' : ''}',
             key: Key('$keyPrefix-label')),
         if (address != null) ...[
-          if (address.areaLabel != null)
-            Text(address.areaLabel!,
+          if (address.areaLabel(arabic: context.isArabic) != null)
+            Text(address.areaLabel(arabic: context.isArabic)!,
                 key: Key('$keyPrefix-area'),
                 textDirection: TextDirection.rtl,
                 style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -642,27 +642,24 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
                   child: Align(
                       alignment: AlignmentDirectional.centerStart,
                       child: ExternalKindChip(delivery.externalKind))),
-            if (delivery.isExternalOrder)
-              Container(
-                key: const Key('external-money-note'),
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                    color: const Color(0xFFEDE7F6),
-                    borderRadius: BorderRadius.circular(10)),
-                child: Text(externalOrderMoneyNote(context),
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+            // Owner 2026-12-13: what Operations wrote — what to buy (Direct) / what to deliver (External) — in the order details.
+            if (delivery.externalDescription != null)
+              Padding(
+                key: const Key('external-description'),
+                padding: const EdgeInsets.only(bottom: 6),
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: delivery.isDirectOrder
+                          ? context.t('What to buy: ', 'المطلوب شراؤه: ')
+                          : context.t('What to deliver: ', 'المطلوب توصيله: '),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  TextSpan(text: delivery.externalDescription),
+                ])),
               ),
             Text(
                 '${context.t('Payment', 'الدفع')}: ${_paymentLabel(context, delivery.paymentMethod)}${delivery.electronicPaymentMethod != null ? ' (${delivery.electronicPaymentMethod})' : ''}'),
-            if (delivery.priceMissing)
-              Text(
-                  context.t(
-                      'No price: pay the store yourself and collect the goods money from the customer, plus the delivery fee below.',
-                      'بدون سعر: ادفع للمتجر بنفسك وحصّل ثمن المشتريات من العميل، بالإضافة إلى رسوم التوصيل أدناه.'),
-                  key: const Key('no-price-note'),
-                  style: const TextStyle(fontWeight: FontWeight.w600))
-            else
+            // PD-042: no Total line when there is no price — the money box says it.
+            if (!delivery.priceMissing)
               Text(delivery.totalMinor == null
                   ? context.t(
                       'Total: price pending (confirmed during preparation)',
@@ -741,8 +738,8 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
               ),
             // Owner UAT 2026-11-29: a Hatly / Wasally order shows the customer's address on the route end it belongs to (below), not here.
             if (delivery.serviceRoute == null) ...[
-              if (address.areaLabel != null)
-                Text(address.areaLabel!,
+              if (address.areaLabel(arabic: context.isArabic) != null)
+                Text(address.areaLabel(arabic: context.isArabic)!,
                     key: const Key('delivery-area'),
                     textDirection: TextDirection.rtl,
                     style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -793,8 +790,7 @@ class _DeliveryDetailScreenState extends ConsumerState<DeliveryDetailScreen> {
           ),
         for (final segment in delivery.segments)
           _SectionCard(
-            title: segment.vendorBranchName ??
-                segment.adHocPlaceNameSnapshot ??
+            title: segment.placeName(arabic: context.isArabic) ??
                 context.t('Pickup', 'الاستلام'),
             icon: Icons.storefront_outlined,
             children: [
@@ -1105,7 +1101,7 @@ class _ItemTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-              '${item.productNameSnapshot ?? ((item.freeTextDescriptionSnapshot?.isNotEmpty ?? false) ? item.freeTextDescriptionSnapshot! : (item.voiceNoteUrlSnapshot != null ? context.t('Voice note request', 'طلب برسالة صوتية') : context.t('Item', 'صنف')))} x${item.quantity}',
+              '${item.displayName(arabic: ar) ?? (item.voiceNoteUrlSnapshot != null ? context.t('Voice note request', 'طلب برسالة صوتية') : context.t('Item', 'صنف'))} x${item.quantity}',
               style: const TextStyle(fontWeight: FontWeight.w600)),
           if (item.isAdHoc &&
               resolveMediaUrl(item.voiceNoteUrlSnapshot) != null)
