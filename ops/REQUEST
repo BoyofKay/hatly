@@ -1,2 +1,2 @@
-ACTION=wasaly-dispatch
-# requested 2026-12-13: why Wasaly orders are not auto-assigned (read-only).
+ACTION=qa-update
+# requested 2026-12-13: QA update to main 327b5fd (PR #121, names by language).
