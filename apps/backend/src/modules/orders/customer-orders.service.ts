@@ -154,7 +154,7 @@ export interface CustomerOrderSegmentView {
   adHocDestinationLongitudeSnapshot: number | null;
   items: CustomerOrderItemView[];
   /** Items taken off the order because they were unavailable (PD-016). Not part of `items`, so older apps never show them as live. */
-  removedItems: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot: string | null; quantity: number; removedAmountMinor: number | null; removedAt: Date }>;
+  removedItems: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot: string | null; freeTextDescriptionSnapshot: string | null; quantity: number; removedAmountMinor: number | null; removedAt: Date }>;
   offerDiscountTypeSnapshot: string | null;
   offerDiscountValueSnapshot: number | null;
   offerEligibleSubtotalMinorSnapshot: number | null;
@@ -435,7 +435,7 @@ export class CustomerOrdersService {
         rejectionReason: [...(segmentHistory.get(segment.id) ?? [])].reverse().find((e) => e.toStatus === 'CANCELLED')?.reason ?? null,
         expectedReadyAt: segment.expectedReadyAt ?? null,
         preparationEstimateMinutes: segment.preparationEstimateMinutes ?? null,
-        removedItems: segment.items.filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, quantity: item.quantity, removedAmountMinor: item.removedAmountMinor == null ? null : Number(item.removedAmountMinor), removedAt: item.removedAt! })),
+        removedItems: segment.items.filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, freeTextDescriptionSnapshot: item.freeTextDescriptionSnapshot ?? null, quantity: item.quantity, removedAmountMinor: item.removedAmountMinor == null ? null : Number(item.removedAmountMinor), removedAt: item.removedAt! })),
         items: segment.items.filter((item) => !item.removedAt).map((item) => ({
           id: item.id,
           productId: item.productId ?? null,

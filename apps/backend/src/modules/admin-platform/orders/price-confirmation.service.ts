@@ -10,9 +10,13 @@ import { AdminOrderExtrasService, ADMIN_CANCELLABLE_STATUSES } from './admin-ord
 import { Role } from '../../../common/enums/role.enum';
 import { OrderVendorSegment } from '../../orders/entities/order-vendor-segment.entity';
 import { priceDeclineScope } from '../../orders/price-decline-scope';
+import { OrderItem } from '../../orders/entities/order-item.entity';
+import { OrderItemRemovalService } from '../../orders/exceptions/order-item-removal.service';
+import { StaffAlertsService } from '../../notifications/staff-alerts.service';
+import { In } from 'typeorm';
 
-/** What a decline (or the time running out) did: the whole order, or only the store parts with a custom request. */
-export type PriceDeclineResult = { orderId: string; scope: 'ORDER' | 'PART'; cancelledSegmentIds: string[] };
+/** What a decline (or the time running out) did: the whole order, or only the custom items (and any store part left with nothing). */
+export type PriceDeclineResult = { orderId: string; scope: 'ORDER' | 'PART'; cancelledSegmentIds: string[]; removedItemIds: string[] };
 
 /**
  * Owner UAT 2026-11-28 (VN-09). An order placed with an unpriced request (Hatly, or a store's custom request) is priced by Operations;
@@ -34,6 +38,8 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
     private readonly adHocFulfilment: AdHocFulfilmentService,
     private readonly segments: OrderVendorSegmentStateMachineService,
     private readonly config: ConfigService,
+    private readonly removal: OrderItemRemovalService,
+    private readonly alerts: StaffAlertsService,
   ) {}
 
   onModuleInit(): void {
@@ -141,24 +147,48 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
   }
 
   /**
-   * Owner 2026-12-13: a decline / expiry on an order from several stores cancels ONLY the store parts with a custom request (each exactly as
-   * a store rejecting its own part: its items and the additional-store fee leave the total, the base delivery fee stays — PD-002/003/004 —
-   * and the customer is told that part was cancelled). The rest continues without waiting for an acceptance. When nothing would be left,
-   * or for a Hatly / Wasaly request, the whole order is cancelled as before.
+   * Owner 2026-12-13 (second test): a decline / expiry takes away ONLY the custom items. In a store part that also has menu items, just those
+   * items leave (the same money path as "continue without the unavailable items": the amount leaves the part and the order, the delivery fee
+   * stays, wallet / transfer payments of the amount are returned — PD-003/004/016) and the store is told to prepare without them. A store
+   * part with nothing but custom items is cancelled as a store rejecting it (PD-002). The whole order is cancelled when no menu item would
+   * be left, and for a Hatly / Wasaly request.
    */
   private async cancelForPrice(orderId: string, actor: { id: string | null; role: Role }, code: 'PRICE_DECLINED' | 'PRICE_NOT_CONFIRMED', reason: string): Promise<PriceDeclineResult> {
     const segments = await this.ds.getRepository(OrderVendorSegment).find({ where: { orderId }, relations: { items: true } });
     const scope = priceDeclineScope(segments);
     if (!scope.partial) {
       await this.orders.cancel(orderId, actor, code, reason);
-      return { orderId, scope: 'ORDER', cancelledSegmentIds: [] };
+      return { orderId, scope: 'ORDER', cancelledSegmentIds: [], removedItemIds: [] };
     }
-    const partReason = code === 'PRICE_DECLINED' ? `Price declined — ${reason}` : `Price not accepted in time — ${reason}`;
-    let partiallyCancelled = false;
+    // `CODE: details` (as a whole-order cancellation): the apps show their own sentence for the code, never these English details.
+    const partReason = `${code}: ${code === 'PRICE_DECLINED' ? 'price declined' : 'price not accepted in time'} — ${reason}`;
     const afterOrderCancelled: Array<() => Promise<void>> = [];
+    const removedItemIds: string[] = [];
     await this.ds.transaction(async (m) => {
-      // Each part through the store-part state machine (part row, then order row: the same lock order as a store rejecting its part).
-      for (const segmentId of scope.declinedSegmentIds) {
+      // Every part concerned first, then the order: the lock order of a store rejecting its part, so the two never wait on each other.
+      const touched = [...scope.cancelSegmentIds, ...scope.removeItems.map((r) => r.segmentId)].sort();
+      for (const id of touched) await m.findOne(OrderVendorSegment, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      const locked = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
+      // The customer may have accepted in the meantime — then nothing changes.
+      if (!locked || locked.priceConfirmedAt) {
+        throw new ConflictException({ message: 'The price was already accepted.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
+      }
+      for (const { segmentId, itemIds } of scope.removeItems) {
+        const order = await m.findOneOrFail(Order, { where: { id: orderId } });
+        const segment = await m.findOneOrFail(OrderVendorSegment, { where: { id: segmentId } });
+        const items = await m.find(OrderItem, { where: { id: In(itemIds), orderVendorSegmentId: segmentId } });
+        const outcome = await this.removal.removeItems(m, { order, segment, items, exceptionId: null, actorUserId: actor.id, cause: 'PRICE_DECLINED' });
+        if (!outcome.ok) {
+          // A case the approved money rules do not settle (e.g. a second transfer refund on this part): nothing is changed, a person decides.
+          throw new ConflictException({ message: `The custom items could not be removed automatically: ${outcome.message} Operations will handle this order.`, details: { code: 'PRICE_DECLINE_NEEDS_REVIEW', reason: outcome.code } });
+        }
+        removedItemIds.push(...items.map((i) => i.id));
+        await this.alerts.alert(m, {
+          eventKey: `price-decline:${orderId}:items-removed:${segmentId}`, category: 'VENDOR_ITEMS_REMOVED', recipients: await this.alerts.vendorRecipients(m, segment.vendorBranchId),
+          orderId, orderNumber: order.orderNumber, vendorBranchId: segment.vendorBranchId ?? null, requiredAction: 'PREPARE_WITHOUT_ITEMS', note: partReason,
+        });
+      }
+      for (const segmentId of scope.cancelSegmentIds) {
         const r = await this.segments.transitionInTransaction(m, {
           segmentId,
           to: OrderVendorSegmentStatus.CANCELLED,
@@ -167,22 +197,15 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
           system: actor.id === null,
           reason: partReason,
         });
-        partiallyCancelled ||= r.partiallyCancelled;
         if (r.afterOrderCancelled) afterOrderCancelled.push(r.afterOrderCancelled);
-      }
-      // Under the order lock taken above: the customer may have accepted in the meantime — then nothing is cancelled.
-      const order = await m.findOne(Order, { where: { id: orderId }, lock: { mode: 'pessimistic_write' } });
-      if (!order || order.priceConfirmedAt) {
-        throw new ConflictException({ message: 'The price was already accepted.', details: { code: 'PRICE_ALREADY_ACCEPTED' } });
       }
       // What remains is menu items only, whose prices were known at checkout: no acceptance is waited for any more.
       await m.update(Order, { id: orderId }, { requiresPriceConfirmation: false, priceConfirmationDueAt: null });
     });
     for (const run of afterOrderCancelled) await run();
-    if (partiallyCancelled) {
-      await this.segments.afterPartCancelled(orderId).catch((e) => this.logger.warn(`advance after partial decline failed for ${orderId}: ${(e as Error).message}`));
-    }
-    return { orderId, scope: 'PART', cancelledSegmentIds: scope.declinedSegmentIds };
+    // The order continues without waiting any more: a store part can be accepted / made ready, a driver found.
+    await this.segments.afterPartCancelled(orderId).catch((e) => this.logger.warn(`advance after partial decline failed for ${orderId}: ${(e as Error).message}`));
+    return { orderId, scope: 'PART', cancelledSegmentIds: scope.cancelSegmentIds, removedItemIds };
   }
 
   private assertOpen(order: Order): void {

@@ -90,8 +90,10 @@ class RemovedOrderItem {
   factory RemovedOrderItem.fromJson(Map<String, dynamic> json) =>
       RemovedOrderItem(
         id: json['id'] as String,
+        // A custom (off-menu) item has no product name: what the customer asked for is shown instead.
         productName: (json['productNameArSnapshot'] as String?) ??
-            (json['productNameSnapshot'] as String?),
+            (json['productNameSnapshot'] as String?) ??
+            (json['freeTextDescriptionSnapshot'] as String?),
         quantity: (json['quantity'] as num?)?.toInt() ?? 1,
         removedAmountMinor: (json['removedAmountMinor'] as num?)?.toInt(),
       );

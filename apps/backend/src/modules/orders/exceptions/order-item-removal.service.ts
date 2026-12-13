@@ -57,9 +57,24 @@ export class OrderItemRemovalService {
 
   async removeItems(
     manager: EntityManager,
-    params: { order: Order; segment: OrderVendorSegment; items: OrderItem[]; exceptionId: string; actorUserId: string | null },
+    params: {
+      order: Order;
+      segment: OrderVendorSegment;
+      items: OrderItem[];
+      /** The unavailable-items case the removal answers; null for a declined price (owner 2026-12-13), which has no case. */
+      exceptionId: string | null;
+      actorUserId: string | null;
+      /**
+       * PRICE_DECLINED (owner 2026-12-13): the customer declined the price of a store's custom (priced-on-request) items, or did not accept
+       * it in time, so ONLY those items leave; the store's menu items and the other stores continue. A custom item's amount is the price
+       * recorded for it (`actualAmountMinor`, 0 if none — that is exactly what was added to the part's subtotal).
+       */
+      cause?: 'UNAVAILABLE' | 'PRICE_DECLINED';
+    },
   ): Promise<RemovalOutcome> {
     const { order, segment, items, exceptionId } = params;
+    const priceDeclined = params.cause === 'PRICE_DECLINED';
+    const refundKey = exceptionId ? `exception:${exceptionId}` : `price-decline:${segment.id}`;
     const isolate = (code: IsolationCode, message: string): RemovalOutcome => ({ ok: false, code, message });
 
     if (!ITEM_REMOVAL_ORDER_STATUSES.includes(order.status) || segment.status === OrderVendorSegmentStatus.CANCELLED) {
@@ -69,7 +84,7 @@ export class OrderItemRemovalService {
       return isolate('ITEM_AMOUNT_UNKNOWN', 'Only catalogue items of a vendor part can be removed.');
     }
 
-    const amounts = items.map((i) => orderItemGrossAmountMinor(i));
+    const amounts = items.map((i) => (priceDeclined && i.productId == null ? Number(i.actualAmountMinor ?? 0) : orderItemGrossAmountMinor(i)));
     if (amounts.some((a) => a == null)) return isolate('ITEM_AMOUNT_UNKNOWN', 'The amount of an item is not known, so it is not guessed.');
     const removedGrossMinor = (amounts as number[]).reduce((a, b) => a + b, 0);
 
@@ -90,7 +105,8 @@ export class OrderItemRemovalService {
 
     // A segment-level discount or coupon depends on the whole segment's subtotal. No approved rule says how it changes when items leave, and
     // none is invented here.
-    if (n(segment.offerDiscountAmountMinor) > 0 || segment.appliedOfferId != null) {
+    // A declined custom item never counted toward it: it had no price at checkout, when the part's discount was worked out.
+    if (!priceDeclined && (n(segment.offerDiscountAmountMinor) > 0 || segment.appliedOfferId != null)) {
       return isolate('DISCOUNT_RECALCULATION_NOT_DEFINED', 'This vendor part has an order-level discount or coupon; no approved rule recalculates it when items leave.');
     }
 
@@ -112,7 +128,9 @@ export class OrderItemRemovalService {
       item.removedAmountMinor = amounts[i];
       item.removalExceptionId = exceptionId;
       await manager.save(OrderItem, item);
-      await manager.query(`UPDATE order_exception_items SET removed_amount_minor = $3 WHERE exception_id = $1 AND order_item_id = $2`, [exceptionId, item.id, amounts[i]]);
+      if (exceptionId) {
+        await manager.query(`UPDATE order_exception_items SET removed_amount_minor = $3 WHERE exception_id = $1 AND order_item_id = $2`, [exceptionId, item.id, amounts[i]]);
+      }
       if (n(item.offerDiscountAmountMinor) > 0) flashSaleItemsReversed++;
     }
 
@@ -153,8 +171,10 @@ export class OrderItemRemovalService {
       walletRefundedMinor = await this.walletRefundService.refundExcess(manager, {
         order,
         owedAfterMinor: order.totalMinor,
-        idempotencyKey: `order-refund:${order.id}:exception:${exceptionId}`,
-        reason: 'Unavailable item removed from the order — wallet payment of the amount no longer owed returned to the wallet.',
+        idempotencyKey: `order-refund:${order.id}:${refundKey}`,
+        reason: priceDeclined
+          ? 'Declined custom item removed from the order — wallet payment of the amount no longer owed returned to the wallet.'
+          : 'Unavailable item removed from the order — wallet payment of the amount no longer owed returned to the wallet.',
         actorUserId: params.actorUserId,
       });
       const walletStillPaying = await this.walletRefundService.prepaidStillPayingMinor(manager, order);
@@ -177,7 +197,9 @@ export class OrderItemRemovalService {
           owedAfterMinor: order.totalMinor,
           segmentId: segment.id,
           actorUserId: params.actorUserId ?? order.customerId,
-          reason: 'Unavailable item removed from the order — Manual Transfer refund of the amount no longer owed, recorded automatically.',
+          reason: priceDeclined
+            ? 'Declined custom item removed from the order — Manual Transfer refund of the amount no longer owed, recorded automatically.'
+            : 'Unavailable item removed from the order — Manual Transfer refund of the amount no longer owed, recorded automatically.',
         },
         manager,
       );

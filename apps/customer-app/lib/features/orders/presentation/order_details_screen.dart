@@ -589,7 +589,8 @@ class _SegmentCard extends ConsumerWidget {
             if (segment.isRejected && segment.rejectionReason != null) ...[
               const SizedBox(height: HatlySpacing.xs),
               Text(
-                l10n.orderRejectionReasonLine(segment.rejectionReason!),
+                l10n.orderRejectionReasonLine(
+                    cancellationReasonText(context, segment.rejectionReason!)),
                 key: Key('segment-rejection-${segment.id}'),
                 style: Theme.of(context)
                     .textTheme

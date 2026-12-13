@@ -70,6 +70,9 @@ export const en = {
   // ---- totals
   totalsTitle: 'Totals',
   totalsVendorItems: 'Vendor items',
+  totalsNotCharged: 'Not charged (no longer in the order):',
+  totalsCancelledPart: 'Cancelled store part — {store}',
+  totalsRemovedItem: 'Removed — {item} × {qty}',
   totalsHatlyServiceItems: 'Hatly Service items',
   totalsHatlyServicePending: 'Pending price confirmation ({confirmed} of {all} confirmed)',
   totalsDeliveryFee: 'Delivery fee',
@@ -330,6 +333,9 @@ export const ar: Record<MessageKey, string> = {
 
   totalsTitle: 'الإجماليات',
   totalsVendorItems: 'منتجات المتاجر',
+  totalsNotCharged: 'غير محسوب (لم يعد ضمن الطلب):',
+  totalsCancelledPart: 'جزء متجر ملغى — {store}',
+  totalsRemovedItem: 'محذوف — {item} × {qty}',
   totalsHatlyServiceItems: 'عناصر خدمة هاتلي',
   totalsHatlyServicePending: 'بانتظار تأكيد السعر (تم تأكيد {confirmed} من {all})',
   totalsDeliveryFee: 'رسوم التوصيل',
