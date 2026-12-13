@@ -221,10 +221,21 @@ export class DirectoryController {
   async live() {
     const rows = await this.ds.query(
       `SELECT d.id, u.full_name, d.is_online, d.is_available, d.last_location_at, extract(epoch FROM now() - d.last_location_at)::int AS age,
-              (SELECT o.order_number FROM deliveries x JOIN orders o ON o.id = x.order_id WHERE x.driver_id = d.id AND x.delivered_at IS NULL AND x.deleted_at IS NULL ORDER BY x.assigned_at DESC LIMIT 1) AS active_order
-         FROM drivers d JOIN users u ON u.id = d.user_id WHERE d.is_online AND d.deleted_at IS NULL ORDER BY u.full_name`,
+              a.order_number AS active_order, a.zone AS active_zone
+         FROM drivers d JOIN users u ON u.id = d.user_id
+         -- Owner request 2026-12-13: the driver's current order with its delivery zone (the customer's neighbourhood, frozen on the order).
+         LEFT JOIN LATERAL (
+           SELECT o.order_number, o.delivery_address_snapshot -> 'deliveryZone' AS zone
+             FROM deliveries x JOIN orders o ON o.id = x.order_id
+            WHERE x.driver_id = d.id AND x.delivered_at IS NULL AND x.deleted_at IS NULL
+            ORDER BY x.assigned_at DESC LIMIT 1
+         ) a ON true
+        WHERE d.is_online AND d.deleted_at IS NULL ORDER BY u.full_name`,
     );
-    return { data: rows.map((r: any) => ({ id: r.id, name: r.full_name, available: r.is_available, lastSeenAt: r.last_location_at, lastSeenSeconds: r.age, stale: r.age === null || r.age > 120, activeOrder: r.active_order })), meta: { asOf: new Date().toISOString(), staleAfterSeconds: 120 } };
+    return { data: rows.map((r: any) => ({ id: r.id, name: r.full_name, available: r.is_available, lastSeenAt: r.last_location_at, lastSeenSeconds: r.age, stale: r.age === null || r.age > 120, activeOrder: r.active_order,
+        activeOrderZone: r.active_zone?.name
+          ? { name: r.active_zone.name, nameAr: r.active_zone.nameAr, zoneName: r.active_zone.zoneName ?? r.active_zone.city ?? null, zoneNameAr: r.active_zone.zoneNameAr ?? r.active_zone.cityAr ?? null }
+          : null })), meta: { asOf: new Date().toISOString(), staleAfterSeconds: 120 } };
   }
 
   @Get('delivery-performance')

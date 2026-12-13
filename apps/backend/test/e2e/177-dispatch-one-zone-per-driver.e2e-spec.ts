@@ -137,6 +137,22 @@ describe('E2E — dispatch: one delivery zone per driver (PD-021 D)', () => {
     expect(await carrierOf(third.id)).toBeNull();
   });
 
+  it('live fleet: each online driver shows the current order and its delivery zone (owner 2026-12-13)', async () => {
+    const { driver, first } = await carrying(farOut, otherZone);
+    await world.ds.query(
+      `UPDATE orders SET delivery_address_snapshot = delivery_address_snapshot || jsonb_build_object('deliveryZone',
+         jsonb_build_object('id', $2::text, 'name', 'Kafr Test', 'nameAr', 'كفر تست', 'zoneName', 'Minya El Qamh', 'zoneNameAr', 'منيا القمح',
+           'city', 'Belbeis', 'cityAr', 'بلبيس', 'governorate', 'Sharqia', 'governorateAr', 'الشرقية')) WHERE id = $1`,
+      [first.id, otherZone],
+    );
+    const idle = await s.driver({ lat: store.lat, lng: store.lng });
+    const rows = expectData<any[]>(await world.api('get', '/admin/fleet/live', { token: superAdmin.accessToken }));
+    const busy = rows.find((r) => r.id === driver.driverId);
+    expect(busy.activeOrder).toBe(first.orderNumber);
+    expect(busy.activeOrderZone).toEqual({ name: 'Kafr Test', nameAr: 'كفر تست', zoneName: 'Minya El Qamh', zoneNameAr: 'منيا القمح' });
+    expect(rows.find((r) => r.id === idle.driverId)).toMatchObject({ activeOrder: null, activeOrderZone: null });
+  });
+
   it('settings are validated: a negative limit or a non-boolean switch is refused', async () => {
     const bad1 = await world.api('put', '/admin/business-config/DISPATCH_ON_THE_WAY_METERS', { token: superAdmin.accessToken, body: { value: -5 } });
     const bad2 = await world.api('put', '/admin/business-config/DISPATCH_ONE_ZONE_PER_DRIVER', { token: superAdmin.accessToken, body: { value: 'yes' } });
