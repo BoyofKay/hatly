@@ -374,6 +374,7 @@ class Delivery {
     this.serviceRoute,
     this.collectFromCustomerMinor,
     this.payStoresTotalMinor,
+    this.priceMissing = false,
     this.walletPaidMinor = 0,
     this.creditPaidMinor = 0,
     this.externalKind,
@@ -463,6 +464,10 @@ class Delivery {
   /// PD-027: what to pay all the stores in total. Null for an older backend.
   final int? payStoresTotalMinor;
 
+  /// PD-042 (owner 2026-12-13): a Hatly request with no price that may still be completed — "Pay the store: No price" (the driver pays
+  /// the shop himself and collects the goods money from the customer) and collect only [collectFromCustomerMinor] (the delivery fee).
+  final bool priceMissing;
+
   /// PD-027: what the customer already paid from the Hatly wallet / Hatly credit.
   final int walletPaidMinor;
   final int creditPaidMinor;
@@ -527,6 +532,7 @@ class Delivery {
       collectFromCustomerMinor:
           (json['collectFromCustomerMinor'] as num?)?.toInt(),
       payStoresTotalMinor: (json['payStoresTotalMinor'] as num?)?.toInt(),
+      priceMissing: json['priceMissing'] == true,
       walletPaidMinor: (json['walletPaidMinor'] as num?)?.toInt() ?? 0,
       creditPaidMinor: (json['creditPaidMinor'] as num?)?.toInt() ?? 0,
       externalKind: json['externalKind'] as String?,

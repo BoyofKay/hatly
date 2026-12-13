@@ -546,7 +546,8 @@ export class BusinessConfigService {
 
   /** F-17: Wasaly pickup photo required? On unless explicitly set to false. */
   async isWasalyPickupPhotoRequired(): Promise<boolean> {
-    return (await this.get<boolean | null>(BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, null)) !== false;
+    // PD-042 (owner 2026-12-13): optional unless an admin turns it on (was: on unless turned off).
+    return (await this.get<boolean | null>(BusinessConfigKey.WASALY_PICKUP_PHOTO_REQUIRED, null)) === true;
   }
 
   /** Owner 2026-12-10: which customer services are open now (each is on unless explicitly set to false). */

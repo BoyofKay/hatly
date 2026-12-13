@@ -117,6 +117,15 @@ describe('E2E — PD-039 External and Direct orders', () => {
     expect(await world.ds.query(`SELECT id FROM dispatch_alerts WHERE order_id = $1 AND reason = 'NO_ELIGIBLE_DRIVER' AND resolved_at IS NULL`, [res.orderId])).toHaveLength(0);
   });
 
+  it('PD-042: the written drop-off address is optional — the driver sees the neighbourhood name instead', async () => {
+    const { dropoff, ...rest } = base();
+    const res = expectData<any>(await create(superAdmin.accessToken, { kind: 'EXTERNAL', ...rest, dropoff: { latitude: dropoff.latitude, longitude: dropoff.longitude, deliveryZoneId: zoneId } }), 201);
+    const [zone] = await world.ds.query('SELECT name_ar, zone_name_ar FROM delivery_zones WHERE id = $1', [zoneId]);
+    const row = await orderRow(res.orderId);
+    expect(row.delivery_address_snapshot.line1).toContain(zone.name_ar);
+    expect(row.external_details.dropoff.text).toContain(zone.name_ar);
+  });
+
   it('validation: drop-off neighbourhood and description are required; pickup and drop-off cannot be the same place', async () => {
     const noZone = await create(superAdmin.accessToken, { kind: 'EXTERNAL', ...base(), dropoff: { text: 'x', latitude: 30.42, longitude: 31.56 } });
     expect(noZone.body.error.details.code).toBe('ZONE_REQUIRED');

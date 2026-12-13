@@ -427,6 +427,34 @@ void main() {
     });
 
     testWidgets(
+        'PD-042: a Hatly request with no price says "No price" for the store and collects the delivery fee',
+        (tester) async {
+      await pump(
+          tester,
+          Delivery(
+            id: 'delivery-1',
+            orderId: 'order-1',
+            orderStatus: 'ASSIGNED_TO_DRIVER',
+            fulfillmentType: 'DELIVERY',
+            paymentMethod: 'COD',
+            totalMinor: 1500,
+            amountDueMinor: 1500,
+            customerName: 'Jane Customer',
+            deliveryAddress: const DeliveryAddress(line1: '12 Market St'),
+            acknowledgedAt: DateTime(2026, 12, 7, 10),
+            segments: [_store('s1', 'Corner Shop')],
+            collectFromCustomerMinor: 1500,
+            payStoresTotalMinor: 0,
+            priceMissing: true,
+          ));
+      expect(find.byKey(const Key('money-pay-store-no-price')), findsOneWidget);
+      expect(find.text('No price'), findsOneWidget);
+      expect(find.text('Collect from the customer (delivery fee)'),
+          findsOneWidget);
+      expect(find.byKey(const Key('no-price-note')), findsOneWidget);
+    });
+
+    testWidgets(
         'shows what to pay each store, the total, and what to collect from the customer',
         (tester) async {
       await pump(tester, _twoStores());

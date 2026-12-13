@@ -1103,3 +1103,15 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Cancellation reasons in the reader's language:** an automatic store-part cancellation is stored as a code (`PRICE_DECLINED`, `PRICE_NOT_CONFIRMED`, `OUT_OF_STOCK`) and the customer app shows its own Arabic / English sentence for it, for the store part as for the whole order. A store's own written reason is still shown as written.
 - **Admin order totals:** *Vendor items* counts only what is still charged. A cancelled store part and removed items are listed below it as *Not charged*, with their amounts struck through, so *Vendor items + delivery fee − discount = Total* can be read at a glance.
 
+
+### PD-042 — Owner decisions of 2026-12-13 (fourth round): optional Wasaly photo, optional External drop-off address, Hatly requests without a price when the switch is OFF (APPROVED; `iteration/2026-12-13d-optional-hatly-price`)
+
+- **Wasaly pickup photo is optional by default.** The setting *Wasaly pickup photo required* (`WASALY_PICKUP_PHOTO_REQUIRED`) is now **Off when never saved**. The server tells the driver app the setting's real value, so the photo step is only enforced when Operations switch it On. The driver can still add photos either way. *Amends* F-17.
+- **External / Direct orders: the written drop-off address is optional.** The neighbourhood / village stays required. Without a written address, the driver and the admin screens show the neighbourhood's name (and its larger zone, when it has one). Editing the address later works as before. *Amends* PD-039.
+- **Hatly requests may be completed without a price — only when the price-acceptance switch was OFF when the order was placed (PD-037).**
+  - Applies to Hatly requests (*هاتلي من مكان*, an unregistered place) only. A registered store's custom item still needs its price (the store cannot mark it Ready without one), and an order placed while the switch was ON keeps the acceptance rules (PD-038).
+  - **Money model (owner):** the driver pays the shop with their own money and collects that money back from the customer, plus the delivery fee. Hatly takes its commission from the driver. Hatly pays the driver back only for what the customer paid Hatly (wallet, transfer, offers, discounts).
+  - **The driver app** uses the existing money box: *Pay the store: No price* and *Collect from the customer (delivery fee): X*, with a short note that the goods money is collected from the customer on top. Older driver apps still show the delivery fee to collect.
+  - **When delivered without a price:** the goods count as 0, so the order total and the cash due are the delivery fee (minus discount and wallet, as usual), and the order no longer shows as "being priced". No "Hatly owes the driver" entry is recorded.
+  - **If Operations enter the price after pickup** (before delivery), the price counts as normal: the customer owes goods + fee, and the driver is credited for paying the shop (the same entry pickup records).
+  - The customer app stops showing "being priced" once the order is delivered, cancelled or failed.

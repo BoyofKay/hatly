@@ -12,7 +12,7 @@ const WASALY_SEGMENT = `group_type::text = 'AD_HOC_SERVICE' AND ad_hoc_service_t
 /**
  * F-17 (owner 2026-12-10): the driver photographs a Wasaly item before marking it picked up (Wasaly only, not Hatly requests).
  * The check applies only to Wasaly parts NOT yet picked up, so an order already on the road when this was released is never stuck.
- * Emergency switch: WASALY_PICKUP_PHOTO_REQUIRED (unset = on).
+ * Switch: WASALY_PICKUP_PHOTO_REQUIRED (PD-042: unset = off; the driver may still add photos).
  */
 @Injectable()
 export class WasalyPickupPhotoService {
