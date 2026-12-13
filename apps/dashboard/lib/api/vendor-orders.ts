@@ -45,7 +45,7 @@ export interface VendorOrderSegment {
   history?: VendorSegmentHistoryEntry[];
   items: VendorOrderItem[];
   /** Items taken off the order because they were unavailable (the customer chose to continue without them). */
-  removedItems?: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot?: string | null; quantity: number; removedAt: string }>;
+  removedItems?: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot?: string | null; freeTextDescriptionSnapshot?: string | null; quantity: number; removedAt: string }>;
 }
 
 export interface VendorOrder {

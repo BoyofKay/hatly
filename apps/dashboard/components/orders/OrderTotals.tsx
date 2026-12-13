@@ -3,6 +3,7 @@
 import type { AdminOrderDetail } from '../../lib/api/admin-failed-deliveries';
 import { useI18n } from '../../lib/i18n/i18n';
 import { formatMinor } from '../../lib/money';
+import { itemName } from '../../lib/orders/item-name';
 
 const AD_HOC = 'AD_HOC_SERVICE';
 
@@ -12,10 +13,15 @@ const AD_HOC = 'AD_HOC_SERVICE';
  * "Pending price confirmation" instead of a number that could be mistaken for final.
  */
 export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const money = (minor: number) => `${formatMinor(minor)} ${t('currency')}`;
 
-  const vendorSegments = detail.segments.filter((s) => s.groupType !== AD_HOC);
+  // Owner 2026-12-13: only what is still charged adds up to the total; a cancelled store part and removed items are listed apart.
+  const vendorSegments = detail.segments.filter((s) => s.groupType !== AD_HOC && s.status !== 'CANCELLED');
+  const cancelledParts = detail.segments.filter((s) => s.groupType !== AD_HOC && s.status === 'CANCELLED' && (s.subtotalMinor ?? 0) > 0);
+  const removedItems = detail.segments.filter((s) => s.status !== 'CANCELLED').flatMap((s) => s.removedItems ?? []);
+  const storeName = (s: (typeof detail.segments)[number]) =>
+    (locale === 'ar' ? s.storeContact?.vendorNameAr || s.vendorName : s.vendorName || s.storeContact?.vendorNameAr) ?? t('dash');
   const hatlySegments = detail.segments.filter((s) => s.groupType === AD_HOC);
   const hatlyItems = hatlySegments.flatMap((s) => s.items);
   const hatlyPending = hatlyItems.filter((i) => i.priceStatus !== 'CONFIRMED').length;
@@ -45,6 +51,23 @@ export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
               : money(sumSegments(hatlySegments)),
             'totals-hatly',
           )}
+        {(cancelledParts.length > 0 || removedItems.length > 0) && (
+          <div className="rounded-md bg-gray-50 px-2 py-1 text-xs text-gray-500" data-testid="totals-not-charged">
+            <p>{t('totalsNotCharged')}</p>
+            {cancelledParts.map((s) => (
+              <div key={s.id} className="flex justify-between gap-4">
+                <span>{t('totalsCancelledPart', { store: storeName(s) })}</span>
+                <span className="line-through">{money(s.subtotalMinor ?? 0)}</span>
+              </div>
+            ))}
+            {removedItems.map((i) => (
+              <div key={i.id} className="flex justify-between gap-4">
+                <span>{t('totalsRemovedItem', { item: itemName(i, locale) ?? i.freeTextDescriptionSnapshot ?? t('dash'), qty: i.quantity })}</span>
+                <span className="line-through">{i.removedAmountMinor != null ? money(i.removedAmountMinor) : t('dash')}</span>
+              </div>
+            ))}
+          </div>
+        )}
         {row(t('totalsDeliveryFee'), detail.deliveryFeeMinor != null ? money(detail.deliveryFeeMinor) : t('dash'), 'totals-delivery')}
         {detail.discountMinor > 0 && row(t('totalsDiscount'), `-${money(detail.discountMinor)}`, 'totals-discount')}
         {walletMinor > 0 && row(t('totalsWallet'), money(walletMinor), 'totals-wallet')}

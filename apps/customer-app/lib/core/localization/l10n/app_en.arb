@@ -1200,6 +1200,15 @@
       }
     }
   },
+  "notificationCustomItemsRemovedTitle": "Custom items removed from your order",
+  "notificationCustomItemsRemovedBody": "The price of the custom items in order {orderNumber} was not accepted in time, so they were removed. The rest of your order continues.",
+  "@notificationCustomItemsRemovedBody": {
+    "placeholders": {
+      "orderNumber": {
+        "type": "String"
+      }
+    }
+  },
   "itemUnavailableTitle": "Some items are unavailable",
   "itemUnavailableBody": "These items can't be prepared. Choose how to continue — nothing changes until you decide.",
   "itemUnavailableContinue": "Continue without them",
@@ -1404,9 +1413,9 @@
   "orderPriceDecline": "Decline and cancel",
   "orderPriceDeclineConfirmTitle": "Cancel this order?",
   "orderPriceDeclineConfirmBody": "If you decline the price, the order is cancelled.",
-  "orderPriceDeclinePart": "Decline and cancel this part",
-  "orderPriceDeclinePartConfirmTitle": "Cancel part of the order?",
-  "orderPriceDeclinePartConfirmBody": "If you decline the price, only the part from {stores} is cancelled. The rest of your order continues.",
+  "orderPriceDeclinePart": "Decline the custom items",
+  "orderPriceDeclinePartConfirmTitle": "Remove the custom items?",
+  "orderPriceDeclinePartConfirmBody": "If you decline the price, only the items you asked {stores} for outside the menu are removed. The rest of your order continues.",
   "orderPriceAccepted": "Price accepted. Your order continues.",
   "orderPriceActionFailed": "Could not save your answer. Try again.",
   "orderPricingBody": "Your order goes ahead while Hatly prices it. You will get a notification to accept the price — the driver takes your order only after you accept.",

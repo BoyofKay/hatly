@@ -42,8 +42,8 @@ export function UnavailableItemsControl({ segment, onDone }: { segment: VendorOr
     <div className="mt-3 border-t pt-3" data-testid="vendor-unavailable-items">
       {removed.length > 0 && (
         <div className="mb-2 rounded border border-gray-200 bg-gray-50 p-2 text-sm text-gray-700" data-testid="vendor-removed-items">
-          <p className="font-medium">{t('Taken off this order (the customer chose to continue without them):', 'حُذفت من هذا الطلب (اختار العميل المتابعة بدونها):')}</p>
-          <ul className="list-disc ps-5">{removed.map((r) => <li key={r.id}><bdi>{itemName(r, locale) ?? t('Item', 'صنف')}</bdi> × {r.quantity}</li>)}</ul>
+          <p className="font-medium">{t('Taken off this order — do not prepare them:', 'حُذفت من هذا الطلب — لا تجهّزها:')}</p>
+          <ul className="list-disc ps-5">{removed.map((r) => <li key={r.id}><bdi>{itemName(r, locale) ?? r.freeTextDescriptionSnapshot ?? t('Item', 'صنف')}</bdi> × {r.quantity}</li>)}</ul>
         </div>
       )}
       {sent && <p role="status" className="mb-2 rounded border border-green-200 bg-green-50 p-2 text-sm text-green-900">{t('Sent. The customer was asked whether to continue without these items or cancel the order; Hatly will follow up if they do not answer.', 'تم الإرسال. سُئل العميل هل يتابع بدون هذه الأصناف أم يلغي الطلب؛ وستتابع هاتلي إن لم يرد.')}</p>}

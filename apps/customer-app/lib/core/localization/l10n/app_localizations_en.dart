@@ -2448,6 +2448,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get notificationCustomItemsRemovedTitle => 'Custom items removed from your order';
+
+  @override
+  String notificationCustomItemsRemovedBody(String orderNumber) {
+    return 'The price of the custom items in order $orderNumber was not accepted in time, so they were removed. The rest of your order continues.';
+  }
+
+  @override
   String get itemUnavailableTitle => 'Some items are unavailable';
 
   @override
@@ -2921,14 +2929,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'If you decline the price, the order is cancelled.';
 
   @override
-  String get orderPriceDeclinePart => 'Decline and cancel this part';
+  String get orderPriceDeclinePart => 'Decline the custom items';
 
   @override
-  String get orderPriceDeclinePartConfirmTitle => 'Cancel part of the order?';
+  String get orderPriceDeclinePartConfirmTitle => 'Remove the custom items?';
 
   @override
   String orderPriceDeclinePartConfirmBody(String stores) {
-    return 'If you decline the price, only the part from $stores is cancelled. The rest of your order continues.';
+    return 'If you decline the price, only the items you asked $stores for outside the menu are removed. The rest of your order continues.';
   }
 
   @override

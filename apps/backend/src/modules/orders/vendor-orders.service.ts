@@ -180,7 +180,7 @@ export class VendorOrdersService {
         expectedReadyAt: segment.expectedReadyAt ?? null,
         createdAt: (segment as unknown as { createdAt: Date }).createdAt,
         history: history.get(segment.id) ?? [],
-        removedItems: (segment.items ?? []).filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, quantity: item.quantity, removedAt: item.removedAt! })),
+        removedItems: (segment.items ?? []).filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, freeTextDescriptionSnapshot: item.freeTextDescriptionSnapshot ?? null, quantity: item.quantity, removedAt: item.removedAt! })),
         items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
           id: item.id,
           productId: item.productId ?? null,
