@@ -28,7 +28,7 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
   if (service.route) {
     const text = (p: NonNullable<AdminHatlyService['route']>['origin']) =>
       t('hsRoutePoint', {
-        label: p.label ?? t('dash'),
+        label: (locale === 'ar' ? p.labelAr || p.label : p.label) ?? t('dash'),
         lat: p.latitude,
         lng: p.longitude,
         source: p.source === 'DEFAULT' ? t('hsRouteDefault') : p.source === 'ADDRESS' ? t('hsRouteAddress') : t('hsRouteCustomer'),
@@ -53,7 +53,7 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
   }
   const address = detail.deliveryAddress;
   const customerAddress = address ? t('hsCustomerAddress', { address: deliveryAddressText(address, locale) }) : t('dash');
-  const placeName = service.placeName ?? t('dash');
+  const placeName = (locale === 'ar' ? service.placeNameAr || service.placeName : service.placeName) ?? t('dash');
   const buy = service.serviceType === 'BUY_FROM_PLACE';
   const placeCoords = buy ? coords(service.pickupLatitude, service.pickupLongitude) : coords(service.destinationLatitude, service.destinationLongitude);
   const place = placeCoords ? t('hsPlaceLocation', { name: placeName, lat: placeCoords.lat, lng: placeCoords.lng }) : placeName;
