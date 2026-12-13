@@ -1,2 +1,3 @@
-ACTION=qa-update
-# requested 2026-12-13: QA update to main 327b5fd (PR #121, names by language).
+ACTION=order-trace
+ARG=qa 186 187 189
+# requested 2026-12-13: why QA orders 186, 187, 189 were not auto-assigned (read-only).
