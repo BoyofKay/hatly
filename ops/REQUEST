@@ -1,3 +1,2 @@
 ACTION=qa-update
-# Requested 2026-12-13: deploy the universal customer-app smart download redirect to QA only.
-# This rebuilds the dashboard from this branch and preserves QA data. Production and mobile app releases are untouched.
+# requested 2026-12-13T15:01:49Z (PD-040: zero price with reason, external order form button/popup, searchable lists, External auto-dispatch, multi-store part decline, driver goods fix, Arabic item names, no double Hatly/Wasaly add; PR #109, main 90f1c10d; migration 1700013800000). Keeps the QA-only app download redirect already on this branch.
