@@ -866,6 +866,28 @@ void main() {
     });
 
     testWidgets(
+        'after "Add to cart" the cart replaces the request screen, so Back cannot return to it and add it twice',
+        (tester) async {
+      _tallViewport(tester);
+      final cartApi = _FakeCartApi();
+      final visited = <String>[];
+      await tester.pumpWidget(_app(
+          cartApi: cartApi,
+          uploadsApi: _FakeUploadsApi(),
+          visited: visited,
+          defaults: _allDefaults));
+      await _settle(tester);
+      await _basics(tester, typeKey: 'hatly-service-type-buy');
+      await submit(tester);
+
+      expect(cartApi.addAdHocCalls, hasLength(1));
+      expect(find.text('page /cart'), findsOneWidget);
+      expect(find.byType(HatlyServiceScreen, skipOffstage: false), findsNothing);
+      final cartContext = tester.element(find.text('page /cart'));
+      expect(GoRouter.of(cartContext).canPop(), isFalse);
+    });
+
+    testWidgets(
         'Wasally: a saved address as From is the delivery address (no pickup pair sent); its chosen destination is the destination pair',
         (tester) async {
       _tallViewport(tester);
