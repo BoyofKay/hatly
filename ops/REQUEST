@@ -1,2 +1,3 @@
-ACTION=deploy
-# requested 2026-12-13T11:59:00Z by owner (Production backend + admin panel + migration 1700013700000; PD-038/039; PR #107, main 5be8626c). Customer/driver apps NOT released (QA UAT in progress).
+ACTION=qa-update
+# Requested 2026-12-13: deploy the universal customer-app smart download redirect to QA only.
+# This rebuilds the dashboard from this branch and preserves QA data. Production and mobile app releases are untouched.
