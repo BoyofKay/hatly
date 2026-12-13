@@ -1,2 +1,2 @@
-ACTION=deploy
-# requested 2026-12-13T16:37:59Z by owner after QA UAT: Production = main 061f7353 (PD-040 + PD-041 + app download link; PR #109, #110, #112). Migration 1700013800000 (zero price reason). Customer app 1.21.0+64 / driver 1.7.0+37 bundles built separately.
+ACTION=qa-update
+# requested 2026-12-13 by owner: QA = main e159e2ae (PR #115 customer neighbourhood + driver order zone; PR #114 iOS check). No migrations.
