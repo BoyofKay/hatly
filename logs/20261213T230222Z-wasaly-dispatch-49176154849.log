@@ -1,0 +1,27 @@
+action=wasaly-dispatch arg= commit=a592ba90c277204e84decb3bfb5f0c96b5c1030c run=49176154849 started=2026-12-13T23:02:19Z
+== automatic assignment switch
+            key             | value 
+----------------------------+-------
+ EARLY_DISPATCH_ENABLED     | true
+ AUTOMATIC_DISPATCH_ENABLED | false
+(2 rows)
+
+== last 15 Wasaly orders
+ order_number |  status   | payment_method |          created_at           |       first_assigned       | auto_attempts |                                  first_attempt                                  |                   alerts                   | assigned_by 
+--------------+-----------+----------------+-------------------------------+----------------------------+---------------+---------------------------------------------------------------------------------+--------------------------------------------+-------------
+ HT-100164    | DELIVERED | COD            | 2026-12-13 19:43:39.242301+00 | 2026-12-13 20:11:13.901+00 |            19 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order. | NO_ELIGIBLE_DRIVER                         | ADMIN
+ HT-100163    | DELIVERED | COD            | 2026-12-13 19:26:40.221327+00 | 2026-12-13 19:29:05.391+00 |             7 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order. | ACKNOWLEDGEMENT_OVERDUE,NO_ELIGIBLE_DRIVER | ADMIN
+ HT-100144    | DELIVERED | COD            | 2026-12-12 16:19:45.461718+00 | 2026-12-12 17:18:10.767+00 |            64 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order. | NO_ELIGIBLE_DRIVER                         | ADMIN
+(3 rows)
+
+== same, Hatly requests for comparison (last 5)
+ order_number |  status   |          created_at           | auto_attempts |                                  first_attempt                                  
+--------------+-----------+-------------------------------+---------------+---------------------------------------------------------------------------------
+ HT-100162    | CANCELLED | 2026-12-13 18:43:43.063062+00 |            17 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order.
+ HT-100161    | CANCELLED | 2026-12-13 18:43:10.958957+00 |            46 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order.
+ HT-100160    | CANCELLED | 2026-12-13 18:31:53.049149+00 |            38 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order.
+ HT-100159    | CANCELLED | 2026-12-13 18:03:42.579092+00 |            67 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order.
+ HT-100158    | CANCELLED | 2026-12-13 17:38:11.790447+00 |           171 | NO_ELIGIBLE_DRIVER: No online, available driver could be ranked for this order.
+(5 rows)
+
+job status: success
