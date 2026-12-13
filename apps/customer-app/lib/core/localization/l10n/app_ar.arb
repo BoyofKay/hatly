@@ -1408,6 +1408,16 @@
   "orderPriceDecline": "رفض وإلغاء الطلب",
   "orderPriceDeclineConfirmTitle": "إلغاء هذا الطلب؟",
   "orderPriceDeclineConfirmBody": "إذا رفضت السعر يُلغى الطلب.",
+  "orderPriceDeclinePart": "رفض وإلغاء هذا الجزء",
+  "orderPriceDeclinePartConfirmTitle": "إلغاء جزء من الطلب؟",
+  "orderPriceDeclinePartConfirmBody": "إذا رفضت السعر يُلغى الجزء الخاص بـ {stores} فقط، ويستمر باقي طلبك.",
+  "@orderPriceDeclinePartConfirmBody": {
+    "placeholders": {
+      "stores": {
+        "type": "String"
+      }
+    }
+  },
   "orderPriceAccepted": "تمت الموافقة على السعر. طلبك مستمر.",
   "orderPriceActionFailed": "تعذّر حفظ ردك. حاول مرة أخرى.",
   "orderPricingBody": "طلبك مستمر أثناء تسعيره. سيصلك إشعار للموافقة على السعر، ولن يستلم المندوب طلبك إلا بعد موافقتك.",

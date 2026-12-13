@@ -4,6 +4,8 @@ export interface VendorOrderItem {
   id: string;
   productId: string | null;
   productNameSnapshot: string | null;
+  /** Arabic product name (null for older orders / custom requests). */
+  productNameArSnapshot?: string | null;
   quantity: number;
   unitPriceMinor: number | null;
   optionsSnapshot: Array<{ name: string; valueName: string; priceDeltaMinor: number }>;
@@ -43,7 +45,7 @@ export interface VendorOrderSegment {
   history?: VendorSegmentHistoryEntry[];
   items: VendorOrderItem[];
   /** Items taken off the order because they were unavailable (the customer chose to continue without them). */
-  removedItems?: Array<{ id: string; productNameSnapshot: string | null; quantity: number; removedAt: string }>;
+  removedItems?: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot?: string | null; quantity: number; removedAt: string }>;
 }
 
 export interface VendorOrder {

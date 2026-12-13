@@ -115,6 +115,8 @@ export interface AdminOrderItemView {
   unitPriceMinor: number | null;
   actualAmountMinor: number | null;
   priceStatus: CustomItemPriceStatus | null;
+  /** Owner 2026-12-13: why Operations confirmed this Hatly-service price as 0 (null otherwise). */
+  zeroPriceReason: string | null;
   requestedWeightGrams: number | null;
   actualWeightGrams: number | null;
   estimatedAmountMinor: number | null;
@@ -385,6 +387,15 @@ export class AdminOrdersService {
             })
             .getMany()
         : [];
+    // Owner 2026-12-13: a Hatly-service price confirmed as 0 carries Operations' written reason — shown beside the price.
+    const zeroPriceReasons = new Map<string, string>();
+    if (items.length > 0) {
+      const rows: Array<{ order_item_id: string; zero_price_reason: string }> = await this.dataSource.query(
+        `SELECT order_item_id, zero_price_reason FROM ad_hoc_purchase_records WHERE order_item_id = ANY($1::uuid[]) AND zero_price_reason IS NOT NULL`,
+        [items.map((i) => i.id)],
+      );
+      for (const r of rows) zeroPriceReasons.set(r.order_item_id, r.zero_price_reason);
+    }
 
     // A delivery row keeps the driver it was RELEASED from (timeout / driver release back to READY_FOR_PICKUP): that driver
     // is only "the order's driver" while on it or once they finished it (Control Tower milestone fix).
@@ -455,7 +466,7 @@ export class AdminOrdersService {
       creditAmountMinor: Number(order.creditAmountMinor ?? 0),
       amountDueMinor: order.amountDueMinor ?? null,
       hasPendingAdHocPricing: order.hasPendingAdHocPricing,
-      priceConfirmation: priceConfirmationView(order),
+      priceConfirmation: priceConfirmationView(order, segments.map((sg) => ({ ...sg, items: items.filter((i) => i.orderVendorSegmentId === sg.id) }))),
       priceNotice: priceNoticeView(order),
       hasPendingHatlyServicePricing: segments.some(
         (segment) =>
@@ -559,6 +570,7 @@ export class AdminOrdersService {
             unitPriceMinor: item.unitPriceMinor ?? null,
             actualAmountMinor: item.actualAmountMinor ?? null,
             priceStatus: customItemPriceStatus(item),
+            zeroPriceReason: zeroPriceReasons.get(item.id) ?? null,
             requestedWeightGrams: item.requestedWeightGrams ?? null,
             actualWeightGrams: item.actualWeightGrams ?? null,
             // VN-09: the weight adjustment line (final − estimated) is shown from these two.

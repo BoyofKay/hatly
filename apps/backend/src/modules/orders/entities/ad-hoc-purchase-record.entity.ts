@@ -44,6 +44,10 @@ export class AdHocPurchaseRecord extends BaseEntity {
   @Column({ name: 'amount_minor', type: 'bigint' })
   amountMinor: number;
 
+  /** Owner 2026-12-13: why Operations entered a price of 0 (required then, null otherwise). */
+  @Column({ name: 'zero_price_reason', type: 'varchar', length: 500, nullable: true })
+  zeroPriceReason?: string | null;
+
   @ManyToOne(() => Driver, { nullable: true })
   @JoinColumn({ name: 'recorded_by_driver_id' })
   recordedByDriver?: Driver | null;

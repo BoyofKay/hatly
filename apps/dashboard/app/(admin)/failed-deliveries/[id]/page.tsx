@@ -17,6 +17,7 @@ import { parseEgpToMinor } from '../../../../lib/money';
 import { FINANCIAL_DIRECTION, FINANCIAL_EVENT_TYPE, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../../../lib/admin/labels';
 import { useLang } from '../../../../lib/ui/lang';
 import { Badge, Button, Card, ConfirmDialog, ErrorState, LabeledInput, LabeledTextarea, Skeleton, StatusPill } from '../../../../components/ui';
+import { itemName } from '../../../../lib/orders/item-name';
 
 /**
  * Failed Delivery case: what happened, what the order contained and cost, then the decision. Reuses `GET admin/orders/:id`, the terminal
@@ -31,7 +32,7 @@ import { Badge, Button, Card, ConfirmDialog, ErrorState, LabeledInput, LabeledTe
 const egpToMinor = (input: string): number | null => { const r = parseEgpToMinor(input); return r.ok ? r.minor : null; };
 
 export default function FailedDeliveryDetailPage() {
-  const { t, money, dateTime } = useLang();
+  const { t, money, dateTime, locale } = useLang();
   const params = useParams();
   const orderId = params.id as string;
 
@@ -166,7 +167,7 @@ export default function FailedDeliveryDetailPage() {
                   <ul className="mt-1 divide-y divide-gray-50">
                     {segment.items.map((item) => (
                       <li key={item.id} className="py-1.5">
-                        <p>{item.productNameSnapshot ?? item.freeTextDescription ?? t('Custom item', 'صنف مخصص')} <span className="text-gray-500">&times; {item.quantity}</span> {item.productId === null && <Badge>{t('Custom request', 'طلب مخصص')}</Badge>}</p>
+                        <p><bdi>{itemName(item, locale) ?? item.freeTextDescription ?? t('Custom item', 'صنف مخصص')}</bdi> <span className="text-gray-500">&times; {item.quantity}</span> {item.productId === null && <Badge>{t('Custom request', 'طلب مخصص')}</Badge>}</p>
                         {item.productId === null && <p className="text-xs text-gray-500">{item.unitPriceMinor == null && item.actualAmountMinor == null ? t('Price pending', 'السعر معلق') : `${t('Final amount', 'المبلغ النهائي')}: ${money(item.actualAmountMinor ?? 0)}`}</p>}
                       </li>
                     ))}
