@@ -100,7 +100,8 @@ export interface AdminOrderDetail {
   /** VN-09: the transfer app the customer chose, when any. */
   electronicPaymentMethod?: string | null;
   /** VN-09: Operations price an unpriced request, the customer accepts it in time (null = not required for this order). */
-  priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null } | null;
+  /** Owner 2026-12-13: `declineCancels` PART = a decline cancels only `declineStores` (the stores with a custom request); the rest continues. */
+  priceConfirmation?: { status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED'; dueAt: string | null; confirmedAt: string | null; declineCancels?: 'ORDER' | 'PART'; declineStores?: string[]; declineSegmentIds?: string[] } | null;
   /** PD-039: EXTERNAL (a store needs a driver) / DIRECT (phone / WhatsApp customer), created by Operations. Null for app orders. */
   externalKind?: 'EXTERNAL' | 'DIRECT' | null;
   externalDetails?: { pickup: { text: string; latitude?: number | null; longitude?: number | null; vendorBranchId?: string | null }; dropoff: { text: string; latitude?: number | null; longitude?: number | null; deliveryZoneId?: string | null }; description: string } | null;
@@ -176,6 +177,8 @@ export interface AdminOrderDetail {
       actualAmountMinor: number | null;
       /** `null` for a normal catalog item. */
       priceStatus?: 'PENDING' | 'CONFIRMED' | null;
+      /** Owner 2026-12-13: why Operations confirmed this price as 0 (null otherwise). */
+      zeroPriceReason?: string | null;
       requestedWeightGrams: number | null;
       actualWeightGrams: number | null;
       estimatedAmountMinor?: number | null;
@@ -276,7 +279,7 @@ export async function acceptPriceForCustomer(orderId: string): Promise<void> {
   await apiClient.post(`/admin/orders/${orderId}/price/accept-for-customer`, {});
 }
 
-/** PD-038: Operations record that the customer declined the price — the order is cancelled. */
+/** PD-038: Operations record that the customer declined the price — the order is cancelled (owner 2026-12-13: on a several-store order, only the stores with a custom request). */
 export async function declinePriceForCustomer(orderId: string, note?: string): Promise<void> {
   await apiClient.post(`/admin/orders/${orderId}/price/decline-for-customer`, { note: note ?? null });
 }

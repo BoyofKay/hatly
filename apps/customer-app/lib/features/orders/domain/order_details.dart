@@ -715,11 +715,22 @@ class OrderPriceNotice {
 /// VN-09: `PRICING` (Hatly is pricing the request), `AWAITING_CUSTOMER` (accept before [dueAt]) or `ACCEPTED`.
 class OrderPriceConfirmation {
   const OrderPriceConfirmation(
-      {required this.status, this.dueAt, this.confirmedAt});
+      {required this.status,
+      this.dueAt,
+      this.confirmedAt,
+      this.declineCancelsPart = false,
+      this.declineStores = const [],
+      this.declineSegmentIds = const []});
 
   final String status;
   final DateTime? dueAt;
   final DateTime? confirmedAt;
+
+  /// Owner 2026-12-13: on an order from several stores a decline cancels only
+  /// the stores with a custom request ([declineStores]); the rest continues.
+  final bool declineCancelsPart;
+  final List<String> declineStores;
+  final List<String> declineSegmentIds;
 
   bool get awaitingCustomer => status == 'AWAITING_CUSTOMER';
   bool get pricing => status == 'PRICING';
@@ -733,5 +744,13 @@ class OrderPriceConfirmation {
         confirmedAt: json['confirmedAt'] is String
             ? DateTime.tryParse(json['confirmedAt'] as String)
             : null,
+        declineCancelsPart: json['declineCancels'] == 'PART',
+        declineStores: (json['declineStores'] as List<dynamic>? ?? const [])
+            .whereType<String>()
+            .toList(),
+        declineSegmentIds:
+            (json['declineSegmentIds'] as List<dynamic>? ?? const [])
+                .whereType<String>()
+                .toList(),
       );
 }
