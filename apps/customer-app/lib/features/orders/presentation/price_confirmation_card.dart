@@ -46,11 +46,18 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
     if (_busy) return;
     final l10n = AppLocalizations.of(context);
     if (!accept) {
+      final pc = widget.order.priceConfirmation;
+      final partOnly = pc != null && pc.declineCancelsPart;
+      final stores = (pc?.declineStores ?? const <String>[]).join('، ');
       final sure = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(l10n.orderPriceDeclineConfirmTitle),
-          content: Text(l10n.orderPriceDeclineConfirmBody),
+          title: Text(partOnly
+              ? l10n.orderPriceDeclinePartConfirmTitle
+              : l10n.orderPriceDeclineConfirmTitle),
+          content: Text(partOnly
+              ? l10n.orderPriceDeclinePartConfirmBody(stores)
+              : l10n.orderPriceDeclineConfirmBody),
           actions: [
             TextButton(
                 onPressed: () => Navigator.of(c).pop(false),
@@ -58,7 +65,9 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
             TextButton(
                 key: const Key('order-price-decline-confirm'),
                 onPressed: () => Navigator.of(c).pop(true),
-                child: Text(l10n.orderPriceDecline)),
+                child: Text(partOnly
+                    ? l10n.orderPriceDeclinePart
+                    : l10n.orderPriceDecline)),
           ],
         ),
       );
@@ -165,8 +174,11 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
         TextButton(
           key: const Key('order-price-decline'),
           onPressed: _busy ? null : () => _answer(false),
-          child:
-              Text(l10n.orderPriceDecline, style: TextStyle(color: p.urgent)),
+          child: Text(
+              pc.declineCancelsPart
+                  ? l10n.orderPriceDeclinePart
+                  : l10n.orderPriceDecline,
+              style: TextStyle(color: p.urgent)),
         ),
       ]),
     );

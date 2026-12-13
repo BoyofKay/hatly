@@ -206,12 +206,18 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                   </button>
                   <button type="button" disabled={priceBusy !== null} data-testid="price-decline-for-customer"
                     onClick={async () => {
-                      if (!window.confirm(tl('The customer declined the price? The order will be cancelled.', 'العميل رفض السعر؟ سيتم إلغاء الطلب.'))) return;
+                      const stores = (detail.priceConfirmation?.declineStores ?? []).join('، ');
+                      const partOnly = detail.priceConfirmation?.declineCancels === 'PART';
+                      if (!window.confirm(partOnly
+                        ? tl(`The customer declined the price? Only the part from ${stores} will be cancelled; the other stores continue.`, `العميل رفض السعر؟ سيُلغى جزء ${stores} فقط، وتستمر باقي المتاجر.`)
+                        : tl('The customer declined the price? The order will be cancelled.', 'العميل رفض السعر؟ سيتم إلغاء الطلب.'))) return;
                       setPriceBusy('decline'); setPriceError(null);
                       try { await declinePriceForCustomer(detail.id); await refresh(); } catch (e) { setPriceError(apiErrorMessage(e, tl('Could not record the decline.', 'تعذّر تسجيل الرفض.'))); } finally { setPriceBusy(null); }
                     }}
                     className="min-h-[40px] rounded-lg border border-red-300 bg-white px-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
-                    {priceBusy === 'decline' ? '…' : tl('Customer declined — cancel the order', 'العميل رفض — إلغاء الطلب')}
+                    {priceBusy === 'decline' ? '…' : detail.priceConfirmation?.declineCancels === 'PART'
+                      ? tl('Customer declined — cancel the custom-request store', 'العميل رفض — إلغاء متجر الطلب الخاص')
+                      : tl('Customer declined — cancel the order', 'العميل رفض — إلغاء الطلب')}
                   </button>
                   {priceError && <p role="alert" className="w-full text-xs text-red-700">{priceError}</p>}
                 </div>

@@ -1074,3 +1074,14 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Hatly request from a customer with no usable address:** checkout hides the two default-point rows and shows only "select your delivery address".
 - **Wasaly:** the customer can change the **To** at checkout on every Wasaly order, with the same picker as the request screen; the fee is re-quoted.
 - Hatly's **From** stays as it is and cannot be changed at checkout. All existing rules stay (same picker, fee recalculated, the two points cannot be the same place).
+
+### PD-040 — Owner decisions of 2026-12-13 (second round): price 0, the external-order button, automatic dispatch of External orders, several stores (APPROVED; `iteration/2026-12-13b-pricing-zero-external-form`)
+
+- **Price 0 with a reason:** Operations may confirm a price-needed item at **0 EGP**, only with a written reason (at least 5 characters, up to 500). The reason is stored with the price, shown on the admin order next to the price, and enforced by the database. A 0 price never creates a "Hatly owes the driver" amount. Stores and drivers still cannot enter 0.
+- **New external / direct order button:** on *External & direct orders* the form is hidden behind **+ New external / direct order** at the top right and opens when clicked. The same button sits beside the board search on **Home and Orders** and opens the same form in a popup (permission *External and direct orders*). The **store** and **neighbourhood / village** lists can be searched by typing (Arabic and English).
+- **External orders are dispatched automatically** like every order: dispatch starts from the pickup Operations gave (pin, else the store, else Hatly's default point). Before this, an External order without a drop-off pin found no starting point, so no driver was suggested (HT-100168).
+- **Orders from several stores where only one has a custom request** (price switch ON):
+  - only the store with the custom request waits for the customer's acceptance before **Ready**; a menu-only store marks Ready and hands its part to the driver at once;
+  - if the customer declines, Operations record a decline, or the time runs out, **only the store parts with a custom request are cancelled**. This happens exactly as when a store rejects its own part (PD-002/PD-003/PD-004): its items and the extra-store fee leave the total, the base delivery fee stays, any prepaid amount is refunded, and the customer is told part of the order was cancelled. The rest of the order continues with no further acceptance;
+  - the whole order is still cancelled when nothing would be left, and for Hatly / Wasaly requests (always a single place);
+  - the customer app and the admin order say in advance which store's part a decline cancels.

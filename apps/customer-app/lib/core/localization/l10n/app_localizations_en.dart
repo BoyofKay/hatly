@@ -2921,6 +2921,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'If you decline the price, the order is cancelled.';
 
   @override
+  String get orderPriceDeclinePart => 'Decline and cancel that store\'s part';
+
+  @override
+  String get orderPriceDeclinePartConfirmTitle => 'Cancel part of the order?';
+
+  @override
+  String orderPriceDeclinePartConfirmBody(String stores) {
+    return 'If you decline the price, only the part from $stores is cancelled. The rest of your order continues.';
+  }
+
+  @override
   String get orderPriceAccepted => 'Price accepted. Your order continues.';
 
   @override

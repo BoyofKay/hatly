@@ -5,7 +5,7 @@ import type { AdminOrderDetail, AdminHatlyService } from '../../lib/api/admin-fa
 import { classifyPricingError, confirmHatlyServicePrice } from '../../lib/api/admin-hatly-service-pricing';
 import { useI18n } from '../../lib/i18n/i18n';
 import type { MessageKey } from '../../lib/i18n/messages';
-import { formatMinor, parseEgpToMinor } from '../../lib/money';
+import { formatMinor, parseEgpToMinorAllowZero } from '../../lib/money';
 import { resolveMediaUrl } from '../../lib/media-url';
 import { deliveryAddressText } from '../../lib/delivery-address';
 import { useLang } from '../../lib/ui/lang';
@@ -82,6 +82,7 @@ export function HatlyServiceItem({
 }) {
   const { t } = useI18n();
   const [value, setValue] = useState('');
+  const [zeroReason, setZeroReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -98,14 +99,22 @@ export function HatlyServiceItem({
   const pending = item.priceStatus !== 'CONFIRMED';
   const finished = NOT_PRICEABLE_STATUSES.includes(orderStatus);
   const inputId = `price-${item.id}`;
+  const typed = parseEgpToMinorAllowZero(value);
+  const isZero = typed.ok && typed.minor === 0;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (inFlight.current || canConfirm !== true) return;
-    const parsed = parseEgpToMinor(value);
+    // Owner 2026-12-13: 0 is allowed, but only with a written reason (the backend checks the same rule).
+    const parsed = parseEgpToMinorAllowZero(value);
     if (!parsed.ok) {
       setNotice(null);
-      setError(parsed.reason === 'EMPTY' ? 'errEmpty' : parsed.reason === 'NOT_POSITIVE' ? 'errNotPositive' : 'errFormat');
+      setError(parsed.reason === 'EMPTY' ? 'errEmpty' : 'errFormat');
+      return;
+    }
+    if (parsed.minor === 0 && zeroReason.trim().length < 5) {
+      setNotice(null);
+      setError('errZeroReason');
       return;
     }
     inFlight.current = true;
@@ -113,7 +122,7 @@ export function HatlyServiceItem({
     setError(null);
     setNotice(null);
     try {
-      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor);
+      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor, parsed.minor === 0 ? zeroReason.trim() : undefined);
       await onChanged();
       if (mounted.current) setNotice(confirmed.alreadyApplied ? 'hsAlreadyApplied' : 'hsConfirmSuccess');
     } catch (err) {
@@ -161,6 +170,11 @@ export function HatlyServiceItem({
           <span className="font-medium">
             {formatMinor(item.actualAmountMinor ?? 0)} {t('currency')}
           </span>
+          {item.zeroPriceReason && (
+            <span className="mt-1 block text-xs text-gray-600" data-testid="price-zero-reason">
+              {t('hsZeroReasonShown')}: <bdi>{item.zeroPriceReason}</bdi>
+            </span>
+          )}
         </p>
       ) : (
         <div className="mt-2">
@@ -199,6 +213,26 @@ export function HatlyServiceItem({
               >
                 {submitting ? t('hsConfirming') : t('hsConfirmPrice')}
               </button>
+              {isZero && (
+                <div className="basis-full">
+                  <label htmlFor={`${inputId}-zero`} className="block text-xs text-gray-600">
+                    {t('hsZeroReasonLabel')}
+                  </label>
+                  <input
+                    id={`${inputId}-zero`}
+                    type="text"
+                    maxLength={500}
+                    value={zeroReason}
+                    onChange={(e) => {
+                      setZeroReason(e.target.value);
+                      setError(null);
+                    }}
+                    disabled={submitting}
+                    data-testid="price-zero-reason-input"
+                    className="w-full max-w-md rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
+                  />
+                </div>
+              )}
               <p id={`${inputId}-hint`} className="basis-full text-xs text-gray-500">
                 {t('hsPriceInputHint')}
               </p>

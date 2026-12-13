@@ -5174,6 +5174,24 @@ abstract class AppLocalizations {
   /// **'إذا رفضت السعر يُلغى الطلب.'**
   String get orderPriceDeclineConfirmBody;
 
+  /// No description provided for @orderPriceDeclinePart.
+  ///
+  /// In ar, this message translates to:
+  /// **'رفض وإلغاء جزء المتجر'**
+  String get orderPriceDeclinePart;
+
+  /// No description provided for @orderPriceDeclinePartConfirmTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'إلغاء جزء من الطلب؟'**
+  String get orderPriceDeclinePartConfirmTitle;
+
+  /// No description provided for @orderPriceDeclinePartConfirmBody.
+  ///
+  /// In ar, this message translates to:
+  /// **'إذا رفضت السعر يُلغى جزء {stores} فقط، ويستمر باقي طلبك.'**
+  String orderPriceDeclinePartConfirmBody(String stores);
+
   /// No description provided for @orderPriceAccepted.
   ///
   /// In ar, this message translates to:
