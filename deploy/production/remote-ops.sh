@@ -340,6 +340,55 @@ SELECT to_char(ad.created_at, 'YYYY-MM-DD HH24:MI') AS saved, coalesce(ad.mode, 
 SQL
     ;;
 
+  order-trace)
+    # Read-only (owner request 2026-12-13): why an order is stuck. ARG = order number (HT-100158 or 158). Statuses, flags, counts and
+    # times only — no names, phones, addresses, item text or money details, so it is safe in the (possibly public) Actions log.
+    num="${arg#HT-}"; num="${num#ht-}"
+    [[ "$num" =~ ^[0-9]{1,9}$ ]] || { echo "ARG must be an order number like HT-100158"; exit 2; }
+    (( num < 100000 )) && num=$((100000 + num))
+    ord="HT-$num"
+    $SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -P pager=off -v ord=$ord" <<'SQL'
+\echo '== order'
+SELECT o.order_number, o.status, o.fulfillment_type, o.payment_method, o.has_pending_ad_hoc_pricing, o.requires_price_confirmation,
+       o.price_acknowledgement_only, o.price_confirmation_due_at, o.price_confirmed_at, o.created_at, o.updated_at
+  FROM orders o WHERE o.order_number = :'ord';
+\echo '== store parts (segments)'
+SELECT left(s.id::text, 8) AS segment, s.group_type, s.status, s.picked_up_at, s.ad_hoc_service_type_snapshot AS service,
+       count(i.id) FILTER (WHERE i.removed_at IS NULL) AS items,
+       count(i.id) FILTER (WHERE i.removed_at IS NULL AND i.product_id IS NULL) AS custom_items,
+       count(i.id) FILTER (WHERE i.removed_at IS NULL AND i.product_id IS NULL AND i.actual_amount_minor IS NULL) AS custom_unpriced,
+       count(i.id) FILTER (WHERE i.removed_at IS NULL AND i.pricing_unit_snapshot = 'WEIGHT' AND i.actual_weight_grams IS NULL) AS weight_missing,
+       count(i.id) FILTER (WHERE i.removed_at IS NOT NULL) AS removed,
+       (SELECT count(*) FROM order_pickup_photos p WHERE p.order_vendor_segment_id = s.id AND p.photo_url IS NOT NULL) AS pickup_photos
+  FROM orders o JOIN order_vendor_segments s ON s.order_id = o.id AND s.deleted_at IS NULL
+  LEFT JOIN order_items i ON i.order_vendor_segment_id = s.id
+ WHERE o.order_number = :'ord' GROUP BY s.id ORDER BY s.created_at;
+\echo '== delivery (driver shown by short id)'
+SELECT left(d.id::text, 8) AS delivery, left(d.driver_id::text, 8) AS driver, d.assigned_at, d.early_assigned_at, d.acknowledged_at,
+       d.picked_up_at, d.delivered_at, d.deleted_at, dr.is_online, dr.is_available
+  FROM orders o JOIN deliveries d ON d.order_id = o.id LEFT JOIN drivers dr ON dr.id = d.driver_id
+ WHERE o.order_number = :'ord' ORDER BY d.assigned_at;
+\echo '== payment'
+SELECT p.status, p.electronic_method, p.claimed_at FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.order_number = :'ord';
+\echo '== order status history'
+SELECT e.created_at, e.from_status, e.to_status, e.actor_role FROM orders o JOIN order_status_events e ON e.order_id = o.id
+ WHERE o.order_number = :'ord' ORDER BY e.created_at;
+\echo '== store part history (reason codes only)'
+SELECT e.created_at, left(e.segment_id::text, 8) AS segment, e.to_status, split_part(coalesce(e.reason, ''), ':', 1) AS reason_code
+  FROM orders o JOIN order_vendor_segments s ON s.order_id = o.id JOIN order_vendor_segment_events e ON e.segment_id = s.id
+ WHERE o.order_number = :'ord' ORDER BY e.created_at;
+SQL
+    step "server errors for this order (last 3 days; 5xx only — refusals are not logged)"
+    oid="$($SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -At -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -v ord=$ord" <<<"SELECT o.id || ' ' || coalesce(string_agg(d.id::text, ' '), '') FROM orders o LEFT JOIN deliveries d ON d.order_id = o.id WHERE o.order_number = :'ord' GROUP BY o.id;")"
+    if [ -n "$oid" ]; then
+      pat="$(echo $oid | tr ' ' '|')"
+      $SUDO docker logs --since 72h hatly-prod-backend-1 2>&1 | grep -E "$pat" | grep -iE 'error|exception|status 5' \
+        | sed -E 's/"ip":"[^"]*"/"ip":"-"/g; s/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/<id>/g' | cut -c1-300 | tail -20 || echo "(none)"
+    else
+      echo "order $ord not found"
+    fi
+    ;;
+
   fee-matrix)
     # Read-only (owner request 2026-12-11): prices every store branch x every neighborhood / village (store order, Hatly, Wasally) with the
     # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]", or ARG="qa|prod orders last|<order numbers>".
