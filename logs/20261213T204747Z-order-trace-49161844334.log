@@ -1,0 +1,48 @@
+action=order-trace arg=HT-100158 commit=2fd80095a95cf5b2929f2c13033fdc9556f753d3 run=49161844334 started=2026-12-13T20:47:43Z
+== order
+ order_number |  status   | fulfillment_type | payment_method | has_pending_ad_hoc_pricing | requires_price_confirmation | price_acknowledgement_only | price_confirmation_due_at  | price_confirmed_at |          created_at           |          updated_at           
+--------------+-----------+------------------+----------------+----------------------------+-----------------------------+----------------------------+----------------------------+--------------------+-------------------------------+-------------------------------
+ HT-100158    | CANCELLED | DELIVERY         | COD            | f                          | t                           | f                          | 2026-12-13 20:41:00.234+00 |                    | 2026-12-13 17:38:11.790447+00 | 2026-12-13 20:30:45.223273+00
+(1 row)
+
+== store parts (segments)
+ segment  |   group_type   |  status   | picked_up_at |    service     | items | custom_items | custom_unpriced | weight_missing | removed | pickup_photos 
+----------+----------------+-----------+--------------+----------------+-------+--------------+-----------------+----------------+---------+---------------
+ 87884073 | AD_HOC_SERVICE | CANCELLED |              | BUY_FROM_PLACE |     1 |            1 |               0 |              0 |       0 |             0
+(1 row)
+
+== delivery (driver shown by short id)
+ delivery |  driver  |        assigned_at         | early_assigned_at |        acknowledged_at        | picked_up_at | delivered_at | deleted_at | is_online | is_available 
+----------+----------+----------------------------+-------------------+-------------------------------+--------------+--------------+------------+-----------+--------------
+ 1b5557b9 | 410fd462 | 2026-12-13 19:53:00.503+00 |                   | 2026-12-13 19:54:09.721304+00 |              |              |            | t         | t
+(1 row)
+
+== payment
+ status | electronic_method | claimed_at 
+--------+-------------------+------------
+(0 rows)
+
+== order status history
+          created_at           |    from_status     |     to_status      | actor_role  
+-------------------------------+--------------------+--------------------+-------------
+ 2026-12-13 17:38:11.790447+00 |                    | PENDING            | CUSTOMER
+ 2026-12-13 17:38:11.893045+00 | PENDING            | CONFIRMED          | ADMIN
+ 2026-12-13 17:38:12.010121+00 | CONFIRMED          | PREPARING          | ADMIN
+ 2026-12-13 17:38:12.018372+00 | PREPARING          | READY_FOR_PICKUP   | ADMIN
+ 2026-12-13 19:53:00.477874+00 | READY_FOR_PICKUP   | ASSIGNED_TO_DRIVER | ADMIN
+ 2026-12-13 20:30:45.223273+00 | ASSIGNED_TO_DRIVER | CANCELLED          | SUPER_ADMIN
+(6 rows)
+
+== store part history (reason codes only)
+          created_at           | segment  |    to_status     | reason_code 
+-------------------------------+----------+------------------+-------------
+ 2026-12-13 17:38:11.790447+00 | 87884073 | PENDING          | 
+ 2026-12-13 17:38:11.876925+00 | 87884073 | CONFIRMED        | 
+ 2026-12-13 17:38:11.882902+00 | 87884073 | PREPARING        | 
+ 2026-12-13 17:38:11.886922+00 | 87884073 | READY_FOR_PICKUP | 
+(4 rows)
+
+
+==== server errors for this order (last 3 days; 5xx only — refusals are not logged)  (20:47:46 UTC)
+(none)
+job status: success
