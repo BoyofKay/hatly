@@ -262,9 +262,11 @@ export class OrderStateMachineService {
     );
 
     if (!rule) {
-      throw new BadRequestException(
-        `Cannot transition order from ${order.status} to ${params.to}.`,
-      );
+      // A code and both statuses, so an app can say it in its own words (owner 2026-12-13: "تعذر تحديث الحالة" was not helpful).
+      throw new BadRequestException({
+        message: `Cannot transition order from ${order.status} to ${params.to}.`,
+        details: { code: 'INVALID_TRANSITION', from: order.status, to: params.to },
+      });
     }
 
     // The customer's own cancellation, decided HERE under the order lock (never trusted from the caller): PENDING / CONFIRMED as before, and —
