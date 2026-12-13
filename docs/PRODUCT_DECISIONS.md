@@ -1115,3 +1115,5 @@ Why: waiting for the price before a store starts or a driver is sent slows every
   - **When delivered without a price:** the goods count as 0, so the order total and the cash due are the delivery fee (minus discount and wallet, as usual), and the order no longer shows as "being priced". No "Hatly owes the driver" entry is recorded.
   - **If Operations enter the price after pickup** (before delivery), the price counts as normal: the customer owes goods + fee, and the driver is credited for paying the shop (the same entry pickup records).
   - The customer app stops showing "being priced" once the order is delivered, cancelled or failed.
+  - Orders placed before the price flags existed (PD-017 A.4) keep their old flow.
+  - *Amends*, for Hatly requests placed with the switch OFF: PD-037 ("the driver cannot mark the order picked up until Operations have entered the price") and PD-017 A.5 / PD-038 (the driver's repayment is recorded at pickup — now at pickup or when the price is entered later, and none when there is no price).

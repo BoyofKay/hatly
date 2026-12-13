@@ -378,7 +378,8 @@ export class OrderStateMachineService {
 
     // PD-042: delivered while its Hatly request is still unpriced (allowed only when the order may continue without a price) — the goods
     // count as 0 and the totals are closed now, so the cash collected (the delivery fee) and the driver's settlement are known.
-    if (params.to === OrderStatus.DELIVERED && order.hasPendingAdHocPricing) {
+    // Orders placed before either price flag existed (PD-017 A.4) keep their old flow and are not touched here.
+    if (params.to === OrderStatus.DELIVERED && order.hasPendingAdHocPricing && (order.priceAcknowledgementOnly || order.requiresPriceConfirmation)) {
       const storeUnpriced = await unpricedStoreCustomItemCount((q, v) => manager.query(q, v), order.id);
       const totals = mayContinueWithoutPrice(order, storeUnpriced) ? totalsWithoutPrice(order) : null;
       if (!totals) {

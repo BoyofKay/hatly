@@ -215,19 +215,19 @@ export class AdHocPurchaseRecordService {
         recordedByUserId: adminUserId,
         recordedByDriverId: null,
       }, amountMinor === 0 ? reason : null);
-      return { record, alreadyApplied: false };
+      // PD-042: priced after the driver already left the shop — "Hatly owes the driver" is recorded below (same key as at pickup).
+      const [carried]: Array<{ order_id: string; driver_id: string }> = await manager.query(
+        `SELECT d.order_id, d.driver_id FROM order_vendor_segments s
+           JOIN deliveries d ON d.order_id = s.order_id AND d.deleted_at IS NULL AND d.driver_id IS NOT NULL
+          WHERE s.id = $1 AND s.group_type::text = 'AD_HOC_SERVICE' AND (d.picked_up_at IS NOT NULL OR s.picked_up_at IS NOT NULL)
+          LIMIT 1`,
+        [segment.id],
+      );
+      return { record, alreadyApplied: false, carried: carried ?? null };
     });
-    // PD-042: priced after pickup — record "Hatly owes the driver" now (idempotent, same key as at pickup).
-    const [carried]: Array<{ order_id: string; driver_id: string }> = await this.dataSource.query(
-      `SELECT d.order_id, d.driver_id FROM order_items i
-         JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id AND s.group_type::text = 'AD_HOC_SERVICE'
-         JOIN deliveries d ON d.order_id = s.order_id AND d.deleted_at IS NULL AND d.driver_id IS NOT NULL
-        WHERE i.id = $1 AND (d.picked_up_at IS NOT NULL OR s.picked_up_at IS NOT NULL)
-        LIMIT 1`,
-      [orderItemId],
-    );
+    const { carried, ...out } = result as typeof result & { carried?: { order_id: string; driver_id: string } | null };
     if (carried) await this.recordServiceReimbursementsAtPickup(carried.order_id, carried.driver_id);
-    return result;
+    return out;
   }
 
   /**
