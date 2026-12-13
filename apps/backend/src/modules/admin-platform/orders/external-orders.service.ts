@@ -325,10 +325,10 @@ export class ExternalOrdersService {
   /** Registered stores for the pickup list (name and area only). */
   async pickupStores() {
     const rows = await this.ds.query(
-      `SELECT b.id, coalesce(v.name, b.name) AS name, v.name_ar, b.name AS branch_name
+      `SELECT b.id, coalesce(v.name, b.name) AS name, coalesce(nullif(v.name_ar, ''), nullif(b.name_ar, '')) AS name_ar, b.name AS branch_name, b.name_ar AS branch_name_ar
          FROM vendor_branches b LEFT JOIN vendors v ON v.id = b.vendor_id
         WHERE b.deleted_at IS NULL AND b.is_active ORDER BY coalesce(v.name, b.name) LIMIT 500`,
     );
-    return rows.map((r: any) => ({ id: r.id, name: r.name, nameAr: r.name_ar ?? null, branchName: r.branch_name }));
+    return rows.map((r: any) => ({ id: r.id, name: r.name, nameAr: r.name_ar ?? null, branchName: r.branch_name, branchNameAr: r.branch_name_ar ?? null }));
   }
 }

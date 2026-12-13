@@ -165,8 +165,8 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           {detail.externalKind && detail.externalDetails && (
             <Card title={detail.externalKind === 'EXTERNAL' ? tl('External order — what Operations entered', 'طلب خارجي — ما أدخله فريق العمليات') : tl('Direct order — what Operations entered', 'طلب مباشر — ما أدخله فريق العمليات')}>
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-testid="external-order-details">
-                <div><dt className="text-xs text-gray-500">{tl('Pickup', 'الاستلام')}</dt><dd><bdi>{detail.externalDetails.pickup.text || '—'}</bdi></dd></div>
-                <div><dt className="text-xs text-gray-500">{tl('Drop-off', 'التسليم')}</dt><dd><bdi>{detail.externalDetails.dropoff.text || '—'}</bdi></dd></div>
+                <div><dt className="text-xs text-gray-500">{tl('Pickup', 'الاستلام')}</dt><dd><bdi>{(locale === 'ar' ? detail.externalDetails.pickup.textAr || detail.externalDetails.pickup.text : detail.externalDetails.pickup.text) || '—'}</bdi></dd></div>
+                <div><dt className="text-xs text-gray-500">{tl('Drop-off', 'التسليم')}</dt><dd><bdi>{(locale === 'ar' ? detail.externalDetails.dropoff.textAr || detail.externalDetails.dropoff.text : detail.externalDetails.dropoff.text) || '—'}</bdi></dd></div>
                 <div className="sm:col-span-2"><dt className="text-xs text-gray-500">{tl('Description', 'الوصف')}</dt><dd className="whitespace-pre-line"><bdi>{detail.externalDetails.description}</bdi></dd></div>
                 <div><dt className="text-xs text-gray-500">{tl('Contact', 'جهة الاتصال')}</dt><dd><bdi>{detail.customer?.fullName || '—'}</bdi> <span dir="ltr">{detail.customer?.phone || ''}</span></dd></div>
                 <div><dt className="text-xs text-gray-500">{tl('Collection', 'التحصيل')}</dt><dd className="text-xs text-gray-700">{detail.externalKind === 'EXTERNAL'

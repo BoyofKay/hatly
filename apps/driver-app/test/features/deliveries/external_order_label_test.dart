@@ -4,7 +4,7 @@ import 'package:hatly_driver/features/deliveries/domain/delivery.dart';
 
 import 'delivery_detail_screen_test.dart' show pump;
 
-/// PD-039 (owner 2026-12-13): orders Operations create outside the app carry a label and show what to buy / deliver in the order details.
+/// PD-039 (owner 2026-12-13): orders Operations create outside the app carry a label; what to buy / deliver is the item line.
 void main() {
   Delivery order(String? kind) => Delivery(
         id: 'delivery-1',
@@ -58,29 +58,26 @@ void main() {
   });
 
   testWidgets(
-      'an External order shows its label and what to deliver, with no money note',
+      'an External order shows its label; no money note and no duplicate description at the top',
       (tester) async {
     await pump(tester, order('EXTERNAL'));
     expect(find.byKey(const Key('external-kind-EXTERNAL')), findsOneWidget);
     expect(find.text('External order'), findsOneWidget);
-    expect(find.byKey(const Key('external-description')), findsOneWidget);
-    expect(find.textContaining('What to deliver'), findsOneWidget);
-    expect(find.textContaining('External order x'), findsNothing); // the item line shows the request, not the order type
+    // owner 2026-12-13: what to deliver appears once, in the item line below — not repeated at the top
+    expect(find.textContaining('What to deliver'), findsNothing);
     expect(find.textContaining('collect only the delivery fee'), findsNothing);
     expect(find.text('—'), findsOneWidget); // no contact name given
   });
 
-  testWidgets('a Direct order shows its label and what to buy',
-      (tester) async {
+  testWidgets('a Direct order shows its label', (tester) async {
     await pump(tester, order('DIRECT'));
     expect(find.text('Direct order'), findsOneWidget);
-    expect(find.textContaining('What to buy'), findsOneWidget);
+    expect(find.textContaining('What to buy'), findsNothing);
   });
 
   testWidgets('an app order shows no label', (tester) async {
     await pump(tester, order(null));
     expect(find.byKey(const Key('external-kind-EXTERNAL')), findsNothing);
     expect(find.byKey(const Key('external-kind-DIRECT')), findsNothing);
-    expect(find.byKey(const Key('external-description')), findsNothing);
   });
 }

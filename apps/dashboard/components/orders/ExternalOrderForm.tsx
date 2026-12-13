@@ -59,13 +59,25 @@ export function ExternalOrderForm({ onCreated }: { onCreated?: (order: CreatedEx
     [options, lang], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const storeOptions = useMemo(
-    () => (options?.stores ?? [])
-      .map((s) => ({
-        value: s.id,
-        label: (lang === 'ar' ? s.nameAr ?? s.name : s.name) + (s.branchName && s.branchName !== s.name ? ` · ${s.branchName}` : ''),
-        keywords: [s.name, s.nameAr, s.branchName].filter(Boolean).join(' '),
-      }))
-      .sort((a, b) => a.label.localeCompare(b.label, lang)),
+    () => {
+      // Owner 2026-12-13: one language per row — the store's name in the reader's language; the branch name is added (in the same
+      // language) only when one store has several branches.
+      const stores = options?.stores ?? [];
+      const storeName = (s: (typeof stores)[number]) => (lang === 'ar' ? s.nameAr || s.name : s.name || s.nameAr || '');
+      const count = new Map<string, number>();
+      for (const s of stores) count.set(storeName(s), (count.get(storeName(s)) ?? 0) + 1);
+      return stores
+        .map((s) => {
+          const branch = lang === 'ar' ? s.branchNameAr || s.branchName : s.branchName;
+          const name = storeName(s);
+          return {
+            value: s.id,
+            label: (count.get(name) ?? 0) > 1 && branch && branch !== name ? `${name} · ${branch}` : name,
+            keywords: [s.name, s.nameAr, s.branchName, s.branchNameAr].filter(Boolean).join(' '),
+          };
+        })
+        .sort((a, b) => a.label.localeCompare(b.label, lang));
+    },
     [options, lang],
   );
 

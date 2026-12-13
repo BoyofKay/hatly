@@ -43,4 +43,30 @@ void main() {
     expect(direct.displayName(arabic: true), '2 كيلو طماطم');
     expect(direct.displayName(arabic: false), '2 كيلو طماطم');
   });
+
+  test('a route end reads in the screen language when the server sends both', () {
+    final p = RoutePoint.tryParse({
+      'latitude': 30.4,
+      'longitude': 31.5,
+      'label': 'Emad Mourad Grills',
+      'labelAr': 'عماد مراد',
+      'source': 'CUSTOMER'
+    })!;
+    expect(p.labelFor(arabic: true), 'عماد مراد');
+    expect(p.labelFor(arabic: false), 'Emad Mourad Grills');
+    final old = RoutePoint.tryParse(
+        {'latitude': 30.4, 'longitude': 31.5, 'label': 'Shop', 'source': 'CUSTOMER'})!;
+    expect(old.labelFor(arabic: true), 'Shop');
+  });
+
+  test('a neighbourhood without a written address shows no coordinates as its line', () {
+    final a = DeliveryAddress.fromJson({
+      'line1': '',
+      'latitude': 30.43,
+      'longitude': 31.56,
+      'deliveryZone': {'name': 'Slaughterhouse', 'nameAr': 'المجزر الآلي'}
+    });
+    expect(a.line1, '');
+    expect(a.areaLabel(arabic: false), 'Slaughterhouse');
+  });
 }

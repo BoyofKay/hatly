@@ -4,7 +4,7 @@ import { apiClient } from './client';
 export type ExternalKind = 'EXTERNAL' | 'DIRECT';
 
 export interface ExternalOrderFormOptions {
-  stores: Array<{ id: string; name: string; nameAr: string | null; branchName: string }>;
+  stores: Array<{ id: string; name: string; nameAr: string | null; branchName: string; branchNameAr?: string | null }>;
   zones: Array<{ id: string; name: string; nameAr: string; areaName: string | null; areaNameAr: string | null; city: string; cityAr: string }>;
 }
 

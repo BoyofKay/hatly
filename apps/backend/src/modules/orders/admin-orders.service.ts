@@ -4,6 +4,7 @@ import { readContactPhones } from '../vendors/contact-phones';
 import { HatlyFundedDiscountSummary, loadHatlyFundedDiscountSummary, loadRefundSummary, OrderRefundSummary } from './order-refund-summary';
 import { loadSegmentHistory, SegmentHistoryEntry } from './order-segment-history';
 import { FrozenRoute, readFrozenRoute } from './frozen-route';
+import { externalLabels, pickupBranchNames } from '../admin-platform/orders/external-order-labels';
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { Order } from './entities/order.entity';
@@ -434,6 +435,20 @@ export class AdminOrdersService {
     for (const e of segmentEntries) if (e.actorUserId) e.actorName = nameOf(e.actorUserId, e.actorName ?? null);
     const cancelledEvent = [...timeline].reverse().find((e) => e.status === 'CANCELLED');
 
+    // Owner 2026-12-13: an External / Direct order's pickup and drop-off in both languages (the screen picks the reader's).
+    const ext = order.externalKind
+      ? externalLabels(order, await pickupBranchNames((q, v) => this.dataSource.query(q, v), [order.externalDetails?.pickup?.vendorBranchId ?? '']))
+      : null;
+    const frozenRoute = (): (FrozenRoute & { origin: FrozenRoute['origin'] & { labelAr?: string | null }; destination: FrozenRoute['destination'] & { labelAr?: string | null } }) | null => {
+      const r = readFrozenRoute(order.deliveryFeeBreakdownSnapshot);
+      if (!r || !ext) return r;
+      return {
+        ...r,
+        origin: { ...r.origin, label: ext.pickup.en || r.origin.label, labelAr: ext.pickup.ar || null },
+        destination: { ...r.destination, label: ext.dropoff.en || r.destination.label, labelAr: ext.dropoff.ar || null },
+      };
+    };
+
     let driver: AdminOrderDriverView | null = null;
     if (driverOnRecord && delivery?.driverId) {
       const driverRow = await this.dataSource.getRepository(Driver).findOne({ where: { id: delivery.driverId } });
@@ -490,7 +505,13 @@ export class AdminOrdersService {
           }
         : null,
       externalKind: order.externalKind ?? null,
-      externalDetails: order.externalDetails ?? null,
+      externalDetails: order.externalDetails && ext
+        ? {
+            ...order.externalDetails,
+            pickup: { ...order.externalDetails.pickup, text: ext.pickup.en, textAr: ext.pickup.ar },
+            dropoff: { ...order.externalDetails.dropoff, text: ext.dropoff.en, textAr: ext.dropoff.ar },
+          }
+        : order.externalDetails ?? null,
       priceConfirmedByStaff: Boolean(order.priceConfirmedByUserId),
       driver,
       // Control Tower milestone (additive): what happened, and the dispatch facts behind the current state.
@@ -542,12 +563,13 @@ export class AdminOrdersService {
           segment.groupType === CartGroupType.AD_HOC_SERVICE
             ? {
                 serviceType: segment.adHocServiceTypeSnapshot ?? null,
-                placeName: segment.adHocPlaceNameSnapshot ?? null,
+                placeName: (ext?.pickup.en || segment.adHocPlaceNameSnapshot) ?? null,
+                placeNameAr: ext?.pickup.ar || null,
                 pickupLatitude: segment.adHocPickupLatitudeSnapshot ?? null,
                 pickupLongitude: segment.adHocPickupLongitudeSnapshot ?? null,
                 destinationLatitude: segment.adHocDestinationLatitudeSnapshot ?? null,
                 destinationLongitude: segment.adHocDestinationLongitudeSnapshot ?? null,
-                route: readFrozenRoute(order.deliveryFeeBreakdownSnapshot),
+                route: frozenRoute(),
                 feeCalculation: readFeeCalculation(order.deliveryFeeBreakdownSnapshot),
               }
             : null,
