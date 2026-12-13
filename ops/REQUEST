@@ -1,2 +1,3 @@
-ACTION=deploy
-# requested 2026-12-13 by owner ("Release to both QA and production"): Production = main e159e2ae (PR #115 customer neighbourhood on orders + delivery zone of each driver's current order; PR #114 iOS build check). QA updated first (run 49158710080). No migrations; apps unchanged.
+ACTION=order-trace
+ARG=HT-100158
+# requested 2026-12-13 by owner: read-only trace of why the driver could not mark HT-100158 picked up.
