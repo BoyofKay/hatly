@@ -49,6 +49,13 @@ export interface CreateExternalOrderInput {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const bad = (message: string, code = 'VALIDATION_FAILED') => new BadRequestException({ message, details: { code } });
 
+/** Text from the request body: null/undefined = '', any other non-string is a 400 (never a 500 from `.trim` on a number). */
+function text(v: unknown): string {
+  if (v == null) return '';
+  if (typeof v !== 'string') throw bad('A text field has the wrong type.');
+  return v.trim();
+}
+
 export function normalisePhone(raw: string | null | undefined): string | null {
   if (raw == null) return null;
   const digits = String(raw).replace(/[\s\-()]/g, '');
@@ -93,14 +100,14 @@ export class ExternalOrdersService {
   async create(staffUserId: string, input: CreateExternalOrderInput): Promise<{ orderId: string; orderNumber: string; deliveryFeeMinor: number }> {
     const kind = input?.kind;
     if (kind !== 'EXTERNAL' && kind !== 'DIRECT') throw bad('Choose the order type: External order or Direct order.');
-    const description = (input.description ?? '').trim();
+    const description = text(input.description);
     if (!description) throw bad('Write what the driver should pick up or buy. — اكتب ما يجب أن يستلمه المندوب أو يشتريه.', 'DESCRIPTION_REQUIRED');
     if (description.length > 1000) throw bad('The description is limited to 1000 characters.');
-    const contactName = (input.contactName ?? '').trim().slice(0, 120) || null;
+    const contactName = text(input.contactName).slice(0, 120) || null;
     const contactPhone = normalisePhone(input.contactPhone);
     if (kind === 'DIRECT' && !contactPhone) throw bad('A Direct order needs the customer\'s phone number. — الطلب المباشر يحتاج رقم هاتف العميل.', 'PHONE_REQUIRED');
-    const pickupText = (input.pickup?.text ?? '').trim().slice(0, 300);
-    const dropoffText = (input.dropoff?.text ?? '').trim().slice(0, 300);
+    const pickupText = text(input.pickup?.text).slice(0, 300);
+    const dropoffText = text(input.dropoff?.text).slice(0, 300);
     const branchId = input.pickup?.vendorBranchId || null;
     if (branchId && !UUID_RE.test(branchId)) throw bad('Choose a store from the list.');
     if (kind === 'DIRECT' && branchId) throw bad('A registered store can be chosen for an External order only.');
@@ -279,14 +286,14 @@ export class ExternalOrdersService {
       }
       const details: ExternalOrderDetails = { ...(order.externalDetails as ExternalOrderDetails) };
       const patch: { externalContactName?: string | null; externalContactPhone?: string | null; deliveryAddressSnapshot?: DeliveryAddressSnapshot; externalDetails?: ExternalOrderDetails } = {};
-      if (input.contactName !== undefined) patch.externalContactName = (input.contactName ?? '').trim().slice(0, 120) || null;
+      if (input.contactName !== undefined) patch.externalContactName = text(input.contactName).slice(0, 120) || null;
       if (input.contactPhone !== undefined) {
         const phone = normalisePhone(input.contactPhone);
         if (order.externalKind === 'DIRECT' && !phone) throw bad('A Direct order needs the customer\'s phone number.', 'PHONE_REQUIRED');
         patch.externalContactPhone = phone;
       }
       if (input.description !== undefined) {
-        const d = (input.description ?? '').trim();
+        const d = text(input.description);
         if (!d || d.length > 1000) throw bad('Write the description (up to 1000 characters).', 'DESCRIPTION_REQUIRED');
         details.description = d;
         await m.query(
@@ -294,9 +301,9 @@ export class ExternalOrdersService {
           [orderId, d],
         );
       }
-      if (input.pickupText !== undefined && input.pickupText.trim()) details.pickup = { ...details.pickup, text: input.pickupText.trim().slice(0, 300) };
-      if (input.dropoffText !== undefined && input.dropoffText.trim()) {
-        details.dropoff = { ...details.dropoff, text: input.dropoffText.trim().slice(0, 300) };
+      if (input.pickupText !== undefined && text(input.pickupText)) details.pickup = { ...details.pickup, text: text(input.pickupText).slice(0, 300) };
+      if (input.dropoffText !== undefined && text(input.dropoffText)) {
+        details.dropoff = { ...details.dropoff, text: text(input.dropoffText).slice(0, 300) };
         const snap = { ...(order.deliveryAddressSnapshot as DeliveryAddressSnapshot), line1: details.dropoff.text, label: details.dropoff.text };
         patch.deliveryAddressSnapshot = snap;
       }
