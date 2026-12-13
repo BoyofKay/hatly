@@ -7,7 +7,7 @@ import { useI18n } from '../../lib/i18n/i18n';
 import type { MessageKey } from '../../lib/i18n/messages';
 import { formatMinor, parseEgpToMinorAllowZero } from '../../lib/money';
 import { resolveMediaUrl } from '../../lib/media-url';
-import { deliveryAddressText } from '../../lib/delivery-address';
+import { deliveryAddressText, deliveryAreaLabel } from '../../lib/delivery-address';
 import { useLang } from '../../lib/ui/lang';
 
 type Item = AdminOrderDetail['segments'][number]['items'][number];
@@ -41,6 +41,12 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
         <dd data-testid="hatly-route-origin">{text(service.route.origin)}</dd>
         <dt className="text-gray-500">{t('hsTo')}</dt>
         <dd data-testid="hatly-route-destination">{text(service.route.destination)}</dd>
+        {deliveryAreaLabel(detail.deliveryAddress, locale) && (
+          <>
+            <dt className="text-gray-500">{t('detailNeighbourhood')}</dt>
+            <dd data-testid="hatly-route-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress, locale)}</dd>
+          </>
+        )}
         {service.feeCalculation && <FeeCalculation c={service.feeCalculation} />}
       </dl>
     );
