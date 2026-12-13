@@ -42,6 +42,7 @@ export interface DriverDeliverySegmentItemView {
   id: string;
   productId: string | null;
   productNameSnapshot: string | null;
+  productNameArSnapshot: string | null;
   quantity: number;
   optionsSnapshot: Array<{ name: string; valueName: string; priceDeltaMinor: number }>;
   notes: string | null;
@@ -70,6 +71,7 @@ export interface DriverDeliverySegmentView {
   status: string;
   vendorBranchId: string | null;
   vendorBranchName: string | null;
+  vendorBranchNameAr: string | null;
   vendorBranchAddress: string | null;
   vendorBranchLatitude: number | null;
   vendorBranchLongitude: number | null;
@@ -252,7 +254,7 @@ export class DriverDeliveriesService {
     ];
     const branches =
       branchIds.length > 0
-        ? await this.vendorBranchesRepository.find({ where: branchIds.map((id) => ({ id })) })
+        ? await this.vendorBranchesRepository.find({ where: branchIds.map((id) => ({ id })), relations: { vendor: true } })
         : [];
     const branchById = new Map(branches.map((b) => [b.id, b]));
 
@@ -360,6 +362,8 @@ export class DriverDeliveriesService {
           status: segment.status,
           vendorBranchId: segment.vendorBranchId ?? null,
           vendorBranchName: branch?.name ?? null,
+          // Owner 2026-12-13: the Arabic name for the Arabic view (branch's own, else the store's; null = only the English name exists).
+          vendorBranchNameAr: branch?.nameAr || branch?.vendor?.nameAr || null,
           vendorBranchAddress: branch?.address ?? null,
           vendorBranchLatitude: branch?.latitude ?? null,
           vendorBranchLongitude: branch?.longitude ?? null,
@@ -379,6 +383,7 @@ export class DriverDeliveriesService {
             id: item.id,
             productId: item.productId ?? null,
             productNameSnapshot: item.productNameSnapshot ?? null,
+            productNameArSnapshot: item.productNameArSnapshot ?? null,
             quantity: item.quantity,
             optionsSnapshot: item.optionsSnapshot ?? [],
             notes: item.notes ?? null,

@@ -26,6 +26,7 @@ class DeliverySegmentItem {
     required this.id,
     this.productId,
     this.productNameSnapshot,
+    this.productNameArSnapshot,
     required this.quantity,
     required this.optionsSnapshot,
     this.notes,
@@ -43,6 +44,9 @@ class DeliverySegmentItem {
   final String id;
   final String? productId;
   final String? productNameSnapshot;
+
+  /// The item's Arabic name (null = only the English name exists).
+  final String? productNameArSnapshot;
   final int quantity;
   final List<DeliveryOptionSnapshot> optionsSnapshot;
   final String? notes;
@@ -65,11 +69,22 @@ class DeliverySegmentItem {
   bool get isWeighted => pricingUnitSnapshot == 'WEIGHT';
   bool get isAdHoc => productId == null;
 
+  /// The line the driver reads: what was asked for in the customer's / Operations' own words for a request without a product
+  /// (Hatly, Wasaly, External, Direct), else the product name in the screen's language. Null = nothing written.
+  String? displayName({required bool arabic}) {
+    final free = freeTextDescriptionSnapshot?.trim();
+    if (productId == null && free != null && free.isNotEmpty) return free;
+    final ar = productNameArSnapshot?.trim();
+    if (arabic && ar != null && ar.isNotEmpty) return ar;
+    return productNameSnapshot;
+  }
+
   factory DeliverySegmentItem.fromJson(Map<String, dynamic> json) {
     return DeliverySegmentItem(
       id: json['id'] as String,
       productId: json['productId'] as String?,
       productNameSnapshot: json['productNameSnapshot'] as String?,
+      productNameArSnapshot: json['productNameArSnapshot'] as String?,
       quantity: json['quantity'] as int,
       optionsSnapshot: (json['optionsSnapshot'] as List)
           .map(
@@ -99,6 +114,7 @@ class DeliverySegment {
     required this.status,
     this.vendorBranchId,
     this.vendorBranchName,
+    this.vendorBranchNameAr,
     this.vendorBranchAddress,
     this.vendorBranchLatitude,
     this.vendorBranchLongitude,
@@ -121,6 +137,9 @@ class DeliverySegment {
   final String status;
   final String? vendorBranchId;
   final String? vendorBranchName;
+
+  /// The store's Arabic name (null = only the English name exists).
+  final String? vendorBranchNameAr;
   final String? vendorBranchAddress;
   final double? vendorBranchLatitude;
   final double? vendorBranchLongitude;
@@ -147,6 +166,13 @@ class DeliverySegment {
   bool get isCancelled => status == 'CANCELLED';
   bool get isPickedUp => pickedUpAt != null;
 
+  /// The pickup's name in the screen's language: the store (Arabic name when it has one), else the place the customer typed.
+  String? placeName({required bool arabic}) {
+    final ar = vendorBranchNameAr?.trim();
+    if (arabic && ar != null && ar.isNotEmpty) return ar;
+    return vendorBranchName ?? adHocPlaceNameSnapshot;
+  }
+
   /// The photo step is still to do for this part (the server refuses "picked up" without it).
   bool get needsPickupPhoto =>
       pickupPhotoRequired && !isPickedUp && !isCancelled && pickupPhotoUrls.isEmpty;
@@ -158,6 +184,7 @@ class DeliverySegment {
       status: json['status'] as String,
       vendorBranchId: json['vendorBranchId'] as String?,
       vendorBranchName: json['vendorBranchName'] as String?,
+      vendorBranchNameAr: json['vendorBranchNameAr'] as String?,
       vendorBranchAddress: json['vendorBranchAddress'] as String?,
       vendorBranchLatitude: (json['vendorBranchLatitude'] as num?)?.toDouble(),
       vendorBranchLongitude:
@@ -200,6 +227,9 @@ class DeliveryAddress {
     this.zoneNameAr,
     this.zoneParentNameAr,
     this.zoneCityAr,
+    this.zoneName,
+    this.zoneParentName,
+    this.zoneCity,
     this.buildingNumber,
     this.floor,
     this.apartment,
@@ -214,6 +244,9 @@ class DeliveryAddress {
   final String? zoneNameAr;
   final String? zoneParentNameAr;
   final String? zoneCityAr;
+  final String? zoneName;
+  final String? zoneParentName;
+  final String? zoneCity;
   final String? buildingNumber;
   final String? floor;
   final String? apartment;
@@ -221,11 +254,20 @@ class DeliveryAddress {
 
   bool get hasPin => latitude != null && longitude != null;
 
-  /// "بلبيس — أبو نصيب", or null for an order placed before zones existed.
-  String? get areaLabel {
-    if (zoneNameAr == null) return null;
-    final parent = zoneParentNameAr ?? zoneCityAr;
-    return parent == null ? zoneNameAr : '$parent | $zoneNameAr';
+  /// "بلبيس | أبو نصيب" in Arabic, "Belbeis | Abu Nusayb" in English; null for an order placed before zones existed.
+  /// A name missing in one language falls back to the other.
+  String? areaLabel({required bool arabic}) {
+    String? pick(String? ar, String? en) {
+      final first = arabic ? ar : en;
+      final second = arabic ? en : ar;
+      if (first != null && first.trim().isNotEmpty) return first;
+      return (second != null && second.trim().isNotEmpty) ? second : null;
+    }
+
+    final name = pick(zoneNameAr, zoneName);
+    if (name == null) return null;
+    final parent = pick(zoneParentNameAr, zoneParentName) ?? pick(zoneCityAr, zoneCity);
+    return parent == null ? name : '$parent | $name';
   }
 
   factory DeliveryAddress.fromJson(Map<String, dynamic> json) {
@@ -248,6 +290,9 @@ class DeliveryAddress {
       zoneNameAr: zone is Map ? zone['nameAr'] as String? : null,
       zoneParentNameAr: zone is Map ? zone['zoneNameAr'] as String? : null,
       zoneCityAr: zone is Map ? zone['cityAr'] as String? : null,
+      zoneName: zone is Map ? zone['name'] as String? : null,
+      zoneParentName: zone is Map ? zone['zoneName'] as String? : null,
+      zoneCity: zone is Map ? zone['city'] as String? : null,
       buildingNumber: json['buildingNumber'] as String?,
       floor: json['floor'] as String?,
       apartment: json['apartment'] as String?,
@@ -388,6 +433,18 @@ class Delivery {
   final String? externalKind;
   bool get isExternalOrder => externalKind == 'EXTERNAL';
   bool get isDirectOrder => externalKind == 'DIRECT';
+
+  /// What Operations wrote on an External / Direct order (null on any other order, or when nothing was written).
+  String? get externalDescription {
+    if (externalKind == null) return null;
+    for (final seg in segments) {
+      for (final item in seg.items) {
+        final t = item.freeTextDescriptionSnapshot?.trim();
+        if (t != null && t.isNotEmpty) return t;
+      }
+    }
+    return null;
+  }
 
   /// The human order number (HT-…). Null only for an older backend that does not send it; the UI then falls back to a short id.
   final String? orderNumber;

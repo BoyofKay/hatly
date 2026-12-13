@@ -451,7 +451,8 @@ void main() {
       expect(find.text('No price'), findsOneWidget);
       expect(find.text('Collect from the customer (delivery fee)'),
           findsOneWidget);
-      expect(find.byKey(const Key('no-price-note')), findsOneWidget);
+      // owner 2026-12-13: no explanatory sentence — the money box says it all
+      expect(find.textContaining('pay the store yourself'), findsNothing);
     });
 
     testWidgets(

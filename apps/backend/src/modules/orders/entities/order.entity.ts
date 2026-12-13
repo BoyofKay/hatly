@@ -28,6 +28,8 @@ import { ElectronicPaymentMethod } from '../../payments/electronic-payment-metho
  */
 export interface DeliveryZoneSnapshot {
   id: string;
+  zoneName?: string | null;
+  zoneNameAr?: string | null;
   name: string;
   nameAr: string;
   city: string;

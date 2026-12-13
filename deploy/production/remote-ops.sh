@@ -340,6 +340,31 @@ SELECT to_char(ad.created_at, 'YYYY-MM-DD HH24:MI') AS saved, coalesce(ad.mode, 
 SQL
     ;;
 
+  wasaly-dispatch)
+    # Read-only (owner question 2026-12-13): why Wasaly orders are not sent to a driver automatically. The last 15 Wasaly orders with
+    # the automatic-assignment outcome and alerts — order numbers, statuses, times and system reason text only (no personal data).
+    $SUDO docker exec -i hatly-prod-postgres-1 sh -c "psql -X -q -U \"\$POSTGRES_USER\" -d \"\$POSTGRES_DB\" -P pager=off" <<'SQL'
+\echo '== automatic assignment switch'
+SELECT key, value FROM business_config WHERE key IN ('AUTOMATIC_DISPATCH_ENABLED', 'EARLY_DISPATCH_ENABLED');
+\echo '== last 15 Wasaly orders'
+SELECT o.order_number, o.status, o.payment_method, o.created_at,
+       (SELECT min(d.assigned_at) FROM deliveries d WHERE d.order_id = o.id) AS first_assigned,
+       (SELECT count(*) FROM dispatch_attempts a WHERE a.order_id = o.id) AS auto_attempts,
+       (SELECT a.outcome || ': ' || left(coalesce(a.detail, ''), 120) FROM dispatch_attempts a WHERE a.order_id = o.id ORDER BY a.created_at LIMIT 1) AS first_attempt,
+       (SELECT string_agg(DISTINCT d.reason, ',') FROM dispatch_alerts d WHERE d.order_id = o.id AND d.deleted_at IS NULL) AS alerts,
+       (SELECT string_agg(DISTINCT e.actor_role::text, ',') FROM order_status_events e WHERE e.order_id = o.id AND e.to_status::text = 'ASSIGNED_TO_DRIVER') AS assigned_by
+  FROM orders o
+ WHERE o.external_kind IS NULL AND EXISTS (SELECT 1 FROM order_vendor_segments s WHERE s.order_id = o.id AND s.ad_hoc_service_type_snapshot = 'DELIVER_TO_PLACE')
+ ORDER BY o.created_at DESC LIMIT 15;
+\echo '== same, Hatly requests for comparison (last 5)'
+SELECT o.order_number, o.status, o.created_at,
+       (SELECT count(*) FROM dispatch_attempts a WHERE a.order_id = o.id) AS auto_attempts,
+       (SELECT a.outcome || ': ' || left(coalesce(a.detail, ''), 120) FROM dispatch_attempts a WHERE a.order_id = o.id ORDER BY a.created_at LIMIT 1) AS first_attempt
+  FROM orders o
+ WHERE o.external_kind IS NULL AND EXISTS (SELECT 1 FROM order_vendor_segments s WHERE s.order_id = o.id AND s.ad_hoc_service_type_snapshot = 'BUY_FROM_PLACE')
+ ORDER BY o.created_at DESC LIMIT 5;
+SQL
+    ;;
   order-trace)
     # Read-only (owner request 2026-12-13): why an order is stuck. ARG = order number (HT-100158 or 158). Statuses, flags, counts and
     # times only — no names, phones, addresses, item text or money details, so it is safe in the (possibly public) Actions log.
@@ -373,6 +398,12 @@ SELECT p.status, p.electronic_method, p.claimed_at FROM orders o JOIN payments p
 \echo '== order status history'
 SELECT e.created_at, e.from_status, e.to_status, e.actor_role FROM orders o JOIN order_status_events e ON e.order_id = o.id
  WHERE o.order_number = :'ord' ORDER BY e.created_at;
+\echo '== automatic assignment attempts (system text only)'
+SELECT a.created_at, a.outcome, left(a.driver_id::text, 8) AS driver, left(coalesce(a.detail, ''), 140) AS detail
+  FROM orders o JOIN dispatch_attempts a ON a.order_id = o.id WHERE o.order_number = :'ord' ORDER BY a.created_at;
+\echo '== dispatch alerts'
+SELECT d.created_at, d.reason, d.resolved_at FROM orders o JOIN dispatch_alerts d ON d.order_id = o.id
+ WHERE o.order_number = :'ord' AND d.deleted_at IS NULL ORDER BY d.created_at;
 \echo '== store part history (reason codes only)'
 SELECT e.created_at, left(e.segment_id::text, 8) AS segment, e.to_status, split_part(coalesce(e.reason, ''), ':', 1) AS reason_code
   FROM orders o JOIN order_vendor_segments s ON s.order_id = o.id JOIN order_vendor_segment_events e ON e.segment_id = s.id

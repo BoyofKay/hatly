@@ -110,7 +110,6 @@ export class ExternalOrdersService {
     const dropoffText = text(input.dropoff?.text).slice(0, 300);
     const branchId = input.pickup?.vendorBranchId || null;
     if (branchId && !UUID_RE.test(branchId)) throw bad('Choose a store from the list.');
-    if (kind === 'DIRECT' && branchId) throw bad('A registered store can be chosen for an External order only.');
     const zoneId = input.dropoff?.deliveryZoneId || null;
     if (!zoneId || !UUID_RE.test(zoneId)) throw bad('Choose the drop-off neighbourhood or village. — اختر منطقة التسليم.', 'ZONE_REQUIRED');
     const pickupPin = point(input.pickup?.latitude, input.pickup?.longitude);
@@ -118,7 +117,7 @@ export class ExternalOrdersService {
 
     const created = await this.ds.transaction(async (m) => {
       const [zone] = await m.query(
-        `SELECT z.id, z.name, z.name_ar, z.zone_name_ar, z.city, z.city_ar, z.governorate, z.governorate_ar, z.service_area_id, z.delivery_fee_minor,
+        `SELECT z.id, z.name, z.name_ar, z.zone_name, z.zone_name_ar, z.city, z.city_ar, z.governorate, z.governorate_ar, z.service_area_id, z.delivery_fee_minor,
                 z.representative_latitude AS lat, z.representative_longitude AS lng
            FROM delivery_zones z JOIN service_areas a ON a.id = z.service_area_id
           WHERE z.id = $1 AND z.is_active AND z.parent_is_active AND a.is_active AND z.deleted_at IS NULL`,
@@ -186,7 +185,7 @@ export class ExternalOrdersService {
         line1: dropoffLabel,
         ...(dropoffPin ? { latitude: dropoffPin.latitude, longitude: dropoffPin.longitude } : {}),
         deliveryZoneId: zone.id,
-        deliveryZone: { id: zone.id, name: zone.name, nameAr: zone.name_ar, city: zone.city, cityAr: zone.city_ar, governorate: zone.governorate, governorateAr: zone.governorate_ar },
+        deliveryZone: { id: zone.id, ...(zone.zone_name ? { zoneName: zone.zone_name } : {}), ...(zone.zone_name_ar ? { zoneNameAr: zone.zone_name_ar } : {}), name: zone.name, nameAr: zone.name_ar, city: zone.city, cityAr: zone.city_ar, governorate: zone.governorate, governorateAr: zone.governorate_ar },
       };
 
       const orderNumber = await nextOrderNumber(m);

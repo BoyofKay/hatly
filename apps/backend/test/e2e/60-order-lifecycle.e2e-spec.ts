@@ -76,6 +76,7 @@ describe('E2E — order lifecycle', () => {
       const delivery = await deliveryOf(driver);
       expect(delivery).toMatchObject({ orderId: order.id, orderStatus: 'ASSIGNED_TO_DRIVER', paymentMethod: 'COD', totalMinor: order.totalMinor, customerName: 'Happy Customer' });
       expect(delivery.segments[0]).toMatchObject({ vendorBranchId: vendor.branchId, vendorBranchName: `${vendor.name} Main` });
+      expect(delivery.segments[0]).toHaveProperty('vendorBranchNameAr'); // owner 2026-12-13: the Arabic name for the Arabic view (null when none)
       expect(boundary.push.map((p) => p.data.type)).toEqual(expect.arrayContaining(['ORDER_CONFIRMED', 'ORDER_ASSIGNED']));
       expect(boundary.push.find((p) => p.data.type === 'ORDER_ASSIGNED')).toMatchObject({ tokens: ['fcm-driver-1'], data: { orderId: order.id, deliveryId: delivery.id } });
       expect(boundary.push.find((p) => p.data.type === 'ORDER_CONFIRMED')).toMatchObject({ tokens: ['fcm-customer-1'] });
