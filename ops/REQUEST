@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-13: QA = main 315b4bc (PD-043 Direct store, names by language). No migrations.
+ACTION=wasaly-dispatch
+# requested 2026-12-13: why Wasaly orders are not auto-assigned (read-only).
