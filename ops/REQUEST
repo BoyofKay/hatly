@@ -1,2 +1,1 @@
 ACTION=qa-update
-# requested 2026-12-13: QA = main (PR #118 driver refusal messages, INVALID_TRANSITION code). No migrations.
