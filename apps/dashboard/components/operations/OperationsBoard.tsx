@@ -17,6 +17,7 @@ import { assignDriver } from '../../lib/api/admin-dispatch';
 import { DispatchDriver } from '../../lib/api/admin-control-tower';
 import { DispatchAction } from './DispatchAction';
 import { RejectPart } from './RejectReason';
+import { ExternalKindBadge } from '../orders/ExternalKindBadge';
 import { useToast } from '../ui';
 import { useBoardShown, useShellFacts } from '../shell/ops-shell-context';
 
@@ -264,6 +265,7 @@ function Board() {
                         aria-label={t(`Select ${o.orderNumber} to assign`, `تحديد ${o.orderNumber} للإسناد`)} className="h-5 w-5 accent-hatly-orange" />
                     )}
                     <Link href={`/order-management?order=${o.id}`} className="font-mono text-base font-bold text-gray-900 hover:underline"><bdi>{o.orderNumber}</bdi></Link>
+                    <ExternalKindBadge kind={(o as any).externalKind} />
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.tone}`} data-testid="board-reason">{t(r.en, r.ar)}</span>
                     <span className="text-xs text-gray-500">{age(o.createdAt, now, ar)}</span>
                     {(orderAlerts.get(o.id) ?? 0) > 0 && (
@@ -279,20 +281,21 @@ function Board() {
                 </div>
 
                 <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[22rem]">
-                  {o.priceHold === 'PRICE_NEEDED' && (
-                    // PD-037: price acceptance off — the price is still to enter, but the order is not held (store actions stay below).
+                  {(o.priceHold === 'PRICE_NEEDED' || o.priceHold === 'PRICING') && (
+                    // PD-038: an order waiting for its price is not held — the store actions stay below; only READY / pickup wait.
                     <Link href={`/order-management?order=${o.id}`} data-testid="board-price-needed"
                       className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark">
                       {t('Enter the price', 'أدخل السعر')}
                     </Link>
                   )}
-                  {o.priceHold && o.priceHold !== 'PRICE_NEEDED' ? (
-                    // UAT 2026-11-29 (PC-02): nothing can be accepted until the price is entered and the customer accepts it.
+                  {o.priceHold === 'AWAITING_CUSTOMER' && (
+                    // PD-038: priced, the customer must accept (switch ON). Operations may accept or decline for the customer on the order page.
                     <Link href={`/order-management?order=${o.id}`} data-testid="board-price-hold"
-                      className={`inline-flex min-h-[40px] items-center justify-center rounded-lg px-3 text-sm font-semibold ${o.priceHold === 'PRICING' ? 'bg-hatly-orange text-white hover:bg-hatly-orangeDark' : 'border border-amber-300 bg-amber-50 text-amber-900'}`}>
-                      {o.priceHold === 'PRICING' ? t('Enter the price', 'أدخل السعر') : t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
+                      className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900">
+                      {t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
                     </Link>
-                  ) : o.unverifiedTransfer && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(o.status) ? (
+                  )}
+                  {o.unverifiedTransfer && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(o.status) ? (
                     <Link href={`/manual-transfer?order=${encodeURIComponent(o.orderNumber)}`} className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark" data-testid="board-verify-transfer">{t('Verify the transfer', 'تحقق من التحويل')}</Link>
                   ) : (
                     live.filter((g: any) => g.groupType !== 'AD_HOC_SERVICE' && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(g.status)).map((g: any) => (

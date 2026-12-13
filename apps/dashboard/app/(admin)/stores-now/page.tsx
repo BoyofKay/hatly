@@ -160,15 +160,16 @@ export default function StoresNowPage() {
                         {p.latePreparation && <span className="ms-2 text-xs font-semibold text-amber-800" data-testid="sn-late">{t(`${mins} min past the expected time`, `متأخر ${mins} د عن الوقت المتوقع`)}</span>}
                         {p.fulfillmentType === 'PICKUP' && <span className="ms-2 text-xs text-gray-500">{t('customer pickup', 'استلام العميل')}</span>}
                       </span>
-                      {(p as any).priceHold === 'PRICE_NEEDED' && (
-                        // PD-037: price acceptance off — enter the price, the store can still accept.
+                      {((p as any).priceHold === 'PRICE_NEEDED' || (p as any).priceHold === 'PRICING') && (
+                        // PD-038: enter the price — the store can still accept and prepare; only READY waits.
                         <Link href={`/order-management?order=${p.orderId}`} className={`${btn} inline-flex items-center bg-hatly-orange text-white`} data-testid="sn-price-needed">{t('Enter the price', 'أدخل السعر')}</Link>
                       )}
-                      {(p as any).priceHold && (p as any).priceHold !== 'PRICE_NEEDED' ? (
-                        <Link href={`/order-management?order=${p.orderId}`} className={`${btn} inline-flex items-center ${(p as any).priceHold === 'PRICING' ? 'bg-hatly-orange text-white' : 'border border-amber-300 bg-amber-50 text-amber-900'}`} data-testid="sn-price-hold">
-                          {(p as any).priceHold === 'PRICING' ? t('Enter the price', 'أدخل السعر') : t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
+                      {(p as any).priceHold === 'AWAITING_CUSTOMER' && (
+                        <Link href={`/order-management?order=${p.orderId}`} className={`${btn} inline-flex items-center border border-amber-300 bg-amber-50 text-amber-900`} data-testid="sn-price-hold">
+                          {t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
                         </Link>
-                      ) : p.unverifiedTransfer && p.status !== 'READY_FOR_PICKUP' ? (
+                      )}
+                      {p.unverifiedTransfer && p.status !== 'READY_FOR_PICKUP' ? (
                         <Link href="/manual-transfer" className={`${btn} inline-flex items-center bg-hatly-orange text-white`} data-testid="sn-verify-transfer">{t('Verify the transfer first', 'تحقق من التحويل أولًا')}</Link>
                       ) : canStore && (
                         <>

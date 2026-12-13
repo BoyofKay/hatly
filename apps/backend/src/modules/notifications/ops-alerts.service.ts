@@ -351,8 +351,8 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
           .map((p) => ({ segmentId: p.segment_id, vendorName: p.vendor_name, vendorNameAr: p.vendor_name_ar, branchName: p.branch_name }));
       }
     }
-    // Owner UAT 2026-11-29: an order still waiting for its price (VN-09) needs "Enter the price", not "Accept for the store" — the store
-    // cannot accept it yet. AWAITING_CUSTOMER = priced, waiting for the customer's acceptance (nothing for Operations to do but wait).
+    // An order still waiting for its price needs "Enter the price" next to the store actions. AWAITING_CUSTOMER = priced, waiting for the
+    // customer's acceptance (Operations may accept or decline it for the customer on the order page).
     const withOrder = items.filter((a: any) => !a.resolvedAt && a.orderId);
     if (withOrder.length > 0) {
       const holds: Array<{ id: string; requires_price_confirmation: boolean; price_confirmed_at: Date | null; price_confirmation_due_at: Date | null; price_acknowledgement_only: boolean; price_ready_at: Date | null; status: string }> = await this.ds.query(
@@ -363,10 +363,9 @@ export class OpsAlertsService implements OnApplicationBootstrap, OnModuleDestroy
       for (const a of withOrder as any[]) {
         const h = byId.get(a.orderId);
         const hold = h && h.requires_price_confirmation && !h.price_confirmed_at && h.status !== 'CANCELLED'
-          ? (h.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICING')
+          ? (h.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICE_NEEDED')
           : h && h.price_acknowledgement_only && !h.price_ready_at && h.status !== 'CANCELLED' ? 'PRICE_NEEDED' : null; // PD-037: price still to enter, but the order is not held
-        a.priceHold = hold;
-        if (hold === 'PRICING' || hold === 'AWAITING_CUSTOMER') a.pendingParts = []; // held: the store cannot accept yet
+        a.priceHold = hold; // PD-038 (owner 2026-12-13): never held — the store may accept and prepare; only READY / pickup wait
       }
     }
     return { items, serverTime: new Date().toISOString() };

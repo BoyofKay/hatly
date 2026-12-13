@@ -22,14 +22,14 @@ test('alerts of one order become ONE card; driver alerts stay on their own', () 
   assert.equal(groups[0].priority, 'CRITICAL');
 });
 
-test('a group is seen only when every alert is, and a price-held order offers no store acceptance', () => {
+test('a group is seen only when every alert is; PD-038: an order waiting for the customer keeps its store actions', () => {
   const [g] = groupAlertsByOrder([
     alert('a1', '9', { acknowledgedAt: '2026-11-29T10:01:00Z', pendingParts: [{ segmentId: 's1' }] }),
-    alert('a2', '9', { priceHold: 'PRICING' }),
+    alert('a2', '9', { priceHold: 'AWAITING_CUSTOMER' }),
   ]);
   assert.equal(g.acknowledgedAt, null);
-  assert.equal(g.priceHold, 'PRICING');
-  assert.deepEqual(g.pendingParts, []);
+  assert.equal(g.priceHold, 'AWAITING_CUSTOMER');
+  assert.equal(g.pendingParts!.length, 1);
 });
 
 test('PD-037: an order not held (price acceptance off) keeps its store actions while the price is entered', () => {

@@ -59,4 +59,8 @@ export class User extends BaseEntity {
 
   @Column({ name: 'preferred_language', type: 'varchar', length: 5, default: 'ar' })
   preferredLanguage: 'ar' | 'en';
+
+  /** PD-039: one of the two system customers that External / Direct orders belong to — never signs in, never listed as a customer. */
+  @Column({ name: 'is_system_account', type: 'boolean', default: false })
+  isSystemAccount: boolean;
 }

@@ -41,6 +41,22 @@ export interface DeliveryZoneSnapshot {
  * what the customer typed; `formattedAddress` is only the map provider's suggestion. PD-009: the pin is optional — an address
  * without one is located by its Delivery Zone (`deliveryZone`, frozen). Never edited after the order exists.
  */
+export interface ExternalOrderPlace {
+  text: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  /** A registered store chosen as the pickup (External order) — for its location and name only; it is not the store's order. */
+  vendorBranchId?: string | null;
+  /** The drop-off neighbourhood / village (a delivery zone). */
+  deliveryZoneId?: string | null;
+}
+
+export interface ExternalOrderDetails {
+  pickup: ExternalOrderPlace;
+  dropoff: ExternalOrderPlace;
+  description: string;
+}
+
 export interface DeliveryAddressSnapshot {
   /** How the address was identified (GPS or MANUAL); absent on legacy addresses and on orders placed before the two methods. */
   mode?: AddressMode;
@@ -157,6 +173,10 @@ export class Order extends BaseEntity {
   @Column({ name: 'price_confirmed_at', type: 'timestamptz', nullable: true })
   priceConfirmedAt?: Date | null;
 
+  /** PD-038: the staff member who accepted the price on the customer's behalf (null = the customer accepted in the app). */
+  @Column({ name: 'price_confirmed_by_user_id', type: 'uuid', nullable: true })
+  priceConfirmedByUserId?: string | null;
+
   /**
    * PD-037 (owner 2026-12-12): placed while the customer's acceptance was switched off. Never held: the customer is told the price once
    * Operations set it (`priceReadyAt`) and may acknowledge it (`priceAcknowledgedAt`, optional). Never true together with
@@ -170,6 +190,28 @@ export class Order extends BaseEntity {
 
   @Column({ name: 'price_acknowledged_at', type: 'timestamptz', nullable: true })
   priceAcknowledgedAt?: Date | null;
+
+  /**
+   * PD-039 (owner 2026-12-13): created by Operations in the admin panel — EXTERNAL (a store needs a Hatly driver; the goods money stays
+   * between the store and the driver) or DIRECT (a customer ordered by phone / WhatsApp; cash on delivery, goods + fee are Hatly's).
+   * Null for every app order. The order belongs to the matching system customer; the real contact is kept here.
+   */
+  @Column({ name: 'external_kind', type: 'varchar', length: 10, nullable: true })
+  externalKind?: 'EXTERNAL' | 'DIRECT' | null;
+
+  @Column({ name: 'external_contact_name', type: 'varchar', length: 120, nullable: true })
+  externalContactName?: string | null;
+
+  @Column({ name: 'external_contact_phone', type: 'varchar', length: 20, nullable: true })
+  externalContactPhone?: string | null;
+
+  /** Pickup / drop-off as Operations typed them (text, optional pin or link, the registered store if chosen, the drop-off neighbourhood). */
+  @Column({ name: 'external_details', type: 'jsonb', nullable: true })
+  externalDetails?: ExternalOrderDetails | null;
+
+  /** The staff member who created an External / Direct order. */
+  @Column({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+  createdByUserId?: string | null;
 
   /**
    * PHASE 3 DELIVERY-FEE addition. Frozen copy of exactly how

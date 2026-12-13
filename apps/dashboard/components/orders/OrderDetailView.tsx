@@ -5,7 +5,8 @@ import { hatlyLabel } from '../../lib/staff/hatly-label';
 import { listStaffAlerts, markStaffAlertRead } from '../../lib/api/staff-notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AdminOrderDetail, getAdminOrderDetail, setOrderDriverNote } from '../../lib/api/admin-failed-deliveries';
+import { AdminOrderDetail, acceptPriceForCustomer, declinePriceForCustomer, getAdminOrderDetail, setOrderDriverNote } from '../../lib/api/admin-failed-deliveries';
+import { ExternalKindBadge } from './ExternalKindBadge';
 import { MANAGE_HATLY_SERVICE_PRICING } from '../../lib/api/admin-hatly-service-pricing';
 import { useAdminPermission } from '../../lib/auth/use-admin-permission';
 import { I18nProvider, useI18n } from '../../lib/i18n/i18n';
@@ -68,6 +69,9 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
   const { t: tl, money, dateTime } = useLang();
   const canConfirmPrices = useAdminPermission(MANAGE_HATLY_SERVICE_PRICING);
   const canFulfil = useAdminPermission('MANAGE_ORDER_FULFILMENT') === true;
+  const canIssues = useAdminPermission('MANAGE_ORDER_ISSUES') === true;
+  const [priceBusy, setPriceBusy] = useState<'accept' | 'decline' | null>(null);
+  const [priceError, setPriceError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,6 +125,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-500">
             <StatusPill status={detail.status} label={label(ORDER_STATUS, detail.status, tl)} />
             <Badge tone={detail.fulfillmentType === 'PICKUP' ? 'blue' : 'gray'}>{label(FULFILLMENT, detail.fulfillmentType, tl)}</Badge>
+            <ExternalKindBadge kind={detail.externalKind} />
             {pendingHatlyCount > 0 && <Badge tone="amber">{t('priceBadge')}</Badge>}
             <span>{t('detailCreated')}: {dateTime(detail.createdAt)}</span>
           </p>
@@ -156,6 +161,20 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </Card>
           )}
 
+          {detail.externalKind && detail.externalDetails && (
+            <Card title={detail.externalKind === 'EXTERNAL' ? tl('External order — what Operations entered', 'طلب خارجي — ما أدخله فريق العمليات') : tl('Direct order — what Operations entered', 'طلب مباشر — ما أدخله فريق العمليات')}>
+              <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-testid="external-order-details">
+                <div><dt className="text-xs text-gray-500">{tl('Pickup', 'الاستلام')}</dt><dd><bdi>{detail.externalDetails.pickup.text || '—'}</bdi></dd></div>
+                <div><dt className="text-xs text-gray-500">{tl('Drop-off', 'التسليم')}</dt><dd><bdi>{detail.externalDetails.dropoff.text || '—'}</bdi></dd></div>
+                <div className="sm:col-span-2"><dt className="text-xs text-gray-500">{tl('Description', 'الوصف')}</dt><dd className="whitespace-pre-line"><bdi>{detail.externalDetails.description}</bdi></dd></div>
+                <div><dt className="text-xs text-gray-500">{tl('Contact', 'جهة الاتصال')}</dt><dd><bdi>{detail.customer?.fullName || '—'}</bdi> <span dir="ltr">{detail.customer?.phone || ''}</span></dd></div>
+                <div><dt className="text-xs text-gray-500">{tl('Collection', 'التحصيل')}</dt><dd className="text-xs text-gray-700">{detail.externalKind === 'EXTERNAL'
+                  ? tl('The driver collects the delivery fee for Hatly. The goods money is between the store and the driver.', 'يحصّل المندوب رسوم التوصيل لهاتلي. ثمن البضاعة بين المتجر والمندوب.')
+                  : tl('Cash on delivery: the goods and the delivery fee are Hatly\'s.', 'الدفع عند الاستلام: ثمن البضاعة ورسوم التوصيل لهاتلي.')}</dd></div>
+              </dl>
+            </Card>
+          )}
+
           <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />
 
           {detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
@@ -167,10 +186,36 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               data-status={detail.priceConfirmation.status}
             >
               {detail.priceConfirmation.status === 'PRICING'
-                ? tl('Enter the price of each custom request below. The customer is then asked to accept it; nothing moves (store, preparation, driver) until they do.', 'أدخل سعر كل طلب مخصص أدناه. بعدها يُطلب من العميل الموافقة عليه؛ لا يتحرك الطلب (المتجر، التحضير، السائق) قبل موافقته.')
+                ? tl('Enter the price of each custom request below. The order is not held: the store can accept and prepare and a driver is sent — but the store cannot mark it Ready for pickup, and the driver cannot pick it up, until the customer accepts the price.', 'أدخل سعر كل طلب مخصص أدناه. الطلب لا يتوقف: يمكن للمتجر القبول والتحضير ويُرسَل مندوب، لكن لا يمكن للمتجر تحويله إلى «جاهز للاستلام» ولا للمندوب استلامه قبل موافقة العميل على السعر.')
                 : detail.priceConfirmation.status === 'AWAITING_CUSTOMER'
                   ? tl(`Waiting for the customer to accept the price, until ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. Not accepted in time = the order is cancelled.`, `بانتظار موافقة العميل على السعر حتى ${detail.priceConfirmation.dueAt ? dateTime(detail.priceConfirmation.dueAt) : '—'}. إذا لم يوافق في الوقت يُلغى الطلب.`)
-                  : tl(`The customer accepted the price${detail.priceConfirmation.confirmedAt ? ` at ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`, `وافق العميل على السعر${detail.priceConfirmation.confirmedAt ? ` في ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`)}
+                  : detail.priceConfirmedByStaff
+                    ? tl(`Operations accepted the price for the customer${detail.priceConfirmation.confirmedAt ? ` at ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`, `وافق فريق العمليات على السعر نيابة عن العميل${detail.priceConfirmation.confirmedAt ? ` في ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`)
+                    : tl(`The customer accepted the price${detail.priceConfirmation.confirmedAt ? ` at ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`, `وافق العميل على السعر${detail.priceConfirmation.confirmedAt ? ` في ${dateTime(detail.priceConfirmation.confirmedAt)}` : ''}.`)}
+              {detail.priceConfirmation.status === 'AWAITING_CUSTOMER' && canIssues && !['CANCELLED', 'DELIVERED', 'FAILED_DELIVERY'].includes(detail.status) && (
+                // PD-038 (owner 2026-12-13): the customer answered by phone / WhatsApp — Operations record it for them.
+                <div className="mt-2 flex flex-wrap items-center gap-2" data-testid="price-for-customer">
+                  <button type="button" disabled={priceBusy !== null} data-testid="price-accept-for-customer"
+                    onClick={async () => {
+                      if (!window.confirm(tl('Accept this price for the customer? Confirm with the customer first.', 'الموافقة على هذا السعر نيابة عن العميل؟ تأكد من العميل أولًا.'))) return;
+                      setPriceBusy('accept'); setPriceError(null);
+                      try { await acceptPriceForCustomer(detail.id); await refresh(); } catch (e) { setPriceError(apiErrorMessage(e, tl('Could not accept the price.', 'تعذّرت الموافقة على السعر.'))); } finally { setPriceBusy(null); }
+                    }}
+                    className="min-h-[40px] rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark disabled:opacity-50">
+                    {priceBusy === 'accept' ? '…' : tl('Customer accepted (by phone)', 'العميل وافق (بالهاتف)')}
+                  </button>
+                  <button type="button" disabled={priceBusy !== null} data-testid="price-decline-for-customer"
+                    onClick={async () => {
+                      if (!window.confirm(tl('The customer declined the price? The order will be cancelled.', 'العميل رفض السعر؟ سيتم إلغاء الطلب.'))) return;
+                      setPriceBusy('decline'); setPriceError(null);
+                      try { await declinePriceForCustomer(detail.id); await refresh(); } catch (e) { setPriceError(apiErrorMessage(e, tl('Could not record the decline.', 'تعذّر تسجيل الرفض.'))); } finally { setPriceBusy(null); }
+                    }}
+                    className="min-h-[40px] rounded-lg border border-red-300 bg-white px-3 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50">
+                    {priceBusy === 'decline' ? '…' : tl('Customer declined — cancel the order', 'العميل رفض — إلغاء الطلب')}
+                  </button>
+                  {priceError && <p role="alert" className="w-full text-xs text-red-700">{priceError}</p>}
+                </div>
+              )}
             </div>
           )}
 

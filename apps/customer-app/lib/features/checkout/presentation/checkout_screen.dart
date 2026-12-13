@@ -2,6 +2,10 @@ import '../../promotions/presentation/deals_section.dart';
 import 'package:flutter/material.dart';
 import '../../../shared_widgets/hatly_surface.dart';
 import '../../hatly_service/presentation/widgets/route_summary.dart';
+import '../../hatly_service/presentation/widgets/route_endpoint_sheet.dart';
+import '../../hatly_service/data/hatly_service_api.dart';
+import '../../hatly_service/domain/route_endpoint.dart';
+import '../../cart/presentation/cart_error_messages.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
@@ -93,6 +97,41 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
     }
   }
 
+  /// Owner 2026-12-13 (B1): on every Wasaly order the customer can change the "To" here, with the same picker as the request screen.
+  /// The server checks the route again (the two ends cannot be the same place) and the fee is re-quoted.
+  Future<void> _changeWasalyDestination(ResolvedRoute route) async {
+    RouteDefaults defaults;
+    try {
+      defaults = await ref.read(routeDefaultsProvider.future);
+    } catch (_) {
+      defaults = RouteDefaults.none;
+    }
+    if (!mounted) return;
+    final choice = await showRouteEndpointSheet(
+      context,
+      isOrigin: false,
+      current: route.destination,
+      defaultEndpoint: defaults.wasallyDestination,
+      otherEnd: route.origin,
+    );
+    if (choice == null || !mounted) return;
+    if (choice.endpoint == null && !choice.useDefault) return;
+    final error =
+        await ref.read(cartControllerProvider.notifier).updateAdHocRoute(
+              destination: choice.endpoint,
+              clearDestination: choice.endpoint == null && choice.useDefault,
+            );
+    if (!mounted) return;
+    if (error != null) {
+      setState(() => _submitError = localizedCartErrorMessage(context, error));
+      return;
+    }
+    setState(() => _submitError = null);
+    await ref
+        .read(checkoutControllerProvider.notifier)
+        .refresh(selectionChanged: true);
+  }
+
   Future<void> _changeFulfillment(String type) async {
     final error = await ref
         .read(checkoutControllerProvider.notifier)
@@ -179,6 +218,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         checkout: checkout,
         submitError: _submitError,
         onPickAddress: _pickAddress,
+        onChangeWasalyDestination: _changeWasalyDestination,
         onChangeFulfillment: _changeFulfillment,
         cartItems: cartAsync.requireValue,
       );
@@ -203,6 +243,7 @@ class _Content extends ConsumerWidget {
     required this.checkout,
     required this.submitError,
     required this.onPickAddress,
+    required this.onChangeWasalyDestination,
     required this.onChangeFulfillment,
     required this.cartItems,
   });
@@ -211,6 +252,7 @@ class _Content extends ConsumerWidget {
   final CheckoutState checkout;
   final String? submitError;
   final VoidCallback onPickAddress;
+  final ValueChanged<ResolvedRoute> onChangeWasalyDestination;
   final ValueChanged<String> onChangeFulfillment;
   final Cart cartItems;
 
@@ -239,6 +281,15 @@ class _Content extends ConsumerWidget {
     final isServiceRoute = quote.delivery?.route != null;
     final addressNeeded = quote.address?.snapshot == null ||
         quote.eligibility?.serviceable == false;
+    final route = quote.delivery?.route;
+    final isWasaly = quote.delivery?.service == 'WASALLY';
+    // Owner 2026-12-13 (B): a Hatly request from a customer with no usable address yet shows only "select your delivery address" — not
+    // the two default points, which are not where the order goes. Ends the customer chose on the request are shown as before.
+    final hideDefaultRoute = route != null &&
+        !isWasaly &&
+        addressNeeded &&
+        route.origin.source != RouteEndpointSource.customer &&
+        route.destination.source != RouteEndpointSource.customer;
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
@@ -266,20 +317,19 @@ class _Content extends ConsumerWidget {
           const SizedBox(height: HatlySpacing.lg),
         ],
         // Hatly / Wasally: the route exactly as the server resolved it, before the customer confirms (PD-012).
-        if (quote.delivery?.route != null) ...[
+        if (route != null && !hideDefaultRoute) ...[
           HatlySection(
             title: l10n.routeSectionTitle,
             child: HatlySurface(
               child: RouteSummary(
                 key: const Key('checkout-route'),
-                origin: quote.delivery!.route!.origin,
-                destination: quote.delivery!.route!.destination,
-                onChangeOrigin: quote.delivery!.route!.origin.isAddress
+                origin: route.origin,
+                destination: route.destination,
+                onChangeOrigin: route.origin.isAddress ? onPickAddress : null,
+                onChangeDestination: route.destination.isAddress
                     ? onPickAddress
-                    : null,
-                onChangeDestination:
-                    quote.delivery!.route!.destination.isAddress
-                        ? onPickAddress
+                    : isWasaly && !checkout.isSubmitting
+                        ? () => onChangeWasalyDestination(route)
                         : null,
               ),
             ),

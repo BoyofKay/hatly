@@ -31,7 +31,8 @@ export class AdminCustomersExtService {
 
   private async customer(id: string) {
     assertUuid(id, 'id');
-    const [u] = await this.ds.query(`SELECT id, full_name, phone, email, is_active, is_phone_verified, created_at FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL`, [id]);
+    const [u] = await this.ds.query(`SELECT id, full_name, phone, email, is_active, is_phone_verified, created_at FROM users WHERE id = $1 AND role = 'CUSTOMER' AND deleted_at IS NULL AND NOT is_system_account`, [id]);
+    // PD-039: the External / Direct system accounts are never a customer an admin can activate, sign out or reveal.
     if (!u) throw new NotFoundException('Customer not found.');
     return u;
   }
@@ -135,7 +136,7 @@ export class AdminCustomersExtService {
     const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
     const page = Math.max(1, Number(q.page) || 1);
     const pending = (q.status ?? 'PENDING') !== 'VERIFIED';
-    const where = `u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND ${pending ? 'u.promo_verified_at IS NULL AND NOT u.is_phone_verified' : '(u.promo_verified_at IS NOT NULL OR u.is_phone_verified)'}`;
+    const where = `u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.deleted_at IS NULL AND ${pending ? 'u.promo_verified_at IS NULL AND NOT u.is_phone_verified' : '(u.promo_verified_at IS NOT NULL OR u.is_phone_verified)'}`;
     const items = await this.ds.query(
       `SELECT u.id, u.full_name, u.phone, u.created_at, u.is_active, u.promo_verified_at, u.promo_verification_method, u.promo_device_check_waived,
               u.is_phone_verified, u.phone_verified_via,

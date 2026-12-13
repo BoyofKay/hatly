@@ -1041,3 +1041,36 @@ Why: holding every priced request until the customer accepts slows orders down; 
 - **Only new orders follow the switch.** Each order keeps the rule it was placed under: orders already waiting when it is turned off keep acceptance and their timer.
 - Older customer app versions show no card for orders placed while it is off (the order still continues normally).
 - Open question for the owner (not built): when off, the customer may learn the price only after a driver is assigned, when ordinary rules no longer let them cancel a Hatly request.
+
+### PD-038 — Owner decisions of 2026-12-13: price-needed orders are never held while being priced (APPROVED; `iteration/2026-12-13-price-flow-checkout-external-orders`)
+
+Why: waiting for the price before a store starts or a driver is sent slows every priced order down. The owner accepts that a driver may wait at the shop and the customer may then decline ("usually the driver calls the customer at once"); no cancellation fee.
+
+- **Applies with the price switch (PD-037) ON or OFF.** Overrides PD-037's "ON = the order waits" for the start of the order; the customer's acceptance still decides whether the goods are collected.
+- **Store custom request:** the store sees the order and can accept and prepare it at once (an AUTO store accepts automatically). It **cannot mark it Ready until it is priced**; Operations or the store enter the price.
+- **Hatly request:** a driver is sent at once under the normal dispatch rules (manual assign / reassign as usual). **Only Operations enter the price; the driver never types one.** The driver **cannot mark Picked up until the order is priced** ("Operations have not entered the price yet — wait, or call Operations, before leaving the shop").
+- **Switch ON:** the customer must accept within the timer **before Ready (store request) or Picked up (Hatly request)** — the driver sees "The customer has not accepted the price yet". Declining, or no answer in time, cancels the order as before.
+- **Operations can accept or decline the price for the customer** (Admin → order → *Accept for the customer* / *Declined by the customer*; permission *Manage order issues*). Each is audited; the timeline shows "Operations accepted the price for the customer".
+- Board, "Stores now" and alerts: **Enter the price** while not priced, **Waiting for the customer** once priced (switch ON); both sit beside the usual store actions — nothing is hidden.
+- Orders already waiting on release day are left as they are (the owner cleans them up).
+
+### PD-039 — Owner decisions of 2026-12-13: External and Direct orders created by Operations (APPROVED; same iteration)
+
+- **Created in the admin panel** (Orders → *External & direct orders* / «الطلبات الخارجية والمباشرة»), with the new permission **External and direct orders** / «الطلبات الخارجية والمباشرة» (`MANAGE_EXTERNAL_ORDERS`).
+- **Two kinds, labelled in the admin panel and the driver app:**
+  - **External order** / «طلب خارجي» — a store needs a Hatly driver.
+  - **Direct order** / «طلب مباشر» — a customer ordered by phone or WhatsApp.
+- **Places:** pickup and drop-off as text, each with an optional pin or pasted maps link. An External order can pick a registered store as the pickup. The drop-off needs a neighbourhood / village (second-level delivery zone).
+- **Contact:** name optional; phone optional for External, **required for Direct**. **Description required.**
+- **Fee:** calculated like every Hatly request (pin, else the store's location, else Hatly's default points); Hatly takes its normal commission. Dispatch is normal (automatic or assign / reassign).
+- **Direct order:** a Hatly request — priced under PD-037 / PD-038 (Operations enter the price and, with the switch ON, accept or decline it for the customer); **cash on delivery only**; the goods and the fee are Hatly's, the driver's repayment for the goods is recorded at pickup.
+- **External order:** the driver collects **only the delivery fee** for Hatly; **the goods money stays between the store and the driver, outside the system**. The store does **not** pay through its settlement and does not see the order in its panel. No Wasaly pickup photo.
+- **The customer app is not involved.** Each kind belongs to a fixed system account (*External dummy customer*, *Direct dummy customer*) that cannot sign in and is left out of customer lists and reports; the order shows the contact entered by Operations instead.
+- Operations can edit the contact, description and place texts until pickup, and cancel with the usual reasons.
+
+### Checkout clean-up — owner decisions of 2026-12-13 (APPROVED; same iteration)
+
+- If the addresses were chosen on the request before checkout: no change.
+- **Hatly request from a customer with no usable address:** checkout hides the two default-point rows and shows only "select your delivery address".
+- **Wasaly:** the customer can change the **To** at checkout on every Wasaly order, with the same picker as the request screen; the fee is re-quoted.
+- Hatly's **From** stays as it is and cannot be changed at checkout. All existing rules stay (same picker, fee recalculated, the two points cannot be the same place).

@@ -3,6 +3,9 @@ import { PromotionsModule } from '../promotions/promotions.module';
 import { PasswordResetService } from './password-reset/password-reset.service';
 import { PasswordResetAdminController, PasswordResetPublicController } from './password-reset/password-reset.controller';
 import { Module } from '@nestjs/common';
+import { FinanceModule } from '../finance/finance.module';
+import { ExternalOrdersController } from './orders/external-orders.controller';
+import { ExternalOrdersService } from './orders/external-orders.service';
 import { PermissionsModule } from '../permissions/permissions.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../users/entities/user.entity';
@@ -51,8 +54,8 @@ import { TeamMonitoringService } from './team/team-monitoring.service';
  * new tables' own writes (notes, settlement payments, templates, ...).
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), PermissionsModule, UsersModule, OrdersModule, WalletModule, AuthModule, UploadsModule, HomeProductsModule, BusinessConfigModule, PromotionsModule, NotificationsModule],
-  controllers: [PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController, CustomerPriceConfirmationController, TeamMonitoringController],
-  providers: [TeamMonitoringService, PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, PriceConfirmationService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
+  imports: [TypeOrmModule.forFeature([User]), PermissionsModule, UsersModule, OrdersModule, WalletModule, AuthModule, UploadsModule, HomeProductsModule, BusinessConfigModule, PromotionsModule, NotificationsModule, FinanceModule],
+  controllers: [PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController, CustomerPriceConfirmationController, TeamMonitoringController, ExternalOrdersController],
+  providers: [ExternalOrdersService, TeamMonitoringService, PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, PriceConfirmationService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
 })
 export class AdminPlatformModule {}

@@ -9,6 +9,7 @@ import { AdminAuditAction, AdminAuditService } from '../../audit/admin-audit.ser
 import { ExplicitlyAudited } from '../../audit/admin-mutation-audit.interceptor';
 import { AdminOrderExtrasService, AdminCancelReason } from './admin-order-extras.service';
 import { DriverFailedDeliveryReason } from '../../delivery/driver-failed-delivery-reason.enum';
+import { PriceConfirmationService } from './price-confirmation.service';
 
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 
@@ -20,7 +21,30 @@ export class AdminOrderExtrasController {
     private readonly extras: AdminOrderExtrasService,
     private readonly permissions: PermissionsService,
     private readonly audit: AdminAuditService,
+    private readonly prices: PriceConfirmationService,
   ) {}
+
+  /** PD-038 (owner 2026-12-13): Operations accept the price on the customer's behalf (switch ON; the customer agreed by phone/WhatsApp). */
+  @Post(`:id(${UUID})/price/accept-for-customer`)
+  @RequiresPermission(Permission.MANAGE_ORDER_ISSUES)
+  @ExplicitlyAudited()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async acceptPriceForCustomer(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string) {
+    const result = await this.prices.acceptForCustomer(actor.id, id);
+    await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_PRICE_ACCEPTED_FOR_CUSTOMER, targetType: 'order', targetId: id, metadata: {} });
+    return { data: result };
+  }
+
+  /** PD-038: Operations record the customer's decline — the order is cancelled (same as the customer declining in the app). */
+  @Post(`:id(${UUID})/price/decline-for-customer`)
+  @RequiresPermission(Permission.MANAGE_ORDER_ISSUES)
+  @ExplicitlyAudited()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async declinePriceForCustomer(@CurrentUser() actor: AuthenticatedUser, @Param('id') id: string, @Body() body: { note?: string }) {
+    const result = await this.prices.declineForCustomer(actor.id, id, body?.note);
+    await this.audit.record({ actorUserId: actor.id, actorRole: actor.role, action: AdminAuditAction.ORDER_PRICE_DECLINED_FOR_CUSTOMER, targetType: 'order', targetId: id, metadata: { note: body?.note ?? null } });
+    return { data: result };
+  }
 
   @Get(`:id(${UUID})/capabilities`)
   @RequiresPermission(Permission.VIEW_ORDERS)

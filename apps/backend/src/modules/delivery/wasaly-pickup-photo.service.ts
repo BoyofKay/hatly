@@ -84,6 +84,7 @@ export class WasalyPickupPhotoService {
       `SELECT s.id FROM order_vendor_segments s
         WHERE s.order_id = $1 AND s.deleted_at IS NULL AND s.status::text <> 'CANCELLED' AND s.picked_up_at IS NULL
           AND s.group_type::text = 'AD_HOC_SERVICE' AND s.ad_hoc_service_type_snapshot = 'DELIVER_TO_PLACE'
+          AND NOT EXISTS (SELECT 1 FROM orders o WHERE o.id = s.order_id AND o.external_kind IS NOT NULL) -- PD-039: a store's own parcel, no Wasaly photo
           ${segmentId ? 'AND s.id = $2' : ''}
           AND NOT EXISTS (SELECT 1 FROM order_pickup_photos p WHERE p.order_vendor_segment_id = s.id AND p.photo_url IS NOT NULL)`,
       segmentId ? [orderId, segmentId] : [orderId],
