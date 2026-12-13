@@ -425,6 +425,7 @@ export const AR_ERRORS: Record<string, Entry> = {
   INVALID_CASH_RECEIVED: 'المبلغ المستلم غير صحيح.',
   REMAINDER_NOT_PENDING: 'تم البت في هذا الباقي النقدي بالفعل.',
   INVALID_FINAL_AMOUNT: 'المبلغ غير صحيح.',
+  ZERO_PRICE_REASON_REQUIRED: 'السعر 0 يحتاج إلى سبب لا يقل عن 5 أحرف.',
 
   // ---- settlements, finance, loans
   ALREADY_SETTLED: 'تمت تسوية هذه الطلبات للتو في إقفال آخر. حدّث الصفحة.',

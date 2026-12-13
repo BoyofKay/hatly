@@ -1,2 +1,2 @@
-ACTION=deploy
-# requested 2026-12-13T15:16:19Z by owner: Production = the live release (main 5be8626c, release 20261213T115911Z) + ONLY the app download link /download (PR #110). PD-040 (PR #109) and migration 1700013800000 are NOT included; they wait for QA app UAT.
+ACTION=status
+# 2026-12-13T15:19:48Z: branch code restored to main 90f1c10d + QA download redirect (as QA runs). Production stays on 20261213T151638Z (live source 5be8626c + /download only); PD-040 waits for owner approval after QA app UAT.

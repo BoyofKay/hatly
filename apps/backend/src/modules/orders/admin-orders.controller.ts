@@ -7,7 +7,7 @@ import { PermissionsService } from '../permissions/permissions.service';
 import { maskName, maskPhone } from '../admin-platform/common/platform-sql';
 import { AdminOrdersService } from './admin-orders.service';
 import { SearchAdminOrdersQueryDto } from './dto/search-admin-orders-query.dto';
-import { PriceCustomItemDto } from './dto/price-custom-item.dto';
+import { ConfirmHatlyServicePriceDto } from './dto/confirm-hatly-service-price.dto';
 import { AdHocPurchaseRecordService } from './ad-hoc-purchase-record.service';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -121,10 +121,10 @@ export class AdminOrdersController {
   async confirmHatlyServicePrice(
     @CurrentUser() user: AuthenticatedUser,
     @Param('itemId') itemId: string,
-    @Body() dto: PriceCustomItemDto,
+    @Body() dto: ConfirmHatlyServicePriceDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { record, alreadyApplied } = await this.adHocPurchaseRecordService.confirmHatlyServicePrice(itemId, dto.amountMinor, user.id);
+    const { record, alreadyApplied } = await this.adHocPurchaseRecordService.confirmHatlyServicePrice(itemId, dto.amountMinor, user.id, dto.zeroPriceReason);
     if (alreadyApplied) res.status(200);
     return { data: { id: record.id, orderItemId: record.orderItemId, amountMinor: Number(record.amountMinor), recordedByRole: record.recordedByRole, alreadyApplied } };
   }

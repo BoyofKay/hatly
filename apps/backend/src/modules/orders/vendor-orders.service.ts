@@ -21,6 +21,7 @@ import { VendorStaffAuthorizationService } from '../vendors/vendor-staff-authori
 export interface VendorOrderItemView {
   id: string;
   productId: string | null;
+  productNameArSnapshot: string | null;
   productNameSnapshot: string | null;
   quantity: number;
   unitPriceMinor: number | null;
@@ -68,7 +69,7 @@ export interface VendorOrderSegmentView {
   history: SegmentHistoryEntry[];
   items: VendorOrderItemView[];
   /** Items taken off this order because they were unavailable (PD-016). Kept apart so existing clients never see them as live items. */
-  removedItems: Array<{ id: string; productNameSnapshot: string | null; quantity: number; removedAt: Date }>;
+  removedItems: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot: string | null; quantity: number; removedAt: Date }>;
 }
 
 export interface VendorOrderView {
@@ -179,11 +180,12 @@ export class VendorOrdersService {
         expectedReadyAt: segment.expectedReadyAt ?? null,
         createdAt: (segment as unknown as { createdAt: Date }).createdAt,
         history: history.get(segment.id) ?? [],
-        removedItems: (segment.items ?? []).filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, quantity: item.quantity, removedAt: item.removedAt! })),
+        removedItems: (segment.items ?? []).filter((item) => item.removedAt).map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, quantity: item.quantity, removedAt: item.removedAt! })),
         items: (segment.items ?? []).filter((item) => !item.removedAt).map((item) => ({
           id: item.id,
           productId: item.productId ?? null,
           productNameSnapshot: item.productNameSnapshot ?? null,
+          productNameArSnapshot: item.productNameArSnapshot ?? null,
           quantity: item.quantity,
           unitPriceMinor: item.unitPriceMinor ?? null,
           actualAmountMinor: item.actualAmountMinor ?? null,

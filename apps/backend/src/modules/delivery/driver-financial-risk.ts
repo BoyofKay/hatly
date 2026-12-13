@@ -37,7 +37,8 @@ export async function driverCashExposure(db:Db, driverId:string, candidateOrderI
                  coalesce((SELECT sum(greatest(0, s.subtotal_minor - coalesce(s.store_paid_discount_minor,0))) FROM order_vendor_segments s WHERE s.order_id=o.id AND s.deleted_at IS NULL
                    AND s.group_type='CATALOG' AND s.vendor_branch_id IS NOT NULL AND s.status<>'CANCELLED'),0)
                  + coalesce((SELECT sum(p.amount_minor) FROM ad_hoc_purchase_records p JOIN order_items i ON i.id=p.order_item_id
-                   JOIN order_vendor_segments g ON g.id=i.order_vendor_segment_id WHERE g.order_id=o.id),0) AS goods,
+                   JOIN order_vendor_segments g ON g.id=i.order_vendor_segment_id
+                   WHERE g.order_id=o.id AND g.group_type='AD_HOC_SERVICE' AND g.status<>'CANCELLED' AND g.deleted_at IS NULL),0) AS goods,
                  coalesce((SELECT sum(c.remainder_amount_minor) FROM driver_cash_remainders c
                    WHERE c.order_id=o.id AND c.status IN ('APPROVED','PENDING_REVIEW')),0) AS change_kept,
                  coalesce((SELECT (e.rate_snapshot->>'baseAmountMinor')::bigint - e.amount_minor FROM financial_events e

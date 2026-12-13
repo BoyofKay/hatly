@@ -18,7 +18,8 @@ import { DispatchDriver } from '../../lib/api/admin-control-tower';
 import { DispatchAction } from './DispatchAction';
 import { RejectPart } from './RejectReason';
 import { ExternalKindBadge } from '../orders/ExternalKindBadge';
-import { useToast } from '../ui';
+import { Modal, useToast } from '../ui';
+import { ExternalOrderForm } from '../orders/ExternalOrderForm';
 import { useBoardShown, useShellFacts } from '../shell/ops-shell-context';
 
 /**
@@ -115,6 +116,9 @@ function Board() {
   const toast = useToast();
   const canStore = can('MANAGE_ORDER_FULFILMENT');
   const canAssign = can('ASSIGN_REASSIGN_ORDERS');
+  // Owner 2026-12-13: the same "new External / Direct order" form as the External orders page, in a popup beside the search box.
+  const canExternal = can('MANAGE_EXTERNAL_ORDERS');
+  const [externalOpen, setExternalOpen] = useState(false);
   // Owner remark 2026-12-08: no full reload every 10 s. The board reloads when an order or store part changes (a tiny "anything new?" check
   // every 8 s), and once a minute regardless, because some flags are time-based (store not accepting, driver not acknowledging, late).
   // If the change check is unavailable it falls back to a full reload every 20 s.
@@ -232,7 +236,18 @@ function Board() {
         })}
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Order, store or driver', 'رقم الطلب أو المتجر أو المندوب')} aria-label={t('Search', 'بحث')} data-testid="board-search"
           className="ms-auto min-h-[40px] w-full rounded-lg border border-gray-300 px-3 text-sm sm:w-64" />
+        {canExternal && (
+          <button type="button" onClick={() => setExternalOpen(true)} data-testid="board-new-external"
+            className="min-h-[40px] w-full rounded-lg bg-hatly-orange px-3.5 text-sm font-semibold text-white shadow-sm hover:bg-hatly-orangeDark sm:w-auto">
+            {t('+ New external / direct order', '+ طلب خارجي / مباشر جديد')}
+          </button>
+        )}
       </div>
+      {canExternal && (
+        <Modal open={externalOpen} wide title={t('New external / direct order', 'طلب خارجي / مباشر جديد')} onClose={() => setExternalOpen(false)}>
+          <ExternalOrderForm onCreated={() => board.reload()} />
+        </Modal>
+      )}
 
       {canAssign && filter === 'NEEDS_DRIVER' && shown.length > 1 && (
         <div className="mb-2 flex justify-end">
