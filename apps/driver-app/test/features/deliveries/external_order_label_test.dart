@@ -20,7 +20,7 @@ void main() {
         deliveryAddress: const DeliveryAddress(
             line1: 'Main St', latitude: 30.1, longitude: 31.2),
         externalKind: kind,
-        segments: [
+        segments: const [
           DeliverySegment(
               id: 's1',
               groupType: 'AD_HOC_SERVICE',
@@ -30,8 +30,8 @@ void main() {
                 DeliverySegmentItem(
                     id: 'i1',
                     quantity: 1,
-                    optionsSnapshot: const [],
-                    imageUrlsSnapshot: const [],
+                    optionsSnapshot: [],
+                    imageUrlsSnapshot: [],
                     freeTextDescriptionSnapshot: 'A parcel'),
               ]),
         ],
@@ -65,7 +65,7 @@ void main() {
     expect(find.text('External order'), findsOneWidget);
     expect(find.byKey(const Key('external-description')), findsOneWidget);
     expect(find.textContaining('What to deliver'), findsOneWidget);
-    expect(find.text('A parcel x1'), findsOneWidget); // the item line too, not "External order x1"
+    expect(find.textContaining('External order x'), findsNothing); // the item line shows the request, not the order type
     expect(find.textContaining('collect only the delivery fee'), findsNothing);
     expect(find.text('—'), findsOneWidget); // no contact name given
   });

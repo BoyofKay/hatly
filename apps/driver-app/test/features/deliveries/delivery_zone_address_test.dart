@@ -84,7 +84,9 @@ void main() {
         'cityAr': 'بلبيس'
       },
     });
-    expect(a.areaLabel, 'وسط بلبيس | أبو نصيب');
+    expect(a.areaLabel(arabic: true), 'وسط بلبيس | أبو نصيب');
+    // no English names saved: the English view falls back to the Arabic ones
+    expect(a.areaLabel(arabic: false), 'وسط بلبيس | أبو نصيب');
   });
 
   group('DeliveryDetailScreen', () {
@@ -187,7 +189,8 @@ void main() {
       expect(d.totalMinor, isNull);
       expect(d.amountDueMinor, isNull);
       expect(d.deliveryAddress.hasPin, isFalse);
-      expect(d.deliveryAddress.areaLabel, 'بلبيس | أبو نصيب');
+      expect(d.deliveryAddress.areaLabel(arabic: true), 'بلبيس | أبو نصيب');
+      expect(d.deliveryAddress.areaLabel(arabic: false), 'Belbeis | Abu Naseeb');
     });
 
     testWidgets(
@@ -198,7 +201,8 @@ void main() {
       expect(find.text('Total: price pending (confirmed during preparation)'),
           findsOneWidget);
       expect(find.textContaining('Total: 0'), findsNothing);
-      expect(find.text('بلبيس | أبو نصيب'), findsOneWidget);
+      // owner 2026-12-13: the English view shows the English neighbourhood name
+      expect(find.text('Belbeis | Abu Naseeb'), findsOneWidget);
       expect(find.byKey(const Key('delivery-no-pin')), findsOneWidget);
     });
   });
