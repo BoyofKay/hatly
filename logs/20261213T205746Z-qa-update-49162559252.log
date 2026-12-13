@@ -1,0 +1,67 @@
+action=qa-update arg= commit=840d56ae022ea37f9dc1911a7a759d75e6cf2bb4 run=49162559252 started=2026-12-13T20:54:30Z
+uploaded QA source 20261213T205429Z-fce387e83419
+
+==== 0. guards (nothing changes yet)  (20:54:40 UTC)
+QA settings carry no SMS / phone-push / browser-push keys
+QA database target: the private QA postgres service; NODE_ENV=development
+
+==== 1. snapshot the current QA data (kept in /opt/hatly-staging/backups)  (20:54:40 UTC)
+3564671 /opt/hatly-staging/backups/sales-20261213T205440Z.dump
+51197153 /opt/hatly-staging/backups/sales-uploads-20261213T205440Z.tar.gz
+
+==== 2. QA source 20261213T205429Z-fce387e83419 (verify + extract)  (20:54:43 UTC)
+incoming/20261213T205429Z-fce387e83419.tar.gz: OK
+
+==== 3. build the QA images  (20:54:43 UTC)
+#39 [dashboard] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-staging-backend:local Built 
+ Image hatly-staging-dashboard:local Built 
+
+==== 4. stop the QA apps (the database and Redis stay up)  (20:57:25 UTC)
+ Container hatly-staging-dashboard-1 Stopping 
+ Container hatly-staging-dashboard-1 Stopped 
+ Container hatly-staging-backend-1 Stopping 
+ Container hatly-staging-backend-1 Stopped 
+
+==== 5-8. QA data KEPT (qa-update): no Production copy, uploads, queues and sign-ins untouched  (20:57:27 UTC)
+
+==== 9. migrations (guarded to the QA database) and start  (20:57:27 UTC)
+ Container hatly-staging-backend-run-fce17d16bc69 Creating 
+ Container hatly-staging-backend-run-fce17d16bc69 Created 
+ Container hatly-staging-backend-run-01849d24da63 Creating 
+ Container hatly-staging-backend-run-01849d24da63 Created 
+[X] 137 PriceAcknowledgementOption1700013600000
+[X] 138 ExternalOrdersAndPriceFlow1700013700000
+[X] 139 ZeroPriceReason1700013800000
+ Container hatly-staging-backend-run-09f82c9b4b7a Creating 
+ Container hatly-staging-backend-run-09f82c9b4b7a Created 
+ Container hatly-staging-backend-run-6ff4e44eda58 Creating 
+ Container hatly-staging-backend-run-6ff4e44eda58 Created 
+query: SELECT * FROM "information_schema"."tables" WHERE "table_schema" = 'public' AND "table_name" = 'migrations'
+query: SELECT * FROM "migrations" "migrations" ORDER BY "id" DESC
+No migrations are pending
+ Container hatly-staging-redis-1 Running 
+ Container hatly-staging-postgres-1 Running 
+ Container hatly-staging-backend-1 Recreate 
+ Container hatly-staging-backend-1 Recreated 
+ Container hatly-staging-dashboard-1 Recreate 
+ Container hatly-staging-dashboard-1 Recreated 
+ Container hatly-staging-postgres-1 Waiting 
+ Container hatly-staging-redis-1 Waiting 
+ Container hatly-staging-postgres-1 Healthy 
+ Container hatly-staging-redis-1 Healthy 
+ Container hatly-staging-backend-1 Starting 
+ Container hatly-staging-backend-1 Started 
+ Container hatly-staging-backend-1 Waiting 
+ Container hatly-staging-backend-1 Healthy 
+ Container hatly-staging-dashboard-1 Starting 
+ Container hatly-staging-dashboard-1 Started 
+
+==== 10. verify (QA answers as QA; Production unchanged)  (20:57:38 UTC)
+QA api: {"data":{"status":"ok","release":"20261213T205429Z-fce387e83419","environment":"qa"}}
+QA dashboard 307 · Production api 200 · Production admin 307
+PASS: QA runs 20261213T205429Z-fce387e83419 on its own kept data
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
