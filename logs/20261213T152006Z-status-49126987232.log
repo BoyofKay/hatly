@@ -1,0 +1,44 @@
+action=status arg= commit=2539ba0430c1dca3e78a1f1c73dc97c0364adb7e run=49126987232 started=2026-12-13T15:19:58Z
+
+==== current release  (15:20:00 UTC)
+20261213T151638Z-3b0532382291
+
+==== status  (15:20:00 UTC)
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED              STATUS                        PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261213T151638Z-3b0532382291     "docker-entrypoint.s…"   prod-backend     About a minute ago   Up About a minute (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261213T151638Z-3b0532382291   "docker-entrypoint.s…"   prod-dashboard   About a minute ago   Up About a minute (healthy)   3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         7 weeks ago          Up 4 weeks (healthy)          5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            7 weeks ago          Up 4 weeks (healthy)          6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+
+==== migrations  (15:20:01 UTC)
+ Container hatly-prod-prod-backend-run-1c93e809eb83 Creating 
+ Container hatly-prod-prod-backend-run-1c93e809eb83 Created 
+ Container hatly-prod-prod-backend-run-d821ae0b7973 Creating 
+ Container hatly-prod-prod-backend-run-d821ae0b7973 Created 
+[X] 134 BannerOpensServiceForm1700013300000
+[X] 135 AddressPinCheck1700013412000
+[X] 136 StoreCategoryView1700013500000
+[X] 137 PriceAcknowledgementOption1700013600000
+[X] 138 ExternalOrdersAndPriceFlow1700013700000
+
+==== releases on disk  (15:20:03 UTC)
+20261213T151638Z-3b0532382291
+20261213T115911Z-5906d49ec835
+20261212T124118Z-e0c80026021b
+
+==== disk  (15:20:03 UTC)
+/dev/sda1        96G   26G   71G  27% /
+
+==== Google Routes readiness (read-only; no key printed)  (15:20:03 UTC)
+deployed Maps backend: Routes API computeRoutes
+MAPS_PROVIDER=none
+backend API processes (1 supervisor + copies): 4
+backend: Running 3 API copies
+memory hatly-prod-backend-1: 399.6MiB / 2.5GiB (cpu 2.84%)
+memory hatly-prod-postgres-1: 183.7MiB / 1GiB (cpu 0.00%)
+
+==== backend public outbound IPv4 (read-only)  (15:20:05 UTC)
+backend egress IPv4: 152.228.240.4 (must match Google key IP restriction)
+job status: success
