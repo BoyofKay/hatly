@@ -1075,7 +1075,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Wasaly:** the customer can change the **To** at checkout on every Wasaly order, with the same picker as the request screen; the fee is re-quoted.
 - Hatly's **From** stays as it is and cannot be changed at checkout. All existing rules stay (same picker, fee recalculated, the two points cannot be the same place).
 
-### PD-040 — Owner decisions of 2026-12-13 (second round): price 0, the external-order button, automatic dispatch of External orders, several stores (APPROVED; `iteration/2026-12-13b-pricing-zero-external-form`)
+### PD-040 — Owner decisions of 2026-12-13 (second round): price 0, the external-order button, automatic dispatch of External orders, several stores (APPROVED; `iteration/2026-12-13b-pricing-zero-external-form`) — *the decline on orders with menu items amended by PD-041*
 
 - **Price 0 with a reason:** Operations may confirm a price-needed item at **0 EGP**, only with a written reason (at least 5 characters, up to 500). The reason is stored with the price, shown on the admin order next to the price, and enforced by the database. A 0 price never creates a "Hatly owes the driver" amount. Stores and drivers still cannot enter 0.
 - **New external / direct order button:** on *External & direct orders* the form is hidden behind **+ New external / direct order** at the top right and opens when clicked. The same button sits beside the board search on **Home and Orders** and opens the same form in a popup (permission *External and direct orders*). The **store** and **neighbourhood / village** lists can be searched by typing (Arabic and English).
@@ -1088,3 +1088,18 @@ Why: waiting for the price before a store starts or a driver is sent slows every
   - *Amends* PD-017 A.2 and PD-038 ("declining cancels the order") for orders from several stores.
 - **Driver goods in settlement and the cash limit** count only the Hatly / Wasaly prices of parts that were not cancelled. A store's custom-request price is already part of that store's total and is no longer added a second time. A cancelled part is never counted.
 - **Item names:** the admin order screens and the store panel show the product's Arabic name in Arabic and its English name in English.
+
+### PD-041 — Owner decisions of 2026-12-13 (third round, QA test): a declined price removes only the custom items; reasons in the reader's language; clear admin totals (APPROVED; `iteration/2026-12-13c-decline-custom-items`)
+
+- **A declined custom price removes only the custom items.** When the customer declines the price of custom (off-menu) items, Operations record a decline, or the acceptance time runs out:
+  - in a store part that **also has menu items**, only the custom items are taken off the order. The store's menu items and the other stores continue. The money follows the existing "continue without the unavailable items" path (PD-016 C5): the custom item's price leaves that store's part and the order, the delivery fee is unchanged (the store count does not change), and any wallet / transfer payment of that amount is returned (PD-003/PD-004). The store gets an alert to prepare without those items, and the customer sees them under "Removed from your order" with their own words;
+  - a store part with **nothing but custom items** is cancelled as a store rejecting its part (PD-002, as in PD-040);
+  - the whole order is cancelled only when no menu item would be left (including a single store that has only custom items), and for Hatly / Wasaly requests;
+  - a store part's discount or coupon is not recalculated: a custom item had no price at checkout, so it never counted toward it;
+  - a case the approved money rules do not settle automatically (a second Manual Transfer refund on the same part) changes nothing and is left to Operations.
+  - *Amends* PD-040 ("only the store parts with a custom request are cancelled") and PD-017 A.2 / PD-038.
+  - **When the acceptance time runs out** and only custom items are removed, the customer gets a message (in-app and push): *"Custom items removed from your order"* / «أُزيلت الأصناف الخاصة من طلبك», saying the rest of the order continues. A customer who declines themselves gets no extra message.
+  - **Older customer apps** still say "if you decline, the order is cancelled". The owner decided (2026-12-13) to force customers to update once the new app is published in the stores; the owner will say when, and the minimum build is then raised (`ACTION=app-status`).
+- **Cancellation reasons in the reader's language:** an automatic store-part cancellation is stored as a code (`PRICE_DECLINED`, `PRICE_NOT_CONFIRMED`, `OUT_OF_STOCK`) and the customer app shows its own Arabic / English sentence for it, for the store part as for the whole order. A store's own written reason is still shown as written.
+- **Admin order totals:** *Vendor items* counts only what is still charged. A cancelled store part and removed items are listed below it as *Not charged*, with their amounts struck through, so *Vendor items + delivery fee − discount = Total* can be read at a glance.
+

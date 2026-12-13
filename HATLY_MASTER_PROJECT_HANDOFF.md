@@ -52,6 +52,15 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-13 15:19 UTC — PRODUCTION RELEASE of the app download link only (`/download`, PR #110) on top of the live source `5be8626c`, by Claude (owner-authorized)
+- **Owner authorization (2026-12-13):** release only the download link now so the printed QR (`https://hatly.dev/download`) works; everything else waits for QA app UAT.
+- **Source:** ops-request `86cfde3` = tree of the previous Production source (ops-request `2a12f67`, main `5be8626c`) + the three files of PR #110 (`apps/dashboard/app/download/route.ts`, `lib/download/store-redirect.ts` + test). **Not** a main SHA: PD-040 (PR #109, main `90f1c10d`) and migration `1700013800000` are NOT on Production.
+- **Deployed:** run 49126643308, release **`20261213T151638Z-3b0532382291`**; 0 pending migrations; backup `hatly-prod-20261213T151836Z.dump`, restore drill OK. Rollback target: `20261213T115911Z-5906d49ec835`.
+- **Smoke checks:** `hatly.dev/download` → 302 App Store (iPhone UA) / Google Play (Android UA); `hatly.dev/login` 200; API health ok with the new release id.
+- **Afterwards:** ops-request `2539ba04` restores the branch code to main `90f1c10d` (+ QA redirect) with `ACTION=status` (read-only, success), so the next QA update keeps PD-040.
+- **QA same day:** run 49124737350 (download link, release `20261213T145852Z-b4e70b72de94`) then run 49125159388 (PD-040 + link, release `20261213T150243Z-e425786481da`, migration `1700013800000` applied on QA). QA customer app **1.20.0+63** (run 49125012531); driver QA stays 1.7.0+37.
+- **Pending:** owner UAT of customer 1.20.0+63, then Production release of main (PD-040, migration `1700013800000`).
+
 ### 2026-12-13 12:01 UTC — PRODUCTION RELEASE of backend + admin panel `5be8626c` (PR #107: PD-038 price flow, PD-039 External & Direct orders, checkout clean-up; also PD-037 from PR #106), by Claude (owner-authorized)
 - **Owner authorization (2026-12-13):** "Push the changes to the admin panel prod and the database until I finish the testing for the QA customer and the driver" — to remove the price-acceptance bottleneck now. **Server + database + admin panel only; the customer and driver apps are NOT released** (QA UAT of customer `1.19.0+62` and driver `1.7.0+37` in progress).
 - **No approval tag**: the owner released ahead of device UAT; tag `approved-YYYY-MM-DD` after the apps pass (tag push is blocked from the session — owner to add).

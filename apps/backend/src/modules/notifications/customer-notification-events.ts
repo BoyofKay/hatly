@@ -19,6 +19,8 @@ export enum CustomerNotificationType {
   ORDER_CANCELLED = 'ORDER_CANCELLED',
   /** One vendor's part of a multi-vendor order was rejected; the rest of the order continues (the whole order is NOT cancelled). */
   ORDER_PART_CANCELLED = 'ORDER_PART_CANCELLED',
+  /** PD-041: the acceptance time ran out, so only the custom (off-menu) items were taken off the order; the rest continues. */
+  ORDER_CUSTOM_ITEMS_REMOVED = 'ORDER_CUSTOM_ITEMS_REMOVED',
   ORDER_FAILED_DELIVERY = 'ORDER_FAILED_DELIVERY',
   /** A product of the order turned out to be unavailable (PD-016): the customer chooses to continue without it or to cancel the order. */
   ORDER_ITEM_UNAVAILABLE = 'ORDER_ITEM_UNAVAILABLE',
@@ -42,6 +44,7 @@ export const CUSTOMER_NOTIFICATION_FALLBACK_TEXT: Record<CustomerNotificationTyp
   [CustomerNotificationType.ORDER_DELIVERED]: { title: 'Order delivered', body: 'Your order has been delivered.' },
   [CustomerNotificationType.ORDER_COLLECTED]: { title: 'Order collected', body: 'You collected your order.' },
   [CustomerNotificationType.ORDER_PART_CANCELLED]: { title: 'Part of your order was cancelled', body: 'A vendor could not prepare their part of your order. The rest of your order continues.' },
+  [CustomerNotificationType.ORDER_CUSTOM_ITEMS_REMOVED]: { title: 'Custom items removed from your order', body: 'The price of your custom items was not accepted in time, so they were removed. The rest of your order continues.' },
   [CustomerNotificationType.ORDER_CANCELLED]: { title: 'Order cancelled', body: 'Your order has been cancelled.' },
   [CustomerNotificationType.ORDER_FAILED_DELIVERY]: { title: 'Delivery failed', body: 'We were unable to deliver your order.' },
   [CustomerNotificationType.ORDER_ITEM_UNAVAILABLE]: { title: 'An item in your order is unavailable', body: 'Open your order to continue without it or to cancel the order.' },

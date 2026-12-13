@@ -205,10 +205,12 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
   describe('owner 2026-12-13: an order from two stores, one with a custom request', () => {
     let menuVendor: VendorFixture;
     let productId: string;
+    let customStoreProductId: string;
     beforeAll(async () => {
       const [{ service_area_id: areaId }] = await world.ds.query('SELECT service_area_id FROM vendor_branches WHERE id = $1', [vendor.branchId]);
       menuVendor = await s.vendor({ name: 'Menu Only Store', serviceAreaId: areaId, lat: 30.4215, lng: 31.5615 });
       productId = (await s.product(menuVendor, { priceMinor: 10000, inventoryMode: 'OPEN' })).id;
+      customStoreProductId = (await s.product(vendor, { priceMinor: 5000, inventoryMode: 'OPEN' })).id;
     });
     const twoStoreOrder = async () => {
       const c = await s.customer();
@@ -236,7 +238,10 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
       const totalBefore = Number((await orderRow(order.id)).total_minor);
 
       const res = expectData<any>(await decline(c, order.id), 201);
-      expect(res).toMatchObject({ scope: 'PART', cancelledSegmentIds: [customSeg] });
+      expect(res).toMatchObject({ scope: 'PART', cancelledSegmentIds: [customSeg], removedItemIds: [] });
+      // A code the apps turn into their own sentence (never the English details).
+      const [hist] = await world.ds.query(`SELECT reason FROM order_vendor_segment_events WHERE segment_id = $1 AND to_status = 'CANCELLED'`, [customSeg]);
+      expect(hist.reason).toMatch(/^PRICE_DECLINED: /);
       const after = await orderRow(order.id);
       expect(after.status).not.toBe('CANCELLED');
       expect(after.requires_price_confirmation).toBe(false);
@@ -261,6 +266,90 @@ describe('E2E — VN-09 price confirmation and the weight margin', () => {
       expect(segs.find((g: any) => g.id === customSeg).status).toBe('CANCELLED');
       expect(segs.find((g: any) => g.id === menuSeg).status).not.toBe('CANCELLED');
       expect((await orderRow(order.id)).status).not.toBe('CANCELLED');
+    });
+
+    it('owner test 2026-12-13: a store with menu items AND a custom item — a decline removes ONLY the custom item; that store and the other continue', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, productId, 1); // 100 EGP at the menu-only store
+      await s.addToCart(c, customStoreProductId, 1); // 50 EGP at the store with the custom request
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Panadol Extra' } }), 201);
+      const order = await s.checkout(c, home);
+      const segs0: Array<{ id: string; vendor_branch_id: string }> = await world.ds.query('SELECT id, vendor_branch_id FROM order_vendor_segments WHERE order_id = $1', [order.id]);
+      const mixedSeg = segs0.find((g) => g.vendor_branch_id === vendor.branchId)!.id;
+      const d = await details(c, order.id);
+      const itemId = d.segments.flatMap((g: any) => g.items).find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 4000), 201);
+      expect((await details(c, order.id)).priceConfirmation).toMatchObject({ declineCancels: 'PART', declineSegmentIds: [mixedSeg] });
+      const totalBefore = Number((await orderRow(order.id)).total_minor);
+
+      expect(expectData<any>(await decline(c, order.id), 201)).toMatchObject({ scope: 'PART', cancelledSegmentIds: [], removedItemIds: [itemId] });
+      const after = await orderRow(order.id);
+      expect(after.status).not.toBe('CANCELLED');
+      expect(after.requires_price_confirmation).toBe(false);
+      expect(Number(after.subtotal_minor)).toBe(15000); // only the custom item's 40 EGP left
+      expect(Number(after.total_minor)).toBe(totalBefore - 4000); // the delivery fee is unchanged (both stores remain)
+      const segs = await world.ds.query('SELECT id, status, subtotal_minor FROM order_vendor_segments WHERE order_id = $1', [order.id]);
+      expect(segs.every((g: any) => g.status !== 'CANCELLED')).toBe(true);
+      expect(Number(segs.find((g: any) => g.id === mixedSeg).subtotal_minor)).toBe(5000);
+      const [item] = await world.ds.query('SELECT removed_at, removed_amount_minor FROM order_items WHERE id = $1', [itemId]);
+      expect(item.removed_at).not.toBeNull();
+      expect(Number(item.removed_amount_minor)).toBe(4000);
+      // The customer sees what was removed (the custom request's own words), and the store is told to prepare without it.
+      const seg = (await details(c, order.id)).segments.find((g: any) => g.id === mixedSeg);
+      expect(seg.removedItems).toEqual([expect.objectContaining({ freeTextDescriptionSnapshot: 'Panadol Extra', removedAmountMinor: 4000 })]);
+      expect(seg.items.map((i: any) => i.productId)).toEqual([customStoreProductId]);
+      const alerts = await world.ds.query(`SELECT 1 FROM staff_notifications WHERE order_id = $1 AND category = 'VENDOR_ITEMS_REMOVED'`, [order.id]);
+      expect(alerts.length).toBeGreaterThan(0);
+    });
+
+    it('one store with menu items and a custom item: a decline removes the custom item and the order continues', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, customStoreProductId, 1);
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Vitamin D' } }), 201);
+      const order = await s.checkout(c, home);
+      const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 3000), 201);
+      // Two declines at the same moment (a double tap, or the customer and Operations): the item leaves once, never twice.
+      const both = await Promise.all([decline(c, order.id), decline(c, order.id)]);
+      const ok = both.filter((r: any) => r.status === 201);
+      expect(ok).toHaveLength(1);
+      expect(ok[0].body.data).toMatchObject({ scope: 'PART', removedItemIds: [itemId] });
+      expect(both.find((r: any) => r.status !== 201)!.status).toBe(409);
+      const after = await orderRow(order.id);
+      expect(after.status).not.toBe('CANCELLED');
+      expect(Number(after.subtotal_minor)).toBe(5000);
+      // Nothing waits for a price any more: the store prepares the menu item and marks it Ready.
+      const [{ id: segId }] = await world.ds.query('SELECT id FROM order_vendor_segments WHERE order_id = $1', [order.id]);
+      for (const st of ['CONFIRMED', 'PREPARING', 'READY_FOR_PICKUP']) {
+        expectData(await world.api('patch', `/vendor/orders/segments/${segId}/status`, { token: vendor.manager.accessToken, body: { status: st } }));
+      }
+    });
+
+    it('owner 2026-12-13: the time running out removes only the custom item, and the customer is told (in-app and push)', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, customStoreProductId, 1);
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Zinc' } }), 201);
+      const order = await s.checkout(c, home);
+      const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 2500), 201);
+      await world.ds.query(`UPDATE orders SET price_confirmation_due_at = now() - interval '1 minute' WHERE id = $1`, [order.id]);
+      await world.app.get(PriceConfirmationService).cancelExpired();
+      expect((await orderRow(order.id)).status).not.toBe('CANCELLED');
+      const notes = await world.ds.query(`SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_CUSTOM_ITEMS_REMOVED'`, [order.id]);
+      expect(notes).toHaveLength(1);
+      const pushes = await world.ds.query(`SELECT 1 FROM notification_outbox WHERE event_key = $1`, [`customer:custom-items-removed:${order.id}`]);
+      expect(pushes).toHaveLength(1);
+    });
+
+    it('a customer who declines themselves gets no extra message (they did it)', async () => {
+      const c = await s.customer();
+      await s.addToCart(c, customStoreProductId, 1);
+      expectData(await world.api('post', '/cart/vendor-custom-items', { token: c.accessToken, body: { vendorBranchId: vendor.branchId, freeTextDescription: 'Iron' } }), 201);
+      const order = await s.checkout(c, home);
+      const itemId = (await details(c, order.id)).segments[0].items.find((i: any) => i.productId == null).id as string;
+      expectData(await price(itemId, 2500), 201);
+      expectData(await decline(c, order.id), 201);
+      expect(await world.ds.query(`SELECT 1 FROM customer_notifications WHERE order_id = $1 AND type = 'ORDER_CUSTOM_ITEMS_REMOVED'`, [order.id])).toHaveLength(0);
     });
 
     it('a single store with a custom request is still cancelled whole', async () => {

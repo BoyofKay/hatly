@@ -52,6 +52,11 @@ NotificationText notificationText(
           l10n.notificationOrderPartCancelledTitle,
           l10n.notificationOrderPartCancelledBody(no),
           Icons.remove_shopping_cart_outlined);
+    case 'ORDER_CUSTOM_ITEMS_REMOVED':
+      return NotificationText(
+          l10n.notificationCustomItemsRemovedTitle,
+          l10n.notificationCustomItemsRemovedBody(no),
+          Icons.remove_shopping_cart_outlined);
     case 'ORDER_ITEM_UNAVAILABLE':
       return NotificationText(
           l10n.notificationItemUnavailableTitle,

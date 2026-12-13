@@ -135,7 +135,7 @@ export interface AdminOrderSegmentView {
   hatlyService: AdminHatlyServiceView | null;
   items: AdminOrderItemView[];
   /** Items taken off the order because they were unavailable (PD-016), with the amount that left the order. */
-  removedItems: Array<{ id: string; productNameSnapshot: string | null; quantity: number; removedAmountMinor: number | null; removedAt: Date; exceptionId: string | null }>;
+  removedItems: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot: string | null; freeTextDescriptionSnapshot: string | null; quantity: number; removedAmountMinor: number | null; removedAt: Date; exceptionId: string | null }>;
   vendorName: string | null;
   branchName: string | null;
   /** 2026-12-07: the store's Arabic name and phone numbers (WhatsApp marked) — Operations contact the store for it (no store app yet). */
@@ -553,7 +553,7 @@ export class AdminOrdersService {
             : null,
         removedItems: items
           .filter((item) => item.orderVendorSegmentId === segment.id && item.removedAt)
-          .map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, quantity: item.quantity, removedAmountMinor: item.removedAmountMinor == null ? null : Number(item.removedAmountMinor), removedAt: item.removedAt!, exceptionId: item.removalExceptionId ?? null })),
+          .map((item) => ({ id: item.id, productNameSnapshot: item.productNameSnapshot ?? null, productNameArSnapshot: item.productNameArSnapshot ?? null, freeTextDescriptionSnapshot: item.freeTextDescriptionSnapshot ?? null, quantity: item.quantity, removedAmountMinor: item.removedAmountMinor == null ? null : Number(item.removedAmountMinor), removedAt: item.removedAt!, exceptionId: item.removalExceptionId ?? null })),
         items: items
           .filter((item) => item.orderVendorSegmentId === segment.id && !item.removedAt)
           .map((item) => ({

@@ -646,7 +646,7 @@ export class OrderExceptionsService {
               actorUserId: null,
               actorRole: Role.ADMIN,
               system: true,
-              reason: 'All of this store’s items were unavailable; the customer chose to continue without them.',
+              reason: 'OUT_OF_STOCK: all of this store’s items were unavailable; the customer chose to continue without them.',
             });
             // Never the last part here (checked before), so the whole order is never cancelled by this path.
             if (t.afterOrderCancelled) throw new Error('dropping this part would cancel the whole order');

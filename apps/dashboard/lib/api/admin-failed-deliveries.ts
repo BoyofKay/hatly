@@ -160,6 +160,8 @@ export interface AdminOrderDetail {
     payStoreMinor?: number | null;
     /** Hatly Service request details — present only for an AD_HOC_SERVICE segment. */
     hatlyService?: AdminHatlyService | null;
+    /** Items taken off the order (unavailable, or a declined custom item): kept for the record, no longer charged. */
+    removedItems?: Array<{ id: string; productNameSnapshot: string | null; productNameArSnapshot?: string | null; freeTextDescriptionSnapshot?: string | null; quantity: number; removedAmountMinor: number | null }>;
     items: Array<{
       id: string;
       productId: string | null;
