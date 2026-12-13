@@ -41,6 +41,18 @@ function Live() {
             { key: 'n', header: t('Driver', 'السائق'), cell: (r: any) => <bdi className="font-medium">{r.name}</bdi> },
             { key: 's', header: t('Status', 'الحالة'), cell: (r: any) => (r.activeOrder ? <Badge tone="amber">{t('On delivery', 'في توصيل')}</Badge> : r.available ? <Badge tone="green">{t('Available', 'متاح')}</Badge> : <Badge>{t('Unavailable', 'غير متاح')}</Badge>) },
             { key: 'o', header: t('Active order', 'الطلب الحالي'), cell: (r: any) => (r.activeOrder ? <Link className="text-hatly-orangeDark hover:underline" href={`/order-management?q=${encodeURIComponent(r.activeOrder)}`}>{r.activeOrder}</Link> : '—') },
+            {
+              key: 'z',
+              header: t('Delivery zone', 'منطقة التوصيل'),
+              cell: (r: any) =>
+                r.activeOrderZone ? (
+                  <span data-testid="driver-order-zone">
+                    {t(`${r.activeOrderZone.zoneName ?? ''} | ${r.activeOrderZone.name}`, `${r.activeOrderZone.zoneNameAr ?? ''} | ${r.activeOrderZone.nameAr}`)}
+                  </span>
+                ) : (
+                  '—'
+                ),
+            },
             { key: 'l', header: t('Last seen', 'آخر ظهور'), cell: (r: any) => (r.lastSeenAt ? <span className={r.stale ? 'text-red-700' : ''}>{dateTime(r.lastSeenAt)}</span> : '—') },
           ]} />
           <p className="px-4 py-2 text-xs text-gray-500">{t('Refreshes every 30 seconds. Driver locations are for operations only and never affect pricing.', 'يتحدث كل 30 ثانية. مواقع السائقين للتشغيل فقط ولا تؤثر في التسعير.')}</p>
