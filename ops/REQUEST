@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-13T11:40:10Z (PD-038/039 price flow, external & direct orders, checkout clean-up; PR #107, main 5be8626c; migration 1700013700000)
+ACTION=deploy
+# requested 2026-12-13T11:59:00Z by owner (Production backend + admin panel + migration 1700013700000; PD-038/039; PR #107, main 5be8626c). Customer/driver apps NOT released (QA UAT in progress).
