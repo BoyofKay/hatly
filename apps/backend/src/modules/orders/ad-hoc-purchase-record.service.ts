@@ -12,6 +12,8 @@ import { DriverAuthorizationService } from '../delivery/driver-authorization.ser
 import { applyOrderItemAmountDelta } from './apply-order-item-amount-delta.util';
 import { settleAmountDue } from './settle-amount-due.util';
 import { CartGroupType } from '../cart/cart-group-type.enum';
+import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
+import { BusinessConfigKey } from '../business-config/business-config-key.enum';
 import { OrderStatus } from './order-status.enum';
 import { BusinessConfigService } from '../business-config/business-config.service';
 import { NotificationOutboxService } from '../notifications/outbox/notification-outbox.service';
@@ -169,6 +171,7 @@ export class AdHocPurchaseRecordService {
     amountMinor: number,
     adminUserId: string,
     zeroPriceReason?: string | null,
+    places?: number | null,
   ): Promise<{ record: AdHocPurchaseRecord; alreadyApplied: boolean }> {
     // Owner 2026-12-13: Operations may enter 0 (free item, the store gave it, nothing to buy…) but only with a written reason.
     const reason = typeof zeroPriceReason === 'string' ? zeroPriceReason.trim().slice(0, 500) : '';
@@ -210,6 +213,9 @@ export class AdHocPurchaseRecordService {
         });
       }
 
+      // PD-046: the number of places is set with the price, BEFORE the price is recorded, so the totals are finished with the new fee.
+      if (places != null) await this.applyHatlyPlaces(manager, order, segment, places);
+
       const record = await this.recordCore(manager, item, segment, amountMinor, {
         recordedByRole: 'ADMIN',
         recordedByUserId: adminUserId,
@@ -228,6 +234,35 @@ export class AdHocPurchaseRecordService {
     const { carried, ...out } = result as typeof result & { carried?: { order_id: string; driver_id: string } | null };
     if (carried) await this.recordServiceReimbursementsAtPickup(carried.order_id, carried.driver_id);
     return out;
+  }
+
+  /**
+   * PD-046 (owner 2026-12-14): a Hatly request ("هاتلي من مكان") is one place per request; when the customer asks for more, Operations set
+   * how many places with the price. Each place after the first adds the "Additional vendor delivery fee" (the same setting as an extra
+   * store in a store order) to the delivery fee, after the Hatly multiplier. Recorded in the order's delivery breakdown (`extraStops`), so
+   * the admin, the customer and the driver split all read the same facts. Set once, with the price (a recorded price is final).
+   * Follows the price switch: the customer accepts (switch ON) or is told (switch OFF) the total with the price, as for the price itself.
+   */
+  private async applyHatlyPlaces(manager: DataSource['manager'], order: Order, segment: OrderVendorSegment, places: number): Promise<void> {
+    if (!Number.isInteger(places) || places < 1 || places > 10) {
+      throw new BadRequestException({ message: 'The number of places must be between 1 and 10.', details: { code: 'HATLY_PLACES_INVALID' } });
+    }
+    const isHatly = segment.groupType === CartGroupType.AD_HOC_SERVICE && segment.adHocServiceTypeSnapshot === AdHocServiceType.BUY_FROM_PLACE && !order.externalKind;
+    const breakdown = (order.deliveryFeeBreakdownSnapshot ?? null) as (Record<string, unknown> & { chargeMinor?: unknown; extraStops?: { places?: number; chargeMinor?: number } }) | null;
+    if (!isHatly || !breakdown || typeof breakdown.chargeMinor !== 'number' || order.deliveryFeeMinor == null) {
+      throw new BadRequestException({ message: 'The number of places can be set only on a Hatly request.', details: { code: 'HATLY_PLACES_NOT_ALLOWED' } });
+    }
+    const feeMinor = Number(await this.businessConfigService!.getRequired<number>(BusinessConfigKey.REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR, manager));
+    const chargeMinor = Math.max(0, Math.round(feeMinor)) * (places - 1);
+    const previous = Number(breakdown.extraStops?.chargeMinor ?? 0);
+    const delta = chargeMinor - previous;
+    if (delta === 0 && (breakdown.extraStops?.places ?? 1) === places) return;
+    const next = { ...breakdown, extraStops: { places, feeMinorUsed: Math.max(0, Math.round(feeMinor)), chargeMinor } };
+    const patch: Partial<Order> = { deliveryFeeBreakdownSnapshot: next as Order['deliveryFeeBreakdownSnapshot'], deliveryFeeMinor: Number(order.deliveryFeeMinor) + delta };
+    if (order.totalMinor != null) patch.totalMinor = Number(order.totalMinor) + delta;
+    if (order.amountDueMinor != null) patch.amountDueMinor = Math.max(0, Number(order.amountDueMinor) + delta);
+    await manager.update(Order, { id: order.id }, patch as Parameters<typeof manager.update<Order>>[2]);
+    Object.assign(order, patch);
   }
 
   /**

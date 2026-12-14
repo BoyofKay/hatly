@@ -164,6 +164,14 @@ class _PriceConfirmationCardState extends ConsumerState<PriceConfirmationCard> {
               due != null ? DateFormat.jm(locale).format(due) : '—'),
           style: context.type.small,
         ),
+        if (widget.order.hatlyPlaces case final hp?) ...[
+          const SizedBox(height: 4),
+          Text(
+              l10n.orderPriceExtraPlaces(
+                  hp.places, formatMinorUnits(hp.extraChargeMinor, context)),
+              key: const Key('order-price-extra-places'),
+              style: context.type.small),
+        ],
         const SizedBox(height: 4),
         Text(l10n.orderPriceTimeLeft('$mm:$ss'),
             key: const Key('order-price-time-left'),

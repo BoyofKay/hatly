@@ -6523,6 +6523,24 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'عرض كل المنتجات'**
   String get storeAllItems;
+
+  /// No description provided for @hatlyServiceOnePlaceHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'مكان واحد لكل طلب. إذا احتجت أشياء من أكثر من مكان، قد تُضاف رسوم توصيل لكل مكان إضافي.'**
+  String get hatlyServiceOnePlaceHint;
+
+  /// No description provided for @orderExtraPlaces.
+  ///
+  /// In ar, this message translates to:
+  /// **'أماكن إضافية ({count} × {fee})'**
+  String orderExtraPlaces(int count, String fee);
+
+  /// No description provided for @orderPriceExtraPlaces.
+  ///
+  /// In ar, this message translates to:
+  /// **'يشمل طلبك {places} أماكن، لذلك تتضمن رسوم التوصيل {amount} للأماكن الإضافية.'**
+  String orderPriceExtraPlaces(int places, String amount);
 }
 
 class _AppLocalizationsDelegate

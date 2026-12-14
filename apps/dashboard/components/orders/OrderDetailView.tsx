@@ -272,7 +272,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                       <p className="mt-1 text-sm font-medium">{t('hsHeading')}</p>
                       {segment.hatlyService && <HatlyServiceRoute service={segment.hatlyService} detail={detail} />}
                       {segment.items.map((item) => (
-                        <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
+                        <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} placesEnabled={segment.hatlyService?.serviceType === 'BUY_FROM_PLACE' && !detail.externalKind && segment.hatlyService?.feeCalculation?.chargeMinor != null} />
                       ))}
                       <PickupPhotos urls={detail.pickupPhotos?.[segment.id] ?? []} />
                     </>

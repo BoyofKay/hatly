@@ -285,11 +285,12 @@ class _Content extends ConsumerWidget {
     final isWasaly = quote.delivery?.service == 'WASALLY';
     // Owner 2026-12-13 (B): a Hatly request from a customer with no usable address yet shows only "select your delivery address" — not
     // the two default points, which are not where the order goes. Ends the customer chose on the request are shown as before.
-    final hideDefaultRoute = route != null &&
+    // PD-046 (owner 2026-12-14): a Hatly request from a place has no From for the customer — the fee is from Hatly's default start — so
+    // checkout shows the normal Delivery Address card, like any order, and no route. A store request (its From is the store) and Wasaly
+    // keep their route.
+    final plainHatly = route != null &&
         !isWasaly &&
-        addressNeeded &&
-        route.origin.source != RouteEndpointSource.customer &&
-        route.destination.source != RouteEndpointSource.customer;
+        route.origin.source != RouteEndpointSource.customer;
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
       children: [
@@ -312,12 +313,12 @@ class _Content extends ConsumerWidget {
           ),
           const SizedBox(height: HatlySpacing.lg),
         ],
-        if (!isServiceRoute || addressNeeded) ...[
+        if (!isServiceRoute || addressNeeded || plainHatly) ...[
           CheckoutAddressSection(quote: quote, onPickAddress: onPickAddress),
           const SizedBox(height: HatlySpacing.lg),
         ],
         // Hatly / Wasally: the route exactly as the server resolved it, before the customer confirms (PD-012).
-        if (route != null && !hideDefaultRoute) ...[
+        if (route != null && !plainHatly) ...[
           HatlySection(
             title: l10n.routeSectionTitle,
             child: HatlySurface(

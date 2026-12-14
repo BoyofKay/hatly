@@ -208,6 +208,11 @@ export interface CustomerOrderDetailsView {
   deliveryBreakdown: OrderDeliveryBreakdownView | null;
   /** Hatly / Wasally only (PD-012): the frozen route, origin → destination, each with label, coordinates and source. */
   deliveryRoute: { service: string | null; origin: unknown; destination: unknown } | null;
+  /**
+   * PD-046: a Hatly request shopped from several places (set by Operations with the price). `extraChargeMinor` is already inside the order's
+   * delivery fee; show it as its own line, like the extra-store fee of a store order. Null = one place.
+   */
+  hatlyPlaces: { places: number; extraPlaceFeeMinor: number; extraChargeMinor: number } | null;
   /** What has been given back so far, from the real ledgers — a refund is never shown as completed before it is. */
   refundSummary: OrderRefundSummary;
   /** Set when some — but not all — vendor parts were rejected: the rest of the order continues. */
@@ -396,6 +401,7 @@ export class CustomerOrdersService {
       deliveryBreakdown: this.publicBreakdown(order.deliveryFeeBreakdownSnapshot),
       // Hatly / Wasally (PD-012): the route as it was frozen at checkout (origin → destination with labels); null for every other order.
       deliveryRoute: this.publicRoute(order.deliveryFeeBreakdownSnapshot),
+      hatlyPlaces: this.hatlyPlaces(order.deliveryFeeBreakdownSnapshot),
       refundSummary,
       partialRejection:
         rejectedSegments > 0 && rejectedSegments < order.segments.length && order.status !== OrderStatus.CANCELLED
@@ -565,13 +571,21 @@ export class CustomerOrdersService {
     };
   }
 
-  /** The customer-safe subset of the frozen delivery breakdown (no internal route legs). Null for pickup / ad-hoc orders. */
+  /** PD-046: the places Operations set on a Hatly request, when more than one (each extra place adds the extra-store fee). */
+  private hatlyPlaces(snapshot: unknown): CustomerOrderDetailsView['hatlyPlaces'] {
+    const x = (snapshot as { extraStops?: { places?: unknown; feeMinorUsed?: unknown; chargeMinor?: unknown } } | null)?.extraStops;
+    const places = Number(x?.places);
+    if (!x || !Number.isInteger(places) || places < 2) return null;
+    return { places, extraPlaceFeeMinor: Number(x.feeMinorUsed ?? 0), extraChargeMinor: Number(x.chargeMinor ?? 0) };
+  }
+
   private publicRoute(snapshot: unknown): { service: string | null; origin: unknown; destination: unknown } | null {
     const b = snapshot as { service?: string; route?: { origin?: unknown; destination?: unknown } } | null;
     if (!b?.route?.origin || !b.route.destination) return null;
     return { service: b.service ?? null, origin: b.route.origin, destination: b.route.destination };
   }
 
+  /** The customer-safe subset of the frozen delivery breakdown (no internal route legs). Null for pickup / ad-hoc orders. */
   private publicBreakdown(snapshot: unknown): OrderDeliveryBreakdownView | null {
     const b = snapshot as Partial<DeliveryFeeBreakdown> | null;
     if (!b || !Array.isArray(b.vendorSequence) || typeof b.deliveryFeeMinor !== 'number') return null;

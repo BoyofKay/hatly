@@ -523,7 +523,7 @@ void main() {
       'route ends (owner 2026-11-29): Hatly place → your address; Wasally your address (or another place) → a place',
       () {
     testWidgets(
-        'Hatly: From = the chosen place or the default; To = the delivery address — the default, changeable from the saved addresses',
+        'PD-046 Hatly from a place: no From/To is asked; the one-place hint is shown; Continue is on',
         (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(_app(
@@ -533,16 +533,15 @@ void main() {
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
 
-      expect(_label(tester, 'route-origin-label'), 'نقطة بداية هاتلي');
-      expect(_badge('route-origin'), isTrue);
-      expect(_label(tester, 'route-destination-label'),
-          'عنوان التوصيل (تختاره عند إتمام الطلب)'); // no default address saved yet
+      expect(find.byKey(const Key('hatly-service-route')), findsNothing);
+      expect(find.byKey(const Key('route-origin-change')), findsNothing);
+      expect(find.byKey(const Key('hatly-service-one-place-hint')),
+          findsOneWidget);
+      expect(
+          find.text(
+              'مكان واحد لكل طلب. إذا احتجت أشياء من أكثر من مكان، قد تُضاف رسوم توصيل لكل مكان إضافي.'),
+          findsOneWidget);
       expect(_canContinue(tester), isTrue);
-
-      // owner UAT 2026-11-29: change it here from the saved addresses
-      await _chooseSaved(tester, origin: false, id: 'addr-shop');
-      expect(_label(tester, 'route-destination-label'), 'المحل — شارع النصر');
-      expect(_badge('route-destination'), isTrue);
     });
 
     testWidgets(
@@ -562,29 +561,19 @@ void main() {
           defaults: _allDefaults,
           saved: const [homeDefault, _shop]));
       await _settle(tester);
-      await _basics(tester, typeKey: 'hatly-service-type-buy');
-      expect(
-          _label(tester, 'route-destination-label'), 'المنزل — شارع الجمهورية');
-      await tester
-          .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
-      await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
-      await _settle(tester);
+      await _basics(tester, typeKey: 'hatly-service-type-deliver');
       expect(_label(tester, 'route-origin-label'), 'المنزل — شارع الجمهورية');
     });
 
     testWidgets(
-        'Hatly with NO default start: nothing is invented — Continue stays off until the customer chooses the place',
+        'PD-046 Hatly with no default start configured in the app: nothing to choose, Continue is on (the server prices from its default)',
         (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(
           _app(cartApi: _FakeCartApi(), uploadsApi: _FakeUploadsApi()));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-
-      expect(_badge('route-origin'), isFalse);
-      expect(_canContinue(tester), isFalse);
-      await _chooseSaved(tester, origin: true, id: 'addr-shop');
-      expect(_label(tester, 'route-origin-label'), 'المحل');
+      expect(find.byKey(const Key('hatly-service-route')), findsNothing);
       expect(_canContinue(tester), isTrue);
     });
 
@@ -657,13 +646,13 @@ void main() {
           uploadsApi: _FakeUploadsApi(),
           saved: const [_home, _shop, _zoneOnly, centred]));
       await _settle(tester);
-      await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await _chooseSaved(tester, origin: true, id: 'addr-zone');
-      expect(_badge('route-origin'), isFalse); // nothing was chosen
+      await _basics(tester, typeKey: 'hatly-service-type-deliver');
+      await _chooseSaved(tester, origin: false, id: 'addr-zone');
+      expect(_badge('route-destination'), isFalse); // nothing was chosen
       await tester
           .tap(find.byKey(const Key('saved-address-item-addr-centre')).last);
       await _settle(tester);
-      expect(_label(tester, 'route-origin-label'), 'بيت جدتي');
+      expect(_label(tester, 'route-destination-label'), 'بيت جدتي');
     });
 
     testWidgets(
@@ -675,21 +664,24 @@ void main() {
           uploadsApi: _FakeUploadsApi(),
           defaults: _allDefaults));
       await _settle(tester);
-      await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await _chooseSaved(tester, origin: true);
-      expect(_label(tester, 'route-origin-label'), 'المنزل');
+      await _basics(tester, typeKey: 'hatly-service-type-deliver');
+      await _chooseSaved(tester, origin: false, id: 'addr-shop');
+      expect(_label(tester, 'route-destination-label'), 'المحل');
 
+      await tester
+          .ensureVisible(find.byKey(const Key('hatly-service-type-buy')));
+      await tester.tap(find.byKey(const Key('hatly-service-type-buy')));
+      await _settle(tester);
+      expect(find.byKey(const Key('hatly-service-route')), findsNothing);
       await tester
           .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
       await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
       await _settle(tester);
-      expect(_label(tester, 'route-origin-label'),
-          'عنوان التوصيل (تختاره عند إتمام الطلب)');
       expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
     });
 
     testWidgets(
-        'the review step repeats the route before the customer confirms',
+        'the review step repeats the route for Wasaly; a Hatly request from a place shows none',
         (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(_app(
@@ -698,16 +690,23 @@ void main() {
           defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await _chooseSaved(tester, origin: true);
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
       await _settle(tester);
+      expect(find.byKey(const Key('hatly-service-review-route')), findsNothing);
 
+      await tester.tap(find.byKey(const Key('hatly-service-edit')));
+      await _settle(tester);
+      await tester
+          .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
+      await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
+      await _settle(tester);
+      await tester.ensureVisible(_continueButton());
+      await tester.tap(_continueButton());
+      await _settle(tester);
       expect(
           find.byKey(const Key('hatly-service-review-route')), findsOneWidget);
-      expect(_label(tester, 'route-origin-label'), 'المنزل');
-      expect(_label(tester, 'route-destination-label'),
-          'عنوان التوصيل (تختاره عند إتمام الطلب)');
+      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
     });
   });
 
@@ -839,7 +838,7 @@ void main() {
     }
 
     testWidgets(
-        'only what the customer CHOSE is sent (with its label); an end left on the default is not sent, so the server resolves it',
+        'a Hatly request from a place sends neither end, so the server resolves both (default start → delivery address)',
         (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
@@ -851,14 +850,14 @@ void main() {
           defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await _chooseSaved(tester, origin: true);
       await submit(tester);
 
+      // PD-046: a Hatly request from a place sends no From — the server prices it from Hatly's default start
       final call = cartApi.addAdHocCalls.single;
       expect(call['adHocServiceType'], 'BUY_FROM_PLACE');
-      expect(call['pickupLatitude'], 30.42);
-      expect(call['pickupLongitude'], 31.56);
-      expect(call['pickupLabel'], 'المنزل');
+      expect(call['pickupLatitude'], isNull);
+      expect(call['pickupLongitude'], isNull);
+      expect(call['pickupLabel'], isNull);
       expect(call['destinationLatitude'], isNull);
       expect(call['destinationLongitude'], isNull);
       expect(call['destinationLabel'], isNull);
@@ -1020,7 +1019,7 @@ void main() {
     });
 
     testWidgets(
-        'shows the group\'s own ends and edits From through the cart route update; Hatly\'s To stays the delivery address',
+        'PD-046: a Hatly request already in the cart shows no From/To to change',
         (tester) async {
       _tallViewport(tester);
       final cartApi = _FakeCartApi(
@@ -1030,23 +1029,10 @@ void main() {
           uploadsApi: _FakeUploadsApi(),
           defaults: _allDefaults));
       await _settle(tester);
-
-      expect(_label(tester, 'route-origin-label'), 'بداية العميل');
-      expect(_label(tester, 'route-destination-label'),
-          'عنوان التوصيل (تختاره عند إتمام الطلب)'); // an old stored destination is not used
-      expect(find.byKey(const Key('route-destination-change')),
-          findsOneWidget); // changed from the saved addresses
-
-      await tester.ensureVisible(find.byKey(const Key('route-origin-change')));
-      await tester.tap(find.byKey(const Key('route-origin-change')));
-      await _settle(tester);
-      await tester
-          .ensureVisible(find.byKey(const Key('route-sheet-use-default')));
-      await tester.tap(find.byKey(const Key('route-sheet-use-default')));
-      await _settle(tester);
-      expect(cartApi.routeCalls.last['clearOrigin'], isTrue);
-      expect(_badge('route-origin'), isTrue);
-      expect(_label(tester, 'route-origin-label'), 'نقطة بداية هاتلي');
+      expect(find.byKey(const Key('hatly-service-route')), findsNothing);
+      expect(find.byKey(const Key('route-origin-change')), findsNothing);
+      expect(find.byKey(const Key('hatly-service-one-place-hint')),
+          findsOneWidget);
     });
 
     testWidgets(

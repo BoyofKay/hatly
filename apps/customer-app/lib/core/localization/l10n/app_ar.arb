@@ -1733,5 +1733,28 @@
       }
     }
   },
-  "storeAllItems": "عرض كل المنتجات"
+  "storeAllItems": "عرض كل المنتجات",
+  "hatlyServiceOnePlaceHint": "مكان واحد لكل طلب. إذا احتجت أشياء من أكثر من مكان، قد تُضاف رسوم توصيل لكل مكان إضافي.",
+  "orderExtraPlaces": "أماكن إضافية ({count} × {fee})",
+  "@orderExtraPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPriceExtraPlaces": "يشمل طلبك {places} أماكن، لذلك تتضمن رسوم التوصيل {amount} للأماكن الإضافية.",
+  "@orderPriceExtraPlaces": {
+    "placeholders": {
+      "places": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

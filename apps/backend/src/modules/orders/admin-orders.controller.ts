@@ -124,7 +124,7 @@ export class AdminOrdersController {
     @Body() dto: ConfirmHatlyServicePriceDto,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const { record, alreadyApplied } = await this.adHocPurchaseRecordService.confirmHatlyServicePrice(itemId, dto.amountMinor, user.id, dto.zeroPriceReason);
+    const { record, alreadyApplied } = await this.adHocPurchaseRecordService.confirmHatlyServicePrice(itemId, dto.amountMinor, user.id, dto.zeroPriceReason, dto.places);
     if (alreadyApplied) res.status(200);
     return { data: { id: record.id, orderItemId: record.orderItemId, amountMinor: Number(record.amountMinor), recordedByRole: record.recordedByRole, alreadyApplied } };
   }

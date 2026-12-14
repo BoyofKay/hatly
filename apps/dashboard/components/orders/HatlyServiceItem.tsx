@@ -79,9 +79,12 @@ export function HatlyServiceItem({
   orderStatus,
   canConfirm,
   onChanged,
+  placesEnabled = false,
 }: {
   item: Item;
   orderStatus: string;
+  /** PD-046: a Hatly request from a place — Operations also set how many places it covers (each extra place adds the extra-store fee). */
+  placesEnabled?: boolean;
   /** `null` while the admin's permissions are still loading (or could not be read): treated as "not allowed". */
   canConfirm: boolean | null;
   onChanged: () => Promise<void>;
@@ -89,6 +92,7 @@ export function HatlyServiceItem({
   const { t } = useI18n();
   const [value, setValue] = useState('');
   const [zeroReason, setZeroReason] = useState('');
+  const [places, setPlaces] = useState('1');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -123,12 +127,18 @@ export function HatlyServiceItem({
       setError('errZeroReason');
       return;
     }
+    const placeCount = placesEnabled ? Number(places) : undefined;
+    if (placeCount !== undefined && (!Number.isInteger(placeCount) || placeCount < 1 || placeCount > 10)) {
+      setNotice(null);
+      setError('errPlaces');
+      return;
+    }
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
     setNotice(null);
     try {
-      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor, parsed.minor === 0 ? zeroReason.trim() : undefined);
+      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor, parsed.minor === 0 ? zeroReason.trim() : undefined, placeCount);
       await onChanged();
       if (mounted.current) setNotice(confirmed.alreadyApplied ? 'hsAlreadyApplied' : 'hsConfirmSuccess');
     } catch (err) {
@@ -212,6 +222,29 @@ export function HatlyServiceItem({
                   dir="ltr"
                 />
               </div>
+              {placesEnabled && (
+                <div>
+                  <label htmlFor={`${inputId}-places`} className="block text-xs text-gray-600">
+                    {t('hsPlacesLabel')}
+                  </label>
+                  <input
+                    id={`${inputId}-places`}
+                    type="number"
+                    min={1}
+                    max={10}
+                    step={1}
+                    value={places}
+                    onChange={(e) => {
+                      setPlaces(e.target.value);
+                      setError(null);
+                    }}
+                    disabled={submitting}
+                    data-testid="price-places-input"
+                    className="w-20 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
+                    dir="ltr"
+                  />
+                </div>
+              )}
               {isZero && (
                 <div className="basis-full">
                   <label htmlFor={`${inputId}-zero`} className="block text-xs text-gray-600">
@@ -243,6 +276,7 @@ export function HatlyServiceItem({
               </button>
               <p id={`${inputId}-hint`} className="basis-full text-xs text-gray-500">
                 {t('hsPriceInputHint')}
+                {placesEnabled && <span className="block">{t('hsPlacesHint')}</span>}
               </p>
             </form>
           ) : (
@@ -305,7 +339,13 @@ function FeeCalculation({ c }: { c: NonNullable<AdminHatlyService['feeCalculatio
       {c.maximumDeliveryFeeMinorUsed != null && row(tl('Maximum fee', 'الحد الأقصى للرسوم'), money(c.maximumDeliveryFeeMinorUsed), 'fee-calc-maximum')}
       {c.baseFeeMinor != null && row(tl('Base fee', 'الرسوم الأساسية'), money(c.baseFeeMinor), 'fee-calc-base')}
       {c.multiplierUsed != null && row(tl('Hatly multiplier', 'معامل هاتلي'), `× ${c.multiplierUsed}`, 'fee-calc-multiplier')}
-      {c.chargeMinor != null && row(tl('Delivery fee charged', 'رسوم التوصيل المحصلة'), money(c.chargeMinor), 'fee-calc-charge', true)}
+      {c.chargeMinor != null && row(tl('Delivery fee charged', 'رسوم التوصيل المحصلة'), money(c.chargeMinor), 'fee-calc-charge', !c.extraPlacesChargeMinor)}
+      {c.places != null && c.places > 1 && c.extraPlacesChargeMinor != null && c.extraPlaceFeeMinorUsed != null && (
+        <>
+          {row(tl(`Extra places (${c.places - 1} × ${money(c.extraPlaceFeeMinorUsed)})`, `أماكن إضافية (${c.places - 1} × ${money(c.extraPlaceFeeMinorUsed)})`), money(c.extraPlacesChargeMinor), 'fee-calc-extra-places')}
+          {c.chargeMinor != null && row(tl(`Delivery fee for ${c.places} places`, `رسوم التوصيل لعدد ${c.places} أماكن`), money(c.chargeMinor + c.extraPlacesChargeMinor), 'fee-calc-total-places', true)}
+        </>
+      )}
     </>
   );
 }

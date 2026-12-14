@@ -81,6 +81,28 @@ class OrderCouponDetails {
       );
 }
 
+/// PD-046: the places Operations set on a Hatly request when it covers more than one (each extra place adds a delivery fee).
+class OrderHatlyPlaces {
+  const OrderHatlyPlaces(
+      {required this.places,
+      required this.extraPlaceFeeMinor,
+      required this.extraChargeMinor});
+
+  final int places;
+  final int extraPlaceFeeMinor;
+  final int extraChargeMinor;
+
+  static OrderHatlyPlaces? tryParse(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final places = (json['places'] as num?)?.toInt() ?? 0;
+    if (places < 2) return null;
+    return OrderHatlyPlaces(
+        places: places,
+        extraPlaceFeeMinor: (json['extraPlaceFeeMinor'] as num?)?.toInt() ?? 0,
+        extraChargeMinor: (json['extraChargeMinor'] as num?)?.toInt() ?? 0);
+  }
+}
+
 /// The delivery fee as frozen when the order was placed.
 class OrderDeliveryBreakdown {
   const OrderDeliveryBreakdown({
@@ -551,6 +573,7 @@ class OrderDetails {
     this.amountDueMinor,
     this.coupon,
     this.deliveryBreakdown,
+    this.hatlyPlaces,
     this.deliveryRoute,
     this.eta = const OrderEta(state: 'UNAVAILABLE'),
     this.timeline = const [],
@@ -606,6 +629,9 @@ class OrderDetails {
   final int? amountDueMinor;
   final OrderCouponDetails? coupon;
   final OrderDeliveryBreakdown? deliveryBreakdown;
+
+  /// PD-046: a Hatly request covering more than one place; null otherwise (and on older servers).
+  final OrderHatlyPlaces? hatlyPlaces;
 
   /// Hatly / Wasally only (PD-012): the route as it was frozen at checkout, origin → destination. Null for every other order.
   final ResolvedRoute? deliveryRoute;
@@ -673,6 +699,7 @@ class OrderDetails {
           ? OrderDeliveryBreakdown.fromJson(
               json['deliveryBreakdown'] as Map<String, dynamic>)
           : null,
+      hatlyPlaces: OrderHatlyPlaces.tryParse(json['hatlyPlaces']),
       deliveryRoute: ResolvedRoute.tryParse(json['deliveryRoute']),
       eta: OrderEta.fromJson(json['eta'] as Map<String, dynamic>?),
       timeline: (json['timeline'] as List? ?? [])
