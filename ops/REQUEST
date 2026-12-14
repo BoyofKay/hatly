@@ -1,2 +1,2 @@
-# 2026-12-14 QA update for main 2472c149 (PD-046 UAT fixes + PD-048)
-ACTION=qa-update
+ACTION=deploy
+# requested 2026-12-14 by owner ("release to the production"): Production = main 51659590 (PR #127 PD-046/PD-047, PR #128 PD-046 UAT fixes + PD-048, PR #129 Wasaly same-place check). Migration 1700014000000 (promotions service scope, additive). QA already on these server changes (run for main 2472c149).
