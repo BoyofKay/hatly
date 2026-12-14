@@ -1,3 +1,2 @@
-ACTION=app-status
-ARG=prod android latest 64
-# requested 2026-12-14 by owner ("Yes, it is live, V1.21.0"): force Android customers to build 64.
+ACTION=qa-update
+# requested 2026-12-14 by owner ("deploy to both production and QA"): QA = main c37b45c2 (PR #125 PD-045 store order; migration 1700013900000).
