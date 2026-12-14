@@ -43,6 +43,7 @@ function toRule(r: any): PromotionRule {
     id: r.id, name: r.name, nameAr: r.name_ar ?? null, kind: r.kind, code: r.code ?? null, target: r.target, discountType: r.discount_type,
     discountValue: num(r.discount_value), maxDiscountMinor: r.max_discount_minor == null ? null : num(r.max_discount_minor),
     minSubtotalMinor: r.min_subtotal_minor == null ? null : num(r.min_subtotal_minor), scopeType: r.scope_type, scopeIds: r.scope_ids ?? [],
+    appliesHatlyService: r.applies_hatly_service ?? r.scope_type === 'ALL', appliesWasallyService: r.applies_wasally_service ?? r.scope_type === 'ALL',
     startsAt: new Date(r.starts_at), endsAt: new Date(r.ends_at), isActive: r.is_active, perCustomerLimit: r.per_customer_limit ?? null,
     totalUsesLimit: r.total_uses_limit ?? null, budgetCapMinor: r.budget_cap_minor == null ? null : num(r.budget_cap_minor),
     newCustomersOnly: r.new_customers_only, stackable: r.stackable, feeBearer: r.fee_bearer, usesCount: num(r.uses_count),
@@ -67,8 +68,11 @@ export interface PromotionInput {
   discountValue: number;
   maxDiscountMinor?: number | null;
   minSubtotalMinor?: number | null;
-  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES';
+  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES' | 'NONE';
   scopeIds?: string[];
+  /** PD-047: also for Hatly requests / Wasaly requests. Omitted = as before (only with all stores). */
+  appliesHatlyService?: boolean;
+  appliesWasallyService?: boolean;
   startsAt: string;
   endsAt: string;
   perCustomerLimit?: number | null;
@@ -1074,11 +1078,11 @@ export class PromotionsService {
     const [r] = await this.ds.query(
       `INSERT INTO promotions (name, name_ar, kind, code, target, discount_type, discount_value, max_discount_minor, min_subtotal_minor, scope_type, scope_ids,
          starts_at, ends_at, per_customer_limit, total_uses_limit, budget_cap_minor, new_customers_only, stackable, fee_bearer, created_by_user_id, max_delivered_orders,
-         auto_issue, voucher_valid_days, max_order_share_percent, max_codes, benefit, zone_ids, zone_keys)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28) RETURNING *`,
+         auto_issue, voucher_valid_days, max_order_share_percent, max_codes, benefit, zone_ids, zone_keys, applies_hatly_service, applies_wasally_service)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30) RETURNING *`,
       [v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService],
     );
     await this.saveStoreShares(r.id, v.storeShares);
     return this.view(await this.withCreditSpent(await this.withStoreShares(r)));
@@ -1107,11 +1111,11 @@ export class PromotionsService {
       `UPDATE promotions SET name=$2, name_ar=$3, kind=$4, code=$5, target=$6, discount_type=$7, discount_value=$8, max_discount_minor=$9, min_subtotal_minor=$10,
          scope_type=$11, scope_ids=$12, starts_at=$13, ends_at=$14, per_customer_limit=$15, total_uses_limit=$16, budget_cap_minor=$17, new_customers_only=$18,
          stackable=$19, fee_bearer=$20, max_delivered_orders=$21, auto_issue=$22, voucher_valid_days=$23, max_order_share_percent=$24, max_codes=$25,
-         benefit=$26, zone_ids=$27, zone_keys=$28, updated_at=now()
+         benefit=$26, zone_ids=$27, zone_keys=$28, applies_hatly_service=$29, applies_wasally_service=$30, updated_at=now()
        WHERE id=$1 RETURNING *`,
       [id, v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService],
     ));
     // Changing who pays applies to orders from now on; orders already placed keep the shares they were placed with (frozen per order).
     if (v.storeShares !== undefined) await this.saveStoreShares(id, v.storeShares);
@@ -1147,14 +1151,19 @@ export class PromotionsService {
     const startsAt = new Date(i.startsAt);
     const endsAt = new Date(i.endsAt);
     if (Number.isNaN(startsAt.getTime()) || Number.isNaN(endsAt.getTime()) || endsAt <= startsAt) throw bad('The end must be after the start.', 'PROMO_DATES_INVALID');
-    if (!['ALL', 'SECTORS', 'BRANCHES'].includes(i.scopeType)) throw bad('Choose where the promotion applies.');
-    const scopeIds = i.scopeType === 'ALL' ? [] : [...new Set(i.scopeIds ?? [])];
-    if (i.scopeType !== 'ALL' && scopeIds.length === 0) throw bad('Choose at least one sector or branch.', 'PROMO_SCOPE_EMPTY');
+    if (!['ALL', 'SECTORS', 'BRANCHES', 'NONE'].includes(i.scopeType)) throw bad('Choose where the promotion applies.');
+    const scopeIds = i.scopeType === 'ALL' || i.scopeType === 'NONE' ? [] : [...new Set(i.scopeIds ?? [])];
+    if ((i.scopeType === 'SECTORS' || i.scopeType === 'BRANCHES') && scopeIds.length === 0) throw bad('Choose at least one sector or store.', 'PROMO_SCOPE_EMPTY');
+    // PD-047 (owner 2026-12-14): the Hatly and Wasaly services are chosen on their own (omitted = as before: only with all stores).
+    const appliesHatlyService = typeof i.appliesHatlyService === 'boolean' ? i.appliesHatlyService : i.scopeType === 'ALL';
+    const appliesWasallyService = typeof i.appliesWasallyService === 'boolean' ? i.appliesWasallyService : i.scopeType === 'ALL';
+    if (i.scopeType === 'NONE' && !appliesHatlyService && !appliesWasallyService) {
+      throw bad('Choose where the deal applies: stores, the Hatly service or the Wasaly service.', 'PROMO_SCOPE_EMPTY');
+    }
     if (i.scopeType === 'BRANCHES') {
-      // PD-022 A (owner 2026-12-05): a discount for chosen stores is a Store offer now. Promotions already set for chosen stores keep working
-      // (and can be edited) until they end; a new one, or one switched to chosen stores, is refused.
-      const [was] = selfId ? await this.ds.query(`SELECT 1 FROM promotions WHERE id = $1 AND scope_type = 'BRANCHES'`, [selfId]) : [];
-      if (!was) throw bad('A discount for chosen stores is made in Store offers. Codes and deals apply to all stores or to chosen sectors.', 'PROMO_SCOPE_STORES_MOVED');
+      // PD-047 (owner 2026-12-14) amends PD-022 A: codes, deals and vouchers may again be limited to chosen stores (branches).
+      const [found] = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [scopeIds]).catch(() => [{ n: -1 }]);
+      if (Number(found?.n) !== scopeIds.length) throw bad('One of the chosen stores does not exist.', 'PROMO_SCOPE_INVALID');
     }
     const autoIssue = i.autoIssue === 'ON_VERIFICATION' ? 'ON_VERIFICATION' : null;
     if (autoIssue && i.kind !== 'VOUCHER') throw bad('Only a voucher promotion can be given automatically to new customers.', 'PROMO_AUTO_ISSUE_KIND');
@@ -1203,7 +1212,20 @@ export class PromotionsService {
       if (storeShares.length > 0) {
         const found = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [storeShares.map((x) => x.vendorBranchId)]);
         if (Number(found[0]?.n ?? 0) !== storeShares.length) throw bad('One of the chosen stores does not exist.', 'PROMO_STORE_SHARE_INVALID');
+        // PD-047: a store pays a share only of a deal that reaches its items.
+        if (i.scopeType === 'NONE') throw bad('A deal for the services only has no store items to share.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        if (i.scopeType === 'BRANCHES' && storeShares.some((x) => !scopeIds.includes(x.vendorBranchId))) {
+          throw bad('A store that pays a share must be one of the chosen stores.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        }
+        if (i.scopeType === 'SECTORS') {
+          const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND marketplace_sector_id = ANY($2::uuid[])`, [storeShares.map((x) => x.vendorBranchId), scopeIds]);
+          if (Number(n) !== storeShares.length) throw bad('A store that pays a share must be in one of the chosen sectors.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        }
       }
+    }
+    // PD-047: a deal for the services only must be able to apply — Hatly / Wasaly requests have no item price and use no Hatly credit.
+    if (i.scopeType === 'NONE' && (i.target === 'ITEMS' || benefit === 'CREDIT')) {
+      throw bad('A deal for the Hatly / Wasaly services only must be a delivery-fee discount.', 'PROMO_SERVICES_FEE_ONLY');
     }
     return {
       storeShares,
@@ -1212,7 +1234,7 @@ export class PromotionsService {
       zoneKeys,
       name, nameAr: i.nameAr?.trim() || null, kind: i.kind, code, target: i.target, discountType: i.discountType, discountValue: value,
       maxDiscountMinor: pos(i.maxDiscountMinor), minSubtotalMinor: i.minSubtotalMinor == null || (i.minSubtotalMinor as unknown) === '' ? null : Math.max(0, Number(i.minSubtotalMinor)),
-      scopeType: i.scopeType, scopeIds, startsAt, endsAt, perCustomerLimit: pos(i.perCustomerLimit), totalUsesLimit: pos(i.totalUsesLimit),
+      scopeType: i.scopeType, scopeIds, appliesHatlyService, appliesWasallyService, startsAt, endsAt, perCustomerLimit: pos(i.perCustomerLimit), totalUsesLimit: pos(i.totalUsesLimit),
       budgetCapMinor: pos(i.budgetCapMinor), newCustomersOnly: !!i.newCustomersOnly, stackable: !!i.stackable,
       feeBearer: i.feeBearer === 'DRIVER' ? 'DRIVER' : 'HATLY',
       maxDeliveredOrders: pos(i.maxDeliveredOrders),

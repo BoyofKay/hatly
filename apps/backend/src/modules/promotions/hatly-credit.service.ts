@@ -1,6 +1,6 @@
 import { ConflictException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { inZone, OrderContextGroup, PromotionContext, PromotionRejection } from './promotion-engine';
+import { inScope, inZone, OrderContextGroup, PromotionContext, PromotionRejection } from './promotion-engine';
 
 /**
  * PD-024 "Hatly credit" (owner decisions 2026-12-05). A credit voucher (`promotions.benefit = 'CREDIT'`) gives its customer an amount
@@ -29,7 +29,9 @@ export interface CreditVoucher {
   minSubtotalMinor: number | null;
   maxOrderSharePercent: number | null;
   maxDiscountMinor: number | null;
-  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES';
+  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES' | 'NONE';
+  appliesHatlyService?: boolean;
+  appliesWasallyService?: boolean;
   scopeIds: string[];
   zoneIds: string[];
   zoneKeys: string[];
@@ -77,12 +79,7 @@ export function planCredit(
       plan.blocked.push({ code: v.code, reason: 'PROMO_NOT_IN_ZONE' });
       continue;
     }
-    const groups = ctx.groups.filter(
-      (g) =>
-        v.scopeType === 'ALL' ||
-        (v.scopeType === 'SECTORS' && !!g.sectorId && v.scopeIds.includes(g.sectorId)) ||
-        (v.scopeType === 'BRANCHES' && !!g.vendorBranchId && v.scopeIds.includes(g.vendorBranchId)),
-    );
+    const groups = ctx.groups.filter((g) => inScope(v, g));
     if (groups.length === 0) {
       plan.blocked.push({ code: v.code, reason: 'PROMO_NOT_IN_SCOPE' });
       continue;

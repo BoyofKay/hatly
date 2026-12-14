@@ -22,7 +22,8 @@
 export type PromotionKind = 'CODE' | 'AUTOMATIC' | 'VOUCHER';
 export type PromotionTarget = 'ITEMS' | 'DELIVERY_FEE';
 export type PromotionDiscountType = 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE';
-export type PromotionScope = 'ALL' | 'SECTORS' | 'BRANCHES';
+/** Store scope. NONE (PD-047): no stores — the deal is for the Hatly and/or Wasaly service only. */
+export type PromotionScope = 'ALL' | 'SECTORS' | 'BRANCHES' | 'NONE';
 export type FeeBearer = 'HATLY' | 'DRIVER';
 
 export interface PromotionRule {
@@ -38,6 +39,12 @@ export interface PromotionRule {
   minSubtotalMinor: number | null;
   scopeType: PromotionScope;
   scopeIds: string[];
+  /**
+   * PD-047 (owner 2026-12-14): whether the deal applies to a Hatly request (هاتلي من مكان, store requests with no menu included) and to a
+   * Wasaly request (وصّلي لمكان). Absent (older callers / tests) = as before: only a deal for all stores covered them.
+   */
+  appliesHatlyService?: boolean;
+  appliesWasallyService?: boolean;
   startsAt: Date;
   endsAt: Date;
   isActive: boolean;
@@ -68,6 +75,8 @@ export interface PromotionRule {
 }
 
 export interface OrderContextGroup {
+  /** PD-047: a Hatly / Wasaly request part (no store); null or absent for a store's part. */
+  service?: 'HATLY' | 'WASALLY' | null;
   vendorBranchId: string | null;
   sectorId: string | null;
   /** Items subtotal of this store part AFTER its own store offers / store coupon; null while the price is pending. */
@@ -184,8 +193,10 @@ export interface Deal {
   reason?: PromotionRejection;
 }
 
-const inScope = (p: PromotionRule, g: OrderContextGroup) =>
-  p.scopeType === 'ALL' ||
+export const inScope = (p: Pick<PromotionRule, 'scopeType' | 'scopeIds' | 'appliesHatlyService' | 'appliesWasallyService'>, g: OrderContextGroup): boolean =>
+  g.service
+    ? ((g.service === 'HATLY' ? p.appliesHatlyService : p.appliesWasallyService) ?? p.scopeType === 'ALL')
+    : p.scopeType === 'ALL' ||
   (p.scopeType === 'BRANCHES' && !!g.vendorBranchId && p.scopeIds.includes(g.vendorBranchId)) ||
   (p.scopeType === 'SECTORS' && !!g.sectorId && p.scopeIds.includes(g.sectorId));
 

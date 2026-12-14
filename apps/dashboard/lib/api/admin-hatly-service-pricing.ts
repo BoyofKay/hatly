@@ -13,10 +13,18 @@ export interface ConfirmedPrice {
 }
 
 /** `POST admin/orders/items/:itemId/confirm-price` — the backend validates, authorizes and recomputes the order totals. */
-export async function confirmHatlyServicePrice(itemId: string, amountMinor: number, zeroPriceReason?: string): Promise<ConfirmedPrice> {
+export async function confirmHatlyServicePrice(itemId: string, amountMinor: number, zeroPriceReason?: string, places?: number): Promise<ConfirmedPrice> {
   // Owner 2026-12-13: a price of 0 is allowed only with a written reason (at least 5 characters, checked again by the backend).
-  const body = amountMinor === 0 ? { amountMinor, zeroPriceReason } : { amountMinor };
+  const body: Record<string, unknown> = amountMinor === 0 ? { amountMinor, zeroPriceReason } : { amountMinor };
+  // PD-046: a Hatly request only — how many places the driver shops at (each place after the first adds the extra-store fee).
+  if (places != null) body.places = places;
   const res = await apiClient.post(`/admin/orders/items/${itemId}/confirm-price`, body);
+  return res.data.data;
+}
+
+/** PD-046: the number of places of a Hatly request, on its own (2–10; set once). */
+export async function setHatlyPlaces(itemId: string, places: number): Promise<{ places: number; deliveryFeeMinor: number | null }> {
+  const res = await apiClient.post(`/admin/orders/items/${itemId}/hatly-places`, { places });
   return res.data.data;
 }
 

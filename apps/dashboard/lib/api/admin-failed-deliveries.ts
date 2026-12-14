@@ -47,6 +47,10 @@ export interface AdminHatlyService {
     baseFeeMinor: number | null;
     multiplierUsed: number | null;
     chargeMinor: number | null;
+    /** PD-046: places Operations set on a Hatly request (null = not set / 1) and the extra charge added to the fee. */
+    places?: number | null;
+    extraPlaceFeeMinorUsed?: number | null;
+    extraPlacesChargeMinor?: number | null;
   } | null;
 }
 
