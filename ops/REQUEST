@@ -1,2 +1,3 @@
-ACTION=deploy
-# requested 2026-12-14 by owner ("Yes, and deploy to both QA and Prod" / "push everything to the production"): Production = main d7e09873 (PR #118 driver refusal messages, #119 PD-042, #120 PD-043, #121 names by language, #122 order-trace, #123 PD-044). QA updated first (run 49183375931). No migrations; customer app unchanged (1.21.0+64); driver app 1.8.2+41 built separately.
+ACTION=order-trace
+ARG=qa 186 187 189
+# requested 2026-12-14: check QA orders 186/187/189 after PD-044 (read-only).
