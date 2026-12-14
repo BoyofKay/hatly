@@ -1,2 +1,2 @@
-ACTION=qa-update
-# requested 2026-12-14 by owner ("Yes, and deploy to both QA and Prod"): QA = main d7e09873 (PR #121 names by language, #122 order-trace, #123 PD-044 Wasaly without pin).
+ACTION=deploy
+# requested 2026-12-14 by owner ("Yes, and deploy to both QA and Prod" / "push everything to the production"): Production = main d7e09873 (PR #118 driver refusal messages, #119 PD-042, #120 PD-043, #121 names by language, #122 order-trace, #123 PD-044). QA updated first (run 49183375931). No migrations; customer app unchanged (1.21.0+64); driver app 1.8.2+41 built separately.
