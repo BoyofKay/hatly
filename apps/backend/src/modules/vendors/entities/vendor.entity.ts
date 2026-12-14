@@ -36,6 +36,10 @@ export class Vendor extends BaseEntity {
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
 
+  /** PD-045: the store's place in the admin-arranged order of all stores (1 = first); null = not arranged (after, newest first). */
+  @Column({ name: 'display_order', type: 'int', nullable: true })
+  displayOrder?: number | null;
+
   @OneToMany(() => VendorBranch, (branch) => branch.vendor)
   branches: VendorBranch[];
 }

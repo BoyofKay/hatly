@@ -87,7 +87,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bitro'), findsOneWidget);
 
-    await tester.tap(find.text('Newest').first);
+    await tester.tap(find.text('Sort').first); // PD-045: a neutral label until the customer picks a sort
     await tester.pumpAndSettle();
     await tester.tap(find.text('Highest Rated').last);
     await tester.pumpAndSettle();
@@ -100,4 +100,75 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bitro'), findsOneWidget);
   });
+
+  testWidgets(
+      'PD-045: the list starts in the server order (no sort sent, label "Sort"); a picked sort is kept in another sector until the app closes',
+      (tester) async {
+    final repo = _RecordingRepo();
+    final switcher = GlobalKey<_SectorSwitcherState>();
+    await tester.pumpWidget(hatlyTestApp(
+      _SectorSwitcher(key: switcher),
+      locale: const Locale('en'),
+      overrides: [
+        vendorRepositoryProvider.overrideWithValue(repo),
+        sectorsApiProvider.overrideWithValue(_FakeSectorsApi()),
+        homeActiveAddressProvider
+            .overrideWithValue(const AsyncValue.data(null)),
+      ],
+    ));
+    await tester.pumpAndSettle();
+    expect(repo.sorts['sector-1'], isNotEmpty);
+    expect(repo.sorts['sector-1']!.every((x) => x == null), isTrue); // nothing chosen: the server's order
+    expect(find.text('Sort'), findsWidgets);
+    expect(find.text('Newest'), findsNothing);
+
+    await tester.tap(find.text('Sort').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Offers').last);
+    await tester.pumpAndSettle();
+    expect(repo.sorts['sector-1']!.last, 'offers');
+
+    switcher.currentState!.show('sector-2');
+    await tester.pumpAndSettle();
+    expect(repo.sorts['sector-2'], isNotEmpty);
+    expect(repo.sorts['sector-2']!.every((x) => x == 'offers'), isTrue); // the choice follows them to another sector
+  });
+}
+
+class _RecordingRepo extends _Repo {
+  final sorts = <String, List<String?>>{};
+
+  @override
+  Future<VendorListPage> getVendorsPage(String sectorId,
+      {String? sort,
+      String? search,
+      int page = 1,
+      int limit = 20,
+      double? latitude,
+      double? longitude,
+      String? deliveryZoneId,
+      String? subcategoryId,
+      bool? openNow,
+      bool? hasOffers,
+      double? minRating}) {
+    (sorts[sectorId] ??= []).add(sort);
+    return super.getVendorsPage(sectorId, sort: sort, page: page, limit: limit);
+  }
+}
+
+class _SectorSwitcher extends StatefulWidget {
+  const _SectorSwitcher({super.key});
+
+  @override
+  State<_SectorSwitcher> createState() => _SectorSwitcherState();
+}
+
+class _SectorSwitcherState extends State<_SectorSwitcher> {
+  String _sector = 'sector-1';
+
+  void show(String sector) => setState(() => _sector = sector);
+
+  @override
+  Widget build(BuildContext context) => VendorListScreen(
+      key: ValueKey(_sector), category: _sector, categoryName: 'Restaurants');
 }

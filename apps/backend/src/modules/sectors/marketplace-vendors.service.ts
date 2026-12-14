@@ -219,8 +219,15 @@ export class MarketplaceVendorsService {
         .orderBy(hasActiveOfferSql(), 'DESC')
         .addOrderBy('branch.created_at', 'DESC')
         .addOrderBy('branch.id', 'ASC');
-    } else {
+    } else if (params.sort === 'newest') {
       qb = qb.orderBy('branch.created_at', 'DESC').addOrderBy('branch.id', 'ASC');
+    } else {
+      // PD-045 (owner 2026-12-14): with no sort chosen, the stores follow the order arranged in the admin panel (one order for all
+      // stores); stores not arranged yet follow, newest first. Customers are not told this is an order Hatly chose.
+      qb = qb
+        .orderBy('vendor.display_order', 'ASC', 'NULLS LAST')
+        .addOrderBy('branch.created_at', 'DESC')
+        .addOrderBy('branch.id', 'ASC');
     }
 
     // offset()/limit(), NOT skip()/take(): with a join TypeORM's skip/take switches to a two-query

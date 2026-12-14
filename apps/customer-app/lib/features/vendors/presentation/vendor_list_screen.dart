@@ -42,8 +42,13 @@ class VendorListScreen extends ConsumerStatefulWidget {
   ConsumerState<VendorListScreen> createState() => _VendorListScreenState();
 }
 
+/// PD-045 (owner 2026-12-14): the store sort the customer picked, kept for every sector until the app is closed (memory only, never
+/// saved); null = the server's order (arranged in the admin panel). Never called "default" or "recommended" on screen.
+final storeSortProvider = StateProvider<String?>((ref) => null);
+
 class _VendorListScreenState extends ConsumerState<VendorListScreen> {
-  String? _sortOption;
+  String? get _sortOption => ref.watch(storeSortProvider);
+  set _sortOption(String? value) => ref.read(storeSortProvider.notifier).state = value;
   String _searchQuery = '';
   // Consolidated customer-commerce milestone, Part E.
   String? _selectedSubcategoryId;
@@ -223,8 +228,9 @@ class _VendorListScreenState extends ConsumerState<VendorListScreen> {
                   const SizedBox(width: HatlySpacing.sm),
                   SortMenuButton(
                     value: _sortOption,
-                    label: l10n.sortNewest,
-                    onChanged: (sort) => setState(() => _sortOption = sort),
+                    // PD-045: a neutral "Sort" until the customer picks one (the list then follows the server's order).
+                    label: l10n.sortLabel,
+                    onChanged: (sort) => _sortOption = sort,
                     options: [
                       ('newest', l10n.sortNewest),
                       ('highestRated', l10n.sortHighestRated),
