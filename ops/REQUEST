@@ -1,2 +1,2 @@
+# 2026-12-14 QA update for main 2472c149 (PD-046 UAT fixes + PD-048)
 ACTION=qa-update
-# requested 2026-12-14 by owner ("merge and release to QA"): QA = main ccf00db1 (PR #127 PD-046 Hatly places + PD-047 offer scope; migration 1700014000000).
