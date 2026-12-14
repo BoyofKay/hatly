@@ -22,6 +22,12 @@ export async function confirmHatlyServicePrice(itemId: string, amountMinor: numb
   return res.data.data;
 }
 
+/** PD-046: the number of places of a Hatly request, on its own (2–10; set once). */
+export async function setHatlyPlaces(itemId: string, places: number): Promise<{ places: number; deliveryFeeMinor: number | null }> {
+  const res = await apiClient.post(`/admin/orders/items/${itemId}/hatly-places`, { places });
+  return res.data.data;
+}
+
 export type PricingFailure =
   | { kind: 'CONFLICT'; message: MessageKey } // a different price is already recorded — reconcile with the current order
   | { kind: 'FORBIDDEN'; message: MessageKey }

@@ -18,7 +18,7 @@ import { deliveryAddressText, deliveryAreaLabel } from '../../lib/delivery-addre
 import { Badge, Card, ErrorState, Skeleton, StatusPill } from '../../components/ui';
 import { FINANCIAL_DIRECTION, FINANCIAL_EVENT_TYPE, FULFILLMENT, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../lib/admin/labels';
 import { useLang } from '../../lib/ui/lang';
-import { HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
+import { HatlyPlacesControl, HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
 import { walletWords } from './PaymentPill';
 import { OrderTotals } from '../../components/orders/OrderTotals';
 import { TransferShortfallPanel } from './TransferShortfallPanel';
@@ -272,8 +272,12 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                       <p className="mt-1 text-sm font-medium">{t('hsHeading')}</p>
                       {segment.hatlyService && <HatlyServiceRoute service={segment.hatlyService} detail={detail} />}
                       {segment.items.map((item) => (
-                        <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} placesEnabled={segment.hatlyService?.serviceType === 'BUY_FROM_PLACE' && !detail.externalKind && segment.hatlyService?.feeCalculation?.chargeMinor != null && segment.hatlyService?.feeCalculation?.places == null} />
+                        <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
                       ))}
+                      {segment.hatlyService?.serviceType === 'BUY_FROM_PLACE' && !detail.externalKind && segment.hatlyService?.feeCalculation?.chargeMinor != null
+                        && segment.hatlyService?.feeCalculation?.places == null && segment.items[0] && !['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY'].includes(detail.status) && (
+                        <HatlyPlacesControl itemId={segment.items[0].id} canSet={canConfirmPrices} onChanged={refresh} />
+                      )}
                       <PickupPhotos urls={detail.pickupPhotos?.[segment.id] ?? []} />
                     </>
                   ) : (

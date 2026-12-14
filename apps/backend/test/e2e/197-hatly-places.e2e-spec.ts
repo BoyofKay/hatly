@@ -125,4 +125,42 @@ describe('E2E — PD-046 Hatly request: number of places', () => {
     expect(res.status).toBe(400);
     expect(res.body.error.details.code).toBe('HATLY_PLACES_NOT_ALLOWED');
   });
+
+  it('on its own: a request delivered without a price (switch OFF) still charges its extra places; the driver collects them', async () => {
+    await s.setConfig('PRICE_CONFIRMATION_REQUIRED', false);
+    try {
+      const { orderId, itemId } = await hatlyOrder();
+      const fee = Number((await orderRow(orderId)).delivery_fee_minor);
+      const setPlaces = (places: number) => world.api('post', `/admin/orders/items/${itemId}/hatly-places`, { token: superAdmin.accessToken, body: { places } });
+      expect((await setPlaces(1)).status).toBe(400); // 2 or more on its own
+      expectData(await setPlaces(3), 201);
+      const row = await orderRow(orderId);
+      expect(Number(row.delivery_fee_minor)).toBe(fee + 2 * EXTRA_FEE);
+      expect((await setPlaces(4)).body.error.details.code).toBe('HATLY_PLACES_ALREADY_SET');
+      const driver = await s.driver({ lat: 30.4215, lng: 31.5615 });
+      expectData(await world.api('post', `/admin/orders/${orderId}/assign-driver`, { token: superAdmin.accessToken, body: { driverId: driver.driverId } }), 201);
+      const delivery = expectData<any[]>(await world.api('get', '/driver/deliveries', { token: driver.accessToken })).find((d) => d.orderId === orderId);
+      expect(delivery.collectFromCustomerMinor).toBe(fee + 2 * EXTRA_FEE);
+      const move = (body: Record<string, unknown>) => world.api('patch', `/driver/deliveries/${delivery.id}/status`, { token: driver.accessToken, body });
+      for (const status of ['PICKED_UP', 'ON_THE_WAY']) expectData(await move({ status }));
+      expectData(await move({ status: 'DELIVERED', proofPhotoUrl: await s.uploadFakePhoto(driver.accessToken), recipientName: 'Customer' }));
+      const done = await orderRow(orderId);
+      expect(Number(done.total_minor)).toBe(fee + 2 * EXTRA_FEE);
+      expect(Number(done.amount_due_minor)).toBe(fee + 2 * EXTRA_FEE);
+    } finally {
+      await s.setConfig('PRICE_CONFIRMATION_REQUIRED', true);
+    }
+  });
+
+  it('on its own, switch ON: before the price it is allowed; once the customer was asked to accept a price it is refused', async () => {
+    const a = await hatlyOrder();
+    expectData(await world.api('post', `/admin/orders/items/${a.itemId}/hatly-places`, { token: superAdmin.accessToken, body: { places: 2 } }), 201);
+    expectData(await price(a.itemId, 5000), 201); // the price comes with the 2 places already in the total
+    expect(Number((await orderRow(a.orderId)).total_minor)).toBe(5000 + Number((await orderRow(a.orderId)).delivery_fee_minor));
+    const b = await hatlyOrder();
+    expectData(await price(b.itemId, 5000), 201);
+    const res = await world.api('post', `/admin/orders/items/${b.itemId}/hatly-places`, { token: superAdmin.accessToken, body: { places: 2 } });
+    expect(res.status).toBe(409);
+    expect(res.body.error.details.code).toBe('HATLY_PLACES_AFTER_PRICE');
+  });
 });

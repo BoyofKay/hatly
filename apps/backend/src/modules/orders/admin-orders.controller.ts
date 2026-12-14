@@ -7,7 +7,7 @@ import { PermissionsService } from '../permissions/permissions.service';
 import { maskName, maskPhone } from '../admin-platform/common/platform-sql';
 import { AdminOrdersService } from './admin-orders.service';
 import { SearchAdminOrdersQueryDto } from './dto/search-admin-orders-query.dto';
-import { ConfirmHatlyServicePriceDto } from './dto/confirm-hatly-service-price.dto';
+import { ConfirmHatlyServicePriceDto, SetHatlyPlacesDto } from './dto/confirm-hatly-service-price.dto';
 import { AdHocPurchaseRecordService } from './ad-hoc-purchase-record.service';
 import { CurrentUser, AuthenticatedUser } from '../../common/decorators/current-user.decorator';
 import { Role } from '../../common/enums/role.enum';
@@ -127,5 +127,16 @@ export class AdminOrdersController {
     const { record, alreadyApplied } = await this.adHocPurchaseRecordService.confirmHatlyServicePrice(itemId, dto.amountMinor, user.id, dto.zeroPriceReason, dto.places);
     if (alreadyApplied) res.status(200);
     return { data: { id: record.id, orderItemId: record.orderItemId, amountMinor: Number(record.amountMinor), recordedByRole: record.recordedByRole, alreadyApplied } };
+  }
+
+  /**
+   * PD-046 (owner 2026-12-14): the number of places of a Hatly request, set on its own (2–10) — also for a request that goes ahead
+   * without a price. Set once; same permission as pricing. 409 when already set to another number, or when the customer has already
+   * accepted a price (switch ON) — then it is set together with the price.
+   */
+  @Post('items/:itemId/hatly-places')
+  @RequiresPermission(Permission.MANAGE_HATLY_SERVICE_PRICING)
+  async setHatlyPlaces(@Param('itemId') itemId: string, @Body() dto: SetHatlyPlacesDto) {
+    return { data: await this.adHocPurchaseRecordService.setHatlyPlaces(itemId, dto.places) };
   }
 }

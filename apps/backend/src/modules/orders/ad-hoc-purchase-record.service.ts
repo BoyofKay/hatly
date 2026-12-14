@@ -240,6 +240,33 @@ export class AdHocPurchaseRecordService {
   }
 
   /**
+   * PD-046 (owner 2026-12-14): the number of places set on its own, without a price — e.g. a request delivered without a price (PD-042).
+   * Not after the customer was asked to accept a price (switch ON): a total they already saw does not change behind them.
+   */
+  async setHatlyPlaces(orderItemId: string, places: number): Promise<{ places: number; deliveryFeeMinor: number | null }> {
+    return this.dataSource.transaction(async (manager) => {
+      const item = await this.lockOrderThenItem(manager, orderItemId);
+      const segment = await manager.findOne(OrderVendorSegment, { where: { id: item.orderVendorSegmentId } });
+      const order = segment ? await manager.findOne(Order, { where: { id: segment.orderId } }) : null;
+      if (!segment || !order) throw new NotFoundException('Order not found.');
+      if ([OrderStatus.DELIVERED, OrderStatus.CANCELLED, OrderStatus.FAILED_DELIVERY].includes(order.status)) {
+        throw new ConflictException({ message: 'The number of places can no longer be set on a finished order.', details: { code: 'ORDER_NOT_PRICEABLE', status: order.status } });
+      }
+      if (order.requiresPriceConfirmation) {
+        const [priced] = await manager.query(
+          `SELECT 1 FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id WHERE s.order_id = $1 AND i.actual_amount_minor IS NOT NULL LIMIT 1`,
+          [order.id],
+        );
+        if (priced) {
+          throw new ConflictException({ message: 'The customer was already asked to accept a price; the number of places is set with the price.', details: { code: 'HATLY_PLACES_AFTER_PRICE' } });
+        }
+      }
+      await this.applyHatlyPlaces(manager, order, segment, places);
+      return { places, deliveryFeeMinor: order.deliveryFeeMinor == null ? null : Number(order.deliveryFeeMinor) };
+    });
+  }
+
+  /**
    * PD-046 (owner 2026-12-14): a Hatly request ("هاتلي من مكان") is one place per request; when the customer asks for more, Operations set
    * how many places with the price. Each place after the first adds the "Additional vendor delivery fee" (the same setting as an extra
    * store in a store order) to the delivery fee, after the Hatly multiplier. Recorded in the order's delivery breakdown (`extraStops`), so

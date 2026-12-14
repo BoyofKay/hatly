@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { AdminOrderDetail, AdminHatlyService } from '../../lib/api/admin-failed-deliveries';
-import { classifyPricingError, confirmHatlyServicePrice } from '../../lib/api/admin-hatly-service-pricing';
+import { classifyPricingError, confirmHatlyServicePrice, setHatlyPlaces } from '../../lib/api/admin-hatly-service-pricing';
 import { useI18n } from '../../lib/i18n/i18n';
 import type { MessageKey } from '../../lib/i18n/messages';
 import { formatMinor, parseEgpToMinorAllowZero } from '../../lib/money';
@@ -79,12 +79,9 @@ export function HatlyServiceItem({
   orderStatus,
   canConfirm,
   onChanged,
-  placesEnabled = false,
 }: {
   item: Item;
   orderStatus: string;
-  /** PD-046: a Hatly request from a place — Operations also set how many places it covers (each extra place adds the extra-store fee). */
-  placesEnabled?: boolean;
   /** `null` while the admin's permissions are still loading (or could not be read): treated as "not allowed". */
   canConfirm: boolean | null;
   onChanged: () => Promise<void>;
@@ -92,7 +89,6 @@ export function HatlyServiceItem({
   const { t } = useI18n();
   const [value, setValue] = useState('');
   const [zeroReason, setZeroReason] = useState('');
-  const [places, setPlaces] = useState('1');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<MessageKey | null>(null);
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -127,18 +123,12 @@ export function HatlyServiceItem({
       setError('errZeroReason');
       return;
     }
-    const placeCount = placesEnabled ? Number(places) : undefined;
-    if (placeCount !== undefined && (!Number.isInteger(placeCount) || placeCount < 1 || placeCount > 10)) {
-      setNotice(null);
-      setError('errPlaces');
-      return;
-    }
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
     setNotice(null);
     try {
-      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor, parsed.minor === 0 ? zeroReason.trim() : undefined, placeCount);
+      const confirmed = await confirmHatlyServicePrice(item.id, parsed.minor, parsed.minor === 0 ? zeroReason.trim() : undefined);
       await onChanged();
       if (mounted.current) setNotice(confirmed.alreadyApplied ? 'hsAlreadyApplied' : 'hsConfirmSuccess');
     } catch (err) {
@@ -222,29 +212,6 @@ export function HatlyServiceItem({
                   dir="ltr"
                 />
               </div>
-              {placesEnabled && (
-                <div>
-                  <label htmlFor={`${inputId}-places`} className="block text-xs text-gray-600">
-                    {t('hsPlacesLabel')}
-                  </label>
-                  <input
-                    id={`${inputId}-places`}
-                    type="number"
-                    min={1}
-                    max={10}
-                    step={1}
-                    value={places}
-                    onChange={(e) => {
-                      setPlaces(e.target.value);
-                      setError(null);
-                    }}
-                    disabled={submitting}
-                    data-testid="price-places-input"
-                    className="w-20 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
-                    dir="ltr"
-                  />
-                </div>
-              )}
               {isZero && (
                 <div className="basis-full">
                   <label htmlFor={`${inputId}-zero`} className="block text-xs text-gray-600">
@@ -276,7 +243,6 @@ export function HatlyServiceItem({
               </button>
               <p id={`${inputId}-hint`} className="basis-full text-xs text-gray-500">
                 {t('hsPriceInputHint')}
-                {placesEnabled && <span className="block">{t('hsPlacesHint')}</span>}
               </p>
             </form>
           ) : (
@@ -306,6 +272,68 @@ export function HatlyServiceItem({
       </div>
     </div>
   );
+}
+
+/**
+ * PD-046 (owner 2026-12-14): how many places a Hatly request covers, set by Operations on its own — with or without a price. Each place
+ * after the first adds the "Additional vendor delivery fee" setting. Set once; when the customer must accept prices, set it before
+ * confirming the price (the server refuses it afterwards and says so).
+ */
+export function HatlyPlacesControl({ itemId, canSet, onChanged }: { itemId: string; canSet: boolean | null; onChanged: () => Promise<void> }) {
+  const { t } = useI18n();
+  const [places, setPlaces] = useState('2');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (canSet !== true) return null;
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const n = Number(places);
+    if (!Number.isInteger(n) || n < 2 || n > 10) {
+      setError(t('errPlaces'));
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await setHatlyPlaces(itemId, n);
+      await onChanged();
+    } catch (err) {
+      setError(placesErrorMessage(err) ?? t(classifyPricingError(err).message));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={save} noValidate className="mt-2 flex flex-wrap items-end gap-2 rounded border border-dashed border-gray-300 p-3" data-testid="hatly-places-form">
+      <div>
+        <label htmlFor={`places-${itemId}`} className="block text-xs text-gray-600">{t('hsPlacesLabel')}</label>
+        <input
+          id={`places-${itemId}`}
+          type="number"
+          min={2}
+          max={10}
+          step={1}
+          dir="ltr"
+          value={places}
+          disabled={busy}
+          onChange={(e) => { setPlaces(e.target.value); setError(null); }}
+          data-testid="hatly-places-input"
+          className="w-20 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
+        />
+      </div>
+      <button type="submit" disabled={busy} className="rounded-lg border border-hatly-orange px-3 py-1.5 text-sm font-medium text-hatly-orangeDark disabled:opacity-50 hover:bg-orange-50">
+        {busy ? t('hsConfirming') : t('hsPlacesSave')}
+      </button>
+      <p className="basis-full text-xs text-gray-500">{t('hsPlacesHint')}</p>
+      {error && <p className="basis-full text-sm text-red-700" role="alert" data-testid="hatly-places-error">{error}</p>}
+    </form>
+  );
+}
+
+function placesErrorMessage(err: unknown): string | null {
+  const code = (err as { response?: { data?: { error?: { details?: { code?: string } } } } })?.response?.data?.error?.details?.code;
+  const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+  return code && code.startsWith('HATLY_PLACES') && msg ? msg : null;
 }
 
 /**
