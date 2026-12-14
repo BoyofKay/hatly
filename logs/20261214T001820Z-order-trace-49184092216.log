@@ -1,0 +1,395 @@
+action=order-trace arg=qa 186 187 189 commit=d46a00225bc1afbc197f7caa5845bc62009aab89 run=49184092216 started=2026-12-14T00:18:16Z
+
+==== order HT-100186 (hatly-staging-postgres-1)  (00:18:18 UTC)
+== order
+ order_number |      status      | fulfillment_type | payment_method | has_pending_ad_hoc_pricing | requires_price_confirmation | price_acknowledgement_only | price_confirmation_due_at | price_confirmed_at |          created_at           |          updated_at           
+--------------+------------------+------------------+----------------+----------------------------+-----------------------------+----------------------------+---------------------------+--------------------+-------------------------------+-------------------------------
+ HT-100186    | READY_FOR_PICKUP | DELIVERY         | COD            | f                          | f                           | f                          |                           |                    | 2026-12-13 23:10:49.856611+00 | 2026-12-13 23:10:49.982285+00
+(1 row)
+
+== store parts (segments)
+ segment  |   group_type   |      status      | picked_up_at |     service      | items | custom_items | custom_unpriced | weight_missing | removed | pickup_photos 
+----------+----------------+------------------+--------------+------------------+-------+--------------+-----------------+----------------+---------+---------------
+ a03922d2 | AD_HOC_SERVICE | READY_FOR_PICKUP |              | DELIVER_TO_PLACE |     1 |            1 |               0 |              0 |       0 |             0
+(1 row)
+
+== delivery (driver shown by short id)
+ delivery | driver | assigned_at | early_assigned_at | acknowledged_at | picked_up_at | delivered_at | deleted_at | is_online | is_available 
+----------+--------+-------------+-------------------+-----------------+--------------+--------------+------------+-----------+--------------
+(0 rows)
+
+== payment
+ status | electronic_method | claimed_at 
+--------+-------------------+------------
+(0 rows)
+
+== order status history
+          created_at           | from_status |    to_status     | actor_role 
+-------------------------------+-------------+------------------+------------
+ 2026-12-13 23:10:49.856611+00 |             | PENDING          | CUSTOMER
+ 2026-12-13 23:10:49.965192+00 | PENDING     | CONFIRMED        | ADMIN
+ 2026-12-13 23:10:49.975236+00 | CONFIRMED   | PREPARING        | ADMIN
+ 2026-12-13 23:10:49.982285+00 | PREPARING   | READY_FOR_PICKUP | ADMIN
+(4 rows)
+
+== automatic assignment attempts (system text only)
+          created_at           |      outcome       | driver |                           detail                            
+-------------------------------+--------------------+--------+-------------------------------------------------------------
+ 2026-12-13 23:10:49.994086+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:11:58.794345+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:12:58.824058+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:14:08.796396+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:15:18.80231+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:16:18.830757+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:17:28.802933+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:18:28.8286+00   | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:19:38.806598+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:20:38.820812+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:21:48.824034+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:22:48.846429+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:23:58.827107+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:25:08.837757+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:26:18.837823+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:26:18.838558+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:27:18.864016+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:28:28.855707+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:28:28.856936+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:29:28.874103+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:30:38.860114+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:30:38.861671+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:31:48.853716+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:32:58.856526+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:34:08.861616+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:35:18.867302+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:35:18.867509+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:36:43.528044+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:37:53.468716+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:38:53.484621+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:39:53.512912+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:41:03.494368+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:42:03.527338+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:43:13.503375+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:43:13.505443+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:44:23.503935+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:45:33.53086+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:46:43.507336+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:47:53.508727+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:48:53.519271+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:49:53.540605+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:51:03.519962+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:52:13.522597+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:53:23.524711+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:54:33.528899+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:55:33.557312+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:56:43.539009+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:57:53.545448+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:58:53.571071+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:00:03.55284+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:01:13.553313+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:02:13.567526+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:03:23.567057+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:03:23.567463+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:04:23.598+00    | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:05:33.584185+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:05:33.587553+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:43.591789+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:43.59425+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:07:53.58154+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:07:53.590425+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:08:53.620416+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:10:03.598971+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:10:03.600146+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:11:13.608969+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:11:13.612429+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:12:23.611537+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:13:33.603783+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:14:42.840974+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:15:42.924346+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:16:52.868374+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:17:52.951375+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+(72 rows)
+
+== dispatch alerts
+          created_at           |       reason       | resolved_at 
+-------------------------------+--------------------+-------------
+ 2026-12-13 23:10:49.995971+00 | NO_ELIGIBLE_DRIVER | 
+(1 row)
+
+== store part history (reason codes only)
+          created_at           | segment  |    to_status     | reason_code 
+-------------------------------+----------+------------------+-------------
+ 2026-12-13 23:10:49.856611+00 | a03922d2 | PENDING          | 
+ 2026-12-13 23:10:49.944764+00 | a03922d2 | CONFIRMED        | 
+ 2026-12-13 23:10:49.952368+00 | a03922d2 | PREPARING        | 
+ 2026-12-13 23:10:49.957914+00 | a03922d2 | READY_FOR_PICKUP | 
+(4 rows)
+
+== automatic assignment settings
+                key                 | value 
+------------------------------------+-------
+ AUTOMATIC_DISPATCH_ENABLED         | true
+ DISPATCH_ONE_ZONE_PER_DRIVER       | true
+ DISPATCH_PREFERRED_RADIUS_METERS   | 300
+ EARLY_DISPATCH_ENABLED             | true
+ MAX_BICYCLE_PICKUP_DISTANCE_METERS | 500
+(5 rows)
+
+== where automatic assignment starts (same rules as the server: store / Hatly pickup / External start / Wasaly customer address)
+   group_type   |     service      | external_kind | has_start_point | start_service_area 
+----------------+------------------+---------------+-----------------+--------------------
+ AD_HOC_SERVICE | DELIVER_TO_PLACE |               | f               | 
+(1 row)
+
+== every driver switched online: each rule automatic assignment checks (short ids, yes/no only)
+  driver  | available | verified | accepting | app_last_seen | app_fresh | has_location | bicycle | driver_service_area | active_orders | capacity 
+----------+-----------+----------+-----------+---------------+-----------+--------------+---------+---------------------+---------------+----------
+ e20c314c | t         | APPROVED | t         | 1503 s ago    | f         | f            | f       |                     |             0 |        5
+(1 row)
+
+
+==== server errors for this order (last 3 days; 5xx only — refusals are not logged)  (00:18:18 UTC)
+(none)
+
+==== order HT-100187 (hatly-staging-postgres-1)  (00:18:18 UTC)
+== order
+ order_number |      status      | fulfillment_type | payment_method | has_pending_ad_hoc_pricing | requires_price_confirmation | price_acknowledgement_only | price_confirmation_due_at | price_confirmed_at |          created_at           |          updated_at           
+--------------+------------------+------------------+----------------+----------------------------+-----------------------------+----------------------------+---------------------------+--------------------+-------------------------------+-------------------------------
+ HT-100187    | READY_FOR_PICKUP | DELIVERY         | COD            | f                          | f                           | f                          |                           |                    | 2026-12-13 23:33:21.743826+00 | 2026-12-13 23:33:21.888632+00
+(1 row)
+
+== store parts (segments)
+ segment  |   group_type   |      status      | picked_up_at |     service      | items | custom_items | custom_unpriced | weight_missing | removed | pickup_photos 
+----------+----------------+------------------+--------------+------------------+-------+--------------+-----------------+----------------+---------+---------------
+ b3064277 | AD_HOC_SERVICE | READY_FOR_PICKUP |              | DELIVER_TO_PLACE |     1 |            1 |               0 |              0 |       0 |             0
+(1 row)
+
+== delivery (driver shown by short id)
+ delivery | driver | assigned_at | early_assigned_at | acknowledged_at | picked_up_at | delivered_at | deleted_at | is_online | is_available 
+----------+--------+-------------+-------------------+-----------------+--------------+--------------+------------+-----------+--------------
+(0 rows)
+
+== payment
+ status | electronic_method | claimed_at 
+--------+-------------------+------------
+(0 rows)
+
+== order status history
+          created_at           | from_status |    to_status     | actor_role 
+-------------------------------+-------------+------------------+------------
+ 2026-12-13 23:33:21.743826+00 |             | PENDING          | CUSTOMER
+ 2026-12-13 23:33:21.869083+00 | PENDING     | CONFIRMED        | ADMIN
+ 2026-12-13 23:33:21.881266+00 | CONFIRMED   | PREPARING        | ADMIN
+ 2026-12-13 23:33:21.888632+00 | PREPARING   | READY_FOR_PICKUP | ADMIN
+(4 rows)
+
+== automatic assignment attempts (system text only)
+          created_at           |      outcome       | driver |                           detail                            
+-------------------------------+--------------------+--------+-------------------------------------------------------------
+ 2026-12-13 23:33:21.900872+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:34:28.861681+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:35:38.874101+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:36:43.543962+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:36:43.550092+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:37:53.479559+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:38:53.495582+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:40:03.493539+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:41:13.488882+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:41:13.488935+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:42:23.497299+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:43:33.505403+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:43:33.510053+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:44:43.499467+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:45:43.512358+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:46:53.504881+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:47:53.521095+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:49:03.519735+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:50:03.541331+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:51:13.51587+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:52:13.535781+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:53:23.536497+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:54:33.533446+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:54:33.537841+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:55:33.558012+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:55:33.567816+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:56:43.538601+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:56:43.547398+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:57:53.553653+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:57:53.560079+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:59:03.546951+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:00:13.551889+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:00:13.557358+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:01:23.557692+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:02:23.596836+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:03:33.565397+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:04:33.577985+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:05:43.571968+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:53.578202+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:53.579373+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:08:03.580177+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:08:03.59437+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:09:13.586696+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:09:13.587607+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:10:23.595454+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:11:33.590388+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:12:33.608749+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:13:43.613908+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:13:43.620853+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:14:52.845832+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:15:52.928999+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:17:02.895615+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:18:02.956908+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+(53 rows)
+
+== dispatch alerts
+          created_at           |       reason       | resolved_at 
+-------------------------------+--------------------+-------------
+ 2026-12-13 23:33:21.902913+00 | NO_ELIGIBLE_DRIVER | 
+(1 row)
+
+== store part history (reason codes only)
+          created_at           | segment  |    to_status     | reason_code 
+-------------------------------+----------+------------------+-------------
+ 2026-12-13 23:33:21.743826+00 | b3064277 | PENDING          | 
+ 2026-12-13 23:33:21.849099+00 | b3064277 | CONFIRMED        | 
+ 2026-12-13 23:33:21.854893+00 | b3064277 | PREPARING        | 
+ 2026-12-13 23:33:21.860166+00 | b3064277 | READY_FOR_PICKUP | 
+(4 rows)
+
+== automatic assignment settings
+                key                 | value 
+------------------------------------+-------
+ AUTOMATIC_DISPATCH_ENABLED         | true
+ DISPATCH_ONE_ZONE_PER_DRIVER       | true
+ DISPATCH_PREFERRED_RADIUS_METERS   | 300
+ EARLY_DISPATCH_ENABLED             | true
+ MAX_BICYCLE_PICKUP_DISTANCE_METERS | 500
+(5 rows)
+
+== where automatic assignment starts (same rules as the server: store / Hatly pickup / External start / Wasaly customer address)
+   group_type   |     service      | external_kind | has_start_point | start_service_area 
+----------------+------------------+---------------+-----------------+--------------------
+ AD_HOC_SERVICE | DELIVER_TO_PLACE |               | f               | 
+(1 row)
+
+== every driver switched online: each rule automatic assignment checks (short ids, yes/no only)
+  driver  | available | verified | accepting | app_last_seen | app_fresh | has_location | bicycle | driver_service_area | active_orders | capacity 
+----------+-----------+----------+-----------+---------------+-----------+--------------+---------+---------------------+---------------+----------
+ e20c314c | t         | APPROVED | t         | 1504 s ago    | f         | f            | f       |                     |             0 |        5
+(1 row)
+
+
+==== server errors for this order (last 3 days; 5xx only — refusals are not logged)  (00:18:19 UTC)
+(none)
+
+==== order HT-100189 (hatly-staging-postgres-1)  (00:18:19 UTC)
+== order
+ order_number |      status      | fulfillment_type | payment_method | has_pending_ad_hoc_pricing | requires_price_confirmation | price_acknowledgement_only | price_confirmation_due_at | price_confirmed_at |          created_at           |          updated_at           
+--------------+------------------+------------------+----------------+----------------------------+-----------------------------+----------------------------+---------------------------+--------------------+-------------------------------+-------------------------------
+ HT-100189    | READY_FOR_PICKUP | DELIVERY         | COD            | f                          | f                           | f                          |                           |                    | 2026-12-13 23:46:14.892619+00 | 2026-12-13 23:46:14.997389+00
+(1 row)
+
+== store parts (segments)
+ segment  |   group_type   |      status      | picked_up_at |     service      | items | custom_items | custom_unpriced | weight_missing | removed | pickup_photos 
+----------+----------------+------------------+--------------+------------------+-------+--------------+-----------------+----------------+---------+---------------
+ 12e85841 | AD_HOC_SERVICE | READY_FOR_PICKUP |              | DELIVER_TO_PLACE |     1 |            1 |               0 |              0 |       0 |             0
+(1 row)
+
+== delivery (driver shown by short id)
+ delivery | driver | assigned_at | early_assigned_at | acknowledged_at | picked_up_at | delivered_at | deleted_at | is_online | is_available 
+----------+--------+-------------+-------------------+-----------------+--------------+--------------+------------+-----------+--------------
+(0 rows)
+
+== payment
+ status | electronic_method | claimed_at 
+--------+-------------------+------------
+(0 rows)
+
+== order status history
+          created_at           | from_status |    to_status     | actor_role 
+-------------------------------+-------------+------------------+------------
+ 2026-12-13 23:46:14.892619+00 |             | PENDING          | CUSTOMER
+ 2026-12-13 23:46:14.982093+00 | PENDING     | CONFIRMED        | ADMIN
+ 2026-12-13 23:46:14.991581+00 | CONFIRMED   | PREPARING        | ADMIN
+ 2026-12-13 23:46:14.997389+00 | PREPARING   | READY_FOR_PICKUP | ADMIN
+(4 rows)
+
+== automatic assignment attempts (system text only)
+          created_at           |      outcome       | driver |                           detail                            
+-------------------------------+--------------------+--------+-------------------------------------------------------------
+ 2026-12-13 23:46:15.007662+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:47:23.507849+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:48:33.517667+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:49:43.511021+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:50:43.524037+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:51:53.524657+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:53:03.523581+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:53:03.524498+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:54:13.528645+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:55:23.533554+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:56:23.559547+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:57:33.541772+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:58:43.546775+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-13 23:59:53.549963+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:00:53.575185+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:02:03.562672+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:03:13.569416+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:03:13.569589+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:04:23.569809+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:05:33.576613+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:43.579085+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:06:43.58016+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:07:53.580895+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:08:53.611183+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:10:03.590736+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:10:03.591437+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:11:13.598995+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:11:13.601868+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:12:23.601906+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:13:23.625009+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:14:32.88915+00  | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:15:32.972367+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:16:42.869965+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+ 2026-12-14 00:17:42.944455+00 | NO_ELIGIBLE_DRIVER |        | No online, available driver could be ranked for this order.
+(34 rows)
+
+== dispatch alerts
+          created_at           |       reason       | resolved_at 
+-------------------------------+--------------------+-------------
+ 2026-12-13 23:46:15.009713+00 | NO_ELIGIBLE_DRIVER | 
+(1 row)
+
+== store part history (reason codes only)
+          created_at           | segment  |    to_status     | reason_code 
+-------------------------------+----------+------------------+-------------
+ 2026-12-13 23:46:14.892619+00 | 12e85841 | PENDING          | 
+ 2026-12-13 23:46:14.962839+00 | 12e85841 | CONFIRMED        | 
+ 2026-12-13 23:46:14.96893+00  | 12e85841 | PREPARING        | 
+ 2026-12-13 23:46:14.974832+00 | 12e85841 | READY_FOR_PICKUP | 
+(4 rows)
+
+== automatic assignment settings
+                key                 | value 
+------------------------------------+-------
+ AUTOMATIC_DISPATCH_ENABLED         | true
+ DISPATCH_ONE_ZONE_PER_DRIVER       | true
+ DISPATCH_PREFERRED_RADIUS_METERS   | 300
+ EARLY_DISPATCH_ENABLED             | true
+ MAX_BICYCLE_PICKUP_DISTANCE_METERS | 500
+(5 rows)
+
+== where automatic assignment starts (same rules as the server: store / Hatly pickup / External start / Wasaly customer address)
+   group_type   |     service      | external_kind | has_start_point | start_service_area 
+----------------+------------------+---------------+-----------------+--------------------
+ AD_HOC_SERVICE | DELIVER_TO_PLACE |               | f               | 
+(1 row)
+
+== every driver switched online: each rule automatic assignment checks (short ids, yes/no only)
+  driver  | available | verified | accepting | app_last_seen | app_fresh | has_location | bicycle | driver_service_area | active_orders | capacity 
+----------+-----------+----------+-----------+---------------+-----------+--------------+---------+---------------------+---------------+----------
+ e20c314c | t         | APPROVED | t         | 1504 s ago    | f         | f            | f       |                     |             0 |        5
+(1 row)
+
+
+==== server errors for this order (last 3 days; 5xx only — refusals are not logged)  (00:18:19 UTC)
+(none)
+job status: success
