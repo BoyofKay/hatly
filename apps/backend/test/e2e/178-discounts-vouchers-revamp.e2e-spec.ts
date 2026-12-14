@@ -46,6 +46,7 @@ describe('E2E — discounts and vouchers revamp (PD-022)', () => {
   });
 
   it('A (PD-047 amends PD-022 A): codes and deals may again be for chosen stores; unknown stores and an empty choice are refused', async () => {
+    const other2 = await s.vendor({ name: 'Revamp Store 2', serviceAreaId: (await s.serviceArea({ radiusMeters: 50000 })).id, lat: 30.422, lng: 31.562 });
     const made = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Store deal', scopeType: 'BRANCHES', scopeIds: [vendor.branchId] }) }), 201);
     expect(made).toMatchObject({ scopeType: 'BRANCHES', scopeIds: [vendor.branchId], appliesHatlyService: false, appliesWasallyService: false });
     const other = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'All stores' }) }), 201);
@@ -56,7 +57,11 @@ describe('E2E — discounts and vouchers revamp (PD-022)', () => {
     expect(JSON.stringify(unknown.body)).toContain('PROMO_SCOPE_INVALID');
     const nothing = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'NONE', appliesHatlyService: false, appliesWasallyService: false }) });
     expect(JSON.stringify(nothing.body)).toContain('PROMO_SCOPE_EMPTY');
-    const servicesOnly = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Wasaly only', scopeType: 'NONE', appliesWasallyService: true, appliesHatlyService: false }) }), 201);
+    const itemsOnServices = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'NONE', appliesWasallyService: true }) });
+    expect(JSON.stringify(itemsOnServices.body)).toContain('PROMO_SERVICES_FEE_ONLY'); // no item price on Hatly / Wasaly requests
+    const outside = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'BRANCHES', scopeIds: [vendor.branchId], storeShares: [{ vendorBranchId: other2.branchId, sharePercent: 50 }] }) });
+    expect(JSON.stringify(outside.body)).toContain('PROMO_STORE_SHARE_OUT_OF_SCOPE');
+    const servicesOnly = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Wasaly only', target: 'DELIVERY_FEE', scopeType: 'NONE', appliesWasallyService: true, appliesHatlyService: false }) }), 201);
     expect(servicesOnly).toMatchObject({ scopeType: 'NONE', scopeIds: [], appliesWasallyService: true, appliesHatlyService: false });
     await world.ds.query(`UPDATE promotions SET is_active = false WHERE id = ANY($1)`, [[made.id, other.id, servicesOnly.id]]);
   });

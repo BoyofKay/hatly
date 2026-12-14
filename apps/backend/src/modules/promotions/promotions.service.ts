@@ -1212,7 +1212,20 @@ export class PromotionsService {
       if (storeShares.length > 0) {
         const found = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [storeShares.map((x) => x.vendorBranchId)]);
         if (Number(found[0]?.n ?? 0) !== storeShares.length) throw bad('One of the chosen stores does not exist.', 'PROMO_STORE_SHARE_INVALID');
+        // PD-047: a store pays a share only of a deal that reaches its items.
+        if (i.scopeType === 'NONE') throw bad('A deal for the services only has no store items to share.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        if (i.scopeType === 'BRANCHES' && storeShares.some((x) => !scopeIds.includes(x.vendorBranchId))) {
+          throw bad('A store that pays a share must be one of the chosen stores.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        }
+        if (i.scopeType === 'SECTORS') {
+          const [{ n }] = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND marketplace_sector_id = ANY($2::uuid[])`, [storeShares.map((x) => x.vendorBranchId), scopeIds]);
+          if (Number(n) !== storeShares.length) throw bad('A store that pays a share must be in one of the chosen sectors.', 'PROMO_STORE_SHARE_OUT_OF_SCOPE');
+        }
       }
+    }
+    // PD-047: a deal for the services only must be able to apply — Hatly / Wasaly requests have no item price and use no Hatly credit.
+    if (i.scopeType === 'NONE' && (i.target === 'ITEMS' || benefit === 'CREDIT')) {
+      throw bad('A deal for the Hatly / Wasaly services only must be a delivery-fee discount.', 'PROMO_SERVICES_FEE_ONLY');
     }
     return {
       storeShares,

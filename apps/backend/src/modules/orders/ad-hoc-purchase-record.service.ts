@@ -217,7 +217,7 @@ export class AdHocPurchaseRecordService {
       }
 
       // PD-046: the number of places is set with the price, BEFORE the price is recorded, so the totals are finished with the new fee.
-      if (places != null) await this.applyHatlyPlaces(manager, order, segment, places);
+      if (places != null) await this.applyHatlyPlaces(manager, order, segment, places, adminUserId);
 
       const record = await this.recordCore(manager, item, segment, amountMinor, {
         recordedByRole: 'ADMIN',
@@ -241,9 +241,10 @@ export class AdHocPurchaseRecordService {
 
   /**
    * PD-046 (owner 2026-12-14): the number of places set on its own, without a price — e.g. a request delivered without a price (PD-042).
-   * Not after the customer was asked to accept a price (switch ON): a total they already saw does not change behind them.
+   * Only before any price of the request is recorded (either switch position): a total the customer already saw or was told never
+   * changes behind them — with a price, the count goes with the price. Who set it and when is kept in the breakdown.
    */
-  async setHatlyPlaces(orderItemId: string, places: number): Promise<{ places: number; deliveryFeeMinor: number | null }> {
+  async setHatlyPlaces(orderItemId: string, places: number, actorUserId?: string): Promise<{ places: number; deliveryFeeMinor: number | null }> {
     return this.dataSource.transaction(async (manager) => {
       const item = await this.lockOrderThenItem(manager, orderItemId);
       const segment = await manager.findOne(OrderVendorSegment, { where: { id: item.orderVendorSegmentId } });
@@ -252,16 +253,14 @@ export class AdHocPurchaseRecordService {
       if ([OrderStatus.DELIVERED, OrderStatus.CANCELLED, OrderStatus.FAILED_DELIVERY].includes(order.status)) {
         throw new ConflictException({ message: 'The number of places can no longer be set on a finished order.', details: { code: 'ORDER_NOT_PRICEABLE', status: order.status } });
       }
-      if (order.requiresPriceConfirmation) {
-        const [priced] = await manager.query(
-          `SELECT 1 FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id WHERE s.order_id = $1 AND i.actual_amount_minor IS NOT NULL LIMIT 1`,
-          [order.id],
-        );
-        if (priced) {
-          throw new ConflictException({ message: 'The customer was already asked to accept a price; the number of places is set with the price.', details: { code: 'HATLY_PLACES_AFTER_PRICE' } });
-        }
+      const [priced] = await manager.query(
+        `SELECT 1 FROM order_items i JOIN order_vendor_segments s ON s.id = i.order_vendor_segment_id WHERE s.order_id = $1 AND i.actual_amount_minor IS NOT NULL LIMIT 1`,
+        [order.id],
+      );
+      if (priced) {
+        throw new ConflictException({ message: 'A price was already given to the customer; the number of places is set before or with the price.', details: { code: 'HATLY_PLACES_AFTER_PRICE' } });
       }
-      await this.applyHatlyPlaces(manager, order, segment, places);
+      await this.applyHatlyPlaces(manager, order, segment, places, actorUserId);
       return { places, deliveryFeeMinor: order.deliveryFeeMinor == null ? null : Number(order.deliveryFeeMinor) };
     });
   }
@@ -273,7 +272,7 @@ export class AdHocPurchaseRecordService {
    * the admin, the customer and the driver split all read the same facts. Set once, with the price (a recorded price is final).
    * Follows the price switch: the customer accepts (switch ON) or is told (switch OFF) the total with the price, as for the price itself.
    */
-  private async applyHatlyPlaces(manager: DataSource['manager'], order: Order, segment: OrderVendorSegment, places: number): Promise<void> {
+  private async applyHatlyPlaces(manager: DataSource['manager'], order: Order, segment: OrderVendorSegment, places: number, actorUserId?: string): Promise<void> {
     if (!Number.isInteger(places) || places < 1 || places > 10) {
       throw new BadRequestException({ message: 'The number of places must be between 1 and 10.', details: { code: 'HATLY_PLACES_INVALID' } });
     }
@@ -291,7 +290,7 @@ export class AdHocPurchaseRecordService {
     }
     if (places === 1) return;
     const delta = chargeMinor;
-    const next = { ...breakdown, extraStops: { places, feeMinorUsed: Math.max(0, Math.round(feeMinor)), chargeMinor } };
+    const next = { ...breakdown, extraStops: { places, feeMinorUsed: Math.max(0, Math.round(feeMinor)), chargeMinor, setByUserId: actorUserId ?? null, setAt: new Date().toISOString() } };
     const patch: Partial<Order> = { deliveryFeeBreakdownSnapshot: next as Order['deliveryFeeBreakdownSnapshot'], deliveryFeeMinor: Number(order.deliveryFeeMinor) + delta };
     if (order.totalMinor != null) patch.totalMinor = Number(order.totalMinor) + delta;
     if (order.amountDueMinor != null) patch.amountDueMinor = Math.max(0, Number(order.amountDueMinor) + delta);

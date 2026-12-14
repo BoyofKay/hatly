@@ -228,7 +228,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             )}
             <LabeledInput label={t('Starts', 'يبدأ')} type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             <LabeledInput label={t('Ends', 'ينتهي')} type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
-            <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); }}>
+            <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); /* PD-047: services start ticked only with all stores (or services only); never wider by surprise */ const on = e.target.value === 'ALL' || e.target.value === 'NONE'; set('appliesHatlyService', on); set('appliesWasallyService', on); }}>
               <option value="ALL">{t('All stores', 'كل المتاجر')}</option>
               <option value="SECTORS">{t('Chosen sectors', 'أقسام محددة')}</option>
               <option value="BRANCHES">{t('Chosen stores', 'متاجر محددة')}</option>

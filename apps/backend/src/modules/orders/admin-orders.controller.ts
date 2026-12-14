@@ -131,12 +131,12 @@ export class AdminOrdersController {
 
   /**
    * PD-046 (owner 2026-12-14): the number of places of a Hatly request, set on its own (2–10) — also for a request that goes ahead
-   * without a price. Set once; same permission as pricing. 409 when already set to another number, or when the customer has already
-   * accepted a price (switch ON) — then it is set together with the price.
+   * without a price. Set once; same permission as pricing. 409 when already set to another number, or once a price was recorded
+   * (the customer already saw or was told a total) — then it goes with the price.
    */
   @Post('items/:itemId/hatly-places')
   @RequiresPermission(Permission.MANAGE_HATLY_SERVICE_PRICING)
-  async setHatlyPlaces(@Param('itemId') itemId: string, @Body() dto: SetHatlyPlacesDto) {
-    return { data: await this.adHocPurchaseRecordService.setHatlyPlaces(itemId, dto.places) };
+  async setHatlyPlaces(@CurrentUser() user: AuthenticatedUser, @Param('itemId') itemId: string, @Body() dto: SetHatlyPlacesDto) {
+    return { data: await this.adHocPurchaseRecordService.setHatlyPlaces(itemId, dto.places, user.id) };
   }
 }
