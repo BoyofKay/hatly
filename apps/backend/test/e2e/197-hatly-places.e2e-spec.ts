@@ -84,6 +84,27 @@ describe('E2E — PD-046 Hatly request: number of places', () => {
     expect((await details(c, orderId)).hatlyPlaces).toEqual({ places: 2, extraPlaceFeeMinor: EXTRA_FEE, extraChargeMinor: EXTRA_FEE });
   });
 
+  it('a request with several items: the count is set once; a later item cannot wipe or change it', async () => {
+    const c = await s.customer();
+    expectData(await world.api('post', '/cart/adhoc-items', { token: c.accessToken, body: hatlyItem }), 201);
+    const cart = expectData<any>(await world.api('get', '/cart', { token: c.accessToken }));
+    expectData(await world.api('post', '/cart/adhoc-items', { token: c.accessToken, body: { cartVendorGroupId: cart.groups[0].id, freeTextDescription: 'Bread', quantity: 1 } }), 201);
+    const res = await world.api('post', '/orders', { token: c.accessToken, body: await withQuoteToken(world, c.accessToken, { deliveryAddress: serviceAddress, paymentMethod: 'COD' }) });
+    expect(res.status).toBe(201);
+    const orderId = res.body.data.id as string;
+    const [itemId, secondId] = (await details(c, orderId)).segments[0].items.map((i: any) => i.id as string);
+    const second = { id: secondId };
+    const fee = Number((await orderRow(orderId)).delivery_fee_minor);
+    expectData(await price(itemId, 5000, 3), 201);
+    expect((await price(second.id, 1000, 1)).body.error?.details?.code).toBe('HATLY_PLACES_ALREADY_SET');
+    expectData(await price(second.id, 1000), 201); // no count: keeps the 3 places
+    expect(Number((await orderRow(orderId)).delivery_fee_minor)).toBe(fee + 2 * EXTRA_FEE);
+    expect((await details(c, orderId)).hatlyPlaces.places).toBe(3);
+    // a repeat of the same price with another count is refused, not silently ignored
+    expect((await price(itemId, 5000, 2)).status).toBe(409);
+    expect(expectData<any>(await price(itemId, 5000, 3)).alreadyApplied).toBe(true);
+  });
+
   it('a price without a count leaves the fee unchanged; a bad count is refused', async () => {
     const { orderId, itemId } = await hatlyOrder();
     const fee = Number((await orderRow(orderId)).delivery_fee_minor);

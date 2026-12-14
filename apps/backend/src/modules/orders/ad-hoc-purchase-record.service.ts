@@ -205,6 +205,9 @@ export class AdHocPurchaseRecordService {
       if (item.actualAmountMinor != null) {
         const existing = await manager.findOne(AdHocPurchaseRecord, { where: { orderItemId: item.id } });
         if (existing && existing.recordedByRole === 'ADMIN' && Number(existing.amountMinor) === amountMinor) {
+          // PD-046: a repeat with a different number of places is not silently dropped.
+          const stored = Number((order.deliveryFeeBreakdownSnapshot as { extraStops?: { places?: number } } | null)?.extraStops?.places ?? 1);
+          if (places != null && places !== stored) this.placesAlreadySet(stored);
           return { record: existing, alreadyApplied: true };
         }
         throw new ConflictException({
@@ -254,15 +257,26 @@ export class AdHocPurchaseRecordService {
     }
     const feeMinor = Number(await this.businessConfigService!.getRequired<number>(BusinessConfigKey.REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR, manager));
     const chargeMinor = Math.max(0, Math.round(feeMinor)) * (places - 1);
-    const previous = Number(breakdown.extraStops?.chargeMinor ?? 0);
-    const delta = chargeMinor - previous;
-    if (delta === 0 && (breakdown.extraStops?.places ?? 1) === places) return;
+    // Set once per request: a request with several items is priced item by item, and a later item must not wipe the count.
+    if (breakdown.extraStops?.places != null) {
+      if (breakdown.extraStops.places !== places) this.placesAlreadySet(breakdown.extraStops.places);
+      return;
+    }
+    if (places === 1) return;
+    const delta = chargeMinor;
     const next = { ...breakdown, extraStops: { places, feeMinorUsed: Math.max(0, Math.round(feeMinor)), chargeMinor } };
     const patch: Partial<Order> = { deliveryFeeBreakdownSnapshot: next as Order['deliveryFeeBreakdownSnapshot'], deliveryFeeMinor: Number(order.deliveryFeeMinor) + delta };
     if (order.totalMinor != null) patch.totalMinor = Number(order.totalMinor) + delta;
     if (order.amountDueMinor != null) patch.amountDueMinor = Math.max(0, Number(order.amountDueMinor) + delta);
     await manager.update(Order, { id: order.id }, patch as Parameters<typeof manager.update<Order>>[2]);
     Object.assign(order, patch);
+  }
+
+  private placesAlreadySet(places: number): never {
+    throw new ConflictException({
+      message: `The number of places is already set (${places}) and cannot be changed.`,
+      details: { code: 'HATLY_PLACES_ALREADY_SET', places },
+    });
   }
 
   /**
