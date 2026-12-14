@@ -1,2 +1,2 @@
-ACTION=deploy
-# requested 2026-12-14 by owner ("deploy to both production and QA"): Production = main c37b45c2 (PR #125 PD-045 store order). Migration 1700013900000 (vendors.display_order, additive). QA updated first (run 49260916091).
+ACTION=qa-update
+# requested 2026-12-14 by owner ("merge and release to QA"): QA = main ccf00db1 (PR #127 PD-046 Hatly places + PD-047 offer scope; migration 1700014000000).
