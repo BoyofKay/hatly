@@ -52,6 +52,16 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-14 00:17 UTC — PRODUCTION RELEASE of main `d7e09873` (PR #118–#123) + driver app 1.8.2+41, by Claude (owner-authorized)
+- **Owner authorization (2026-12-14):** "Yes, and deploy to both QA and Prod" / "push everything to the production".
+- **Changes (no migration; customer app unchanged):** PR #118 driver refusal messages; PR #119 PD-042 (optional Wasaly photo, optional External address, Hatly request without price when the switch is OFF); PR #120 PD-043 (Direct orders from a registered store, names by language, fewer notes); PR #121 External/Direct names by language, one-language store list, no duplicate "what to buy"; PR #122 read-only `order-trace` for QA + driver rule check; PR #123 PD-044 (Wasaly order without a pin starts automatic assignment from the neighbourhood centre; driver choice only).
+- **Why PD-044:** QA HT-100186/187/189 had no map location (neighbourhood only), so automatic assignment never started. After the QA update the attempts find a starting point; they wait only for a driver whose app is open (app seen within 3 minutes).
+- **QA:** `ACTION=qa-update` run 49183375931 — success; QA driver APK 1.8.2+41 run 49179514042.
+- **Production:** run 49183710199, release **`20261214T001500Z-991d921b0ce9`**; 0 pending migrations; backup `hatly-prod-20261214T001700Z.dump` + uploads backup, restore drill OK; backend and dashboard healthy. Rollback target: `20261213T203240Z-cdbeedef7c08`. Off-site backup: NOT CONFIGURED (backups stay on the server only).
+- **Driver app (Production) 1.8.2+41:** run 49183535532, release `driver-app-v1.8.2-b41-run49183535532`, signed with the upload key. No minimum-version switch exists for drivers: drivers install it from the link.
+- **Customer app:** unchanged since 1.21.0+64. Android bundle artifact `customer-app-1.21.0+64-aab` (run 49135281715, expires 2027-01-12); iOS provider archive `hatly-ios-provider-1.21.0+64` (run 49148524663, expires 2026-12-20). Owner uploads to Google Play / App Store.
+- **Known test debt (unrelated, unchanged on main):** e2e 70/110/111/113 have 7 failures (fee and staff-name expectations), plus 81/148/153.
+
 ### 2026-12-13 20:35 UTC — PRODUCTION RELEASE of main `e159e2ae` (PR #115 neighbourhood + driver order zone; PR #114 iOS check) + iOS provider archive, by Claude (owner-authorized)
 - **Owner authorization (2026-12-13):** "Release to both QA and production".
 - **Change (PR #115, display only, no migration):** admin order page shows "Customer's neighbourhood" (zone | village from the frozen address), also under Hatly/Wasaly routes; Delivery & fleet → Live shows the delivery zone of each driver's current order. Tests: e2e 177 (new) + 124 21/21, dashboard unit 102/102, CI green.
