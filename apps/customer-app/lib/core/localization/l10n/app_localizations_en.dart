@@ -3763,4 +3763,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storeAllItems => 'See All Items';
+
+  @override
+  String get hatlyServiceOnePlaceHint =>
+      'One place per request. If you need things from more than one place, an extra delivery fee may be added for each extra place.';
+
+  @override
+  String orderExtraPlaces(int count, String fee) {
+    return 'Extra places ($count × $fee)';
+  }
+
+  @override
+  String orderPriceExtraPlaces(int places, String amount) {
+    return 'Your request covers $places places, so the delivery fee includes $amount for the extra places.';
+  }
 }

@@ -149,13 +149,15 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
       _images.isNotEmpty ||
       _voice != null;
 
+  /// PD-046 (owner 2026-12-14): a Hatly request from a place asks for no From/To — the fee is always from Hatly's default start and the
+  /// To is the delivery address, changed at checkout like any order. A store request still sends the store as its From.
   bool _isValid(RouteDefaults defaults) => _existingGroupIdCache != null
       ? _hasContent
       : _serviceType != null &&
           _placeNameController.text.trim().isNotEmpty &&
           _hasContent &&
           (_serviceType == HatlyServiceType.buyFromPlace
-              ? _effectiveOrigin(defaults) != null
+              ? true
               : _effectiveDestination(defaults) != null);
 
   String? _existingGroupIdCache;
@@ -517,6 +519,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 originIsAddress: !isBuy,
                 destinationIsAddress: isBuy,
                 addressLabel: addressLabel,
+                showRoute: !isBuy || widget.storeOrigin != null,
                 isSubmitting: _isSubmitting,
                 errorMessage: _errorMessage,
                 onEdit: _backToForm,
@@ -756,7 +759,32 @@ class _FormPhase extends StatelessWidget {
               value: voice,
               onChanged: onVoiceChanged),
         ),
-        if (effectiveType != null && storeName == null) ...[
+        if (effectiveType == HatlyServiceType.buyFromPlace &&
+            storeName == null) ...[
+          const SizedBox(height: HatlySpacing.lg),
+          // PD-046: one place per request; Operations may add a fee for each extra place the driver has to visit.
+          HatlySurface(
+            key: const Key('hatly-service-one-place-hint'),
+            child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline_rounded,
+                      size: 20, color: context.palette.accent),
+                  const SizedBox(width: HatlySpacing.sm),
+                  Expanded(
+                      child: Text(l10n.hatlyServiceOnePlaceHint,
+                          style: context.type.small)),
+                ]),
+          ),
+          if (errorMessage != null) ...[
+            const SizedBox(height: HatlySpacing.sm),
+            HatlyErrorBanner(
+                key: const Key('hatly-service-route-error'),
+                message: errorMessage!),
+          ],
+        ],
+        if (effectiveType == HatlyServiceType.deliverToPlace &&
+            storeName == null) ...[
           const SizedBox(height: HatlySpacing.lg),
           // The route (PD-012): origin → destination, each end the customer's choice or the service's configured default, each
           // changeable on its own. Shown for a request already in the cart too — its ends are edited in place.
@@ -928,6 +956,7 @@ class _ReviewPhase extends StatelessWidget {
     this.originIsAddress = false,
     this.destinationIsAddress = false,
     this.addressLabel,
+    this.showRoute = true,
     required this.isSubmitting,
     required this.errorMessage,
     required this.onEdit,
@@ -945,6 +974,9 @@ class _ReviewPhase extends StatelessWidget {
   final bool originIsAddress;
   final bool destinationIsAddress;
   final String? addressLabel;
+
+  /// PD-046: false for a Hatly request from a place — no From/To is asked or shown; the delivery address is chosen at checkout.
+  final bool showRoute;
   final bool isSubmitting;
   final String? errorMessage;
   final VoidCallback onEdit;
@@ -1013,7 +1045,7 @@ class _ReviewPhase extends StatelessWidget {
                         .toList(),
                   ),
                 ],
-                if (effectiveType != null) ...[
+                if (showRoute && effectiveType != null) ...[
                   const SizedBox(height: HatlySpacing.sm),
                   Text(l10n.routeSectionTitle, style: context.type.caption),
                   const SizedBox(height: HatlySpacing.xs),

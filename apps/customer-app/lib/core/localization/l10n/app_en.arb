@@ -1681,5 +1681,28 @@
   "storeSections": "Sections",
   "storeSectionsHint": "Pick a section to see its products, or search above for any item.",
   "storeSectionOpen": "Open the {name} section",
-  "storeAllItems": "See All Items"
+  "storeAllItems": "See All Items",
+  "hatlyServiceOnePlaceHint": "One place per request. If you need things from more than one place, an extra delivery fee may be added for each extra place.",
+  "orderExtraPlaces": "Extra places ({count} × {fee})",
+  "@orderExtraPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "orderPriceExtraPlaces": "Your request covers {places} places, so the delivery fee includes {amount} for the extra places.",
+  "@orderPriceExtraPlaces": {
+    "placeholders": {
+      "places": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -12,7 +12,7 @@ import { ZoneRef, ZoneScopePicker } from '../../components/marketing/ZoneScopePi
 type Promo = {
   id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC' | 'VOUCHER'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
   discountType: 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE'; discountValue: number; maxDiscountMinor: number | null; minSubtotalMinor: number | null;
-  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES'; scopeIds: string[]; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
+  scopeType: 'ALL' | 'SECTORS' | 'BRANCHES' | 'NONE'; scopeIds: string[]; appliesHatlyService?: boolean; appliesWasallyService?: boolean; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
   autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
   benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
@@ -25,7 +25,7 @@ const toLocal = (iso: string) => { const d = new Date(iso); d.setMinutes(d.getMi
 const egp = (minor: number | null | undefined) => (minor == null ? '' : (minor / 100).toFixed(2));
 const blank = () => ({
   name: '', nameAr: '', kind: 'CODE', code: '', target: 'ITEMS', discountType: 'PERCENTAGE', discountValue: '10', maxDiscount: '', minSubtotal: '',
-  scopeType: 'ALL', scopeIds: [] as string[], startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
+  scopeType: 'ALL', scopeIds: [] as string[], appliesHatlyService: true, appliesWasallyService: true, scopeFilter: '', startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
   perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
   autoIssue: false, voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
   benefit: 'DISCOUNT', zoneIds: [] as string[], zones: [] as ZoneRef[],
@@ -70,7 +70,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
     setForm(p ? {
       name: p.name, nameAr: p.nameAr ?? '', kind: p.kind, code: p.code ?? '', target: p.target, discountType: p.discountType,
       discountValue: p.discountType === 'PERCENTAGE' ? String(p.discountValue) : egp(p.discountValue), maxDiscount: egp(p.maxDiscountMinor), minSubtotal: egp(p.minSubtotalMinor),
-      scopeType: p.scopeType, scopeIds: p.scopeIds, startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
+      scopeType: p.scopeType, scopeIds: p.scopeIds, appliesHatlyService: p.appliesHatlyService ?? p.scopeType === 'ALL', appliesWasallyService: p.appliesWasallyService ?? p.scopeType === 'ALL', scopeFilter: '', startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
       totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
       autoIssue: p.autoIssue === 'ON_VERIFICATION', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
       benefit: p.benefit ?? 'DISCOUNT', zoneIds: p.zoneIds ?? [], zones: p.zones ?? [],
@@ -92,7 +92,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
         discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : form.discountType === 'FIXED_FEE' ? feeMinor(form.discountValue) : minor(form.discountValue) ?? 0,
         // Owner 2026-12-05: "Maximum discount" means something only for a percentage discount (and as "max credit per order" for credit).
-        maxDiscountMinor: form.discountType === 'PERCENTAGE' || isCredit ? minor(form.maxDiscount) : null, minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeIds,
+        maxDiscountMinor: form.discountType === 'PERCENTAGE' || isCredit ? minor(form.maxDiscount) : null, minSubtotalMinor: minor(form.minSubtotal), scopeType: form.scopeType, scopeIds: form.scopeType === 'ALL' || form.scopeType === 'NONE' ? [] : form.scopeIds, appliesHatlyService: form.appliesHatlyService, appliesWasallyService: form.appliesWasallyService,
         startsAt: new Date(form.startsAt).toISOString(), endsAt: new Date(form.endsAt).toISOString(),
         // A voucher: one per customer, one order per code, and the pool size is its limit and its cost — no separate uses or budget.
         // An older voucher with no pool size keeps its uses / budget limits (they are its only cap).
@@ -172,7 +172,9 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 {p.maxDeliveredOrders != null && <> · {t(`first ${p.maxDeliveredOrders} delivered orders`, `لأول طلبات مُسلَّمة: ${p.maxDeliveredOrders}`)}</>}
                 {' · '}{p.stackable ? t('combines with others', 'يجتمع مع غيره') : t('not combinable', 'لا يجتمع مع غيره')}
                 {((p.zoneIds?.length ?? 0) + (p.zones?.length ?? 0)) > 0 && <> · {t(`${(p.zones?.length ?? 0)} zone(s), ${(p.zoneIds?.length ?? 0)} village(s)`, `${(p.zones?.length ?? 0)} منطقة، ${(p.zoneIds?.length ?? 0)} قرية`)}</>}
-                {p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
+                {p.scopeType === 'NONE' ? <> · {t('no stores', 'بدون متاجر')}</> : p.scopeType !== 'ALL' && <> · {t(`${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'sector(s)' : 'store(s)'}`, `${p.scopeIds.length} ${p.scopeType === 'SECTORS' ? 'قسم' : 'متجر'}`)}</>}
+                {(p.appliesHatlyService ?? p.scopeType === 'ALL') && <> · {t('Hatly service', 'خدمة هاتلي')}</>}
+                {(p.appliesWasallyService ?? p.scopeType === 'ALL') && <> · {t('Wasaly service', 'خدمة وصّلي')}</>}
               </p>
             </li>
           );
@@ -226,16 +228,48 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             )}
             <LabeledInput label={t('Starts', 'يبدأ')} type="datetime-local" value={form.startsAt} onChange={(e) => set('startsAt', e.target.value)} />
             <LabeledInput label={t('Ends', 'ينتهي')} type="datetime-local" value={form.endsAt} onChange={(e) => set('endsAt', e.target.value)} />
-            <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); }}>
+            <LabeledSelect label={t('Applies to', 'ينطبق على')} value={form.scopeType} onChange={(e) => { set('scopeType', e.target.value); set('scopeIds', []); /* PD-047: services start ticked only with all stores (or services only); never wider by surprise */ const on = e.target.value === 'ALL' || e.target.value === 'NONE'; set('appliesHatlyService', on); set('appliesWasallyService', on); }}>
               <option value="ALL">{t('All stores', 'كل المتاجر')}</option>
               <option value="SECTORS">{t('Chosen sectors', 'أقسام محددة')}</option>
-              {editing?.scopeType === 'BRANCHES' && <option value="BRANCHES">{t('Chosen stores (older — new ones are Store offers)', 'متاجر محددة (قديم — الجديد من «عروض المتاجر»)')}</option>}
+              <option value="BRANCHES">{t('Chosen stores', 'متاجر محددة')}</option>
+              <option value="NONE">{t('No stores (services only)', 'بدون متاجر (الخدمات فقط)')}</option>
             </LabeledSelect>
-            {form.scopeType !== 'ALL' && (
+            {/* PD-047 (owner 2026-12-14): the Hatly and Wasaly services are chosen on their own, whatever the stores choice. */}
+            <fieldset className="sm:col-span-2 rounded-lg border border-gray-200 p-3" data-testid="promo-services">
+              <legend className="px-1 text-sm font-medium text-gray-700">{t('Also applies to', 'ينطبق أيضًا على')}</legend>
+              <label className="flex items-center gap-2 py-0.5 text-sm">
+                <input type="checkbox" checked={form.appliesHatlyService} onChange={(e) => set('appliesHatlyService', e.target.checked)} data-testid="promo-applies-hatly" />
+                {t('Hatly service (Hatly from a place)', 'خدمة هاتلي (هاتلي من مكان)')}
+              </label>
+              <label className="flex items-center gap-2 py-0.5 text-sm">
+                <input type="checkbox" checked={form.appliesWasallyService} onChange={(e) => set('appliesWasallyService', e.target.checked)} data-testid="promo-applies-wasally" />
+                {t('Wasaly service (deliver to a place)', 'خدمة وصّلي (وصّلي لمكان)')}
+              </label>
+              {(form.appliesHatlyService || form.appliesWasallyService) && form.target === 'ITEMS' && (
+                <p className="mt-1 text-xs text-amber-800">{t('Hatly and Wasaly requests have no item price at checkout, so only a delivery-fee discount takes effect on them.', 'طلبات هاتلي ووصّلي ليس لها سعر منتجات عند إتمام الطلب، لذلك يُطبَّق عليها خصم رسوم التوصيل فقط.')}</p>
+              )}
+              {form.scopeType === 'NONE' && !form.appliesHatlyService && !form.appliesWasallyService && (
+                <p className="mt-1 text-xs text-red-700" role="alert">{t('Choose stores or at least one service.', 'اختر متاجر أو خدمة واحدة على الأقل.')}</p>
+              )}
+            </fieldset>
+            {(form.scopeType === 'SECTORS' || form.scopeType === 'BRANCHES') && (
               <div className="sm:col-span-2">
-                <p className="mb-1 text-sm font-medium text-gray-700">{form.scopeType === 'SECTORS' ? t('Sectors', 'الأقسام') : t('Stores', 'المتاجر')}</p>
+                <p className="mb-1 text-sm font-medium text-gray-700">
+                  {form.scopeType === 'SECTORS' ? t('Sectors', 'الأقسام') : t('Stores', 'المتاجر')}
+                  {form.scopeIds.length > 0 && <span className="ms-2 text-xs text-gray-500">{t(`${form.scopeIds.length} chosen`, `تم اختيار ${form.scopeIds.length}`)}</span>}
+                </p>
+                {form.scopeType === 'BRANCHES' && (
+                  <input
+                    type="search"
+                    value={form.scopeFilter}
+                    onChange={(e) => set('scopeFilter', e.target.value)}
+                    placeholder={t('Search stores', 'ابحث عن متجر')}
+                    className="mb-2 w-full min-h-[40px] rounded-lg border border-gray-300 bg-white px-2 text-sm"
+                    data-testid="promo-store-search"
+                  />
+                )}
                 <div className="max-h-48 overflow-y-auto rounded-lg border border-gray-200 p-2">
-                  {scopeOptions.map((o) => (
+                  {scopeOptions.filter((o) => !form.scopeFilter || o.label.toLowerCase().includes(form.scopeFilter.toLowerCase()) || form.scopeIds.includes(o.id)).map((o) => (
                     <label key={o.id} className="flex items-center gap-2 py-0.5 text-sm">
                       <input type="checkbox" checked={form.scopeIds.includes(o.id)} onChange={(e) => set('scopeIds', e.target.checked ? [...form.scopeIds, o.id] : form.scopeIds.filter((x) => x !== o.id))} />
                       <bdi>{o.label}</bdi>

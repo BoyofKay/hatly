@@ -65,12 +65,27 @@ void main() {
     expect(find.byKey(const Key('checkout-route')), findsNothing);
   });
 
-  testWidgets('Hatly with an address: the route is shown and its From is not changeable',
+  testWidgets(
+      'PD-046 Hatly from a place: the normal Delivery Address card, no From/To route',
       (tester) async {
     final q = pendingQuoteJson();
     (q['delivery'] as Map)['service'] = 'HATLY';
     (q['delivery'] as Map)['route'] = {
       'origin': _end('Hatly default pickup', 'DEFAULT', 30.1),
+      'destination': _end('Home', 'ADDRESS', 30.2),
+    };
+    await _pump(tester, q);
+    expect(find.byKey(const Key('checkout-route')), findsNothing);
+    expect(find.byKey(const Key('checkout-address-card')), findsOneWidget);
+  });
+
+  testWidgets(
+      'a store request (From = the store) keeps its route; From is not changeable',
+      (tester) async {
+    final q = pendingQuoteJson();
+    (q['delivery'] as Map)['service'] = 'HATLY';
+    (q['delivery'] as Map)['route'] = {
+      'origin': _end('Corner bakery', 'CUSTOMER', 30.1),
       'destination': _end('Home', 'ADDRESS', 30.2),
     };
     await _pump(tester, q);

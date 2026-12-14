@@ -1006,6 +1006,19 @@ class _PricingCardState extends State<_PricingCard> {
                   label: l10n.deliveryFee,
                   value: formatMinorUnits(order.deliveryFeeMinor!, context),
                   ltrValue: true),
+              // PD-046: a Hatly request with extra places shows that part of the delivery fee, like extra stores on a store order.
+              if (order.hatlyPlaces case final hp?)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                      start: HatlySpacing.md, bottom: HatlySpacing.xs),
+                  child: OrderInfoRow(
+                      key: const Key('order-hatly-extra-places'),
+                      label: l10n.orderExtraPlaces(hp.places - 1,
+                          formatMinorUnits(hp.extraPlaceFeeMinor, context)),
+                      value: formatMinorUnits(hp.extraChargeMinor, context),
+                      ltrValue: true,
+                      color: context.palette.textMuted),
+                ),
               if (order.deliveryBreakdown != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,

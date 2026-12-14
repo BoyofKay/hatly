@@ -94,6 +94,15 @@ class _PriceNoticeCardState extends ConsumerState<PriceNoticeCard> {
               total != null ? formatMinorUnits(total, context) : '—'),
           style: context.type.small,
         ),
+        // PD-046: same note as the acceptance card when the request covers more than one place.
+        if (widget.order.hatlyPlaces case final hp?) ...[
+          const SizedBox(height: 4),
+          Text(
+              l10n.orderPriceExtraPlaces(
+                  hp.places, formatMinorUnits(hp.extraChargeMinor, context)),
+              key: const Key('order-price-notice-extra-places'),
+              style: context.type.small),
+        ],
         if (_error != null) ...[
           const SizedBox(height: 4),
           Text(_error!, style: context.type.small.copyWith(color: p.urgent)),

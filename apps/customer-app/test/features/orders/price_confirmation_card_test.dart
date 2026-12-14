@@ -29,9 +29,10 @@ class _Api implements OrdersApi {
       _order('AWAITING_CUSTOMER');
 }
 
-OrderDetails _order(String status) {
+OrderDetails _order(String status, {Map<String, dynamic>? hatlyPlaces}) {
   final json = orderDetailsJson(canCancel: true);
   json['totalMinor'] = 36000;
+  if (hatlyPlaces != null) json['hatlyPlaces'] = hatlyPlaces;
   json['priceConfirmation'] = {
     'status': status,
     'dueAt': DateTime.now()
@@ -61,6 +62,31 @@ Future<_Api> _pump(WidgetTester tester, OrderDetails order) async {
 }
 
 void main() {
+  testWidgets(
+      'PD-046: a request covering several places says the fee includes the extra places',
+      (tester) async {
+    await _pump(
+        tester,
+        _order('AWAITING_CUSTOMER', hatlyPlaces: {
+          'places': 3,
+          'extraPlaceFeeMinor': 500,
+          'extraChargeMinor': 1000
+        }));
+    expect(find.byKey(const Key('order-price-extra-places')), findsOneWidget);
+    expect(find.textContaining('covers 3 places'), findsOneWidget);
+  });
+
+  testWidgets('one place: no extra-places note', (tester) async {
+    await _pump(
+        tester,
+        _order('AWAITING_CUSTOMER', hatlyPlaces: {
+          'places': 1,
+          'extraPlaceFeeMinor': 500,
+          'extraChargeMinor': 0
+        }));
+    expect(find.byKey(const Key('order-price-extra-places')), findsNothing);
+  });
+
   testWidgets('the price, the time left and Accept: accepting sends it once',
       (tester) async {
     final api = await _pump(tester, _order('AWAITING_CUSTOMER'));

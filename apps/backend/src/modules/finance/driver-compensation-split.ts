@@ -4,6 +4,7 @@
  *  - Normal store orders: the whole delivery fee, INCLUDING the additional-vendor delivery charge, is driver compensation.
  *  - Hatly Service (Hatly / Wasally): the charge frozen at checkout is `baseFeeMinor × multiplierUsed`. The ordinary base delivery fee
  *    (`baseFeeMinor`) is driver compensation; the multiplier premium (charge − base fee) is Hatly service revenue.
+ *    PD-046: the extra-places charge of a Hatly request (`extraStops.chargeMinor`) is driver compensation too, like the extra-store charge.
  * Read only from the order's frozen snapshot — nothing is re-priced, and historic orders are never recalculated (events are recognised
  * once, at delivery, with idempotency keys).
  */
@@ -16,7 +17,7 @@ export interface DriverCompensationSplit {
 
 export function splitDriverCompensation(deliveryFeeMinor: number, breakdownSnapshot: unknown): DriverCompensationSplit {
   const fee = Math.max(0, Math.round(deliveryFeeMinor));
-  const b = breakdownSnapshot as { baseFeeMinor?: unknown; multiplierUsed?: unknown; chargeMinor?: unknown; service?: unknown } | null;
+  const b = breakdownSnapshot as { baseFeeMinor?: unknown; multiplierUsed?: unknown; chargeMinor?: unknown; service?: unknown; extraStops?: { chargeMinor?: unknown } } | null;
   const isHatlyServiceCharge =
     !!b &&
     typeof b.baseFeeMinor === 'number' &&
@@ -27,7 +28,8 @@ export function splitDriverCompensation(deliveryFeeMinor: number, breakdownSnaps
   if (!isHatlyServiceCharge) {
     return { driverCompensationMinor: fee, hatlyServiceRevenueMinor: 0, hatlyService: null };
   }
-  const base = Math.min(fee, Math.max(0, Math.round(b.baseFeeMinor as number)));
+  const extra = typeof b.extraStops?.chargeMinor === 'number' && Number.isFinite(b.extraStops.chargeMinor) ? Math.max(0, Math.round(b.extraStops.chargeMinor)) : 0;
+  const base = Math.min(fee, Math.max(0, Math.round(b.baseFeeMinor as number)) + extra);
   return {
     driverCompensationMinor: base,
     hatlyServiceRevenueMinor: fee - base,

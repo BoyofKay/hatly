@@ -556,6 +556,9 @@ export class CheckoutPlannerService {
       promotions = await this.promotionsService.decideFor(manager, {
         customerId: input.customerId,
         groups: segments.map((s) => ({
+          // PD-047: a Hatly / Wasaly request part is matched by the deal's service choices, not by stores.
+          service:
+            s.group.groupType === CartGroupType.AD_HOC_SERVICE ? (s.group.adHocServiceType === AdHocServiceType.DELIVER_TO_PLACE ? ('WASALLY' as const) : ('HATLY' as const)) : null,
           vendorBranchId: s.group.vendorBranchId ?? null,
           sectorId: s.branch?.marketplaceSectorId ?? null,
           subtotalMinor: s.groupView.subtotalMinor == null ? null : Math.max(0, Number(s.groupView.subtotalMinor) - s.discountMinor),

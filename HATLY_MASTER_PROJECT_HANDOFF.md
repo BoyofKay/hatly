@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-14 10:10 UTC — PRODUCTION RELEASE of main `c37b45c2` (PR #125 PD-045 store order), by Claude (owner-authorized)
+- **Owner authorization (2026-12-14):** "deploy to both production and QA".
+- **Change:** one admin-arranged order for all stores (Vendors list: drag dots / arrows); the customers' default store list follows it (served by the server, all app versions); Newest / Highest rated / Offers unchanged. Customer app 1.22.0+65 (not yet in the stores): neutral "Sort" label, picked sort kept until the app closes.
+- **QA:** `ACTION=qa-update` run 49260916091 (migration `1700013900000` applied); QA customer APK 1.22.0+65 run 49260913262.
+- **Production:** run 49261606242, release **`20261214T100759Z-b12c3aeeb4db`**; migration `1700013900000-VendorDisplayOrder` applied; backup `hatly-prod-20261214T100958Z.dump`, restore drill OK; backend healthy. Rollback target: `20261214T001500Z-991d921b0ce9`.
+- **Customer Android forced update (owner, 09:12 UTC):** `CUSTOMER_ANDROID_MIN_BUILD` and `CUSTOMER_APP_LATEST_BUILD` 60 → 64 (runs 49251586063, 49251768148); iOS unchanged (not yet uploaded).
+- **Known test debt:** add e2e 20 "M3b" permissions-catalogue test (fails identically on main).
+
 ### 2026-12-14 00:17 UTC — PRODUCTION RELEASE of main `d7e09873` (PR #118–#123) + driver app 1.8.2+41, by Claude (owner-authorized)
 - **Owner authorization (2026-12-14):** "Yes, and deploy to both QA and Prod" / "push everything to the production".
 - **Changes (no migration; customer app unchanged):** PR #118 driver refusal messages; PR #119 PD-042 (optional Wasaly photo, optional External address, Hatly request without price when the switch is OFF); PR #120 PD-043 (Direct orders from a registered store, names by language, fewer notes); PR #121 External/Direct names by language, one-language store list, no duplicate "what to buy"; PR #122 read-only `order-trace` for QA + driver rule check; PR #123 PD-044 (Wasaly order without a pin starts automatic assignment from the neighbourhood centre; driver choice only).

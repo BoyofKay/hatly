@@ -181,6 +181,10 @@ export interface AdminHatlyFeeCalculation {
   baseFeeMinor: number | null;
   multiplierUsed: number | null;
   chargeMinor: number | null;
+  /** PD-046: places a Hatly request is shopped from (set by Operations with the price); null = one place. */
+  places: number | null;
+  extraPlaceFeeMinorUsed: number | null;
+  extraPlacesChargeMinor: number | null;
 }
 
 function readFeeCalculation(snapshot: unknown): AdminHatlyFeeCalculation | null {
@@ -201,6 +205,9 @@ function readFeeCalculation(snapshot: unknown): AdminHatlyFeeCalculation | null 
     baseFeeMinor: n(b.baseFeeMinor),
     multiplierUsed: n(b.multiplierUsed),
     chargeMinor: n(b.chargeMinor),
+    places: n((b.extraStops as Record<string, unknown> | undefined)?.places),
+    extraPlaceFeeMinorUsed: n((b.extraStops as Record<string, unknown> | undefined)?.feeMinorUsed),
+    extraPlacesChargeMinor: n((b.extraStops as Record<string, unknown> | undefined)?.chargeMinor),
   };
 }
 
