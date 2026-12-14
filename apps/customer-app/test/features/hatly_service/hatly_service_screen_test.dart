@@ -624,6 +624,32 @@ void main() {
     });
 
     testWidgets(
+        'Wasally: From and To at the same place are stopped on the request form, not at checkout (owner 2026-12-14)',
+        (tester) async {
+      _tallViewport(tester);
+      await tester.pumpWidget(_app(
+          cartApi: _FakeCartApi(),
+          uploadsApi: _FakeUploadsApi(),
+          defaults: _allDefaults));
+      await _settle(tester);
+      await _basics(tester, typeKey: 'hatly-service-type-deliver');
+      await _chooseSaved(tester, origin: false, id: 'addr-shop');
+      expect(_canContinue(tester), isTrue);
+      expect(find.byKey(const Key('hatly-service-route-error')), findsNothing);
+
+      // the delivery address (the From) is changed to the same place as the To
+      await _chooseSaved(tester, origin: true, id: 'addr-shop');
+      expect(find.byKey(const Key('hatly-service-route-error')), findsOneWidget);
+      expect(find.text('مكان الاستلام والتوصيل واحد. اختر مكانًا مختلفًا.'),
+          findsOneWidget);
+      expect(_canContinue(tester), isFalse);
+
+      await _chooseSaved(tester, origin: true, id: 'addr-home');
+      expect(find.byKey(const Key('hatly-service-route-error')), findsNothing);
+      expect(_canContinue(tester), isTrue);
+    });
+
+    testWidgets(
         'Wasally: To changes independently, and "use the default" returns it to the default',
         (tester) async {
       _tallViewport(tester);
