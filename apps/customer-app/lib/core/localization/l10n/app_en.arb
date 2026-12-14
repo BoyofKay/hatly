@@ -565,6 +565,14 @@
       }
     }
   },
+  "checkoutBreakdownAdditionalPlaces": "Extra places ({count})",
+  "@checkoutBreakdownAdditionalPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "checkoutBreakdownDistance": "Distance",
   "checkoutDistanceKm": "{km} km",
   "@checkoutDistanceKm": {
@@ -1128,6 +1136,8 @@
   "routeNameThisPlace": "Name this place (optional)",
   "routeNameThisPlaceHint": "e.g. Mom's house",
   "routeUseDefault": "Use the default point",
+  "routeDefaultPointName": "Default point",
+  "wasallyDestinationPlaceholder": "Choose the destination location",
   "routeConfirmPoint": "Confirm this point",
   "routeCurrentLocationLabel": "My current location",
   "routeSelectedPointLabel": "Selected point",

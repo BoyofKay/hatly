@@ -2078,6 +2078,12 @@ abstract class AppLocalizations {
   /// **'متاجر إضافية ({count})'**
   String checkoutBreakdownAdditionalVendors(int count);
 
+  /// No description provided for @checkoutBreakdownAdditionalPlaces.
+  ///
+  /// In ar, this message translates to:
+  /// **'أماكن إضافية ({count})'**
+  String checkoutBreakdownAdditionalPlaces(int count);
+
   /// No description provided for @checkoutBreakdownDistance.
   ///
   /// In ar, this message translates to:
@@ -4225,6 +4231,18 @@ abstract class AppLocalizations {
   /// In ar, this message translates to:
   /// **'استخدام النقطة الافتراضية'**
   String get routeUseDefault;
+
+  /// No description provided for @routeDefaultPointName.
+  ///
+  /// In ar, this message translates to:
+  /// **'النقطة الافتراضية'**
+  String get routeDefaultPointName;
+
+  /// No description provided for @wasallyDestinationPlaceholder.
+  ///
+  /// In ar, this message translates to:
+  /// **'اختر المكان اللي عاوز توصل ليه'**
+  String get wasallyDestinationPlaceholder;
 
   /// No description provided for @routeConfirmPoint.
   ///

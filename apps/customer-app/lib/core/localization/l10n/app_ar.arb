@@ -565,6 +565,14 @@
       }
     }
   },
+  "checkoutBreakdownAdditionalPlaces": "أماكن إضافية ({count})",
+  "@checkoutBreakdownAdditionalPlaces": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "checkoutBreakdownDistance": "المسافة",
   "checkoutDistanceKm": "{km} كم",
   "@checkoutDistanceKm": {
@@ -1142,6 +1150,8 @@
   "routeNameThisPlace": "سمّ المكان (اختياري)",
   "routeNameThisPlaceHint": "مثال: بيت ماما",
   "routeUseDefault": "استخدام النقطة الافتراضية",
+  "routeDefaultPointName": "النقطة الافتراضية",
+  "wasallyDestinationPlaceholder": "اختر المكان اللي عاوز توصل ليه",
   "routeConfirmPoint": "تأكيد هذه النقطة",
   "routeCurrentLocationLabel": "موقعي الحالي",
   "routeSelectedPointLabel": "نقطة محددة",

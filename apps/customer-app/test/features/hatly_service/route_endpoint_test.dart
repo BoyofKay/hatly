@@ -119,7 +119,8 @@ void main() {
       expect(
           (tester.widget(find.byKey(const Key('route-origin-label'))) as Text)
               .data,
-          'مكتب هاتلي');
+          // owner 2026-12-14: a service default is shown as "the default point", not by its configured name
+          'النقطة الافتراضية');
       expect(find.byKey(const Key('route-origin-badge')), findsOneWidget);
       expect(
           (tester.widget(find.byKey(const Key('route-destination-label')))

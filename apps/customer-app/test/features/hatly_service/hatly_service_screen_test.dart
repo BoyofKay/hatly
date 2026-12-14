@@ -481,6 +481,19 @@ Future<void> _chooseSaved(WidgetTester tester,
   await _pickSaved(tester, id);
 }
 
+/// Owner 2026-12-14: Wasally's To starts empty; "use the default point" in the sheet chooses the default.
+Future<void> _chooseDefaultDestination(WidgetTester tester) async {
+  await tester.ensureVisible(find.byKey(const Key('route-destination-change')));
+  await tester.tap(find.byKey(const Key('route-destination-change')));
+  await _settle(tester);
+  await tester.ensureVisible(find.byKey(const Key('route-sheet-use-default')));
+  await tester.tap(find.byKey(const Key('route-sheet-use-default')));
+  await _settle(tester);
+}
+
+const _placeholder = 'اختر المكان اللي عاوز توصل ليه';
+const _defaultName = 'النقطة الافتراضية';
+
 void main() {
   group('sector-only navigation is presentation only', () {
     testWidgets('sector entry selects Hatly and never shows Wasaly type',
@@ -578,7 +591,7 @@ void main() {
     });
 
     testWidgets(
-        'Wasally: From = the delivery address unless another place is chosen; To = Wasally\'s default unless chosen',
+        'Wasally: From = the delivery address unless another place is chosen; To starts empty until chosen (owner 2026-12-14)',
         (tester) async {
       _tallViewport(tester);
       await tester.pumpWidget(_app(
@@ -590,8 +603,12 @@ void main() {
 
       expect(_label(tester, 'route-origin-label'),
           'عنوان التوصيل (تختاره عند إتمام الطلب)');
-      expect(_label(tester, 'route-destination-label'),
-          'وجهة وصّلي'); // Wasally's default, not Hatly's
+      // the default is no longer pre-selected: a placeholder asks the customer to choose, and Continue waits for it
+      expect(_label(tester, 'route-destination-label'), _placeholder);
+      expect(_canContinue(tester), isFalse);
+      await _chooseDefaultDestination(tester);
+      // the default is shown as "the default point", never by its configured name
+      expect(_label(tester, 'route-destination-label'), _defaultName);
       expect(_canContinue(tester), isTrue);
 
       // a saved address chosen for From becomes the delivery address (shown with its details), not a bare point
@@ -627,7 +644,7 @@ void main() {
           .ensureVisible(find.byKey(const Key('route-sheet-use-default')));
       await tester.tap(find.byKey(const Key('route-sheet-use-default')));
       await _settle(tester);
-      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
+      expect(_label(tester, 'route-destination-label'), _defaultName);
     });
 
     testWidgets(
@@ -677,7 +694,7 @@ void main() {
           .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
       await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
       await _settle(tester);
-      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
+      expect(_label(tester, 'route-destination-label'), _placeholder);
     });
 
     testWidgets(
@@ -701,12 +718,13 @@ void main() {
           .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
       await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
       await _settle(tester);
+      await _chooseDefaultDestination(tester);
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
       await _settle(tester);
       expect(
           find.byKey(const Key('hatly-service-review-route')), findsOneWidget);
-      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
+      expect(_label(tester, 'route-destination-label'), _defaultName);
     });
   });
 
@@ -1048,7 +1066,7 @@ void main() {
       await _settle(tester);
       expect(_label(tester, 'route-origin-label'),
           'عنوان التوصيل (تختاره عند إتمام الطلب)');
-      expect(_label(tester, 'route-destination-label'), 'وجهة وصّلي');
+      expect(_label(tester, 'route-destination-label'), _defaultName);
       await _chooseSaved(tester, origin: false, id: 'addr-shop');
       expect(cartApi.routeCalls.single['destination'], isA<RouteEndpoint>());
       expect(_label(tester, 'route-destination-label'), 'المحل');

@@ -288,7 +288,7 @@ export class AdHocPurchaseRecordService {
       if (breakdown.extraStops.places !== places) this.placesAlreadySet(breakdown.extraStops.places);
       return;
     }
-    if (places === 1) return;
+    // Owner 2026-12-14: "1" is recorded too — Operations confirm the request is from one place (no extra), and the count is then final.
     const delta = chargeMinor;
     const next = { ...breakdown, extraStops: { places, feeMinorUsed: Math.max(0, Math.round(feeMinor)), chargeMinor, setByUserId: actorUserId ?? null, setAt: new Date().toISOString() } };
     const patch: Partial<Order> = { deliveryFeeBreakdownSnapshot: next as Order['deliveryFeeBreakdownSnapshot'], deliveryFeeMinor: Number(order.deliveryFeeMinor) + delta };

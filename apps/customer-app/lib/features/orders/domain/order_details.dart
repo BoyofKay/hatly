@@ -113,7 +113,12 @@ class OrderDeliveryBreakdown {
     this.distanceMeters,
     this.pricingSource = 'DISTANCE',
     required this.frozenTotalFeeMinor,
+    this.additionalKind = 'STORES',
   });
+
+  /// `STORES` (a store order's extra stores) · `PLACES` (a Hatly request's extra places, PD-046 — [vendorCount] is then the places).
+  final String additionalKind;
+  bool get countsPlaces => additionalKind == 'PLACES';
 
   final int baseFeeMinor;
   final int additionalVendorFeeMinor;
@@ -138,6 +143,7 @@ class OrderDeliveryBreakdown {
         distanceMeters: (json['distanceMeters'] as num?)?.toInt(),
         pricingSource: json['pricingSource'] as String? ?? 'DISTANCE',
         frozenTotalFeeMinor: (json['frozenTotalFeeMinor'] as num).toInt(),
+        additionalKind: json['additionalKind'] as String? ?? 'STORES',
       );
 }
 

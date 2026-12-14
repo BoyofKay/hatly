@@ -170,6 +170,44 @@ void main() {
           findsOneWidget);
     });
 
+    testWidgets(
+        'a Hatly request from a place: the delivery address card, no route; extra places in the same fee breakdown (PD-046)',
+        (tester) async {
+      Map<String, dynamic> end(String source, double lat) => {
+            'latitude': lat,
+            'longitude': 31.5,
+            'label': 'نقطة افتراضية لخدمة هاتلي',
+            'source': source
+          };
+      final json = orderDetailsJson()
+        ..['deliveryRoute'] = {
+          'service': 'HATLY',
+          'origin': end('DEFAULT', 30.41),
+          'destination': end('ADDRESS', 30.42),
+        }
+        ..['deliveryBreakdown'] = {
+          'baseFeeMinor': 1000,
+          'additionalVendorFeeMinor': 250,
+          'additionalVendorChargeMinor': 500,
+          'vendorCount': 3,
+          'distanceMeters': 2600,
+          'frozenTotalFeeMinor': 1500,
+          'vendors': [],
+          'additionalKind': 'PLACES',
+        };
+      await _pump(tester, FakeOrdersReadApi(details: json));
+      expect(find.byKey(const Key('order-route')), findsNothing);
+      expect(find.byKey(const Key('order-address')), findsOneWidget);
+      expect(find.text('نقطة افتراضية لخدمة هاتلي'), findsNothing);
+      await tester
+          .ensureVisible(find.byKey(const Key('order-fee-breakdown-toggle')));
+      await tester.tap(find.byKey(const Key('order-fee-breakdown-toggle')));
+      await tester.pumpAndSettle();
+      expect(find.text('أماكن إضافية (2)'), findsOneWidget);
+      expect(find.text('متاجر إضافية (2)'), findsNothing);
+      expect(find.text('2.6 كم'), findsOneWidget);
+    });
+
     testWidgets('a pickup order has no address card and no delivery breakdown',
         (tester) async {
       await _pump(
