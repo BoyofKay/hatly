@@ -1,3 +1,3 @@
-ACTION=order-trace
-ARG=qa 186 187 189
-# requested 2026-12-14: check QA orders 186/187/189 after PD-044 (read-only).
+ACTION=app-status
+ARG=prod show
+# requested 2026-12-14: read the customer app switches before a forced Android update (read-only).
