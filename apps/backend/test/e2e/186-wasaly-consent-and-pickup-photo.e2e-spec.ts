@@ -255,4 +255,24 @@ describe('E2E — Wasaly consent and pickup photo (F-17)', () => {
       }
     });
   });
+
+  describe('PD-044 (owner 2026-12-14): a Wasaly order placed with a neighbourhood and no map pin is assigned automatically', () => {
+    it('starts from the neighbourhood (else its service area) centre, so an online driver gets it; the price is unchanged', async () => {
+      await s.setConfig('AUTOMATIC_DISPATCH_ENABLED', true);
+      // every earlier driver of this suite goes offline, so only the new one can be chosen
+      await world.ds.query('UPDATE drivers SET is_online = false');
+      const near = await s.driver({ lat: area.lat, lng: area.lng });
+      const customer = await s.customer('Wasaly Zone Customer');
+      const zoneOnly = { line1: 'Customer Home', deliveryZoneId: address.deliveryZoneId };
+      expectData(await world.api('post', '/cart/adhoc-items', { token: customer.accessToken, body: wasaly }), 201);
+      const body = await withQuoteToken(world, customer.accessToken, { deliveryAddress: zoneOnly, paymentMethod: 'COD', wasalyConsent: FULL_WASALY_CONSENT });
+      const order = expectData<any>(await world.api('post', '/orders', { token: customer.accessToken, body }), 201);
+      const [row] = await world.ds.query('SELECT status, delivery_address_snapshot FROM orders WHERE id = $1', [order.id]);
+      expect(row.delivery_address_snapshot.latitude ?? null).toBeNull(); // really no pin
+      const [delivery] = await world.ds.query('SELECT driver_id FROM deliveries WHERE order_id = $1 AND deleted_at IS NULL', [order.id]);
+      expect(delivery?.driver_id).toBe(near.driverId);
+      expect(await world.ds.query(`SELECT 1 FROM dispatch_alerts WHERE order_id = $1 AND resolved_at IS NULL`, [order.id])).toHaveLength(0);
+      await s.setConfig('AUTOMATIC_DISPATCH_ENABLED', false);
+    });
+  });
 });
