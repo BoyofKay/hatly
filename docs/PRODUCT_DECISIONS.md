@@ -1152,6 +1152,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 
 ### PD-048 — Owner decision of 2026-12-14 (UAT): Wasaly destination starts empty; the default point is not named (APPROVED; `iteration/2026-12-14b-hatly-places-fixes`)
 - **Wasaly (وصّلي لمكان)** keeps both points (From / To) and its rules. Only the form changes: the **To** no longer starts on the default point — it shows a placeholder, **"Choose the destination location" / "اختر المكان اللي عاوز توصل ليه"**, and the request cannot continue until the customer chooses a place, a saved address or **"Use the default point"**.
+- **From and To at the same place** (within 50 m) are stopped **on the request form**: the form says "The pickup and the destination are the same place. Choose a different place." and cannot continue — the customer no longer finds out at checkout (owner 2026-12-14). A To picked on the map is also checked against the delivery address. The server still refuses it (ROUTE_SAME_POINT) as before.
 - A service's **default point is never shown by its configured name** in the customer app: the picker says just "Use the default point" / "استخدام النقطة الافتراضية", and a route end on the default reads "Default point" / "النقطة الافتراضية" (with the "Default" badge). Server, pricing and older apps unchanged.
 
 ### PD-047 — Owner decision of 2026-12-14: where an offer applies — chosen stores, and the Hatly / Wasaly services (APPROVED; `iteration/2026-12-14-hatly-simple-stops`)

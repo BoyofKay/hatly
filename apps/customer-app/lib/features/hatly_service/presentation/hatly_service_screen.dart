@@ -12,6 +12,8 @@ import '../../../shared_widgets/voice_note/voice_note_engine.dart';
 import '../../../shared_widgets/voice_note/voice_note_field.dart';
 import '../../addresses/data/addresses_providers.dart';
 import '../../addresses/domain/saved_address.dart';
+import '../../addresses/presentation/map_point_screen.dart'
+    show distanceMeters, samePlaceMeters;
 import '../../addresses/presentation/widgets/saved_address_picker.dart';
 import '../../cart/data/cart_providers.dart';
 import '../../checkout/data/checkout_controller.dart';
@@ -163,9 +165,39 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
           _hasContent &&
           (_serviceType == HatlyServiceType.buyFromPlace
               ? true
-              : _effectiveDestination(defaults) != null);
+              : _effectiveDestination(defaults) != null &&
+                  !_wasallySamePlace(defaults));
 
   String? _existingGroupIdCache;
+
+  /// The delivery address the form shows (chosen, else the default) — Wasally's From unless another place is chosen.
+  SavedAddress? _deliveryAddressCache;
+
+  RouteEndpoint? _addressEndpoint(SavedAddress? a) =>
+      a == null || !a.hasRoutePoint
+          ? null
+          : RouteEndpoint(
+              latitude: a.routeLat!,
+              longitude: a.routeLng!,
+              label: a.line1,
+              source: RouteEndpointSource.address);
+
+  /// Owner 2026-12-14: a Wasally request whose From and To are the same place is stopped HERE, on the request form, not at checkout
+  /// (the server still refuses it, ROUTE_SAME_POINT, within the same 50 m).
+  bool _wasallySamePlace(RouteDefaults d) {
+    if (_serviceType != HatlyServiceType.deliverToPlace) return false;
+    final to = _effectiveDestination(d);
+    if (to == null) return false;
+    final from = _originChoice;
+    final address = _deliveryAddressCache;
+    final fromLat = from?.latitude ??
+        (address != null && address.hasRoutePoint ? address.routeLat : null);
+    final fromLng = from?.longitude ??
+        (address != null && address.hasRoutePoint ? address.routeLng : null);
+    if (fromLat == null || fromLng == null) return false;
+    return distanceMeters(fromLat, fromLng, to.latitude, to.longitude) <
+        samePlaceMeters;
+  }
 
   Future<void> _pickImage() async {
     if (_images.length >= hatlyServiceMaxImages) return;
@@ -318,7 +350,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
           : (isBuy ? null : defaults.wasallyDestination),
       offerDeliveryAddress: isOrigin && !isBuy,
       // Owner UAT 2026-11-27: the two ends cannot be the same place; Hatly's destination and Wasaly's pickup list saved addresses first.
-      otherEnd: isOrigin ? route.destination : route.origin,
+      // Wasally's From is the delivery address when no other place is chosen: a To picked on the map is checked against it too.
+      otherEnd: isOrigin
+          ? route.destination
+          : route.origin ?? _addressEndpoint(_deliveryAddressCache),
       savedFirst: isBuy ? !isOrigin : isOrigin,
     );
     if (choice == null || !mounted) return;
@@ -406,6 +441,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
             ? '${deliveryAddress.label!.trim()} — ${deliveryAddress.line1}'
             : deliveryAddress.line1);
     _existingGroupIdCache = existingGroup?.id;
+    _deliveryAddressCache = deliveryAddress;
     // An existing Wasaly cart group cannot be silently changed or extended by
     // a sector-only Hatly entry. The established cart remains untouched.
     if (widget.buyFromPlaceOnly &&
@@ -512,7 +548,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                         existing: existingGroup,
                         defaults: defaults),
                 addressLabel: addressLabel,
-                errorMessage: _errorMessage,
+                errorMessage: _errorMessage ??
+                    (existingGroup == null && _wasallySamePlace(defaults)
+                        ? l10n.cartErrorRouteSamePoint
+                        : null),
                 onChanged: () => setState(() {}),
                 isValid: _isValid(defaults),
                 onContinue: () => _goToReview(defaults),
