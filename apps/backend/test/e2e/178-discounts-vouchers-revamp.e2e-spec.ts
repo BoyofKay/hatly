@@ -45,21 +45,20 @@ describe('E2E — discounts and vouchers revamp (PD-022)', () => {
     }
   });
 
-  it('A: a new promotion for chosen stores is refused; an existing one keeps working and can be edited', async () => {
-    const refused = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'BRANCHES', scopeIds: [vendor.branchId] }) });
-    expect(refused.status).toBe(400);
-    expect(JSON.stringify(refused.body)).toContain('PROMO_SCOPE_STORES_MOVED');
-
-    // one made before the change (written straight to the table, as the old screen did)
-    const made = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Old store deal' }) }), 201);
-    await world.ds.query(`UPDATE promotions SET scope_type = 'BRANCHES', scope_ids = $2 WHERE id = $1`, [made.id, [vendor.branchId]]);
-    const edited = expectData<any>(await world.api('put', `/admin/promotions/${made.id}`, { token: ops.accessToken, body: deal({ name: 'Old store deal, edited', scopeType: 'BRANCHES', scopeIds: [vendor.branchId] }) }));
-    expect(edited).toMatchObject({ name: 'Old store deal, edited', scopeType: 'BRANCHES' });
-
-    // a sector-wide or all-stores promotion is fine; switching another one to chosen stores is refused
+  it('A (PD-047 amends PD-022 A): codes and deals may again be for chosen stores; unknown stores and an empty choice are refused', async () => {
+    const made = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Store deal', scopeType: 'BRANCHES', scopeIds: [vendor.branchId] }) }), 201);
+    expect(made).toMatchObject({ scopeType: 'BRANCHES', scopeIds: [vendor.branchId], appliesHatlyService: false, appliesWasallyService: false });
     const other = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'All stores' }) }), 201);
-    const switched = await world.api('put', `/admin/promotions/${other.id}`, { token: ops.accessToken, body: deal({ name: 'All stores', scopeType: 'BRANCHES', scopeIds: [vendor.branchId] }) });
-    expect(JSON.stringify(switched.body)).toContain('PROMO_SCOPE_STORES_MOVED');
+    expect(other).toMatchObject({ appliesHatlyService: true, appliesWasallyService: true }); // as before: all stores also covers the services
+    const switched = expectData<any>(await world.api('put', `/admin/promotions/${other.id}`, { token: ops.accessToken, body: deal({ name: 'All stores', scopeType: 'BRANCHES', scopeIds: [vendor.branchId], appliesHatlyService: true }) }));
+    expect(switched).toMatchObject({ scopeType: 'BRANCHES', appliesHatlyService: true, appliesWasallyService: false });
+    const unknown = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'BRANCHES', scopeIds: ['00000000-0000-4000-8000-000000000000'] }) });
+    expect(JSON.stringify(unknown.body)).toContain('PROMO_SCOPE_INVALID');
+    const nothing = await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ scopeType: 'NONE', appliesHatlyService: false, appliesWasallyService: false }) });
+    expect(JSON.stringify(nothing.body)).toContain('PROMO_SCOPE_EMPTY');
+    const servicesOnly = expectData<any>(await world.api('post', '/admin/promotions', { token: ops.accessToken, body: deal({ name: 'Wasaly only', scopeType: 'NONE', appliesWasallyService: true, appliesHatlyService: false }) }), 201);
+    expect(servicesOnly).toMatchObject({ scopeType: 'NONE', scopeIds: [], appliesWasallyService: true, appliesHatlyService: false });
+    await world.ds.query(`UPDATE promotions SET is_active = false WHERE id = ANY($1)`, [[made.id, other.id, servicesOnly.id]]);
   });
 
   it('B: "has its own drivers" starts unchecked and can be set on the branch', async () => {

@@ -167,3 +167,28 @@ describe('PD-027: an items deal split over the stores, and the stores\' shares',
     expect(a.storeShareMinor).toBe(400);
   });
 });
+
+describe('PD-047: where a deal applies — chosen stores, and the Hatly / Wasaly services on their own', () => {
+  const fee = (over: Partial<PromotionRule>) => rule({ target: 'DELIVERY_FEE', discountType: 'PERCENTAGE', discountValue: 100, ...over });
+  const hatly = ctx({ groups: [{ service: 'HATLY', vendorBranchId: null, sectorId: null, subtotalMinor: null }] });
+  const wasaly = ctx({ groups: [{ service: 'WASALLY', vendorBranchId: null, sectorId: null, subtotalMinor: 0 }] });
+
+  it('older deals (no service choice) keep today\'s behaviour: only "all stores" covers Hatly / Wasaly', () => {
+    expect(evaluate(fee({}), hatly)).toEqual({ discountMinor: 1500 });
+    expect(evaluate(fee({ scopeType: 'SECTORS', scopeIds: ['s1'] }), wasaly)).toEqual({ reason: 'PROMO_NOT_IN_SCOPE' });
+  });
+
+  it('the service boxes decide for Hatly / Wasaly requests, whatever the store choice', () => {
+    expect(evaluate(fee({ appliesHatlyService: false, appliesWasallyService: true }), hatly)).toEqual({ reason: 'PROMO_NOT_IN_SCOPE' });
+    expect(evaluate(fee({ appliesHatlyService: false, appliesWasallyService: true }), wasaly)).toEqual({ discountMinor: 1500 });
+    expect(evaluate(fee({ scopeType: 'BRANCHES', scopeIds: ['b9'], appliesHatlyService: true }), hatly)).toEqual({ discountMinor: 1500 });
+  });
+
+  it('no stores (services only) never applies to a store order; chosen stores apply only to those stores', () => {
+    const servicesOnly = fee({ scopeType: 'NONE', appliesHatlyService: true, appliesWasallyService: true });
+    expect(evaluate(servicesOnly, ctx())).toEqual({ reason: 'PROMO_NOT_IN_SCOPE' });
+    expect(evaluate(servicesOnly, wasaly)).toEqual({ discountMinor: 1500 });
+    expect(evaluate(rule({ scopeType: 'BRANCHES', scopeIds: ['b1'] }), ctx())).toEqual({ discountMinor: 2000 });
+    expect(evaluate(rule({ scopeType: 'BRANCHES', scopeIds: ['b2'] }), ctx())).toEqual({ reason: 'PROMO_NOT_IN_SCOPE' });
+  });
+});

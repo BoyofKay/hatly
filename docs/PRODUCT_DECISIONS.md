@@ -1147,3 +1147,11 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Older customer apps** do not show the extra-places line; the minimum app version is raised only when the owner says so.
 - **The customer sees it** in the price card ("Your request covers N places, so the delivery fee includes X for the extra places") and under the delivery fee in the order's price summary ("Extra places (N × fee)"), like extra stores on a multi-store order. The admin fee calculation shows the same lines.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
+
+### PD-047 — Owner decision of 2026-12-14: where an offer applies — chosen stores, and the Hatly / Wasaly services (APPROVED; `iteration/2026-12-14-hatly-simple-stops`)
+- **Codes & deals and vouchers** say where they apply in two parts:
+  - **Stores:** *All stores*, *Chosen sectors*, **Chosen stores** (pick one or more, with a search box) or **No stores (services only)**. *Amends* PD-022 A: a discount for chosen stores may again be made as a code, deal or voucher (Store offers stay as they are).
+  - **Also applies to:** two tick-boxes, **Hatly service** (هاتلي من مكان, including a request from a store with no menu) and **Wasaly service** (وصّلي لمكان), each on its own, whatever the stores choice. At least one store choice or service is needed.
+- **Existing offers keep today's behaviour:** an offer for all stores also covered Hatly and Wasaly requests (both boxes ticked); one for chosen sectors / stores did not (both unticked).
+- Hatly and Wasaly requests have no item price at checkout, so on them only a **delivery-fee** discount takes effect (the form says so). Hatly credit vouchers are still not used on Hatly / Wasaly requests (PD-024, unchanged).
+- Server-only change for customers: it reaches every app version at once. Migration `1700014000000-PromotionServiceScope` (additive; existing rows filled as above).
