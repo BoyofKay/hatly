@@ -1,0 +1,28 @@
+action=app-status arg=prod android latest 64 commit=10f189589517ec21ced189daf1dd7f609757026b run=49251768148 started=2026-12-14T09:12:57Z
+
+==== before (prod) — kept in this log so it can be put back  (09:12:59 UTC)
+            key             |                                          value                                           |          updated_at           
+----------------------------+------------------------------------------------------------------------------------------+-------------------------------
+ CUSTOMER_ANDROID_MIN_BUILD | 64                                                                                       | 2026-12-14 09:11:56.498727+00
+ CUSTOMER_APP_LATEST_BUILD  | 60                                                                                       | 2026-12-12 14:57:11.395565+00
+ CUSTOMER_APP_UPDATE_URL    | "https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share" | 2026-12-06 12:39:43.286864+00
+(3 rows)
+
+
+==== change: CUSTOMER_APP_LATEST_BUILD -> 64  (09:12:59 UTC)
+
+==== after  (09:13:00 UTC)
+            key             |                                          value                                           |          updated_at           
+----------------------------+------------------------------------------------------------------------------------------+-------------------------------
+ CUSTOMER_ANDROID_MIN_BUILD | 64                                                                                       | 2026-12-14 09:11:56.498727+00
+ CUSTOMER_APP_LATEST_BUILD  | 64                                                                                       | 2026-12-14 09:13:00.030348+00
+ CUSTOMER_APP_UPDATE_URL    | "https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share" | 2026-12-06 12:39:43.286864+00
+(3 rows)
+
+
+==== what the android app is told now (after the 30-second server cache)  (09:13:00 UTC)
+{"data":{"platform":"android","status":"ACTIVE","latestBuild":64,"minBuild":64,"updateUrl":"https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share","replacementUrl":"https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share","message":null,"supportWhatsapp":"201104949903+"}}
+health 200
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
