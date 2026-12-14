@@ -275,20 +275,38 @@ export function HatlyServiceItem({
 }
 
 /**
- * PD-046 (owner 2026-12-14): how many places a Hatly request covers, set by Operations on its own — with or without a price. Each place
- * after the first adds the "Additional vendor delivery fee" setting. Set once; when the customer must accept prices, set it before
- * confirming the price (the server refuses it afterwards and says so).
+ * PD-046 (owner 2026-12-14): the number of places a Hatly request is shopped from, set by Operations on its own — with or without a price.
+ * Each place after the first adds the "Additional vendor delivery fee" setting. Starts at 1 so Operations can confirm a one-place request
+ * too. Set once, before the price (the server refuses it afterwards and says so); once saved — or once a price is recorded — it stays on
+ * the order as a read-only line.
  */
-export function HatlyPlacesControl({ itemId, canSet, onChanged }: { itemId: string; canSet: boolean | null; onChanged: () => Promise<void> }) {
+export function HatlyPlacesControl({ itemId, canSet, currentPlaces, locked, onChanged }: {
+  itemId: string;
+  canSet: boolean | null;
+  /** The saved count; null = not set yet. */
+  currentPlaces: number | null;
+  /** True once the count can no longer be set (a price recorded, or the order finished). */
+  locked: boolean;
+  onChanged: () => Promise<void>;
+}) {
   const { t } = useI18n();
-  const [places, setPlaces] = useState('2');
+  const [places, setPlaces] = useState('1');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  if (canSet !== true) return null;
+  if (currentPlaces != null || locked || canSet !== true) {
+    const n = currentPlaces ?? 1;
+    return (
+      <p className="mt-2 rounded border border-gray-200 bg-gray-50 px-3 py-2 text-sm" data-testid="hatly-places-saved">
+        <span className="text-gray-600">{t('hsPlacesLabel')}: </span>
+        <span className="font-semibold tabular-nums" dir="ltr">{n}</span>
+        <span className="ms-2 text-xs text-gray-500">{currentPlaces != null ? t('hsPlacesSaved') : locked ? t('hsPlacesNotSet') : ''}</span>
+      </p>
+    );
+  }
   async function save(e: React.FormEvent) {
     e.preventDefault();
     const n = Number(places);
-    if (!Number.isInteger(n) || n < 2 || n > 10) {
+    if (!Number.isInteger(n) || n < 1 || n > 10) {
       setError(t('errPlaces'));
       return;
     }
@@ -310,7 +328,7 @@ export function HatlyPlacesControl({ itemId, canSet, onChanged }: { itemId: stri
         <input
           id={`places-${itemId}`}
           type="number"
-          min={2}
+          min={1}
           max={10}
           step={1}
           dir="ltr"

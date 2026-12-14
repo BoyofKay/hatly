@@ -181,6 +181,11 @@ export interface OrderDeliveryBreakdownView {
   /** The fee frozen at creation. After a vendor cancels, `deliveryFeeMinor` on the order is the CURRENT fee. */
   frozenTotalFeeMinor: number;
   vendors: Array<{ vendorBranchId: string; distanceToCustomerMeters: number | null }>;
+  /**
+   * What the "additional" line counts: extra STORES of a store order, or extra PLACES of a Hatly request (PD-046, owner 2026-12-14: the
+   * Hatly / Wasaly fee uses the same breakdown as a store order). `vendorCount` is then the number of places (1 when none were set).
+   */
+  additionalKind: 'STORES' | 'PLACES';
 }
 
 export interface CustomerOrderDetailsView {
@@ -585,8 +590,10 @@ export class CustomerOrdersService {
     return { service: b.service ?? null, origin: b.route.origin, destination: b.route.destination };
   }
 
-  /** The customer-safe subset of the frozen delivery breakdown (no internal route legs). Null for pickup / ad-hoc orders. */
+  /** The customer-safe subset of the frozen delivery breakdown (no internal route legs). Null for pickup orders. */
   private publicBreakdown(snapshot: unknown): OrderDeliveryBreakdownView | null {
+    const adHoc = this.adHocBreakdown(snapshot);
+    if (adHoc) return adHoc;
     const b = snapshot as Partial<DeliveryFeeBreakdown> | null;
     if (!b || !Array.isArray(b.vendorSequence) || typeof b.deliveryFeeMinor !== 'number') return null;
     const charge = Number(b.additionalVendorChargeMinor ?? 0);
@@ -599,6 +606,37 @@ export class CustomerOrdersService {
       distanceMeters: b.pricingSource === 'DELIVERY_ZONE' || b.roundedTotalDistanceMeters == null ? null : Number(b.roundedTotalDistanceMeters),
       frozenTotalFeeMinor: b.deliveryFeeMinor,
       vendors: b.vendorSequence.map((s) => ({ vendorBranchId: s.vendorBranchId, distanceToCustomerMeters: s.distanceToCustomerMeters })),
+      additionalKind: 'STORES',
+    };
+  }
+
+  /**
+   * A Hatly / Wasaly request's fee in the same shape as a store order's: the fee charged for the trip (after the service multiplier) as the
+   * base, the extra places Operations set (PD-046) as the additional line, and the trip distance. Null when the snapshot is not ad-hoc.
+   */
+  private adHocBreakdown(snapshot: unknown): OrderDeliveryBreakdownView | null {
+    const b = snapshot as {
+      vendorSequence?: unknown;
+      chargeMinor?: unknown;
+      pricingSource?: unknown;
+      roundedDistanceMeters?: unknown;
+      extraStops?: { places?: unknown; feeMinorUsed?: unknown; chargeMinor?: unknown };
+    } | null;
+    if (!b || Array.isArray(b.vendorSequence) || typeof b.chargeMinor !== 'number') return null;
+    const places = Number(b.extraStops?.places);
+    const extra = Number(b.extraStops?.chargeMinor ?? 0);
+    const zone = b.pricingSource === 'DELIVERY_ZONE';
+    const distance = Number(b.roundedDistanceMeters);
+    return {
+      baseFeeMinor: b.chargeMinor,
+      additionalVendorFeeMinor: Number(b.extraStops?.feeMinorUsed ?? 0),
+      additionalVendorChargeMinor: Number.isFinite(extra) ? extra : 0,
+      vendorCount: Number.isInteger(places) && places >= 1 ? places : 1,
+      pricingSource: zone ? 'DELIVERY_ZONE' : 'DISTANCE',
+      distanceMeters: zone || b.roundedDistanceMeters == null || !Number.isFinite(distance) ? null : distance,
+      frozenTotalFeeMinor: b.chargeMinor + (Number.isFinite(extra) ? extra : 0),
+      vendors: [],
+      additionalKind: 'PLACES',
     };
   }
 

@@ -64,6 +64,8 @@ describe('E2E — PD-046 Hatly request: number of places', () => {
     expect(Number(row.amount_due_minor)).toBe(5000 + fee + 2 * EXTRA_FEE); // cash on delivery: the driver collects it all
     expect(row.delivery_fee_breakdown_snapshot.extraStops).toMatchObject({ places: 3, feeMinorUsed: EXTRA_FEE, chargeMinor: 2 * EXTRA_FEE, setByUserId: expect.any(String) });
     expect((await details(c, orderId)).hatlyPlaces).toEqual({ places: 3, extraPlaceFeeMinor: EXTRA_FEE, extraChargeMinor: 2 * EXTRA_FEE });
+    // the same delivery-fee breakdown as a store order: trip fee + extra places (2)
+    expect((await details(c, orderId)).deliveryBreakdown).toMatchObject({ baseFeeMinor: fee, additionalVendorFeeMinor: EXTRA_FEE, additionalVendorChargeMinor: 2 * EXTRA_FEE, vendorCount: 3, frozenTotalFeeMinor: fee + 2 * EXTRA_FEE, additionalKind: 'PLACES' });
 
     const admin = expectData<any>(await world.api('get', `/admin/orders/${orderId}`, { token: superAdmin.accessToken }));
     const calc = admin.segments[0].hatlyService.feeCalculation;
@@ -132,7 +134,7 @@ describe('E2E — PD-046 Hatly request: number of places', () => {
       const { orderId, itemId } = await hatlyOrder();
       const fee = Number((await orderRow(orderId)).delivery_fee_minor);
       const setPlaces = (places: number) => world.api('post', `/admin/orders/items/${itemId}/hatly-places`, { token: superAdmin.accessToken, body: { places } });
-      expect((await setPlaces(1)).status).toBe(400); // 2 or more on its own
+      expect((await setPlaces(0)).status).toBe(400); // 1 to 10
       expectData(await setPlaces(3), 201);
       const row = await orderRow(orderId);
       expect(Number(row.delivery_fee_minor)).toBe(fee + 2 * EXTRA_FEE);
@@ -154,6 +156,18 @@ describe('E2E — PD-046 Hatly request: number of places', () => {
     } finally {
       await s.setConfig('PRICE_CONFIRMATION_REQUIRED', true);
     }
+  });
+
+  it('on its own: 1 confirms one place (no extra) and is final; the customer sees the same fee breakdown', async () => {
+    const { orderId, itemId, c } = await hatlyOrder();
+    const fee = Number((await orderRow(orderId)).delivery_fee_minor);
+    const setPlaces = (places: number) => world.api('post', `/admin/orders/items/${itemId}/hatly-places`, { token: superAdmin.accessToken, body: { places } });
+    expectData(await setPlaces(1), 201);
+    expect(Number((await orderRow(orderId)).delivery_fee_minor)).toBe(fee);
+    expect((await setPlaces(2)).body.error.details.code).toBe('HATLY_PLACES_ALREADY_SET');
+    const view = await details(c, orderId);
+    expect(view.hatlyPlaces).toBeNull();
+    expect(view.deliveryBreakdown).toMatchObject({ baseFeeMinor: fee, additionalVendorChargeMinor: 0, vendorCount: 1, additionalKind: 'PLACES' });
   });
 
   it('on its own: before the price it is allowed; once a price was recorded it is refused', async () => {

@@ -1,4 +1,5 @@
 import 'package:cached_network_image/cached_network_image.dart';
+import '../../hatly_service/domain/route_endpoint.dart';
 import '../../hatly_service/presentation/widgets/route_summary.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -216,6 +217,14 @@ class _OrderDetailsContent extends ConsumerWidget {
     final ratingState =
         ref.watch(orderRatingStateProvider(order.id)).valueOrNull;
     final awaiting = order.payment?.awaitingApproval ?? false;
+    // PD-046 (owner 2026-12-14): a Hatly request from a place shows the delivery address, like any order, not a From/To route. A store
+    // request (its From is the store the customer chose) and Wasally keep their route.
+    final route = order.deliveryRoute;
+    final plainHatly = route != null &&
+        order.deliveryAddress != null &&
+        !order.segments
+            .any((s) => s.adHocServiceTypeSnapshot == 'DELIVER_TO_PLACE') &&
+        route.origin.source != RouteEndpointSource.customer;
 
     return ListView(
       padding: const EdgeInsets.all(HatlySpacing.md),
@@ -323,7 +332,7 @@ class _OrderDetailsContent extends ConsumerWidget {
         const SizedBox(height: HatlySpacing.sm),
         _PricingCard(order: order),
         // 5. Delivery breakdown
-        if (order.deliveryRoute != null) ...[
+        if (order.deliveryRoute != null && !plainHatly) ...[
           const SizedBox(height: HatlySpacing.md),
           HatlySection(
             title: AppLocalizations.of(context).routeOrderSectionTitle,
@@ -342,7 +351,8 @@ class _OrderDetailsContent extends ConsumerWidget {
         _PaymentCard(order: order),
         // 8. The address as it was when the order was placed (a frozen snapshot, never the live saved address)
         // UAT 2026-11-29: a Hatly / Wasally order shows its route (above), not the customer's saved address.
-        if (order.deliveryAddress != null && order.deliveryRoute == null) ...[
+        if (order.deliveryAddress != null &&
+            (order.deliveryRoute == null || plainHatly)) ...[
           const SizedBox(height: HatlySpacing.md),
           _AddressCard(address: order.deliveryAddress!),
         ],
@@ -652,9 +662,13 @@ class _AdHocServiceInfo extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final typeLabel = _typeLabel(l10n);
-    final hasPickup = segment.adHocPickupLatitudeSnapshot != null &&
+    // Owner 2026-12-14 (PD-046): a Hatly request from a place shows no pick-up / drop-off points — only the delivery address card.
+    final isBuy = segment.adHocServiceTypeSnapshot == 'BUY_FROM_PLACE';
+    final hasPickup = !isBuy &&
+        segment.adHocPickupLatitudeSnapshot != null &&
         segment.adHocPickupLongitudeSnapshot != null;
-    final hasDestination = segment.adHocDestinationLatitudeSnapshot != null &&
+    final hasDestination = !isBuy &&
+        segment.adHocDestinationLatitudeSnapshot != null &&
         segment.adHocDestinationLongitudeSnapshot != null;
 
     return Column(
@@ -1006,19 +1020,6 @@ class _PricingCardState extends State<_PricingCard> {
                   label: l10n.deliveryFee,
                   value: formatMinorUnits(order.deliveryFeeMinor!, context),
                   ltrValue: true),
-              // PD-046: a Hatly request with extra places shows that part of the delivery fee, like extra stores on a store order.
-              if (order.hatlyPlaces case final hp?)
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(
-                      start: HatlySpacing.md, bottom: HatlySpacing.xs),
-                  child: OrderInfoRow(
-                      key: const Key('order-hatly-extra-places'),
-                      label: l10n.orderExtraPlaces(hp.places - 1,
-                          formatMinorUnits(hp.extraPlaceFeeMinor, context)),
-                      value: formatMinorUnits(hp.extraChargeMinor, context),
-                      ltrValue: true,
-                      color: context.palette.textMuted),
-                ),
               if (order.deliveryBreakdown != null)
                 Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -1105,8 +1106,11 @@ class _DeliveryBreakdownLines extends StatelessWidget {
               color: context.palette.textMuted),
           if (b.additionalVendorChargeMinor > 0)
             OrderInfoRow(
-                label:
-                    l10n.checkoutBreakdownAdditionalVendors(b.vendorCount - 1),
+                // PD-046: a Hatly request's extra places, in the same line as a store order's extra stores.
+                label: b.countsPlaces
+                    ? l10n.checkoutBreakdownAdditionalPlaces(b.vendorCount - 1)
+                    : l10n.checkoutBreakdownAdditionalVendors(
+                        b.vendorCount - 1),
                 value: formatMinorUnits(b.additionalVendorChargeMinor, context),
                 ltrValue: true,
                 color: context.palette.textMuted),

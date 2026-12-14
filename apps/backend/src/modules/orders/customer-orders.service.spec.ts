@@ -613,11 +613,28 @@ describe('CustomerOrdersService — PD-006 views', () => {
       distanceMeters: 3500,
       frozenTotalFeeMinor: 2500,
       vendors: [{ vendorBranchId: 'b1', distanceToCustomerMeters: 3000 }, { vendorBranchId: 'b2', distanceToCustomerMeters: 1000 }],
+      additionalKind: 'STORES',
     });
     expect(JSON.stringify(d)).not.toContain('legDistancesMeters');
   });
 
-  it('a pickup / ad-hoc order has no delivery breakdown', async () => {
+  it('a Hatly request shows its fee in the same breakdown: trip fee, extra places, distance (PD-046)', async () => {
+    const snapshot = { chargeMinor: 2250, baseFeeMinor: 1500, multiplierUsed: 1.5, roundedDistanceMeters: 2600, pricingSource: 'DISTANCE', extraStops: { places: 3, feeMinorUsed: 500, chargeMinor: 1000 } };
+    const { service } = buildHarness({ orders: [makeOrder({ deliveryFeeBreakdownSnapshot: snapshot, segments: [seg()] })] });
+    expect((await service.getForCustomer('customer-1', 'order-1')).deliveryBreakdown).toEqual({
+      baseFeeMinor: 2250,
+      additionalVendorFeeMinor: 500,
+      additionalVendorChargeMinor: 1000,
+      vendorCount: 3,
+      pricingSource: 'DISTANCE',
+      distanceMeters: 2600,
+      frozenTotalFeeMinor: 3250,
+      vendors: [],
+      additionalKind: 'PLACES',
+    });
+  });
+
+  it('a pickup order has no delivery breakdown', async () => {
     const { service } = buildHarness({ orders: [makeOrder({ deliveryFeeBreakdownSnapshot: null, segments: [seg()] })] });
     expect((await service.getForCustomer('customer-1', 'order-1')).deliveryBreakdown).toBeNull();
   });
