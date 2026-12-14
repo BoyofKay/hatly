@@ -47,8 +47,34 @@ export class AdminVendorsService {
     );
   }
 
+  /** PD-045: in the order customers see the stores (arranged first, then the rest newest first). */
   async listVendors(): Promise<Vendor[]> {
-    return this.vendorsRepository.find({ order: { createdAt: 'DESC' } });
+    return this.vendorsRepository
+      .createQueryBuilder('v')
+      .orderBy('v.display_order', 'ASC', 'NULLS LAST')
+      .addOrderBy('v.created_at', 'DESC')
+      .addOrderBy('v.id', 'ASC')
+      .getMany();
+  }
+
+  /**
+   * PD-045: saves the complete new order of the stores (every listed id gets its place 1..n). Ids that are not stores are refused;
+   * stores left out become "not arranged" (they follow, newest first). One statement, so a half-saved order is impossible.
+   */
+  async reorderVendors(ids: string[]): Promise<Vendor[]> {
+    await this.vendorsRepository.manager.transaction(async (m) => {
+      const found: Array<{ id: string }> = await m.query(`SELECT id FROM vendors WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [ids]);
+      if (found.length !== ids.length) {
+        throw new BadRequestException({ message: 'The list contains a store that does not exist. Reload the page and try again.', details: { code: 'VENDOR_ORDER_UNKNOWN_STORE' } });
+      }
+      await m.query(`UPDATE vendors SET display_order = NULL WHERE display_order IS NOT NULL AND NOT (id = ANY($1::uuid[]))`, [ids]);
+      await m.query(
+        `UPDATE vendors v SET display_order = o.ord, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord)
+          WHERE v.id = o.id AND v.display_order IS DISTINCT FROM o.ord`,
+        [ids],
+      );
+    });
+    return this.listVendors();
   }
 
   async getVendor(id: string): Promise<Vendor> {

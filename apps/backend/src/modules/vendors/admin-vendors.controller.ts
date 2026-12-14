@@ -11,6 +11,7 @@ import { Permission } from '../permissions/permission.enum';
 import { AdminVendorsService } from './admin-vendors.service';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
+import { ReorderVendorsDto } from './dto/reorder-vendors.dto';
 import { CreateVendorBranchDto } from './dto/create-vendor-branch.dto';
 import { UpdateVendorBranchDto } from './dto/update-vendor-branch.dto';
 
@@ -53,6 +54,13 @@ export class AdminVendorsController {
   async list() {
     const vendors = await this.adminVendorsService.listVendors();
     return { data: vendors };
+  }
+
+  /** PD-045: the order customers see the stores in by default (one order for all stores; each sector shows its stores in it). */
+  @Post('reorder')
+  @RequiresPermission(Permission.MANAGE_VENDORS)
+  async reorder(@Body() dto: ReorderVendorsDto) {
+    return { data: await this.adminVendorsService.reorderVendors(dto.ids) };
   }
 
   @Get(':id')
