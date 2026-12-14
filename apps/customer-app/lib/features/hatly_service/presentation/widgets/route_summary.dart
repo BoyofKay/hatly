@@ -16,8 +16,12 @@ class RouteSummary extends StatelessWidget {
     this.destinationHint,
     this.originIsAddress = false,
     this.destinationIsAddress = false,
+    this.destinationIsPlaceholder = false,
     this.addressLabel,
   });
+
+  /// Owner 2026-12-14: an empty To that is still to be chosen (Wasally) shows its hint as a muted placeholder, not as a warning.
+  final bool destinationIsPlaceholder;
 
   /// Owner UAT 2026-11-29: the delivery address in use (default, or the one picked) — shown on the address end.
   final String? addressLabel;
@@ -70,6 +74,7 @@ class RouteSummary extends StatelessWidget {
           hint: destinationHint,
           onChange: onChangeDestination,
           isAddressEnd: destinationIsAddress,
+          isPlaceholder: destinationIsPlaceholder,
           addressLabel: addressLabel,
         ),
       ],
@@ -87,9 +92,11 @@ class RouteEndpointRow extends StatelessWidget {
     this.hint,
     this.onChange,
     this.isAddressEnd = false,
+    this.isPlaceholder = false,
     this.addressLabel,
   });
 
+  final bool isPlaceholder;
   final bool isAddressEnd;
   final String? addressLabel;
   final String rowKey;
@@ -106,16 +113,25 @@ class RouteEndpointRow extends StatelessWidget {
     final e = endpoint;
     final addressEnd = isAddressEnd || (e?.isAddress ?? false);
     final missing = e == null && !addressEnd;
+    final placeholder = missing && isPlaceholder;
+    // Owner 2026-12-14: a service default is shown as "the default point", never by its configured name.
     final text = e == null
         ? (addressEnd
             ? (addressLabel ?? l10n.routeYourAddressEnd)
             : (hint ?? l10n.routeNotSet))
-        : (e.label.isNotEmpty ? e.label : l10n.routeSelectedPointLabel);
+        : e.isDefault
+            ? l10n.routeDefaultPointName
+            : (e.label.isNotEmpty ? e.label : l10n.routeSelectedPointLabel);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Icon(addressEnd ? Icons.home_outlined : icon,
-            size: 20, color: missing ? p.urgent : p.accent),
+            size: 20,
+            color: placeholder
+                ? p.textMuted
+                : missing
+                    ? p.urgent
+                    : p.accent),
         const SizedBox(width: HatlySpacing.sm),
         Expanded(
           child: Column(
@@ -160,8 +176,12 @@ class RouteEndpointRow extends StatelessWidget {
                 text,
                 key: Key('$rowKey-label'),
                 style: context.type.body.copyWith(
-                  fontWeight: FontWeight.w600,
-                  color: missing ? p.urgent : null,
+                  fontWeight: placeholder ? FontWeight.w400 : FontWeight.w600,
+                  color: placeholder
+                      ? p.textMuted
+                      : missing
+                          ? p.urgent
+                          : null,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

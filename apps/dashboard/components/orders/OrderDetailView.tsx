@@ -274,9 +274,15 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                       {segment.items.map((item) => (
                         <HatlyServiceItem key={item.id} item={item} orderStatus={detail.status} canConfirm={canConfirmPrices} onChanged={refresh} />
                       ))}
-                      {segment.hatlyService?.serviceType === 'BUY_FROM_PLACE' && !detail.externalKind && segment.hatlyService?.feeCalculation?.chargeMinor != null
-                        && segment.hatlyService?.feeCalculation?.places == null && segment.items[0] && !['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY'].includes(detail.status) && (
-                        <HatlyPlacesControl itemId={segment.items[0].id} canSet={canConfirmPrices} onChanged={refresh} />
+                      {segment.hatlyService?.serviceType === 'BUY_FROM_PLACE' && !detail.externalKind && segment.hatlyService?.feeCalculation?.chargeMinor != null && segment.items[0] && (
+                        <HatlyPlacesControl
+                          itemId={segment.items[0].id}
+                          canSet={canConfirmPrices}
+                          currentPlaces={segment.hatlyService.feeCalculation.places ?? null}
+                          locked={['DELIVERED', 'CANCELLED', 'FAILED_DELIVERY'].includes(detail.status)
+                            || detail.segments.some((sg) => sg.items.some((i) => i.actualAmountMinor != null))}
+                          onChanged={refresh}
+                        />
                       )}
                       <PickupPhotos urls={detail.pickupPhotos?.[segment.id] ?? []} />
                     </>

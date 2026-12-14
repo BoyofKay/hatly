@@ -356,7 +356,7 @@ class _RouteEndpointSheetState extends ConsumerState<_RouteEndpointSheet> {
                   minimumSize: const Size.fromHeight(HatlyTouch.minTarget)),
               onPressed: () => Navigator.of(context)
                   .pop(const RouteEndpointChoice.defaultPoint()),
-              child: Text('${l10n.routeUseDefault}: ${defaultEndpoint.label}',
+              child: Text(l10n.routeUseDefault,
                   textAlign: TextAlign.center),
             ),
           ],

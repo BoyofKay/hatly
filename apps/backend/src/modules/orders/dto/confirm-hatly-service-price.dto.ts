@@ -25,10 +25,13 @@ export class ConfirmHatlyServicePriceDto {
   places?: number;
 }
 
-/** PD-046 (owner 2026-12-14): Operations may set the number of places on its own (e.g. a request that goes ahead without a price). */
+/**
+ * PD-046 (owner 2026-12-14): Operations may set the number of places on its own (e.g. a request that goes ahead without a price). 1 confirms
+ * the request is from one place (no extra fee).
+ */
 export class SetHatlyPlacesDto {
   @IsInt()
-  @Min(2)
+  @Min(1)
   @Max(10)
   places!: number;
 }

@@ -1115,6 +1115,11 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
+  String checkoutBreakdownAdditionalPlaces(int count) {
+    return 'أماكن إضافية ($count)';
+  }
+
+  @override
   String get checkoutBreakdownDistance => 'المسافة';
 
   @override
@@ -2341,6 +2346,12 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get routeUseDefault => 'استخدام النقطة الافتراضية';
+
+  @override
+  String get routeDefaultPointName => 'النقطة الافتراضية';
+
+  @override
+  String get wasallyDestinationPlaceholder => 'اختر المكان اللي عاوز توصل ليه';
 
   @override
   String get routeConfirmPoint => 'تأكيد هذه النقطة';

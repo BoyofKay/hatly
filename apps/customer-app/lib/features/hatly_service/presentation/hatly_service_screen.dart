@@ -100,6 +100,10 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   RouteEndpoint? _originChoice;
   RouteEndpoint? _destinationChoice;
 
+  /// Owner 2026-12-14: Wasally's To starts EMPTY ("choose the destination") — the default is no longer pre-selected; the customer picks a
+  /// place or taps "use the default point" in the sheet. True once they have chosen (a place or the default).
+  bool _wasallyDestinationPicked = false;
+
   RouteEndpoint? _effectiveOrigin(RouteDefaults d) =>
       _originChoice ??
       (_serviceType == HatlyServiceType.buyFromPlace ? d.hatlyOrigin : null);
@@ -107,8 +111,9 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
   RouteEndpoint? _effectiveDestination(RouteDefaults d) =>
       switch (_serviceType) {
         HatlyServiceType.buyFromPlace => null, // the delivery address
-        HatlyServiceType.deliverToPlace =>
-          _destinationChoice ?? d.wasallyDestination,
+        HatlyServiceType.deliverToPlace => _wasallyDestinationPicked
+            ? (_destinationChoice ?? d.wasallyDestination)
+            : null,
         _ => null,
       };
 
@@ -341,6 +346,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
         _originChoice = choice.useDefault ? null : choice.endpoint;
       } else {
         _destinationChoice = choice.useDefault ? null : choice.endpoint;
+        _wasallyDestinationPicked = true;
       }
     });
   }
@@ -471,6 +477,7 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                   if (t != _serviceType) {
                     _originChoice = null;
                     _destinationChoice = null;
+                    _wasallyDestinationPicked = false;
                   }
                   _serviceType = t;
                 }),
@@ -484,7 +491,11 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
                 origin: route.origin,
                 destination: route.destination,
                 originHint: l10n.routeDefaultMissingHint,
-                destinationHint: l10n.routeDefaultMissingHint,
+                // Owner 2026-12-14: an empty Wasally To is a prompt to choose, not an error.
+                destinationHint: !isBuy && existingGroup == null
+                    ? l10n.wasallyDestinationPlaceholder
+                    : l10n.routeDefaultMissingHint,
+                destinationIsPlaceholder: !isBuy && existingGroup == null,
                 originIsAddress: !isBuy &&
                     (existingGroup?.adHocServiceType ?? _serviceType) != null &&
                     route.origin == null,
@@ -554,6 +565,7 @@ class _FormPhase extends StatelessWidget {
     required this.onEditDestination,
     this.originIsAddress = false,
     this.destinationIsAddress = false,
+    this.destinationIsPlaceholder = false,
     this.addressLabel,
     required this.errorMessage,
     required this.onChanged,
@@ -586,6 +598,7 @@ class _FormPhase extends StatelessWidget {
   final VoidCallback? onEditDestination;
   final bool originIsAddress;
   final bool destinationIsAddress;
+  final bool destinationIsPlaceholder;
   final String? addressLabel;
   final String? errorMessage;
   final VoidCallback onChanged;
@@ -805,6 +818,7 @@ class _FormPhase extends StatelessWidget {
                   onChangeDestination: onEditDestination,
                   originIsAddress: originIsAddress,
                   destinationIsAddress: destinationIsAddress,
+                  destinationIsPlaceholder: destinationIsPlaceholder,
                   addressLabel: addressLabel,
                 ),
                 if (errorMessage != null) ...[
