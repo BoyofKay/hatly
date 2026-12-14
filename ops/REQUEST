@@ -1,3 +1,2 @@
-ACTION=order-trace
-ARG=qa 186 187 189
-# requested 2026-12-13: why QA orders 186, 187, 189 were not auto-assigned (read-only).
+ACTION=qa-update
+# requested 2026-12-14 by owner ("Yes, and deploy to both QA and Prod"): QA = main d7e09873 (PR #121 names by language, #122 order-trace, #123 PD-044 Wasaly without pin).
