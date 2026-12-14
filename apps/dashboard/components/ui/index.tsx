@@ -279,10 +279,12 @@ export interface Column<T> {
  * Server-paginated table. ≥ md: a real <table> (horizontal scroll when needed). < md: one card per row, every column labelled.
  * Loading shows skeleton rows, errors show a retry, an empty result is explicit (never a blank panel).
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard }: {
+export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard, rowProps }: {
   columns: Column<T>[]; rows: T[] | undefined; rowKey: (r: T) => string; loading?: boolean; error?: string | null; status?: number | null; onRetry?: () => void; emptyTitle?: string; emptyHint?: string; onRowClick?: (r: T) => void; footer?: ReactNode;
   /** Phone layout: a purpose-built compact card per row instead of one labelled line per column. */
   renderCard?: (r: T) => ReactNode;
+  /** Extra row attributes (e.g. drag to sort from `useDragSort().rowProps`); its className is added to the row's own. */
+  rowProps?: (r: T) => ({ className?: string } & Record<string, unknown>) | undefined;
 }) {
   const { t } = useLang();
   if (error && !rows) return <ErrorState message={error} status={status} onRetry={onRetry} />;
@@ -299,7 +301,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, status, on
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-gray-100 ${onRowClick ? 'cursor-pointer hover:bg-gray-50' : ''}`}>
+              <tr key={rowKey(r)} {...(rowProps?.(r) ?? {})} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`border-b border-gray-100 ${onRowClick ? 'cursor-pointer hover:bg-gray-50' : ''} ${rowProps?.(r)?.className ?? ''}`}>
                 {columns.map((c) => <td key={c.key} className={`px-3 py-2 align-middle ${c.align === 'end' ? 'text-end tabular-nums' : 'text-start'} ${c.className ?? ''}`}>{c.cell(r)}</td>)}
               </tr>
             ))}
@@ -309,7 +311,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, status, on
       </div>
       <ul className="divide-y divide-gray-100 md:hidden">
         {rows.map((r) => (
-          <li key={rowKey(r)} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`px-3 py-3 ${renderCard ? '' : 'space-y-1'} ${onRowClick ? 'cursor-pointer active:bg-gray-50' : ''}`}>
+          <li key={rowKey(r)} {...(rowProps?.(r) ?? {})} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`px-3 py-3 ${renderCard ? '' : 'space-y-1'} ${onRowClick ? 'cursor-pointer active:bg-gray-50' : ''} ${rowProps?.(r)?.className ?? ''}`}>
             {renderCard ? renderCard(r) : columns.map((c) => (
               <div key={c.key} className="flex items-start justify-between gap-3 text-sm">
                 <span className="shrink-0 text-xs text-gray-500">{c.header}</span>

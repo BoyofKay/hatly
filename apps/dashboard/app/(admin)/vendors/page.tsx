@@ -1,9 +1,11 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Badge, Button, Card, DataTable, FilterBar, KpiCard, LabeledInput, LabeledSelect, PageHeader } from '../../../components/ui';
-import { type Vendor } from '../../../lib/api/admin-vendors';
+import { reorderVendors, type Vendor } from '../../../lib/api/admin-vendors';
+import { useDragSort } from '../../../components/ui/DragSort';
+import { apiErrorMessage } from '../../../lib/api/errors';
 import { useApi } from '../../../lib/ui/api';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
@@ -23,11 +25,29 @@ export default function VendorsPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Vendor | null>(null);
 
-  const all = list.data ?? [];
+  // PD-045: the list is in the order customers see the stores. Arranging works on the whole list, so only while no filter is set.
+  const [ordered, setOrdered] = useState<Vendor[] | null>(null);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  useEffect(() => setOrdered(null), [list.data]); // fresh data from the server replaces the local copy (after a save, add or delete)
+  const all = ordered ?? list.data ?? [];
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     return all.filter((v) => (status === '' || (status === 'ACTIVE') === v.isActive) && (!needle || `${v.name} ${v.nameAr ?? ''}`.toLowerCase().includes(needle)));
   }, [all, q, status]);
+  const canArrange = can('MANAGE_VENDORS') && q.trim() === '' && status === '';
+  const saveOrder = async (ids: string[]) => {
+    setOrderError(null);
+    setOrdered(ids.map((id) => all.find((v) => v.id === id)!).filter(Boolean));
+    try {
+      setOrdered(await reorderVendors(ids));
+      list.reload();
+    } catch (err) {
+      setOrderError(apiErrorMessage(err, t('The new order was not saved.', 'لم يتم حفظ الترتيب الجديد.')));
+      setOrdered(null);
+      list.reload();
+    }
+  };
+  const sort = useDragSort(all.map((v) => v.id), (ids) => void saveOrder(ids), 'vendors');
 
   return (
     <div>
@@ -45,8 +65,15 @@ export default function VendorsPage() {
         <div className="w-64"><LabeledInput label={t('Search by name', 'بحث بالاسم')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="w-44"><LabeledSelect label={t('Status', 'الحالة')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('Any', 'الكل')}</option><option value="ACTIVE">{t('Active', 'مفعّل')}</option><option value="INACTIVE">{t('Inactive', 'غير مفعّل')}</option></LabeledSelect></div>
       </FilterBar>
+      <p className="mb-2 text-sm text-gray-500">
+        {canArrange
+          ? t('Customers see the stores in this order (each section shows its own stores in it). Drag the dots or use the arrows; it is saved at once. Stores never moved follow, newest first.', 'يرى العملاء المتاجر بهذا الترتيب (كل قسم يعرض متاجره به). اسحب النقاط أو استخدم الأسهم، ويُحفظ فورًا. المتاجر التي لم تُرتَّب تأتي بعدها، الأحدث أولًا.')
+          : can('MANAGE_VENDORS') ? t('Clear the filters to arrange the stores.', 'امسح الفلاتر لترتيب المتاجر.') : null}
+      </p>
+      {orderError && <p role="alert" className="mb-2 text-sm text-red-700">{orderError}</p>}
       <Card pad={false}>
         <DataTable
+          rowProps={canArrange ? (v) => sort.rowProps(v.id) : undefined}
           rows={list.data ? rows : undefined}
           rowKey={(v) => v.id}
           loading={list.loading}
@@ -55,6 +82,14 @@ export default function VendorsPage() {
           onRetry={list.reload}
           emptyTitle={all.length === 0 ? t('No vendors yet. Create one to get started.', 'لا يوجد موردون بعد. أنشئ واحدًا للبدء.') : t('No vendor matches the filters.', 'لا يوجد مورد يطابق الفلاتر.')}
           columns={[
+            ...(canArrange
+              ? [{ key: 'order', header: t('Order', 'الترتيب'), cell: (v: Vendor) => (
+                  <span className="flex items-center gap-1.5">
+                    {sort.handle(v.id, t(`Drag to reorder ${v.name}`, `اسحب لترتيب ${v.nameAr || v.name}`))}
+                    <span className="tabular-nums text-xs text-gray-500">{v.displayOrder ?? '—'}</span>
+                  </span>
+                ) }]
+              : []),
             { key: 'n', header: t('Vendor', 'المورد'), cell: (v) => <Link href={`/vendors/${v.id}`} className="font-medium text-hatly-orangeDark hover:underline"><bdi>{locale === 'ar' && v.nameAr ? v.nameAr : v.name}</bdi></Link> },
             { key: 'o', header: t('Other name', 'الاسم الآخر'), cell: (v) => <bdi className="text-gray-500">{locale === 'ar' ? v.name : v.nameAr ?? '—'}</bdi> },
             { key: 's', header: t('Status', 'الحالة'), cell: (v) => (v.isActive ? <Badge tone="green">{t('Active', 'مفعّل')}</Badge> : <Badge tone="gray">{t('Inactive', 'غير مفعّل')}</Badge>) },
