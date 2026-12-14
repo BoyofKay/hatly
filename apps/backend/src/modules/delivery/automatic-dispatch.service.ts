@@ -191,6 +191,12 @@ export class AutomaticDispatchService implements OnModuleInit, OnModuleDestroy {
       const excluded = new Set(options.excludeDriverIds ?? []);
       const candidateDriverIds = (await this.driverRankingService.rankCandidates(order)).filter((id) => !excluded.has(id));
 
+      if (candidateDriverIds.length === 0 && typeof this.driverRankingService.hasStartPoint === 'function' && !(await this.driverRankingService.hasStartPoint(order))) {
+        // Owner 2026-12-14: say the real reason — the order has no map location to choose a driver from (not "no driver online").
+        await this.recordAttempt(orderId, 'NO_ELIGIBLE_DRIVER', null, 'The order has no map location to choose a driver from — assign a driver manually.');
+        await this.raiseAlert(orderId, 'NO_ELIGIBLE_DRIVER', 'The order has no map location to choose a driver from — assign a driver manually.');
+        return;
+      }
       if (candidateDriverIds.length === 0) {
         // Ranking itself produced nothing — distinct from DeliveryAssignmentService's own `dispatch.assignment_failed` (candidates existed
         // but every one of them was unavailable/lost the lock race); no assignment attempt was even made here.

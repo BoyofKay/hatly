@@ -88,6 +88,11 @@ export class DriverRankingService {
    * unfiltered fallback. See this method's own final report for the
    * operational implication.
    */
+  /** Whether automatic assignment has a starting point for this order (store, pickup pin, customer pin or neighbourhood centre). */
+  async hasStartPoint(order: Order): Promise<boolean> {
+    return (await this.resolveFirstPickupPoint(order)) != null;
+  }
+
   async rankCandidates(order: Order, opts: { zoneRule?: boolean } = {}): Promise<string[]> {
     const firstPickupPoint = await this.resolveFirstPickupPoint(order);
     if (!firstPickupPoint) {
@@ -258,6 +263,23 @@ export class DriverRankingService {
     return [...driverIds].sort((a, b) => (last.get(a) ?? 0) - (last.get(b) ?? 0) || a.localeCompare(b));
   }
 
+  /** PD-044: the neighbourhood's centre point, else its service area's centre; null when neither is known. */
+  async zoneCentre(zoneId: string | null): Promise<GeoPoint | null> {
+    if (!zoneId) return null;
+    const query = (this.driversRepository as unknown as { query?: (sql: string, p: unknown[]) => Promise<any[]> }).query;
+    const rows: Array<{ lat: number | null; lng: number | null }> =
+      (await query?.call(
+        this.driversRepository,
+        `SELECT CASE WHEN z.representative_latitude IS NOT NULL AND z.representative_longitude IS NOT NULL THEN z.representative_latitude ELSE a.center_latitude END AS lat,
+                CASE WHEN z.representative_latitude IS NOT NULL AND z.representative_longitude IS NOT NULL THEN z.representative_longitude ELSE a.center_longitude END AS lng
+           FROM delivery_zones z LEFT JOIN service_areas a ON a.id = z.service_area_id WHERE z.id = $1`,
+        [zoneId],
+      )) ?? [];
+    const r = rows[0];
+    if (!r || r.lat == null || r.lng == null) return null;
+    return { latitude: Number(r.lat), longitude: Number(r.lng) };
+  }
+
   private async isBicycleDriver(driver: Driver): Promise<boolean> {
     if (!driver.vehicleTypeId) return false;
     if (driver.vehicleType) return driver.vehicleType.isBicycle;
@@ -304,12 +326,13 @@ export class DriverRankingService {
         if (firstSegment.adHocPickupLatitudeSnapshot == null || firstSegment.adHocPickupLongitudeSnapshot == null) return null;
         return { latitude: firstSegment.adHocPickupLatitudeSnapshot, longitude: firstSegment.adHocPickupLongitudeSnapshot };
       }
-      // DELIVER_TO_PLACE — starting point is the customer's own address. PD-009: an address located only by its Delivery Zone
-      // has no point to rank from; no coordinate is invented (not even the zone's representative one), so the order is left to
-      // manual dispatch — the same fail-closed outcome as any other unresolvable pickup.
+      // DELIVER_TO_PLACE — starting point is the customer's own address.
       const snapshot = order.deliveryAddressSnapshot;
-      if (!snapshot || snapshot.latitude == null || snapshot.longitude == null) return null;
-      return { latitude: snapshot.latitude, longitude: snapshot.longitude };
+      if (!snapshot) return null;
+      if (snapshot.latitude != null && snapshot.longitude != null) return { latitude: snapshot.latitude, longitude: snapshot.longitude };
+      // PD-044 (owner 2026-12-14, amends PD-009 for driver choice only): an address located only by its neighbourhood starts from that
+      // neighbourhood's centre point (else its service area's centre). Used ONLY to pick the driver — never for a price or shown to anyone.
+      return this.zoneCentre(snapshot.deliveryZone?.id ?? null);
     }
 
     // CATALOG
