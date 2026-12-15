@@ -53,7 +53,6 @@ export const NAV: NavGroup[] = [
       { href: '/operations', en: 'Operations board', ar: 'لوحة التشغيل', perms: P.orders },
       { href: '/stores-now', en: 'Stores now', ar: 'المتاجر الآن', perms: P.orders },
       { href: '/order-management', en: 'Orders', ar: 'الطلبات', perms: P.orders },
-      { href: '/external-orders', en: 'External & direct orders', ar: 'الطلبات الخارجية والمباشرة', perms: ['MANAGE_EXTERNAL_ORDERS'] },
       { href: '/exceptions', en: 'Exceptions', ar: 'الاستثناءات', perms: P.orders },
       { href: '/failed-deliveries', en: 'Failed Deliveries', ar: 'التوصيلات الفاشلة', perms: ['MANAGE_ORDER_ISSUES'] },
       { href: '/manual-transfer', en: 'Manual Transfer', ar: 'التحويل اليدوي', perms: ['VERIFY_MANUAL_PAYMENTS'] },

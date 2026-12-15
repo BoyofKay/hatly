@@ -47,6 +47,11 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  // Owner 2026-12-15: the "External & direct orders" page was removed (its button is on the Operations board; the Orders page has an
+  // "External & direct orders only" filter). Old bookmarks land on Orders.
+  async redirects() {
+    return [{ source: '/external-orders', destination: '/order-management', permanent: false }];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
