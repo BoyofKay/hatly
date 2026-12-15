@@ -1,2 +1,2 @@
-ACTION=qa-update
-# 2026-12-15 owner: PD-049 revised, Pause all stores + per-store list. QA = main f26f9cae (PR #134, no migration).
+ACTION=deploy
+# requested 2026-12-15 by owner ("deploy to the prod"): Production = main f26f9cae (PR #134 PD-049 revised pause all stores; includes PR #133 open/close popup). No migrations. QA updated first (run 49564246515).
