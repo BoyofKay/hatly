@@ -191,14 +191,23 @@ export async function reorderVendors(ids: string[]): Promise<Vendor[]> {
   return res.data.data;
 }
 
-/** Owner 2026-12-15: active branches of active stores, and how many are open now. Permission OPEN_CLOSE_VENDOR_BRANCHES. */
-export async function getBranchesOpenSummary(): Promise<{ active: number; open: number }> {
+/** Owner 2026-12-15 (PD-049). Permission OPEN_CLOSE_VENDOR_BRANCHES. */
+export interface StoresOpenSummary {
+  /** PD-049: the global "Pause all stores" switch. It never changes a store's own open / closed switch. */
+  paused: boolean;
+  active: number;
+  open: number;
+  branches: Array<{ id: string; branchName: string; vendorName: string; vendorNameAr: string | null; isOpen: boolean }>;
+}
+
+/** PD-049: active branches of active stores with their own open / closed switch, and whether all stores are paused. */
+export async function getBranchesOpenSummary(): Promise<StoresOpenSummary> {
   const res = await apiClient.get('/admin/vendor-branches/open-summary');
   return res.data.data;
 }
 
-/** Owner 2026-12-15: open or close every active branch of every active store at once. */
-export async function setAllBranchesOpen(open: boolean): Promise<{ changed: number; active: number; open: number }> {
-  const res = await apiClient.patch('/admin/vendor-branches/open-all', { open });
+/** PD-049: pause or resume all stores at once. Each store keeps its own switch, so resuming brings it back exactly as it was. */
+export async function setStoresPaused(paused: boolean): Promise<StoresOpenSummary> {
+  const res = await apiClient.patch('/admin/vendor-branches/pause', { paused });
   return res.data.data;
 }

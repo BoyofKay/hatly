@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 import { DataSource } from 'typeorm';
+import { storesPaused } from '../../common/branch-availability';
 import { AdminDispatchService } from './admin-dispatch.service';
 import { ACTIVE_DRIVER_ORDER_STATUSES } from './driver-capacity';
 import { failedDeliveryHandledSql } from '../failed-delivery-resolution/failed-delivery-handled.sql';
@@ -156,7 +157,9 @@ export class OperationsBoardService {
     }
     const counts: Record<string, number> = {};
     for (const i of items) counts[i.reason] = (counts[i.reason] ?? 0) + 1;
-    return { items, counts, totalLive: total, truncated: total > items.length, generatedAt: new Date(now).toISOString() };
+    // PD-049: "Pause all stores" is on — the board says so, so nobody forgets it.
+    const storesPausedNow = await storesPaused(this.ds);
+    return { items, counts, totalLive: total, truncated: total > items.length, storesPaused: storesPausedNow, generatedAt: new Date(now).toISOString() };
   }
 
   /**
