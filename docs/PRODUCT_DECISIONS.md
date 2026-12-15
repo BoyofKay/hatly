@@ -1057,7 +1057,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 
 ### PD-039 — Owner decisions of 2026-12-13: External and Direct orders created by Operations (APPROVED; same iteration)
 
-- **Created in the admin panel** (Orders → *External & direct orders* / «الطلبات الخارجية والمباشرة»), with the new permission **External and direct orders** / «الطلبات الخارجية والمباشرة» (`MANAGE_EXTERNAL_ORDERS`).
+- **Created in the admin panel** (Operations board → *+ New external / direct order*), with the new permission **External and direct orders** / «الطلبات الخارجية والمباشرة» (`MANAGE_EXTERNAL_ORDERS`).
 - **Two kinds, labelled in the admin panel and the driver app:**
   - **External order** / «طلب خارجي» — a store needs a Hatly driver.
   - **Direct order** / «طلب مباشر» — a customer ordered by phone or WhatsApp.
@@ -1079,7 +1079,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 ### PD-040 — Owner decisions of 2026-12-13 (second round): price 0, the external-order button, automatic dispatch of External orders, several stores (APPROVED; `iteration/2026-12-13b-pricing-zero-external-form`) — *the decline on orders with menu items amended by PD-041*
 
 - **Price 0 with a reason:** Operations may confirm a price-needed item at **0 EGP**, only with a written reason (at least 5 characters, up to 500). The reason is stored with the price, shown on the admin order next to the price, and enforced by the database. A 0 price never creates a "Hatly owes the driver" amount. Stores and drivers still cannot enter 0.
-- **New external / direct order button:** on *External & direct orders* the form is hidden behind **+ New external / direct order** at the top right and opens when clicked. The same button sits beside the board search on **Home and Orders** and opens the same form in a popup (permission *External and direct orders*). The **store** and **neighbourhood / village** lists can be searched by typing (Arabic and English).
+- **New external / direct order button:** beside the board search on **Home and Orders** (Operations board); it opens the form in a popup (permission *External and direct orders*). *Owner 2026-12-15:* the separate *External & direct orders* page was removed as a duplicate; the **Orders** page lists these orders with the others (with their badge) and has an **"External & direct orders only"** filter under *More filters*. Old links to the page open Orders. The **store** and **neighbourhood / village** lists can be searched by typing (Arabic and English).
 - **External orders are dispatched automatically** like every order: dispatch starts from the pickup Operations gave (pin, else the store, else Hatly's default point). Before this, an External order without a drop-off pin found no starting point, so no driver was suggested (HT-100168).
 - **Orders from several stores where only one has a custom request** (price switch ON):
   - only the store with the custom request waits for the customer's acceptance before **Ready**; a menu-only store marks Ready and hands its part to the driver at once;
