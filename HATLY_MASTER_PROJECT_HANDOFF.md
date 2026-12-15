@@ -52,6 +52,9 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-15 15:38 UTC — PRODUCTION RELEASE of main `3c3e1c0d` (PR #133 + #134 PD-049 "Open / close stores & services" popup with **Pause all stores** (`STORES_PAUSED`, keeps each store's own switch) and per-store list; PR #135 page-header buttons on the end side), by Claude (owner-authorized: "deploy to the prod")
+- QA first: run 49564246515 (main f26f9cae). Production: run 49577249988, release `20261215T153244Z-322a9bde90f8` (main f26f9cae, backup `hatly-prod-20261215T153438Z.dump`), then run 49578005670, release **`20261215T153607Z-61b8228d76a5`** (main 3c3e1c0d, backup `hatly-prod-20261215T153805Z.dump`). No migrations, health OK. Rollback target: `20261215T130916Z-dc006134a137` (before PD-049). No app builds (server + admin panel only; works for every app version).
+
 ### 2026-12-15 13:11 UTC — PRODUCTION RELEASE of main `751fcf3c` (PR #131: duplicate "External & direct orders" admin page removed; Orders gets an "External & direct orders only" filter; /external-orders redirects to Orders), by Claude (owner-authorized: "deploy to the prod")
 - QA first: run 49545173484. Production: run 49547504035, release **`20261215T130916Z-dc006134a137`**, no migrations, backup `hatly-prod-20261215T131112Z.dump`, health OK. Rollback target: `20261214T192853Z-9958b695b16a`. No app builds (admin panel only).
 
