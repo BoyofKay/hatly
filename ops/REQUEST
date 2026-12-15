@@ -1,2 +1,2 @@
 ACTION=deploy
-# requested 2026-12-15 by owner ("deploy to the prod"): Production = main f26f9cae (PR #134 PD-049 revised pause all stores; includes PR #133 open/close popup). No migrations. QA updated first (run 49564246515).
+# requested 2026-12-15 by owner ("deploy to the prod" + "move the 2 buttons to the right in the English view"): Production = main 3c3e1c0d (PR #135 page header buttons on the end side; dashboard only). No migrations.
