@@ -1,2 +1,2 @@
 ACTION=qa-update
-# 2026-12-15 owner: open / close all stores and services popup (PD-049). QA = main 3df8cea6 (PR #133, no migration).
+# 2026-12-15 owner: PD-049 revised, Pause all stores + per-store list. QA = main f26f9cae (PR #134, no migration).
