@@ -1,2 +1,2 @@
-ACTION=qa-update
-# 2026-12-15 owner: remove the duplicate External & direct orders admin page. QA = main 751fcf3c (PR #131, dashboard only).
+ACTION=deploy
+# requested 2026-12-15 by owner ("deploy to the prod"): Production = main 751fcf3c (PR #131 remove duplicate External & direct orders admin page; PR #130 docs). No migrations. QA updated first (run 49545173484).
