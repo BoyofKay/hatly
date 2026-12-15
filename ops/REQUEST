@@ -1,2 +1,2 @@
-ACTION=deploy
-# requested 2026-12-15 by owner ("deploy to the prod" + "move the 2 buttons to the right in the English view"): Production = main 3c3e1c0d (PR #135 page header buttons on the end side; dashboard only). No migrations.
+ACTION=qa-update
+# 2026-12-15: keep QA on the Production source, main 3c3e1c0d (PR #135 header buttons). No migration.
