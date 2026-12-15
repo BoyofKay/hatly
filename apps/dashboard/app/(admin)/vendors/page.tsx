@@ -11,6 +11,7 @@ import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { VendorFormModal } from '../../../components/admin/VendorFormModal';
+import { OpenCloseModal } from '../../../components/admin/OpenCloseModal';
 
 /**
  * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name and Arabic name; logo upload stays on the store page);
@@ -24,6 +25,8 @@ export default function VendorsPage() {
   const [status, setStatus] = useState('');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Vendor | null>(null);
+  const [openClose, setOpenClose] = useState(false);
+  const canOpenClose = can('OPEN_CLOSE_VENDOR_BRANCHES') || can('MANAGE_BUSINESS_CONFIG');
 
   // PD-045: the list is in the order customers see the stores. Arranging works on the whole list, so only while no filter is set.
   const [ordered, setOrdered] = useState<Vendor[] | null>(null);
@@ -54,8 +57,15 @@ export default function VendorsPage() {
       <PageHeader
         title={t('Vendors', 'الموردون')}
         subtitle={t('Every vendor on the platform. Open a vendor to manage its branches, staff, hours and commission.', 'كل الموردين على المنصة. افتح المورد لإدارة فروعه وموظفيه ومواعيده وعمولته.')}
-        actions={can('MANAGE_VENDORS') ? <Button variant="primary" onClick={() => setOpen(true)}>{t('New Vendor', 'مورد جديد')}</Button> : undefined}
+        actions={(canOpenClose || can('MANAGE_VENDORS')) ? (
+          <div className="flex flex-wrap gap-2">
+            {/* Owner 2026-12-15: close / open all stores and the Hatly services from one popup. */}
+            {canOpenClose && <Button onClick={() => setOpenClose(true)} data-testid="vendors-open-close">{t('Open / close stores & services', 'فتح / إغلاق المتاجر والخدمات')}</Button>}
+            {can('MANAGE_VENDORS') && <Button variant="primary" onClick={() => setOpen(true)}>{t('New Vendor', 'مورد جديد')}</Button>}
+          </div>
+        ) : undefined}
       />
+      <OpenCloseModal open={openClose} onClose={() => { setOpenClose(false); list.reload(); }} />
       <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-xl">
         <KpiCard label={t('Vendors', 'الموردون')} value={num(all.length)} />
         <KpiCard label={t('Active', 'مفعّل')} value={num(all.filter((v) => v.isActive).length)} />
