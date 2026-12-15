@@ -2,6 +2,7 @@ import { haversineDistanceMeters, ServiceAreaResolverService } from '../service-
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Optional, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { storesPaused } from '../../common/branch-availability';
 import { assertNonNegativeUnitPrice, validateOptionSelection } from '../products/option-selection';
 import { sectorAllowsCustomRequests } from '../sectors/entities/marketplace-sector.entity';
 import { Cart, CartStatus } from './entities/cart.entity';
@@ -156,7 +157,8 @@ export class CartService {
         });
       }
 
-      if (!product.vendorBranch.isOpen) {
+      // PD-049: "Pause all stores" closes every store on top of its own switch.
+      if (!product.vendorBranch.isOpen || (await storesPaused(manager))) {
         throw new BadRequestException({
           message: 'This store is currently closed. You can browse its menu, but cannot add items to the cart.',
           details: { code: 'STORE_CLOSED' },
@@ -467,10 +469,11 @@ export class CartService {
       const customBranch = group.vendorBranchId
         ? await this.branchesRepository.findOne({ where: { id: group.vendorBranchId }, relations: { vendor: true } })
         : null;
-      if (!customBranch || !customBranch.isActive || !customBranch.vendor?.isActive || !customBranch.isOpen) {
+      const paused = !!customBranch && (await storesPaused(manager));
+      if (!customBranch || !customBranch.isActive || !customBranch.vendor?.isActive || !customBranch.isOpen || paused) {
         throw new BadRequestException({
           message: 'This store is currently closed or unavailable. Browse its menu and order when it reopens.',
-          details: { code: customBranch?.isOpen === false ? 'STORE_CLOSED' : 'BRANCH_UNAVAILABLE' },
+          details: { code: customBranch?.isOpen === false || paused ? 'STORE_CLOSED' : 'BRANCH_UNAVAILABLE' },
         });
       }
 

@@ -14,7 +14,7 @@ import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { ReorderVendorsDto } from './dto/reorder-vendors.dto';
 import { CreateVendorBranchDto } from './dto/create-vendor-branch.dto';
 import { UpdateVendorBranchDto } from './dto/update-vendor-branch.dto';
-import { SetAllBranchesOpenDto } from './dto/set-all-branches-open.dto';
+import { SetStoresPausedDto } from './dto/set-stores-paused.dto';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 1): Admin-only, no Vendor/Vendor Staff
@@ -127,8 +127,8 @@ export class AdminVendorBranchesController {
   constructor(private readonly adminVendorsService: AdminVendorsService) {}
 
   /**
-   * Owner 2026-12-15: how many active store branches are open right now (for the "Open / close" popup). Declared before `:id` so the
-   * static path is not read as an id.
+   * PD-049 (owner 2026-12-15): the "Open / close" popup — whether all stores are paused, and every active store branch with its own open
+   * switch. Declared before `:id` so the static path is not read as an id.
    */
   @Get('open-summary')
   @RequiresPermission(Permission.OPEN_CLOSE_VENDOR_BRANCHES)
@@ -136,11 +136,13 @@ export class AdminVendorBranchesController {
     return { data: await this.adminVendorsService.branchesOpenSummary() };
   }
 
-  /** Owner 2026-12-15: open or close every active branch of every active store at once (each store can still be changed on its own). */
-  @Patch('open-all')
+  /**
+   * PD-049: pause / resume all stores. Never rewrites a store's own open switch, so resuming brings every store back exactly as it was.
+   */
+  @Patch('pause')
   @RequiresPermission(Permission.OPEN_CLOSE_VENDOR_BRANCHES)
-  async setAllOpen(@Body() dto: SetAllBranchesOpenDto, @CurrentUser() user: AuthenticatedUser) {
-    return { data: await this.adminVendorsService.setAllBranchesOpen(dto.open, user.id) };
+  async setPaused(@Body() dto: SetStoresPausedDto, @CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.adminVendorsService.setStoresPaused(dto.paused, user.id) };
   }
 
   @Post()

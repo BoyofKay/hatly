@@ -1,55 +1,79 @@
 /**
- * Owner 2026-12-15, over real HTTP: one action opens or closes every active store branch; an inactive branch is left alone; only staff
- * with "Open or close branches" may do it.
+ * PD-049 (owner 2026-12-15), over real HTTP: "Pause all stores" closes every store for customers WITHOUT touching each store's own open
+ * switch — so resuming brings each store back exactly as it was (a store closed on purpose stays closed). Each store can still be
+ * opened / closed on its own while paused. Only staff with "Open or close branches" may pause.
  */
 import { bootWorld, World } from './support/world';
-import { Scenario, Actor, expectData } from './support/actors';
+import { Scenario, Actor, expectData, VendorFixture, withQuoteToken } from './support/actors';
 
-describe('E2E — open / close all stores at once', () => {
+describe('E2E — PD-049 pause all stores', () => {
   let world: World;
   let s: Scenario;
   let superAdmin: Actor;
+  let a: VendorFixture;
+  let closedOnPurpose: VendorFixture;
+  let productId: string;
+
+  const pause = (paused: boolean, token = superAdmin.accessToken) => world.api('patch', '/admin/vendor-branches/pause', { token, body: { paused } });
+  const summary = async () => expectData<any>(await world.api('get', '/admin/vendor-branches/open-summary', { token: superAdmin.accessToken }));
+  const shownOpen = async (c: Actor, branchId: string) => (await world.api('get', `/vendor-branches/${branchId}`, { token: c.accessToken })).body.data?.isOpen;
 
   beforeAll(async () => {
     world = await bootWorld();
     s = new Scenario(world);
     superAdmin = await s.superAdmin();
+    await s.configureDeliveryPricing();
+    const area = await s.serviceArea();
+    a = await s.vendor({ name: 'Pause A', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
+    closedOnPurpose = await s.vendor({ name: 'Pause Closed', serviceAreaId: area.id, lat: 30.422, lng: 31.562 });
+    expectData(await world.api('patch', `/admin/vendor-branches/${closedOnPurpose.branchId}/close`, { token: superAdmin.accessToken }));
+    productId = (await s.product(a, { priceMinor: 5000 })).id;
   });
   afterAll(async () => {
+    await pause(false);
     await world?.close();
   });
 
-  const branch = async (id: string) => expectData<any>(await world.api('get', `/admin/vendor-branches/${id}`, { token: superAdmin.accessToken }));
+  it('pausing closes every store for customers; resuming brings each back exactly as it was', async () => {
+    const c = await s.customer();
+    await s.addToCart(c, productId); // a cart filled before the pause
+    expect(await shownOpen(c, a.branchId)).toBe(true);
 
-  it('closes and reopens every active branch; an inactive branch is not opened; the summary follows', async () => {
-    const area = await s.serviceArea();
-    const a = await s.vendor({ name: 'All-close A', serviceAreaId: area.id, lat: 30.421, lng: 31.561 });
-    const b = await s.vendor({ name: 'All-close B', serviceAreaId: area.id, lat: 30.422, lng: 31.562 });
-    const off = await s.vendor({ name: 'All-close Off', serviceAreaId: area.id, lat: 30.423, lng: 31.563 });
-    expectData(await world.api('patch', `/admin/vendor-branches/${off.branchId}/close`, { token: superAdmin.accessToken }));
-    expectData(await world.api('patch', `/admin/vendor-branches/${off.branchId}/deactivate`, { token: superAdmin.accessToken }));
+    const paused = expectData<any>(await pause(true));
+    expect(paused.paused).toBe(true);
+    // each store's own switch is untouched
+    expect(paused.branches.find((b: any) => b.id === a.branchId).isOpen).toBe(true);
+    expect(paused.branches.find((b: any) => b.id === closedOnPurpose.branchId).isOpen).toBe(false);
 
-    const closed = expectData<any>(await world.api('patch', '/admin/vendor-branches/open-all', { token: superAdmin.accessToken, body: { open: false } }));
-    expect(closed.changed).toBeGreaterThanOrEqual(2);
-    expect(closed.open).toBe(0);
-    expect((await branch(a.branchId)).isOpen).toBe(false);
-    expect((await branch(b.branchId)).isOpen).toBe(false);
-    const summary = expectData<any>(await world.api('get', '/admin/vendor-branches/open-summary', { token: superAdmin.accessToken }));
-    expect(summary).toMatchObject({ open: 0 });
-    expect(summary.active).toBe(closed.active);
+    expect(await shownOpen(c, a.branchId)).toBe(false);
+    const add = await world.api('post', '/cart/items', { token: (await s.customer()).accessToken, body: { productId, quantity: 1 } });
+    expect(add.body.error?.details?.code).toBe('STORE_CLOSED');
+    const order = await world.api('post', '/orders', { token: c.accessToken, body: await withQuoteToken(world, c.accessToken, { deliveryAddress: { line1: 'Street 1', latitude: 30.425, longitude: 31.565 }, paymentMethod: 'COD' }) });
+    expect(order.status).toBe(400);
+    expect(order.body.error?.details?.code).toBe('BRANCH_TEMPORARILY_CLOSED');
+    expect(expectData<any>(await world.api('get', '/admin/operations/board', { token: superAdmin.accessToken })).storesPaused).toBe(true);
 
-    const opened = expectData<any>(await world.api('patch', '/admin/vendor-branches/open-all', { token: superAdmin.accessToken, body: { open: true } }));
-    expect(opened.open).toBe(opened.active);
-    expect((await branch(a.branchId)).isOpen).toBe(true);
-    expect((await branch(off.branchId)).isOpen).toBe(false); // inactive: left as it is
-    // a repeat changes nothing
-    expect(expectData<any>(await world.api('patch', '/admin/vendor-branches/open-all', { token: superAdmin.accessToken, body: { open: true } })).changed).toBe(0);
+    const resumed = expectData<any>(await pause(false));
+    expect(resumed.paused).toBe(false);
+    expect(await shownOpen(c, a.branchId)).toBe(true);
+    expect(await shownOpen(c, closedOnPurpose.branchId)).toBe(false); // closed on purpose: still closed
+  });
+
+  it('a store can be opened or closed on its own while paused; it takes effect when the pause ends', async () => {
+    expectData(await pause(true));
+    expectData(await world.api('patch', `/admin/vendor-branches/${closedOnPurpose.branchId}/open`, { token: superAdmin.accessToken }));
+    const c = await s.customer();
+    expect(await shownOpen(c, closedOnPurpose.branchId)).toBe(false); // still paused
+    expect((await summary()).branches.find((b: any) => b.id === closedOnPurpose.branchId).isOpen).toBe(true);
+    expectData(await pause(false));
+    expect(await shownOpen(c, closedOnPurpose.branchId)).toBe(true);
   });
 
   it('needs the "open or close branches" permission and a true / false value', async () => {
     const plain = await s.admin([]);
-    expect((await world.api('patch', '/admin/vendor-branches/open-all', { token: plain.accessToken, body: { open: false } })).status).toBe(403);
+    expect((await pause(true, plain.accessToken)).status).toBe(403);
     expect((await world.api('get', '/admin/vendor-branches/open-summary', { token: plain.accessToken })).status).toBe(403);
-    expect((await world.api('patch', '/admin/vendor-branches/open-all', { token: superAdmin.accessToken, body: { open: 'no' } })).status).toBe(400);
+    expect((await world.api('patch', '/admin/vendor-branches/pause', { token: superAdmin.accessToken, body: { paused: 'yes' } })).status).toBe(400);
+    expect((await summary()).paused).toBe(false);
   });
 });

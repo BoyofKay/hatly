@@ -1150,12 +1150,15 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
-### PD-049 — Owner decision of 2026-12-15: open / close all stores and the services from one popup (APPROVED; `iteration/2026-12-15-close-all-stores`)
+### PD-049 — Owner decision of 2026-12-15: open / close stores and the services from one popup (APPROVED; revised the same day after QA, `iteration/2026-12-15-pause-all-stores`)
 - **Stores → Vendors** has an **"Open / close stores & services"** button. Its popup has on/off switches that save at once:
-  - **All stores:** opens or closes every active branch of every active store in one step (asks to confirm and shows "N of M open"). Closed stores stay visible, greyed out, and take no new orders; orders already placed carry on. Inactive stores are left alone. Each store can still be opened or closed on its own page.
+  - **Pause all stores** (global): closes every store for customers in one step, *without* changing any store's own open / closed switch (business setting `STORES_PAUSED`, unset = not paused). Turning it off brings every store back exactly as it was — a store that was closed on purpose stays closed. Asks to confirm; while on, the popup and the **Operations board** show a red "All stores are paused" banner. Closed stores stay visible, greyed out, and take no new orders (add to cart and placing an order are refused by the server); orders already placed carry on.
+  - **Stores (N of M open)**: an expandable list of every active branch of every active store, with a search box and each store's own on/off switch (the same switch as on the store page). It can be changed during a pause; the change takes effect when the pause ends. Inactive stores are not listed.
   - **Hatly (Buy from a place)**, **Wasaly (Deliver to a place)** and **Store custom requests** (the Hatly bubble in stores) — the same switches as before, with the same effect.
+- Revision note: the first version had one "All stores" switch that rewrote every store's own switch; it showed off with 10 of 11 stores open and lost which stores were closed on purpose, so it was replaced by the pause above before reaching Production.
 - Those three service switches were **removed from Settings** (they live only in this popup now; the stored values are unchanged).
-- Permissions: *Open or close branches* for the stores switch; *Business settings* for the service switches.
+- Permissions: *Open or close branches* for the pause and the store switches; *Business settings* for the service switches.
+- Server-only for customers: works for every app version; no app release needed.
 
 ### PD-048 — Owner decision of 2026-12-14 (UAT): Wasaly destination starts empty; the default point is not named (APPROVED; `iteration/2026-12-14b-hatly-places-fixes`)
 - **Wasaly (وصّلي لمكان)** keeps both points (From / To) and its rules. Only the form changes: the **To** no longer starts on the default point — it shows a placeholder, **"Choose the destination location" / "اختر المكان اللي عاوز توصل ليه"**, and the request cannot continue until the customer chooses a place, a saved address or **"Use the default point"**.

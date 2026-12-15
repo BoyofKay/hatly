@@ -165,6 +165,7 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.HATLY_SERVICE_ENABLED, // unset = on
   BusinessConfigKey.WASALY_SERVICE_ENABLED, // unset = on
   BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED, // unset = on
+  BusinessConfigKey.STORES_PAUSED, // unset = not paused (PD-049)
   ...SMS_FLOW_KEYS, // unset = off (PD-034)
   BusinessConfigKey.DISPATCH_ONE_ZONE_PER_DRIVER, // unset = off
   BusinessConfigKey.DISPATCH_ON_THE_WAY_METERS, // unset = 1500 m
@@ -311,6 +312,10 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.STORE_CUSTOM_REQUESTS_ENABLED]: {
     valid: (v) => typeof v === 'boolean',
     message: 'STORE_CUSTOM_REQUESTS_ENABLED must be true or false.',
+  },
+  [BusinessConfigKey.STORES_PAUSED]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'STORES_PAUSED must be true or false.',
   },
   [BusinessConfigKey.DISPATCH_ASSIGNMENT_LEAD_TIME_MINUTES]: {
     valid: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 120,

@@ -56,6 +56,7 @@ function buildHarness(opts: {
     query: async (sql: string) => {
       if (sql.includes('nextval')) return [{ seq: String(orderNumberSeq++) }];
       if (sql.includes('vendor_branch_closures')) return []; // no branch is under a closure in these tests
+      if (sql.includes('STORES_PAUSED')) return [{ paused: false }]; // PD-049: stores not paused
       if (sql.includes('set_config')) return [{ set_config: '' }]; // the stock-ledger context (a no-op for the fake store)
       if (sql.includes('UPDATE stock_movements')) return [[], 0]; // linking placement movements to the order
       throw new Error(`unhandled manager.query: ${sql}`);
