@@ -52,6 +52,9 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-15 13:11 UTC — PRODUCTION RELEASE of main `751fcf3c` (PR #131: duplicate "External & direct orders" admin page removed; Orders gets an "External & direct orders only" filter; /external-orders redirects to Orders), by Claude (owner-authorized: "deploy to the prod")
+- QA first: run 49545173484. Production: run 49547504035, release **`20261215T130916Z-dc006134a137`**, no migrations, backup `hatly-prod-20261215T131112Z.dump`, health OK. Rollback target: `20261214T192853Z-9958b695b16a`. No app builds (admin panel only).
+
 ### 2026-12-14 19:31 UTC — PRODUCTION RELEASE of main `51659590` (PR #127 PD-046 Hatly places + PD-047 offer scope; PR #128 PD-046 UAT fixes + PD-048 Wasaly To; PR #129 Wasaly same-place check), by Claude (owner-authorized: "release to the production")
 - **QA:** server and admin on main `2472c149` (run 49366748877; PR #129 is app-only). QA customer APK **1.23.2+68**: run 49373149706, https://github.com/BoyofKay/hatly/releases/download/customer-qa-v1.23.2-b68-run49373149706/hatly-customer-QA-1.23.2%2B68.apk
 - **Production:** run 49373030338, release **`20261214T192853Z-9958b695b16a`**. Migration `1700014000000-PromotionServiceScope` applied (141 migrations). Backups `hatly-prod-20261214T193059Z.dump` and the uploads archive taken first (off-site not configured). Health check OK (database and Redis up). Rollback target: `20261214T100759Z-b12c3aeeb4db` (undoing the migration returns all-stores deals to covering Hatly/Wasaly and pauses services-only deals; see PD-047).
