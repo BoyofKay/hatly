@@ -87,6 +87,8 @@ function OrdersWorkspace() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [pricing, setPricing] = useState(false);
+  /** Owner 2026-12-15: replaces the removed "External & direct orders" page — show only orders Operations created (PD-039). */
+  const [externalOnly, setExternalOnly] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   // A raw status from an older link (?status=CONFIRMED) that no view matches exactly: shown as a removable chip.
@@ -148,7 +150,7 @@ function OrdersWorkspace() {
   useEffect(() => { loadSummary(); }, [loadSummary]);
   useEffect(() => { loadDrivers(); }, [loadDrivers]);
 
-  const filterKey = JSON.stringify([view, search, payment, branch, from, to, pricing, rawStatus, rawFulfillment]);
+  const filterKey = JSON.stringify([view, search, payment, branch, from, to, pricing, externalOnly, rawStatus, rawFulfillment]);
   useEffect(() => { setPage(1); }, [filterKey]);
 
   const run = useCallback(async (quiet = false) => {
@@ -166,13 +168,14 @@ function OrdersWorkspace() {
         from: from || undefined,
         to: to || undefined,
         hasPendingPricing: pricing ? true : undefined,
+        externalKind: externalOnly ? 'ANY' : undefined,
       });
       setItems(r.data); setTotal(r.meta.total); setLimit(r.meta.limit); setError(null); setNow(Date.now());
     } catch (e: any) {
       setError(apiErrorMessage(e, t('Could not load orders.', 'تعذّر تحميل الطلبات.')));
     } finally { setLoading(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, search, current, view, rawStatus, rawFulfillment, payment, branch, from, to, pricing, t]);
+  }, [page, search, current, view, rawStatus, rawFulfillment, payment, branch, from, to, pricing, externalOnly, t]);
   useEffect(() => { if (ready) void run(); }, [ready, run]);
 
   // Keep the queue live while the tab is on screen.
@@ -223,9 +226,9 @@ function OrdersWorkspace() {
     return list.filter((x) => x.n > 0);
   }, [summary]);
 
-  const moreActive = [payment, branch, from || to, pricing].filter(Boolean).length;
+  const moreActive = [payment, branch, from || to, pricing, externalOnly].filter(Boolean).length;
   const anyFilter = moreActive + (q.trim() ? 1 : 0) + (view !== 'all' ? 1 : 0) + (rawStatus ? 1 : 0);
-  const clearAll = () => { setRawStatus(''); setRawFulfillment(''); setQ(''); setView('all'); setPayment(''); setBranch(''); setFrom(''); setTo(''); setPricing(false); };
+  const clearAll = () => { setRawStatus(''); setRawFulfillment(''); setQ(''); setView('all'); setPayment(''); setBranch(''); setFrom(''); setTo(''); setPricing(false); setExternalOnly(false); };
 
   const onAssigned = (outcome: { ok: boolean; message: string }) => {
     setNotice(outcome.message);
@@ -331,6 +334,10 @@ function OrdersWorkspace() {
             <label className="flex min-h-[40px] items-center gap-2 self-end text-sm text-gray-700">
               <input type="checkbox" checked={pricing} onChange={(e) => setPricing(e.target.checked)} className="h-4 w-4 rounded border-gray-300 text-hatly-orange focus:ring-hatly-orange" />
               {t('Hatly Service price pending', 'سعر خدمة هاتلي معلّق')}
+            </label>
+            <label className="flex min-h-[40px] items-center gap-2 self-end text-sm text-gray-700">
+              <input type="checkbox" checked={externalOnly} onChange={(e) => setExternalOnly(e.target.checked)} data-testid="orders-external-only" className="h-4 w-4 rounded border-gray-300 text-hatly-orange focus:ring-hatly-orange" />
+              {t('External & direct orders only', 'الطلبات الخارجية والمباشرة فقط')}
             </label>
           </div>
         )}
