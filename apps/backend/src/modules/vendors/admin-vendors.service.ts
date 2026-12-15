@@ -1,6 +1,15 @@
 import { readContactPhones } from './contact-phones';
 import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
-import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
+import { BusinessConfigService } from '../business-config/business-config.service';
+import { BusinessConfigKey } from '../business-config/business-config-key.enum';
+
+export interface StoresOpenSummary {
+  paused: boolean;
+  active: number;
+  open: number;
+  branches: Array<{ id: string; branchName: string; vendorName: string; vendorNameAr: string | null; isOpen: boolean }>;
+}
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Vendor } from './entities/vendor.entity';
@@ -34,6 +43,7 @@ export class AdminVendorsService {
     @InjectRepository(VendorBranch) private readonly branchesRepository: Repository<VendorBranch>,
     @InjectRepository(ServiceArea) private readonly serviceAreasRepository: Repository<ServiceArea>,
     private readonly uploads: UploadsService,
+    @Optional() private readonly businessConfigService?: BusinessConfigService,
   ) {}
 
   async createVendor(dto: CreateVendorDto): Promise<Vendor> {
@@ -280,32 +290,34 @@ export class AdminVendorsService {
     return this.branchesRepository.save(branch);
   }
 
-  /** Active branches of active stores, and how many of them are open now. */
-  async branchesOpenSummary(): Promise<{ active: number; open: number }> {
-    const row = await this.branchesRepository
+  /**
+   * PD-049: whether all stores are paused, and every active branch of an active store with its OWN open switch (what each store returns to
+   * when the pause ends). Ordered like the customer app (store display order, then name).
+   */
+  async branchesOpenSummary(): Promise<StoresOpenSummary> {
+    const rows = await this.branchesRepository
       .createQueryBuilder('b')
       .innerJoin('b.vendor', 'v')
       .where('b.isActive = true AND v.isActive = true')
-      .select('COUNT(*)', 'active')
-      .addSelect('COUNT(*) FILTER (WHERE b.isOpen = true)', 'open')
-      .getRawOne<{ active: string; open: string }>();
-    return { active: Number(row?.active ?? 0), open: Number(row?.open ?? 0) };
+      .select(['b.id AS id', 'b.name AS branch_name', 'b.isOpen AS is_open', 'v.name AS vendor_name', 'v.nameAr AS vendor_name_ar'])
+      .orderBy('v.name', 'ASC')
+      .addOrderBy('b.name', 'ASC')
+      .getRawMany<{ id: string; branch_name: string; is_open: boolean; vendor_name: string; vendor_name_ar: string | null }>();
+    const branches = rows.map((r) => ({ id: r.id, branchName: r.branch_name, vendorName: r.vendor_name, vendorNameAr: r.vendor_name_ar ?? null, isOpen: r.is_open === true }));
+    return {
+      paused: (await this.businessConfigService?.get<boolean | null>(BusinessConfigKey.STORES_PAUSED, null)) === true,
+      active: branches.length,
+      open: branches.filter((b) => b.isOpen).length,
+      branches,
+    };
   }
 
-  /**
-   * Owner 2026-12-15: open or close every active branch of every active store in one step. Closed stores stay visible (greyed out) and
-   * take no new orders; orders already placed carry on. Inactive stores / branches are left as they are.
-   */
-  async setAllBranchesOpen(open: boolean, actorUserId?: string): Promise<{ changed: number; active: number; open: number }> {
-    const ids = await this.branchesRepository
-      .createQueryBuilder('b')
-      .innerJoin('b.vendor', 'v')
-      .where('b.isActive = true AND v.isActive = true AND b.isOpen <> :open', { open })
-      .select('b.id', 'id')
-      .getRawMany<{ id: string }>();
-    if (ids.length > 0) await this.branchesRepository.update(ids.map((r) => r.id), { isOpen: open });
-    this.logger.log(`All stores ${open ? 'opened' : 'closed'} by ${actorUserId ?? 'unknown'}: ${ids.length} branch(es) changed`);
-    return { changed: ids.length, ...(await this.branchesOpenSummary()) };
+  /** PD-049: pause / resume all stores (business config STORES_PAUSED; who and when is kept on the setting). */
+  async setStoresPaused(paused: boolean, actorUserId: string): Promise<StoresOpenSummary> {
+    if (!this.businessConfigService) throw new BadRequestException('Settings are not available.');
+    await this.businessConfigService.set(BusinessConfigKey.STORES_PAUSED, paused, actorUserId, 'Pause all stores (Stores → Open / close).');
+    this.logger.log(`All stores ${paused ? 'paused' : 'resumed'} by ${actorUserId}`);
+    return this.branchesOpenSummary();
   }
 
   private readonly logger = new Logger(AdminVendorsService.name);

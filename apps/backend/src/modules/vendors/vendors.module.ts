@@ -1,3 +1,4 @@
+import { BusinessConfigModule } from '../business-config/business-config.module';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UploadsModule } from '../uploads/uploads.module';
@@ -22,7 +23,7 @@ import { VendorBranchesController } from './vendor-branches.controller';
  * admin-vendors.service.ts.
  */
 @Module({
-  imports: [TypeOrmModule.forFeature([Vendor, VendorBranch, VendorStaff, ServiceArea]), UploadsModule],
+  imports: [TypeOrmModule.forFeature([Vendor, VendorBranch, VendorStaff, ServiceArea]), UploadsModule, BusinessConfigModule],
   controllers: [AdminGeoController, 
     AdminVendorStaffController,
     AdminVendorsController,

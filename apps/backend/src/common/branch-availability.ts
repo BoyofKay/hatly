@@ -25,12 +25,26 @@ const hoursOpenSql = (alias: string) => {
     OR (${o(yesterday)} IS NOT NULL AND ${o(yesterday)} > ${c(yesterday)} AND ${t} < ${c(yesterday)}))`;
 };
 
+/**
+ * PD-049 (owner 2026-12-15): "Pause all stores" (business config STORES_PAUSED = true) closes every store for customers on top of each
+ * store's own switch, which is never rewritten — un-pausing brings each store back exactly as it was.
+ */
+export const STORES_PAUSED_SQL = `EXISTS (SELECT 1 FROM business_config bc_pause WHERE bc_pause.key = 'STORES_PAUSED' AND bc_pause.deleted_at IS NULL AND bc_pause.value = 'true'::jsonb)`;
+
+export async function storesPaused(db: { query?: (sql: string, params?: unknown[]) => Promise<any> }): Promise<boolean> {
+  if (typeof db.query !== 'function') return false; // unit-test doubles without SQL; every real manager / data source has query()
+  const rows = await db.query(`SELECT ${STORES_PAUSED_SQL} AS paused`);
+  return Array.isArray(rows) && rows[0]?.paused === true;
+}
+
 export const effectiveOpenSql = (alias = 'b') =>
-  `(${alias}.is_open AND NOT EXISTS (SELECT 1 FROM vendor_branch_closures vbc WHERE vbc.vendor_branch_id = ${alias}.id AND vbc.cancelled_at IS NULL AND vbc.starts_at <= now() AND vbc.ends_at > now()) AND ${hoursOpenSql(alias)})`;
+  `(${alias}.is_open AND NOT ${STORES_PAUSED_SQL} AND NOT EXISTS (SELECT 1 FROM vendor_branch_closures vbc WHERE vbc.vendor_branch_id = ${alias}.id AND vbc.cancelled_at IS NULL AND vbc.starts_at <= now() AND vbc.ends_at > now()) AND ${hoursOpenSql(alias)})`;
 
 /** The ids (out of `ids`) that have an active closure right now. `query` is any object with a pg-style `query(sql, params)`. */
 export async function branchIdsUnderClosure(db: { query: (sql: string, params?: unknown[]) => Promise<any> }, ids: string[]): Promise<Set<string>> {
   if (ids.length === 0) return new Set();
+  // PD-049: while all stores are paused, every store counts as under a closure (no new orders, shown closed).
+  if (await storesPaused(db)) return new Set(ids);
   const rows: Array<{ vendor_branch_id: string }> = await db.query(
     `SELECT DISTINCT vendor_branch_id FROM vendor_branch_closures WHERE vendor_branch_id = ANY($1) AND cancelled_at IS NULL AND starts_at <= now() AND ends_at > now()`,
     [ids],

@@ -255,6 +255,7 @@ function Board() {
             className="min-h-[36px] rounded-lg px-3 text-sm font-medium text-hatly-orangeDark hover:bg-orange-50">{t(`Select all ${shown.length}`, `تحديد الكل (${shown.length})`)}</button>
         </div>
       )}
+      {board.data?.storesPaused && <p role="status" className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800" data-testid="board-stores-paused">{t('All stores are paused: customers cannot order from any store. Orders already placed carry on.', 'كل المتاجر متوقفة مؤقتًا: لا يمكن للعملاء الطلب من أي متجر. والطلبات القائمة تستمر.')} <Link href="/vendors" className="underline">{t('Stores', 'المتاجر')}</Link></p>}
       {board.data?.truncated && <p className="mb-2 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700" data-testid="board-truncated">{t(`Showing the newest ${items.length} of ${board.data.totalLive} live orders. Older ones are in Orders.`, `يُعرض أحدث ${items.length} من ${board.data.totalLive} طلبًا جاريًا. الأقدم في صفحة الطلبات.`)} <Link href="/order-management" className="font-medium text-hatly-orangeDark underline">{t('Orders', 'الطلبات')}</Link></p>}
       {board.error && <p role="alert" className="mb-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('Could not refresh the board. Retrying…', 'تعذّر تحديث اللوحة. جارٍ إعادة المحاولة…')}</p>}
       {!board.data && board.loading && <p className="py-10 text-center text-sm text-gray-500">{t('Loading…', 'جارٍ التحميل…')}</p>}

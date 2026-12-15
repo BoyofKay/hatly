@@ -332,6 +332,11 @@ export enum BusinessConfigKey {
   HATLY_SERVICE_ENABLED = 'HATLY_SERVICE_ENABLED',
   WASALY_SERVICE_ENABLED = 'WASALY_SERVICE_ENABLED',
   STORE_CUSTOM_REQUESTS_ENABLED = 'STORE_CUSTOM_REQUESTS_ENABLED',
+  /**
+   * PD-049 (owner 2026-12-15): "Pause all stores". True = every store is closed for customers (greyed out, no new orders) WITHOUT touching
+   * each store's own open switch, so turning it off brings every store back exactly as it was. Unset / false = not paused.
+   */
+  STORES_PAUSED = 'STORES_PAUSED',
 
   /**
    * PD-028 C (owner decision 2026-12-09): the green / amber limits of the Team performance KPIs, plus the minutes an alert may wait
