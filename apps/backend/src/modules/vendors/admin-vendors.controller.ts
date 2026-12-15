@@ -14,6 +14,7 @@ import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { ReorderVendorsDto } from './dto/reorder-vendors.dto';
 import { CreateVendorBranchDto } from './dto/create-vendor-branch.dto';
 import { UpdateVendorBranchDto } from './dto/update-vendor-branch.dto';
+import { SetAllBranchesOpenDto } from './dto/set-all-branches-open.dto';
 
 /**
  * CONFIRMED (Phase I-A, Chunk 1): Admin-only, no Vendor/Vendor Staff
@@ -124,6 +125,23 @@ export class AdminVendorsController {
 @Controller('admin/vendor-branches')
 export class AdminVendorBranchesController {
   constructor(private readonly adminVendorsService: AdminVendorsService) {}
+
+  /**
+   * Owner 2026-12-15: how many active store branches are open right now (for the "Open / close" popup). Declared before `:id` so the
+   * static path is not read as an id.
+   */
+  @Get('open-summary')
+  @RequiresPermission(Permission.OPEN_CLOSE_VENDOR_BRANCHES)
+  async openSummary() {
+    return { data: await this.adminVendorsService.branchesOpenSummary() };
+  }
+
+  /** Owner 2026-12-15: open or close every active branch of every active store at once (each store can still be changed on its own). */
+  @Patch('open-all')
+  @RequiresPermission(Permission.OPEN_CLOSE_VENDOR_BRANCHES)
+  async setAllOpen(@Body() dto: SetAllBranchesOpenDto, @CurrentUser() user: AuthenticatedUser) {
+    return { data: await this.adminVendorsService.setAllBranchesOpen(dto.open, user.id) };
+  }
 
   @Post()
   @RequiresPermission(Permission.MANAGE_VENDORS)
