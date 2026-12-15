@@ -1150,6 +1150,13 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-049 — Owner decision of 2026-12-15: open / close all stores and the services from one popup (APPROVED; `iteration/2026-12-15-close-all-stores`)
+- **Stores → Vendors** has an **"Open / close stores & services"** button. Its popup has on/off switches that save at once:
+  - **All stores:** opens or closes every active branch of every active store in one step (asks to confirm and shows "N of M open"). Closed stores stay visible, greyed out, and take no new orders; orders already placed carry on. Inactive stores are left alone. Each store can still be opened or closed on its own page.
+  - **Hatly (Buy from a place)**, **Wasaly (Deliver to a place)** and **Store custom requests** (the Hatly bubble in stores) — the same switches as before, with the same effect.
+- Those three service switches were **removed from Settings** (they live only in this popup now; the stored values are unchanged).
+- Permissions: *Open or close branches* for the stores switch; *Business settings* for the service switches.
+
 ### PD-048 — Owner decision of 2026-12-14 (UAT): Wasaly destination starts empty; the default point is not named (APPROVED; `iteration/2026-12-14b-hatly-places-fixes`)
 - **Wasaly (وصّلي لمكان)** keeps both points (From / To) and its rules. Only the form changes: the **To** no longer starts on the default point — it shows a placeholder, **"Choose the destination location" / "اختر المكان اللي عاوز توصل ليه"**, and the request cannot continue until the customer chooses a place, a saved address or **"Use the default point"**.
 - **From and To at the same place** (within 50 m) are stopped **on the request form**: the form says "The pickup and the destination are the same place. Choose a different place." and cannot continue — the customer no longer finds out at checkout (owner 2026-12-14). A To picked on the map is also checked against the delivery address. The server still refuses it (ROUTE_SAME_POINT) as before.

@@ -190,3 +190,15 @@ export async function reorderVendors(ids: string[]): Promise<Vendor[]> {
   const res = await apiClient.post('/admin/vendors/reorder', { ids });
   return res.data.data;
 }
+
+/** Owner 2026-12-15: active branches of active stores, and how many are open now. Permission OPEN_CLOSE_VENDOR_BRANCHES. */
+export async function getBranchesOpenSummary(): Promise<{ active: number; open: number }> {
+  const res = await apiClient.get('/admin/vendor-branches/open-summary');
+  return res.data.data;
+}
+
+/** Owner 2026-12-15: open or close every active branch of every active store at once. */
+export async function setAllBranchesOpen(open: boolean): Promise<{ changed: number; active: number; open: number }> {
+  const res = await apiClient.patch('/admin/vendor-branches/open-all', { open });
+  return res.data.data;
+}

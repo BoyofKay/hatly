@@ -1,6 +1,6 @@
 import { readContactPhones } from './contact-phones';
 import { haversineDistanceMeters } from '../service-areas/service-area-resolver.service';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Vendor } from './entities/vendor.entity';
@@ -279,4 +279,34 @@ export class AdminVendorsService {
     branch.isOpen = false;
     return this.branchesRepository.save(branch);
   }
+
+  /** Active branches of active stores, and how many of them are open now. */
+  async branchesOpenSummary(): Promise<{ active: number; open: number }> {
+    const row = await this.branchesRepository
+      .createQueryBuilder('b')
+      .innerJoin('b.vendor', 'v')
+      .where('b.isActive = true AND v.isActive = true')
+      .select('COUNT(*)', 'active')
+      .addSelect('COUNT(*) FILTER (WHERE b.isOpen = true)', 'open')
+      .getRawOne<{ active: string; open: string }>();
+    return { active: Number(row?.active ?? 0), open: Number(row?.open ?? 0) };
+  }
+
+  /**
+   * Owner 2026-12-15: open or close every active branch of every active store in one step. Closed stores stay visible (greyed out) and
+   * take no new orders; orders already placed carry on. Inactive stores / branches are left as they are.
+   */
+  async setAllBranchesOpen(open: boolean, actorUserId?: string): Promise<{ changed: number; active: number; open: number }> {
+    const ids = await this.branchesRepository
+      .createQueryBuilder('b')
+      .innerJoin('b.vendor', 'v')
+      .where('b.isActive = true AND v.isActive = true AND b.isOpen <> :open', { open })
+      .select('b.id', 'id')
+      .getRawMany<{ id: string }>();
+    if (ids.length > 0) await this.branchesRepository.update(ids.map((r) => r.id), { isOpen: open });
+    this.logger.log(`All stores ${open ? 'opened' : 'closed'} by ${actorUserId ?? 'unknown'}: ${ids.length} branch(es) changed`);
+    return { changed: ids.length, ...(await this.branchesOpenSummary()) };
+  }
+
+  private readonly logger = new Logger(AdminVendorsService.name);
 }
