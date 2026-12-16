@@ -48,7 +48,10 @@ export class OrdersController {
   @Roles(Role.CUSTOMER)
   async create(@CurrentUser() user: AuthenticatedUser, @Body() dto: CreateOrderDto, @Req() req: Request) {
     // F-17: the request's own IP and user agent go into a Wasaly consent record (never taken from the body).
-    const order = await this.orderCreationService.createOrder(user.id, dto, { ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null });
+    // PD-050: which customer app placed it (only a well-formed "customer-<platform>/<build>" is kept).
+    const app = (req.get('x-hatly-app') ?? '').trim();
+    const clientApp = /^customer-(?:android|ios)\/\d{1,10}$/.test(app) ? app : null;
+    const order = await this.orderCreationService.createOrder(user.id, dto, { ip: req.ip ?? null, userAgent: req.get('user-agent') ?? null, clientApp });
     return { data: order };
   }
 

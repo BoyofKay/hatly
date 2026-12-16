@@ -1150,6 +1150,20 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-050 — Owner decision of 2026-12-16: orders whose address may not match the priced neighborhood are flagged for Operations (APPROVED; `iteration/2026-12-16-address-guard`)
+
+Why: order HT-100217 typed a Kafr Ayoub (village) address but chose a city neighborhood (المحطة) from the list, and its map pin sat on the town centre and was never checked. It was priced as a city order. The customer's app was older than the PD-035 address check (build 59), so no warning could have been shown.
+
+- **Every new order keeps which customer app placed it** (`customer-android/68`, `customer-ios/68`; "older than build 52" when the app does not say). Shown as "Customer app" on the admin order page.
+- **Address flags are worked out when the order is placed** and frozen on it (older orders have none):
+  - **The typed address names another Hatly place** of a different kind — a village on a town address, a town neighborhood on a village address, or another village (parts of the same village do not count; two town neighborhoods are not compared, because street names repeat across the town). *Strong.*
+  - **The map pin is clearly nearer another neighborhood** (the PD-035 distances), even when the customer chose "keep". *Strong.*
+  - **The pin was never checked** (a hand-typed address saved by an app older than the check): the fee came from the neighborhood centre. *Note.*
+  - **Old app**: placed from an app older than build 59, or one that does not say its build. *Note.*
+- **Operations see it:** a strong flag shows a red "Check the address before this order goes out" card on the order page (which place the address names, its area fee, how far the pin is) and a red "Check the address" badge on the Operations board until a driver has it. Notes show as an amber card.
+- **A flag only:** the order is placed, priced and dispatched exactly as before; nothing is refused or re-priced. Operations call the customer, then go ahead or cancel. Server and admin only: every app version, no app release.
+- **Open (owner to decide):** (1) whether Operations may correct an order's neighborhood and fee after it is placed; (2) whether to stop customer apps older than build 59 from placing orders (Android build 64 is already the minimum for apps that say their build; apps up to build 51 do not say it and cannot be stopped by the minimum).
+
 ### PD-049 — Owner decision of 2026-12-15: open / close stores and the services from one popup (APPROVED; revised the same day after QA, `iteration/2026-12-15-pause-all-stores`)
 - **Stores → Vendors** has an **"Open / close stores & services"** button. Its popup has on/off switches that save at once:
   - **Pause all stores** (global): closes every store for customers in one step, *without* changing any store's own open / closed switch (business setting `STORES_PAUSED`, unset = not paused). Turning it off brings every store back exactly as it was — a store that was closed on purpose stays closed. Asks to confirm; while on, the popup and the **Operations board** show a red "All stores are paused" banner. Closed stores stay visible, greyed out, and take no new orders (add to cart and placing an order are refused by the server); orders already placed carry on.

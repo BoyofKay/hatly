@@ -94,6 +94,7 @@ export class OperationsBoardService {
               dr.is_online AS driver_online,
               ${failedDeliveryHandledSql('o')} AS failure_resolved,
               EXISTS (SELECT 1 FROM ops_alerts a WHERE a.order_id = o.id AND a.category = 'DRIVER_OFFLINE' AND a.resolved_at IS NULL) AS driver_offline_alert,
+              coalesce((o.address_check->>'review')::boolean, false) AS address_review,
               (SELECT coalesce(json_agg(json_build_object(
                   'id', s.id, 'status', s.status, 'groupType', s.group_type, 'vendorName', v.name, 'vendorNameAr', v.name_ar, 'branchName', b.name,
                   'placeName', s.ad_hoc_place_name_snapshot, 'createdAt', s.created_at, 'expectedReadyAt', s.expected_ready_at, 'subtotalMinor', s.subtotal_minor
@@ -140,6 +141,8 @@ export class OperationsBoardService {
         externalKind: r.external_kind ?? null, // PD-039: External / Direct order label
         priceHold: r.requires_price_confirmation && !r.price_confirmed_at ? (r.price_confirmation_due_at ? 'AWAITING_CUSTOMER' : 'PRICE_NEEDED') : r.price_acknowledgement_only && !r.price_ready_at ? 'PRICE_NEEDED' : null, // PD-038: never held — price to enter, or the customer's acceptance
         priceDueAt: iso(r.price_confirmation_due_at),
+        // PD-050: the address may not match the neighborhood it was priced on — check it before the order goes out.
+        addressReview: Boolean(r.address_review) && !withDriver,
         reason, score: SCORE[reason],
         segments: segments.map((s) => ({ ...s, createdAt: iso(s.createdAt), expectedReadyAt: iso(s.expectedReadyAt), subtotalMinor: num(s.subtotalMinor) })),
         driver: r.driver_id && !assignedButReleased

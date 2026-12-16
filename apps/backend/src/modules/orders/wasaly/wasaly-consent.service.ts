@@ -15,6 +15,8 @@ export interface WasalyConsentInput {
 export interface ConsentRequestMeta {
   ip?: string | null;
   userAgent?: string | null;
+  /** PD-050: the x-hatly-app header (customer-android/68); recorded on the order, not on the consent. */
+  clientApp?: string | null;
 }
 
 const clip = (v: unknown, max: number): string | null => {
