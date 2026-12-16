@@ -5,7 +5,7 @@ import { hatlyLabel } from '../../lib/staff/hatly-label';
 import { listStaffAlerts, markStaffAlertRead } from '../../lib/api/staff-notifications';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AdminOrderDetail, acceptPriceForCustomer, declinePriceForCustomer, getAdminOrderDetail, setOrderDriverNote } from '../../lib/api/admin-failed-deliveries';
+import { AdminOrderDetail, OrderAddressCheck, OrderAddressPlace, acceptPriceForCustomer, declinePriceForCustomer, getAdminOrderDetail, setOrderDriverNote } from '../../lib/api/admin-failed-deliveries';
 import { ExternalKindBadge } from './ExternalKindBadge';
 import { MANAGE_HATLY_SERVICE_PRICING } from '../../lib/api/admin-hatly-service-pricing';
 import { useAdminPermission } from '../../lib/auth/use-admin-permission';
@@ -179,6 +179,8 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />
 
           {detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
+
+          {detail.addressCheck && detail.addressCheck.flags.length > 0 && <AddressCheckCard check={detail.addressCheck} />}
 
           {detail.priceConfirmation && (
             <div
@@ -364,6 +366,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               {detail.deliveryAddress && !detail.segments.some((g) => g.hatlyService?.route) && <Fact label={t('detailDeliveryAddress')}><span data-testid="order-delivery-address">{deliveryAddressText(detail.deliveryAddress, locale)}</span></Fact>}
               {/* Owner request 2026-12-13: the customer's neighbourhood (delivery zone | village) at a glance, for every order type. */}
               {deliveryAreaLabel(detail.deliveryAddress, locale) && <Fact label={t('detailNeighbourhood')}><span data-testid="order-customer-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress, locale)}</span></Fact>}
+              {detail.addressCheck && <Fact label={tl('Customer app', 'تطبيق العميل')}><span data-testid="order-client-app">{appLabel(detail.clientApp, tl)}</span></Fact>}
               <Fact label={t('detailDriver')}>{detail.driver?.fullName ?? t('dash')}{detail.driver?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.driver.phone}</span>}</Fact>
               <Fact label={t('detailPayment')}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
@@ -449,6 +452,51 @@ function WasalyConsentCard({ consent }: { consent: NonNullable<AdminOrderDetail[
       <p className="mt-0.5 text-xs text-green-800">
         {tl('Version', 'الإصدار')} <span dir="ltr">{consent.version}</span>{consent.appVersion && <> · {tl('App', 'التطبيق')} <span dir="ltr">{consent.appVersion}</span></>}{device && <> · <span dir="ltr">{device}</span></>}
       </p>
+    </div>
+  );
+}
+
+/** "customer-android/68" → "Android, build 68"; null → the app did not say (older than build 52). */
+function appLabel(clientApp: string | null | undefined, tl: (en: string, ar: string) => string): string {
+  const m = /^customer-(android|ios)\/(\d+)$/.exec(clientApp ?? '');
+  if (!m) return tl('an app older than build 52 (it does not say its version)', 'تطبيق أقدم من إصدار 52 (لا يرسل رقم إصداره)');
+  return `${m[1] === 'ios' ? 'iPhone' : 'Android'}, ${tl('build', 'إصدار')} ${m[2]}`;
+}
+
+/**
+ * PD-050 (owner 2026-12-16): the address may not match the neighborhood / village the order was priced on. Information for Operations
+ * only — the order was placed and priced as usual; call the customer, and cancel or go ahead.
+ */
+function AddressCheckCard({ check }: { check: OrderAddressCheck }) {
+  const { t: tl, money, locale } = useLang();
+  const name = (p: OrderAddressPlace) => (locale === 'ar' ? (p.zoneNameAr && p.zoneNameAr !== p.nameAr ? `${p.zoneNameAr} / ${p.nameAr}` : p.nameAr) : p.name);
+  const kind = (p: OrderAddressPlace) => (p.areaType === 'VILLAGE' ? tl('village', 'قرية') : tl('town', 'مدينة'));
+  const km = (m: number | null | undefined) => (m == null ? '' : `${(m / 1000).toFixed(1)} ${tl('km', 'كم')}`);
+  const lines: string[] = [];
+  if (check.flags.includes('TEXT_NAMES_OTHER_PLACE')) {
+    for (const p of check.placesNamed) {
+      lines.push(tl(`The typed address names ${name(p)} (${kind(p)}, area fee ${money(p.deliveryFeeMinor)}), but the order was priced on ${check.chosen ? name(check.chosen) : '—'}.`,
+        `العنوان المكتوب يذكر ${name(p)} (${kind(p)}، رسوم المنطقة ${money(p.deliveryFeeMinor)})، لكن الطلب محسوب على ${check.chosen ? name(check.chosen) : '—'}.`));
+    }
+  }
+  if (check.flags.includes('PIN_FAR')) {
+    lines.push(tl(`The map pin is ${km(check.pinDistanceMeters)} from the chosen neighborhood${check.pinNearer ? ` and nearer ${name(check.pinNearer)}` : ''}.`,
+      `دبوس الخريطة على بعد ${km(check.pinDistanceMeters)} من المنطقة المختارة${check.pinNearer ? ` وأقرب إلى ${name(check.pinNearer)}` : ''}.`));
+  }
+  if (check.flags.includes('PIN_NOT_CHECKED')) {
+    lines.push(tl('The map pin was never checked against the neighborhood (saved by an older app): the fee was worked out from the neighborhood centre, and the pin may be wherever the map opened.',
+      'لم يتم فحص دبوس الخريطة مع المنطقة (حُفظ من تطبيق قديم): الرسوم محسوبة من مركز المنطقة، وقد يكون الدبوس حيث فُتحت الخريطة فقط.'));
+  }
+  if (check.flags.includes('OLD_APP')) {
+    lines.push(tl(`Placed from ${appLabel(check.clientApp, tl)}, which does not check the address against the map (from build 59).`,
+      `الطلب من ${appLabel(check.clientApp, tl)}، وهو لا يفحص العنوان مع الخريطة (متاح من إصدار 59).`));
+  }
+  const strong = check.review;
+  return (
+    <div className={`rounded-xl border p-3 text-sm ${strong ? 'border-red-200 bg-red-50 text-red-900' : 'border-amber-200 bg-amber-50 text-amber-900'}`} data-testid="order-address-check" role={strong ? 'alert' : 'status'}>
+      <p className="font-medium">{strong ? tl('Check the address before this order goes out', 'راجع العنوان قبل خروج الطلب') : tl('Address note', 'ملاحظة على العنوان')}</p>
+      <ul className="mt-1 list-disc space-y-0.5 ps-5">{lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+      {strong && <p className="mt-1 text-xs">{tl('Call the customer to confirm where to deliver. The order was placed and priced as usual; nothing was changed.', 'اتصل بالعميل لتأكيد مكان التوصيل. الطلب مسجل ومحسوب كالمعتاد ولم يتغير شيء.')}</p>}
     </div>
   );
 }

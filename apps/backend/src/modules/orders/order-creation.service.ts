@@ -12,6 +12,7 @@ import { CartItem } from '../cart/entities/cart-item.entity';
 import { CartGroupType } from '../cart/cart-group-type.enum';
 import { AdHocServiceType } from '../cart/ad-hoc-service-type.enum';
 import { ConsentRequestMeta, WasalyConsentService } from './wasaly/wasaly-consent.service';
+import { AddressPinCheckService } from '../addresses/address-pin-check.service';
 import { FulfillmentType } from '../cart/fulfillment-type.enum';
 import { Order } from './entities/order.entity';
 import { CustomerNotificationType, recordOrderNotification } from '../notifications/customer-notification-events';
@@ -73,6 +74,8 @@ export class OrderCreationService {
     @Optional() private readonly promotionsService?: PromotionsService,
     @Optional() private readonly hatlyCreditService?: HatlyCreditService,
     @Optional() wasalyConsentService?: WasalyConsentService,
+    // PD-050: the address flags frozen on each new order. Optional for hand-built unit tests.
+    @Optional() private readonly addressCheck?: AddressPinCheckService,
   ) {
     // Stateless; never skipped (a missing provider must not turn the consent check off).
     this.wasalyConsent = wasalyConsentService ?? new WasalyConsentService();
@@ -244,7 +247,7 @@ export class OrderCreationService {
       }
 
       // 6. Write the order and its immutable snapshots.
-      const order = await this.persistOrder(manager, customerId, plan, dto);
+      const order = await this.persistOrder(manager, customerId, plan, dto, requestMeta);
       // With the emergency switch off, a consent the (new) app still sent is recorded when it is complete; otherwise nothing is.
       if (consentRequired || (hasWasaly && this.wasalyConsent.isComplete(dto.wasalyConsent))) await this.wasalyConsent.record(manager, { orderId: order.id, customerId, consent: dto.wasalyConsent!, meta: requestMeta });
       await linkPlacementMovementsToOrder(manager, cart.id, order.id); // the stock ledger rows written above now point at the order
@@ -312,7 +315,7 @@ export class OrderCreationService {
     return changes.length > 0 ? { reason: 'AMOUNTS_CHANGED', changes } : null;
   }
 
-  private async persistOrder(manager: EntityManager, customerId: string, plan: CheckoutPlan, dto: CreateOrderDto): Promise<Order> {
+  private async persistOrder(manager: EntityManager, customerId: string, plan: CheckoutPlan, dto: CreateOrderDto, requestMeta?: ConsentRequestMeta): Promise<Order> {
     const { cart, view } = plan;
     const isRegistered = plan.delivery.breakdown != null && Array.isArray((plan.delivery.breakdown as DeliveryFeeBreakdown).vendorSequence);
     const breakdown = isRegistered ? (plan.delivery.breakdown as DeliveryFeeBreakdown) : null;
@@ -345,6 +348,11 @@ export class OrderCreationService {
         deliveryFeeDiscountMinor: plan.promotions?.deliveryFeeDiscountMinor ?? 0,
         deliveryFeeDiscountBearer: plan.promotions?.deliveryFeeBearer ?? null,
         promotionSnapshot: plan.promotions && plan.promotions.applied.length > 0 ? { applied: plan.promotions.applied } : null,
+        clientApp: requestMeta?.clientApp ?? null,
+        // PD-050: a flag for Operations only — never refuses or re-prices the order (null when there is no address or the check failed).
+        addressCheck: plan.address && this.addressCheck
+          ? ((await this.addressCheck.reviewOrderAddress(plan.address as any, requestMeta?.clientApp ?? null)) as unknown as Record<string, unknown> | null)
+          : null,
         totalMinor: plan.totalMinor,
         hasPendingAdHocPricing: plan.hasPendingAdHocPricing,
         requiresPriceConfirmation: needsPriceConfirmation, // VN-09: Operations price it, the customer accepts

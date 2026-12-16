@@ -279,6 +279,14 @@ export class Order extends BaseEntity {
   @Column({ name: 'promotion_snapshot', type: 'jsonb', nullable: true })
   promotionSnapshot: Record<string, unknown> | null;
 
+  /** PD-050: the customer app that placed the order (x-hatly-app, e.g. "customer-android/68"); null when the app did not say. */
+  @Column({ name: 'client_app', type: 'varchar', length: 40, nullable: true })
+  clientApp: string | null;
+
+  /** PD-050: address flags frozen when the order was placed (modules/addresses/order-address-check.ts); null for older orders. */
+  @Column({ name: 'address_check', type: 'jsonb', nullable: true })
+  addressCheck: Record<string, unknown> | null;
+
   /** When the order's attachments (request photos, voice notes, proof photo) were removed by the 90-day retention (owner 2026-11-28). */
   @Column({ name: 'attachments_purged_at', type: 'timestamptz', nullable: true })
   attachmentsPurgedAt?: Date | null;

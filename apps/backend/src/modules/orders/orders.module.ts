@@ -59,6 +59,7 @@ import { VendorOrdersController } from './vendor-orders.controller';
 import { VendorOrdersService } from './vendor-orders.service';
 import { CartPricingService } from '../cart/cart-pricing.service';
 import { BusinessConfigModule } from '../business-config/business-config.module';
+import { AddressesModule } from '../addresses/addresses.module';
 import { DeliveryFeeCalculationModule } from '../delivery-fee/delivery-fee-calculation.module';
 import { VendorsModule } from '../vendors/vendors.module';
 import { DeliveryModule } from '../delivery/delivery.module';
@@ -93,6 +94,7 @@ import { AdminOrdersService } from './admin-orders.service';
       User,
     ]),
     BusinessConfigModule,
+    AddressesModule, // PD-050: the address flags on new orders (AddressPinCheckService)
     DeliveryFeeCalculationModule,
     VendorsModule,
     // PHASE 4 DISPATCH addition: a genuine mutual dependency, not an

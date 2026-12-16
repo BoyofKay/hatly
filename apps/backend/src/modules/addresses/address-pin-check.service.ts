@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { DeliveryAreaType, DeliveryZone, DeliveryZoneSummary, isZoneServiceable, toDeliveryZoneSummary } from '../delivery-zones/entities/delivery-zone.entity';
 import { AddressCheckThresholds, BusinessConfigService } from '../business-config/business-config.service';
 import { AddressMode } from './address-mode';
+import { checkOrderAddress, OrderAddressCheck } from './order-address-check';
 
 export type PinCheckStatus = 'OK' | 'MISMATCH' | 'NOT_CHECKED';
 
@@ -134,6 +135,35 @@ export class AddressPinCheckService {
     const t = await this.businessConfig.getAddressCheckThresholds();
     for (const i of items) out.set(i.id, this.view(evaluatePin(i, i.deliveryZoneId, points, t), zones));
     return out;
+  }
+
+  /**
+   * PD-050 (owner 2026-12-16): the address flags frozen on a new order (see order-address-check.ts). Every active neighborhood / village
+   * is compared, selectable or not. Never throws: a failed check returns null and the order is placed as before.
+   */
+  async reviewOrderAddress(address: Parameters<typeof checkOrderAddress>[0]['address'], clientApp: string | null): Promise<OrderAddressCheck | null> {
+    try {
+      if (!address) return null;
+      const zones = await this.zonesRepository.find({ where: { isActive: true, parentIsActive: true } });
+      return checkOrderAddress({
+        address,
+        clientApp,
+        thresholds: await this.businessConfig.getAddressCheckThresholds(),
+        zones: zones.map((z) => ({
+          id: z.id,
+          name: z.name,
+          nameAr: z.nameAr,
+          zoneName: z.zoneName ?? null,
+          zoneNameAr: z.zoneNameAr ?? null,
+          areaType: z.areaType === 'TOWN' ? 'TOWN' : 'VILLAGE',
+          deliveryFeeMinor: Number(z.deliveryFeeMinor),
+          latitude: z.representativeLatitude != null ? Number(z.representativeLatitude) : null,
+          longitude: z.representativeLongitude != null ? Number(z.representativeLongitude) : null,
+        })),
+      });
+    } catch {
+      return null;
+    }
   }
 
   /**

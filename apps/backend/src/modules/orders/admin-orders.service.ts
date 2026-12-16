@@ -269,6 +269,10 @@ export interface AdminOrderDetailView {
   hatlyFundedDiscount: HatlyFundedDiscountSummary;
   /** F-17: what the customer accepted before a Wasaly request (null = no Wasaly request, or placed before consent existed). */
   wasalyConsent: { version: string; acceptedAt: string; acceptedGroups: string[]; appVersion: string | null; platform: string | null; locale: string | null } | null;
+  /** PD-050: the customer app that placed the order ("customer-android/68"; null = the app did not say, or an older order). */
+  clientApp: string | null;
+  /** PD-050: address flags frozen when the order was placed (null for older orders). */
+  addressCheck: Record<string, unknown> | null;
   /** F-17: the driver's pickup photos per Wasaly part (segment id → photo URLs). */
   pickupPhotos: Record<string, string[]>;
   customerId: string;
@@ -496,6 +500,8 @@ export class AdminOrdersService {
           items.some((item) => item.orderVendorSegmentId === segment.id && customItemPriceStatus(item) === 'PENDING'),
       ),
       deliveryAddress: order.deliveryAddressSnapshot ?? null,
+      clientApp: order.clientApp ?? null,
+      addressCheck: order.addressCheck ?? null,
       cancellationReason: order.cancellationReason ?? null,
       cancelledByRole: order.cancelledByRole ?? null,
       cancelledByName: cancelledEvent?.actorName ?? null,
