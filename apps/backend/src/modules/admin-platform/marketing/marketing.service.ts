@@ -19,13 +19,15 @@ export interface AudienceRules {
   registeredFrom?: string;
   registeredTo?: string;
   usedOfferId?: string;
+  /** Owner 2026-12-16: Android customers whose app is older than this build (or did not say its build: older than 52). */
+  androidAppBelowBuild?: number;
 }
 
 const bad = (message: string, code = 'VALIDATION_FAILED', extra: Record<string, unknown> = {}) => new BadRequestException({ message, details: { code, ...extra } });
 
 /** Compiles audience rules into a parameterised customer selection. Only active, non-deleted customers are ever selected. */
 export function compileAudience(rules: AudienceRules): { sql: string; values: unknown[] } {
-  const known = new Set(['lastOrderWithinDays', 'noOrderForDays', 'minOrders', 'neverOrdered', 'registeredFrom', 'registeredTo', 'usedOfferId']);
+  const known = new Set(['lastOrderWithinDays', 'noOrderForDays', 'minOrders', 'neverOrdered', 'registeredFrom', 'registeredTo', 'usedOfferId', 'androidAppBelowBuild']);
   for (const k of Object.keys(rules ?? {})) if (!known.has(k)) throw bad(`Unknown audience rule "${k}".`, 'UNKNOWN_RULE');
   const w: string[] = [`u.role = 'CUSTOMER'`, 'NOT u.is_system_account', 'u.is_active', 'u.deleted_at IS NULL'];
   const v: unknown[] = [];
@@ -39,6 +41,14 @@ export function compileAudience(rules: AudienceRules): { sql: string; values: un
   if (rules.neverOrdered === true) w.push(`NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = u.id)`);
   addCairoRange(w, v, 'u.created_at', assertDate(rules.registeredFrom, 'registeredFrom'), assertDate(rules.registeredTo, 'registeredTo'));
   if (rules.usedOfferId) { v.push(assertUuid(rules.usedOfferId, 'usedOfferId')); w.push(`EXISTS (SELECT 1 FROM offer_consumptions c WHERE c.customer_id = u.id AND c.offer_id = $${v.length} AND NOT c.is_reversed)`); }
+  if (rules.androidAppBelowBuild !== undefined) {
+    // Has an active Android push token, and none of its active Android tokens was last registered by an app at or above the build.
+    // A token whose app did not say its build (null = older than 52, or not opened since 2026-12-16) counts as old.
+    v.push(posInt(rules.androidAppBelowBuild, 'androidAppBelowBuild', 100000));
+    const build = `NULLIF(substring(t.client_app from '^customer-android/(\\d+)$'), '')::bigint`;
+    w.push(`EXISTS (SELECT 1 FROM device_tokens t WHERE t.user_id = u.id AND t.is_active AND t.deleted_at IS NULL AND t.platform = 'android')`);
+    w.push(`NOT EXISTS (SELECT 1 FROM device_tokens t WHERE t.user_id = u.id AND t.is_active AND t.deleted_at IS NULL AND t.platform = 'android' AND ${build} >= $${v.length})`);
+  }
   return { sql: `SELECT u.id FROM users u WHERE ${w.join(' AND ')}`, values: v };
 }
 

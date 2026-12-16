@@ -8,12 +8,13 @@ describe('CustomerDeviceTokensController', () => {
     await controller.register({ id: 'customer-1', role: 'CUSTOMER' }, {
       token: 'tok',
       platform: 'android',
-    });
+    }, { get: () => 'customer-android/68' });
 
     expect(deviceTokensService.registerToken).toHaveBeenCalledWith({
       userId: 'customer-1',
       token: 'tok',
       platform: 'android',
+      clientApp: 'customer-android/68',
     });
   });
 
@@ -24,7 +25,7 @@ describe('CustomerDeviceTokensController', () => {
     const result = await controller.register({ id: 'customer-1', role: 'CUSTOMER' }, {
       token: 'tok',
       platform: 'ios',
-    });
+    }, { get: () => undefined });
 
     expect(result).toEqual({ message: 'Device registered.' });
   });
