@@ -1,2 +1,3 @@
+# 2026-12-16 QA update: old Android app audience + order page line (main 477fa18a)
 ACTION=qa-update
-# 2026-12-16 owner: PD-050 address guard. QA = main 94329aba (PR #138, migration 1700014100000).
+ARG=
