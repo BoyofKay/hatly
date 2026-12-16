@@ -1,3 +1,2 @@
-ACTION=app-status
-ARG=prod show
-# 2026-12-16 owner: which customer app builds may still place orders (read-only show)
+ACTION=qa-update
+# 2026-12-16 owner: PD-050 address guard. QA = main 94329aba (PR #138, migration 1700014100000).
