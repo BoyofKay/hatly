@@ -1154,7 +1154,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 
 Why: order HT-100217 typed a Kafr Ayoub (village) address but chose a city neighborhood (المحطة) from the list, and its map pin sat on the town centre and was never checked. It was priced as a city order. The customer's app was older than the PD-035 address check (build 59), so no warning could have been shown.
 
-- **Every new order keeps which customer app placed it** (`customer-android/68`, `customer-ios/68`; "older than build 52" when the app does not say). Shown as "Customer app" on the admin order page.
+- **Every new order keeps which customer app placed it** (`customer-android/68`, `customer-ios/68`; "older than build 52" when the app does not say). Not shown as its own line on the order page (owner 2026-12-16: the page is busy); it appears only inside the address note when the app is too old.
 - **Address flags are worked out when the order is placed** and frozen on it (older orders have none):
   - **The typed address names another Hatly place** of a different kind — a village on a town address, a town neighborhood on a village address, or another village (parts of the same village do not count; two town neighborhoods are not compared, because street names repeat across the town). *Strong.*
   - **The map pin is clearly nearer another neighborhood** (the PD-035 distances), even when the customer chose "keep". *Strong.*
