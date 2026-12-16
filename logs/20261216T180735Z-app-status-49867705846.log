@@ -1,0 +1,13 @@
+action=app-status arg=prod show commit=25c12bd3db419f903a6bb57fc09b78fa232f0c3a run=49867705846 started=2026-12-16T18:07:31Z
+
+==== customer app switches (prod)  (18:07:33 UTC)
+            key             |                                          value                                           |          updated_at           
+----------------------------+------------------------------------------------------------------------------------------+-------------------------------
+ CUSTOMER_ANDROID_MIN_BUILD | 64                                                                                       | 2026-12-14 09:11:56.498727+00
+ CUSTOMER_APP_LATEST_BUILD  | 64                                                                                       | 2026-12-14 09:13:00.030348+00
+ CUSTOMER_APP_UPDATE_URL    | "https://play.google.com/store/apps/details?id=dev.hatly.customer&pcampaignid=web_share" | 2026-12-06 12:39:43.286864+00
+(3 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
