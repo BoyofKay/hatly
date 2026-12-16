@@ -27,12 +27,17 @@ export class DeviceTokensService {
    * belonged to a different user, a fresh registration call
    * immediately corrects that.
    */
-  async registerToken(params: { userId: string; token: string; platform: string }): Promise<void> {
+  async registerToken(params: { userId: string; token: string; platform: string; clientApp?: string | null }): Promise<void> {
+    // Owner 2026-12-16: remember which app build last registered the token (null = it did not say = an app older than build 52).
+    const clientApp = params.clientApp ?? null;
+    const lastSeenAt = new Date();
     const existing = await this.deviceTokensRepository.findOne({ where: { token: params.token } });
     if (existing) {
       existing.userId = params.userId;
       existing.platform = params.platform;
       existing.isActive = true;
+      existing.clientApp = clientApp;
+      existing.lastSeenAt = lastSeenAt;
       await this.deviceTokensRepository.save(existing);
       return;
     }
@@ -42,6 +47,8 @@ export class DeviceTokensService {
         token: params.token,
         platform: params.platform,
         isActive: true,
+        clientApp,
+        lastSeenAt,
       }),
     );
   }
