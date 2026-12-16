@@ -1,0 +1,25 @@
+action=fee-matrix arg=prod address HT-100217 commit=34e0d3c6961bf684f0203bfa618bb6d21b3672a0 run=49865783114 started=2026-12-16T17:58:24Z
+uploaded the reviewed read-only fee test
+
+==== address check (prod): HT-100217  (17:58:28 UTC)
+== Hatly places named Kafr Ayoub: كفر أيوب سليمان (VILLAGE) fee 15.00 ; كفر أيوب سليمان / بساتين سراج الدين (VILLAGE) fee 33.00 ; كفر أيوب سليمان / كفر أيوب سليمان (VILLAGE) fee 38.00 ; كفر أيوب سليمان / الكتيبة (VILLAGE) fee 47.00 ; كفر أيوب سليمان / الطحاوية (VILLAGE) fee 62.00 ; كفر أيوب سليمان / السعادات (VILLAGE) fee 63.00
+
+== HT-100217 (placed 12-16 19:40, PENDING), customer aee12b60
+address method|chosen neighborhood|neighborhood fee|charged fee|fee discount|pin|pin inside chosen outline|pin -> chosen centre km|outlines containing the pin|nearest places to the pin|other places named in the typed address|typed address mentions Kafr Ayoub
+MANUAL|مدينة بلبيس - الشمال الشرقي / المحطة (TOWN)|20.00|10.00|41.00|yes|no outline|0.71|none|نطاق غير موجود (VILLAGE) 0.00 km, fee 15.00 ; مدينة بلبيس - الشمال الشرقي / منطقة باتا (وسط البلد) (TOWN) 0.00 km, fee 15.00 ; مدينة بلبيس - الجنوب الغربي / أول حي السوق (TOWN) 0.14 km, fee 15.00|none|YES
+-- saved addresses of customer aee12b60
+address|active|default|method|chosen neighborhood|pin confirmed|pin inside chosen outline|pin -> chosen centre km|nearest place to the pin|other places named|mentions Kafr Ayoub|created (Cairo)
+3ef731de|yes|yes|MANUAL|مدينة بلبيس - الشمال الشرقي / المحطة (TOWN)|no|no outline|0.71|نطاق غير موجود (VILLAGE) 0.00 km, fee 15.00|none|YES|2026-12-16
+-- all orders of customer aee12b60
+order|placed (Cairo)|status|chosen neighborhood|charged fee|fee discount|pin -> chosen centre km|mentions Kafr Ayoub
+HT-100217|12-16 19:40|PENDING|مدينة بلبيس - الشمال الشرقي / المحطة (TOWN)|10.00|41.00|0.71|YES
+
+== last 60 days: orders whose typed address names another place than the chosen neighborhood, or whose pin is outside its outline / over 2 km from its centre
+order|placed (Cairo)|customer|chosen neighborhood|charged fee|pin inside chosen outline|pin -> chosen centre km|other places named
+HT-100209|12-16 13:55|319a8ee8|مدينة بلبيس - الجنوب الغربي / خلف مدرسة طلعت حرب (TOWN)|22.50|no outline|0.10|السلخانة
+HT-100205|12-15 22:26|cbfe738c|مدينة بلبيس - الشمال الغربي / أول شارع المطحن (TOWN)|22.50|-|-|السلام
+HT-100180|12-14 17:00|e5ff771a|مدينة بلبيس - الجنوب الشرقي / الساحة الشعبية (TOWN)|0.00|no outline|0.02|حي النادي
+HT-100142|12-12 13:23|bd8e632e|مدينة بلبيس - الجنوب الغربي / آخر حي السوق (TOWN)|10.00|-|-|حفنا
+(4 orders)
+== done: read-only, nothing was saved
+job status: success
