@@ -26,6 +26,7 @@ async function main() {
   await db.query('BEGIN TRANSACTION READ ONLY');
   try {
     const q = async (sql, params) => (await db.query(sql, params)).rows;
+    if (process.env.FM_ADDRESS) return await addressCheck(q, process.env.FM_ADDRESS);
     if (process.env.FM_ORDERS) return await orders(q, process.env.FM_ORDERS);
     const config = new Map((await q(`SELECT key, value FROM business_config WHERE deleted_at IS NULL`)).map((r) => [r.key, r.value]));
     const areas = await q(`SELECT id, name, is_active, center_latitude, center_longitude, radius_meters, hub_latitude AS "hubLatitude",
@@ -218,6 +219,101 @@ async function main() {
  * breakdown frozen on the order when it was placed. No customer names, phones or address text: the neighborhood, the address method and
  * whether a pin was used only.
  */
+/**
+ * FM_ADDRESS = order numbers (owner request 2026-12-16, "the customer's address is Kafr Ayoub, outside the city"): does the delivery
+ * address match the neighborhood it was priced on? For each order and for every saved address of the same customer: the chosen
+ * neighborhood, whether the map pin lies inside that neighborhood's outline, how far the pin is from its centre, the nearest
+ * neighborhoods / villages to the pin, and which OTHER Hatly place names appear in the typed address. Then every order of the last 60 days
+ * where the typed address names a different place than the chosen neighborhood, or the pin is far from it. Place names, distances and
+ * counts only: no customer name, phone, typed address text or coordinates are printed. The customer appears as the first 8 characters of
+ * their id.
+ */
+const norm = (t) => String(t || '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/[ً-ْـ]/g, '')
+  .replace(/\s+/g, ' ').trim().toLowerCase();
+function inside(lat, lng, pts) {
+  let r = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const [ai, oi] = pts[i]; const [aj, oj] = pts[j];
+    if ((oi > lng) !== (oj > lng) && lat < ((aj - ai) * (lng - oi)) / (oj - oi) + ai) r = !r;
+  }
+  return r;
+}
+async function addressCheck(q, spec) {
+  const numbers = spec.split(/\s+/).filter(Boolean).map((w) => { const n = Number(w.replace(/^ht-/i, '')); return `HT-${n < 100000 ? 100000 + n : n}`; });
+  const zones = await q(`SELECT id, service_area_id, name_ar, zone_name_ar, area_type, delivery_fee_minor, is_active,
+                                representative_latitude AS lat, representative_longitude AS lng FROM delivery_zones WHERE deleted_at IS NULL`);
+  const outlines = await q(`SELECT service_area_id, zone_name_ar, points FROM delivery_zone_outlines WHERE deleted_at IS NULL`);
+  const byId = new Map(zones.map((z) => [z.id, z]));
+  const label = (z) => (z ? `${z.zone_name_ar ? z.zone_name_ar + ' / ' : ''}${z.name_ar}${z.area_type ? ' (' + z.area_type + ')' : ''}` : '-');
+  // Place names to look for in typed text: neighborhood / village names and group names of 4+ letters.
+  const names = [];
+  for (const z of zones) for (const n of [z.name_ar, z.zone_name_ar]) { const k = norm(n); if (k.length >= 4 && !names.some((x) => x.k === k)) names.push({ k, name: n }); }
+  const textOf = (a) => norm([a.line1, a.street, a.landmark, a.formattedAddress ?? a.formatted_address, a.instructions, a.city, a.label].filter(Boolean).join(' '));
+  const mentioned = (a, chosen) => {
+    const t = textOf(a);
+    const own = chosen ? [norm(chosen.name_ar), norm(chosen.zone_name_ar)] : [];
+    return names.filter((n) => t.includes(n.k) && !own.some((o) => o && (o.includes(n.k) || n.k.includes(o)))).map((n) => n.name);
+  };
+  const kafr = /كفر ?ايوب/;
+  const pinInfo = (lat, lng, chosen) => {
+    if (lat == null || lng == null) return { pin: 'no' };
+    lat = Number(lat); lng = Number(lng);
+    const near = zones.filter((z) => z.lat != null && z.is_active).map((z) => ({ z, d: haversineDistanceMeters(lat, lng, Number(z.lat), Number(z.lng)) })).sort((a, b) => a.d - b.d).slice(0, 3);
+    const inOutline = outlines.filter((o) => Array.isArray(o.points) && o.points.length >= 3 && inside(lat, lng, o.points)).map((o) => o.zone_name_ar);
+    const chosenOutline = chosen ? outlines.find((o) => o.service_area_id === chosen.service_area_id && o.zone_name_ar === chosen.zone_name_ar) : null;
+    return {
+      pin: 'yes',
+      toChosen: chosen && chosen.lat != null ? km(haversineDistanceMeters(lat, lng, Number(chosen.lat), Number(chosen.lng))) : '-',
+      inChosen: chosenOutline ? (inside(lat, lng, chosenOutline.points) ? 'yes' : 'NO') : 'no outline',
+      outlines: inOutline.join(' + ') || 'none',
+      nearest: near.map((x) => `${label(x.z)} ${km(x.d)} km, fee ${egp(x.z.delivery_fee_minor)}`).join(' ; '),
+    };
+  };
+  const kafrZones = zones.filter((z) => kafr.test(norm(z.name_ar)) || kafr.test(norm(z.zone_name_ar)));
+  out('== Hatly places named Kafr Ayoub: ' + (kafrZones.map((z) => `${label(z)} fee ${egp(z.delivery_fee_minor)}${z.is_active ? '' : ' (inactive)'}`).join(' ; ') || 'none'));
+  for (const num of numbers) {
+    const [o] = await q(`SELECT o.id, o.order_number, o.customer_id, o.status, o.delivery_fee_minor, o.delivery_fee_discount_minor,
+                                o.delivery_address_snapshot AS a, to_char(o.created_at AT TIME ZONE 'Africa/Cairo', 'MM-DD HH24:MI') AS placed
+                           FROM orders o WHERE o.order_number = $1`, [num]);
+    if (!o) { out(`== ${num}: not found`); continue; }
+    const a = o.a || {};
+    const chosen = byId.get(a.deliveryZoneId) || null;
+    const p = pinInfo(a.latitude, a.longitude, chosen);
+    out(`\n== ${o.order_number} (placed ${o.placed}, ${o.status}), customer ${String(o.customer_id).slice(0, 8)}`);
+    row(['address method', 'chosen neighborhood', 'neighborhood fee', 'charged fee', 'fee discount', 'pin', 'pin inside chosen outline', 'pin -> chosen centre km', 'outlines containing the pin', 'nearest places to the pin', 'other places named in the typed address', 'typed address mentions Kafr Ayoub']);
+    row([a.mode ?? 'legacy', label(chosen), egp(chosen?.delivery_fee_minor), egp(o.delivery_fee_minor), egp(o.delivery_fee_discount_minor), p.pin, p.inChosen ?? '-', p.toChosen ?? '-', p.outlines ?? '-', p.nearest ?? '-',
+      mentioned(a, chosen).join(' + ') || 'none', kafr.test(textOf(a)) ? 'YES' : 'no']);
+    out(`-- saved addresses of customer ${String(o.customer_id).slice(0, 8)}`);
+    row(['address', 'active', 'default', 'method', 'chosen neighborhood', 'pin confirmed', 'pin inside chosen outline', 'pin -> chosen centre km', 'nearest place to the pin', 'other places named', 'mentions Kafr Ayoub', 'created (Cairo)']);
+    const addrs = await q(`SELECT * , to_char(created_at AT TIME ZONE 'Africa/Cairo', 'YYYY-MM-DD') AS made FROM addresses WHERE customer_id = $1 ORDER BY created_at`, [o.customer_id]);
+    for (const ad of addrs) {
+      const ch = byId.get(ad.delivery_zone_id) || null;
+      const pi = pinInfo(ad.latitude, ad.longitude, ch);
+      row([String(ad.id).slice(0, 8), ad.deleted_at ? 'deleted' : ad.is_active === false ? 'no' : 'yes', ad.is_default ? 'yes' : 'no', ad.mode ?? 'legacy', label(ch), ad.pin_confirmed ? 'yes' : 'no',
+        pi.inChosen ?? '-', pi.toChosen ?? '-', (pi.nearest || '-').split(' ; ')[0], mentioned(ad, ch).join(' + ') || 'none', kafr.test(textOf(ad)) ? 'YES' : 'no', ad.made]);
+    }
+    out(`-- all orders of customer ${String(o.customer_id).slice(0, 8)}`);
+    row(['order', 'placed (Cairo)', 'status', 'chosen neighborhood', 'charged fee', 'fee discount', 'pin -> chosen centre km', 'mentions Kafr Ayoub']);
+    for (const r of await q(`SELECT order_number, status, delivery_fee_minor, delivery_fee_discount_minor, delivery_address_snapshot AS a,
+                                    to_char(created_at AT TIME ZONE 'Africa/Cairo', 'MM-DD HH24:MI') AS placed FROM orders WHERE customer_id = $1 ORDER BY created_at`, [o.customer_id])) {
+      const ra = r.a || {}; const ch = byId.get(ra.deliveryZoneId) || null;
+      row([r.order_number, r.placed, r.status, label(ch), egp(r.delivery_fee_minor), egp(r.delivery_fee_discount_minor), pinInfo(ra.latitude, ra.longitude, ch).toChosen ?? '-', kafr.test(textOf(ra)) ? 'YES' : 'no']);
+    }
+  }
+  out('\n== last 60 days: orders whose typed address names another place than the chosen neighborhood, or whose pin is outside its outline / over 2 km from its centre');
+  row(['order', 'placed (Cairo)', 'customer', 'chosen neighborhood', 'charged fee', 'pin inside chosen outline', 'pin -> chosen centre km', 'other places named']);
+  let n = 0;
+  for (const r of await q(`SELECT order_number, customer_id, delivery_fee_minor, delivery_address_snapshot AS a, to_char(created_at AT TIME ZONE 'Africa/Cairo', 'MM-DD HH24:MI') AS placed
+                             FROM orders WHERE created_at > now() - interval '60 days' ORDER BY created_at DESC`)) {
+    const ra = r.a || {}; const ch = byId.get(ra.deliveryZoneId) || null;
+    const pi = pinInfo(ra.latitude, ra.longitude, ch); const other = mentioned(ra, ch);
+    if (!(other.length || pi.inChosen === 'NO' || (pi.toChosen !== '-' && pi.toChosen != null && Number(pi.toChosen) > 2))) continue;
+    n++; row([r.order_number, r.placed, String(r.customer_id).slice(0, 8), label(ch), egp(r.delivery_fee_minor), pi.inChosen ?? '-', pi.toChosen ?? '-', other.join(' + ') || 'none']);
+  }
+  out(`(${n} orders)`);
+  out('== done: read-only, nothing was saved');
+}
+
 async function orders(q, spec) {
   const numbers = spec === 'last' ? null : spec.split(/\s+/).filter(Boolean);
   const rows = await q(
