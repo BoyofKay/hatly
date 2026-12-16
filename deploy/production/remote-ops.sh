@@ -466,7 +466,7 @@ SQL
 
   fee-matrix)
     # Read-only (owner request 2026-12-11): prices every store branch x every neighborhood / village (store order, Hatly, Wasally) with the
-    # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]", or ARG="qa|prod orders last|<order numbers>".
+    # server's own compiled pricing code, and checks saved map pins against their chosen neighborhood. ARG="qa|prod [road-call cap]", or ARG="qa|prod orders last|<order numbers>", or ARG="qa|prod address <order numbers>".
     # A READ ONLY database transaction; the map cache is kept in memory (Redis is not touched); no customer details are printed.
     # Cap 0 (default) = straight line x 1.3 for every distance (no map cost); a cap >= the number of pairs uses real road distances.
     read -r env cap extra <<<"$arg"
@@ -476,6 +476,14 @@ SQL
       *) echo "first word must be qa or prod"; exit 2 ;;
     esac
     F="$PD/incoming/fee-matrix.js"; [ -s "$F" ] || { echo "fee-matrix.js was not uploaded"; exit 2; }
+    if [ "$cap" = address ]; then
+      # ARG="qa|prod address <order numbers>" (owner 2026-12-16): does each order's address match the neighborhood it was priced on?
+      # Place names, distances and counts only (no names, phones, typed address text or coordinates).
+      ords="${extra:-}"; [[ "$ords" =~ ^[A-Za-z0-9\ -]{1,50}$ ]] || { echo "order numbers: letters, digits and dashes only"; exit 2; }
+      step "address check ($env): $ords"
+      $SUDO docker exec -i -e FM_ADDRESS="$ords" "$BE" node - < "$F"
+      exit 0
+    fi
     if [ "$cap" = orders ]; then
       # ARG="qa orders last" (the 30 newest orders) or ARG="qa orders <order number> ...": how each order's fee was worked out.
       ords="${extra:-last}"; [[ "$ords" =~ ^[A-Za-z0-9\ -]{1,50}$ ]] || { echo "order numbers: letters, digits and dashes only"; exit 2; }
