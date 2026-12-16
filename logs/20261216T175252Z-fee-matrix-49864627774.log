@@ -1,0 +1,10 @@
+action=fee-matrix arg=prod orders HT-100217 commit=d908ffabb51c88110b12a3b4f644c6383ee4512d run=49864627774 started=2026-12-16T17:52:46Z
+uploaded the reviewed read-only fee test
+
+==== order fees (prod): HT-100217  (17:52:50 UTC)
+== orders: how each delivery fee was worked out (EGP, km) — from what was frozen on the order
+order|placed (Cairo)|status|stores / service|address method|neighborhood|neighborhood fee|pin|pin -> neighborhood centre km|priced from|distance method|legs km|km priced|distance fee|far-store surcharge|extra stores|multiplier|delivery fee|fee discount
+HT-100217|12-16 19:40|PENDING|Santorini Cafe + Tarweqa + Mama crepe|MANUAL|مدينة بلبيس - الشمال الشرقي / المحطة|20.00|yes|0.71|neighborhood centre|STRAIGHT_LINE|2.43 + 1.84 + 0.71|5.00|38.00|3.00|10.00|-|10.00|41.00
+(1 orders)
+== done: read-only, nothing was saved
+job status: success
