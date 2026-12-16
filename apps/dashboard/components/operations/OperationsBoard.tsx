@@ -283,6 +283,10 @@ function Board() {
                     <Link href={`/order-management?order=${o.id}`} className="font-mono text-base font-bold text-gray-900 hover:underline"><bdi>{o.orderNumber}</bdi></Link>
                     <ExternalKindBadge kind={(o as any).externalKind} />
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.tone}`} data-testid="board-reason">{t(r.en, r.ar)}</span>
+                    {o.addressReview && (
+                      <Link href={`/order-management?order=${o.id}`} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-200" data-testid="board-address-review"
+                        title={t('The address may not match the neighborhood it was priced on', 'قد لا يطابق العنوان المنطقة المحسوب عليها')}>{t('Check the address', 'راجع العنوان')}</Link>
+                    )}
                     <span className="text-xs text-gray-500">{age(o.createdAt, now, ar)}</span>
                     {(orderAlerts.get(o.id) ?? 0) > 0 && (
                       <Link href={`/order-management?order=${o.id}`} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-200" data-testid="board-order-alerts"

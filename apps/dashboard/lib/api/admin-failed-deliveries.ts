@@ -204,6 +204,23 @@ export interface AdminOrderDetail {
   wasalyConsent?: { version: string; acceptedAt: string; acceptedGroups: string[]; appVersion: string | null; platform: string | null; locale: string | null } | null;
   /** F-17: the driver's pickup photos of each Wasaly part, by part id. */
   pickupPhotos?: Record<string, string[]>;
+  /** PD-050: the customer app that placed the order ("customer-android/68"); null = the app did not say, or an older order. */
+  clientApp?: string | null;
+  /** PD-050: address flags frozen when the order was placed (null for older orders). */
+  addressCheck?: OrderAddressCheck | null;
+}
+
+export type OrderAddressFlag = 'TEXT_NAMES_OTHER_PLACE' | 'PIN_FAR' | 'PIN_NOT_CHECKED' | 'OLD_APP';
+export interface OrderAddressPlace { id: string; nameAr: string; name: string; zoneNameAr: string | null; areaType: 'TOWN' | 'VILLAGE'; deliveryFeeMinor: number; pinDistanceMeters?: number | null }
+export interface OrderAddressCheck {
+  flags: OrderAddressFlag[];
+  review: boolean;
+  chosen: OrderAddressPlace | null;
+  placesNamed: OrderAddressPlace[];
+  pinNearer: OrderAddressPlace | null;
+  pinDistanceMeters: number | null;
+  clientApp: string | null;
+  checkedAt: string;
 }
 
 /** Mirrors the real backend `FailedDeliveryResolution` entity exactly (Chunk 2b). */
