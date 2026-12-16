@@ -15,14 +15,14 @@ export default function AudiencesPage() {
   const list = useApi<any[]>('/admin/audiences');
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const [rules, setRules] = useState({ lastOrderWithinDays: '', noOrderForDays: '', minOrders: '', neverOrdered: false, registeredFrom: '', registeredTo: '' });
+  const [rules, setRules] = useState({ lastOrderWithinDays: '', noOrderForDays: '', minOrders: '', neverOrdered: false, registeredFrom: '', registeredTo: '', androidAppBelowBuild: '' });
   const [preview, setPreview] = useState<any>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const compiled = () => {
     const r: Record<string, unknown> = {};
-    for (const k of ['lastOrderWithinDays', 'noOrderForDays', 'minOrders'] as const) if (rules[k]) r[k] = Number(rules[k]);
+    for (const k of ['lastOrderWithinDays', 'noOrderForDays', 'minOrders', 'androidAppBelowBuild'] as const) if (rules[k]) r[k] = Number(rules[k]);
     if (rules.neverOrdered) r.neverOrdered = true;
     if (rules.registeredFrom) r.registeredFrom = rules.registeredFrom;
     if (rules.registeredTo) r.registeredTo = rules.registeredTo;
@@ -55,6 +55,8 @@ export default function AudiencesPage() {
           <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" checked={rules.neverOrdered} onChange={(e) => set('neverOrdered', e.target.checked)} /> {t('Never ordered', 'لم يطلب أبدًا')}</label>
           <LabeledInput label={t('Registered from', 'سجّل من')} type="date" value={rules.registeredFrom} onChange={(e) => set('registeredFrom', e.target.value)} />
           <LabeledInput label={t('Registered to', 'سجّل حتى')} type="date" value={rules.registeredTo} onChange={(e) => set('registeredTo', e.target.value)} />
+          <div className="sm:col-span-2"><LabeledInput label={t('Android app older than build', 'تطبيق أندرويد أقدم من الإصدار')} inputMode="numeric" placeholder={t('e.g. 68', 'مثال: 68')} value={rules.androidAppBelowBuild} onChange={(e) => set('androidAppBelowBuild', e.target.value.replace(/\D/g, ''))} />
+            <p className="mt-1 text-xs text-gray-500">{t('Android customers whose app is older than this build. Apps too old to report their build are included, and so are customers who have not opened the app since this was added.', 'عملاء أندرويد الذين يستخدمون إصدارًا أقدم من هذا الرقم. يشمل ذلك التطبيقات القديمة التي لا تُبلغ عن إصدارها، والعملاء الذين لم يفتحوا التطبيق منذ إضافة هذه الخاصية.')}</p></div>
         </div>
         {preview && <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm">{preview.empty ? t('This audience matches no customers.', 'هذا الجمهور لا يطابق أي عميل.') : t(`About ${preview.display} customers`, `حوالي ${preview.display} عميل`)}</p>}
         {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}

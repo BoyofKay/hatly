@@ -366,7 +366,6 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
               {detail.deliveryAddress && !detail.segments.some((g) => g.hatlyService?.route) && <Fact label={t('detailDeliveryAddress')}><span data-testid="order-delivery-address">{deliveryAddressText(detail.deliveryAddress, locale)}</span></Fact>}
               {/* Owner request 2026-12-13: the customer's neighbourhood (delivery zone | village) at a glance, for every order type. */}
               {deliveryAreaLabel(detail.deliveryAddress, locale) && <Fact label={t('detailNeighbourhood')}><span data-testid="order-customer-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress, locale)}</span></Fact>}
-              {detail.addressCheck && <Fact label={tl('Customer app', 'تطبيق العميل')}><span data-testid="order-client-app">{appLabel(detail.clientApp, tl)}</span></Fact>}
               <Fact label={t('detailDriver')}>{detail.driver?.fullName ?? t('dash')}{detail.driver?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.driver.phone}</span>}</Fact>
               <Fact label={t('detailPayment')}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
