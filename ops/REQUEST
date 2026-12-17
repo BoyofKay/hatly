@@ -1,3 +1,2 @@
-# 2026-12-17 QA update: copy app links, readable admin version, app versions on Reports (main 1d85f843)
-ACTION=qa-update
-ARG=
+# requested 2026-12-17 by owner ("ok, deploy everything to the production"): Production = main 1d85f843 (PR #138 PD-050 address guard, #139 old Android app audience + order page line, #140 copy app links, readable admin version, app versions on Reports). Migrations: 1700014100000 OrderAddressCheck, 1700014200000 DeviceTokenAppBuild (both add nullable columns only).
+ACTION=deploy
