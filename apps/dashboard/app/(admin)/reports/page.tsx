@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Async, Badge, Card, LabeledInput, PageHeader } from '../../../components/ui';
 import { useApi } from '../../../lib/ui/api';
 import { useLang } from '../../../lib/ui/lang';
+import { AppVersionsSection } from '../../../components/reports/AppVersionsSection';
 
 const FAMILIES: Record<string, [string, string]> = {
   EXECUTIVE: ['Executive', 'تنفيذي'], SALES: ['Sales & orders', 'المبيعات والطلبات'], OPERATIONS: ['Operations', 'العمليات'], CATALOG: ['Catalog', 'الكتالوج'], CUSTOMERS: ['Customers', 'العملاء'],
@@ -41,6 +42,7 @@ export default function ReportCataloguePage() {
           ))}
         </div>
       </Async>
+      <AppVersionsSection />
     </div>
   );
 }

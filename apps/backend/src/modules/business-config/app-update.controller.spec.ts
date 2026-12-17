@@ -14,16 +14,16 @@ describe('AppUpdateController / getCustomerAppUpdateInfo', () => {
     const c = new AppUpdateController(serviceWith({
       [BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD]: 42,
       [BusinessConfigKey.CUSTOMER_APP_UPDATE_URL]: ' https://example.com/hatly.apk ',
-    }));
+    }), {} as any);
     await expect(c.customer()).resolves.toEqual({ data: { latestBuild: 42, updateUrl: 'https://example.com/hatly.apk' } });
   });
 
   it('unset = no prompt and the Google Play page; bad values never leak', async () => {
-    await expect(new AppUpdateController(serviceWith({})).customer())
+    await expect(new AppUpdateController(serviceWith({}), {} as any).customer())
       .resolves.toEqual({ data: { latestBuild: null, updateUrl: CUSTOMER_APP_PLAY_URL } });
     await expect(new AppUpdateController(serviceWith({
       [BusinessConfigKey.CUSTOMER_APP_LATEST_BUILD]: '42',
       [BusinessConfigKey.CUSTOMER_APP_UPDATE_URL]: 'javascript:alert(1)',
-    })).customer()).resolves.toEqual({ data: { latestBuild: null, updateUrl: CUSTOMER_APP_PLAY_URL } });
+    }), {} as any).customer()).resolves.toEqual({ data: { latestBuild: null, updateUrl: CUSTOMER_APP_PLAY_URL } });
   });
 });

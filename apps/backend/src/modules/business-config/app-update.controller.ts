@@ -1,7 +1,9 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { Public } from '../../common/decorators/public.decorator';
+import { DataSource } from 'typeorm';
 import { BusinessConfigService } from './business-config.service';
+import { readAppVersions } from './app-versions';
 
 /**
  * Owner decision 2026-12-06: the customer app asks, on opening, whether a newer build exists and shows "Update now / Remind me
@@ -14,7 +16,10 @@ import { BusinessConfigService } from './business-config.service';
 @ApiTags('app-updates')
 @Controller('app-updates')
 export class AppUpdateController {
-  constructor(private readonly businessConfigService: BusinessConfigService) {}
+  constructor(
+    private readonly businessConfigService: BusinessConfigService,
+    private readonly ds: DataSource,
+  ) {}
 
   @Public()
   @Get('customer')
@@ -35,5 +40,15 @@ export class AppUpdateController {
   @Get('services')
   async services() {
     return { data: await this.businessConfigService.getServiceAvailability() };
+  }
+
+  /**
+   * Owner 2026-12-17: the newest version of each app in this environment (admin release id; newest customer / driver build phones
+   * reported in 60 days). Public so the other environment's Reports page can read it server-side; build numbers only, no people.
+   */
+  @Public()
+  @Get('versions')
+  async versions() {
+    return { data: await readAppVersions(this.ds) };
   }
 }
