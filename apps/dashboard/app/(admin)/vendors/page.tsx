@@ -9,6 +9,7 @@ import { apiErrorMessage } from '../../../lib/api/errors';
 import { useApi } from '../../../lib/ui/api';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
+import { CopyAppLinkButton } from '../../../components/marketing/CopyAppLinkButton';
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { VendorFormModal } from '../../../components/admin/VendorFormModal';
 import { OpenCloseModal } from '../../../components/admin/OpenCloseModal';
@@ -108,7 +109,8 @@ export default function VendorsPage() {
                   key: 'a',
                   header: t('Actions', 'إجراءات'),
                   cell: (v: Vendor) => (
-                    <div className="flex justify-end gap-1.5">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <CopyAppLinkButton kind="vendor" id={v.id} />
                       <Button size="sm" onClick={() => setEditing(v)}>{t('Edit', 'تعديل')}</Button>
                       <DeleteRecordButton
                         path={`/admin/vendors/${v.id}`}

@@ -67,4 +67,18 @@ describe('E2E — old Android app audience (owner 2026-12-16)', () => {
     expect(() => compileAudience({ androidAppBelowBuild: 0 })).toThrow();
     expect(() => compileAudience({ androidAppBelowBuild: 'x' as any })).toThrow();
   });
+
+  it('reports the newest app build per channel, publicly and on the admin versions call (owner 2026-12-17)', async () => {
+    const c = await s.customer('Newest build');
+    await register(c, 'android', 'customer-android/999000');
+    const pub = expectData<any>(await world.api('get', '/app-updates/versions', {}), 200);
+    expect(pub.customerAndroid.build).toBe(999000);
+    expect(JSON.stringify(pub)).not.toContain(c.id);
+    const admin = await s.superAdmin();
+    const both = expectData<any>(await world.api('get', '/admin/app-versions', { token: admin.accessToken }), 200);
+    expect(both.own.customerAndroid.build).toBe(999000);
+    expect(both.peer).toBeNull(); // no other environment locally
+    expect((await world.api('get', '/admin/app-versions', { token: c.accessToken })).status).toBe(403);
+  });
 });
+
