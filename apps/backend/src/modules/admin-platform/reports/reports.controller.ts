@@ -8,7 +8,9 @@ import { Permission } from '../../permissions/permission.enum';
 import { AuthenticatedUser, CurrentUser } from '../../../common/decorators/current-user.decorator';
 import { AdminAuditAction, AdminAuditService } from '../../audit/admin-audit.service';
 import { ExplicitlyAudited } from '../../audit/admin-mutation-audit.interceptor';
+import { DataSource } from 'typeorm';
 import { ReportsService } from './reports.service';
+import { readAppVersions, readPeerAppVersions } from '../../business-config/app-versions';
 
 /**
  * Reports & exports. The route guard only requires an admin with VIEW_REPORTS (SUPER_ADMIN-only reports aside): the PER-REPORT permissions
@@ -21,7 +23,16 @@ export class ReportsController {
   constructor(
     private readonly reports: ReportsService,
     private readonly audit: AdminAuditService,
+    private readonly ds: DataSource,
   ) {}
+
+  /** Owner 2026-12-17: the newest version of each app here and in the other environment (Production / QA), for the Reports page. */
+  @Get('app-versions')
+  @RequiresPermission(Permission.VIEW_REPORTS)
+  async appVersions() {
+    const [own, peer] = await Promise.all([readAppVersions(this.ds), readPeerAppVersions()]);
+    return { data: { own, peer } };
+  }
 
   @Get('reports')
   @RequiresPermission(Permission.VIEW_REPORTS)

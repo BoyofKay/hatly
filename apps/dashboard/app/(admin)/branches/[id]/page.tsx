@@ -38,6 +38,7 @@ import { apiErrorMessage } from '../../../../lib/api/errors';
 import { BranchAcceptanceMode } from '../../../../components/operations/BranchAcceptanceMode';
 import { BranchClosures } from '../../../../components/vendor/BranchClosures';
 import { BranchHoursEditor } from '../../../../components/vendor/BranchHoursEditor';
+import { CopyAppLinkButton } from '../../../../components/marketing/CopyAppLinkButton';
 import { DeleteRecordButton } from '../../../../components/admin/DeleteRecordButton';
 import { MenuImportPanel } from '../../../../components/admin/MenuImportPanel';
 import { basisPointsToPercent, parsePercentToBasisPoints } from '../../../../lib/money';
@@ -576,6 +577,7 @@ export default function BranchDetailPage() {
                   {p.isAvailable ? t("Deactivate", "إيقاف") : t("Activate", "تفعيل")}
                 </button>
                 <button onClick={() => setEditingProduct(p)} className="text-xs text-gray-500 underline">{t("Edit", "تعديل")}</button>
+                <CopyAppLinkButton kind="product" id={p.id} />
                 <DeleteRecordButton path={`/admin/products/${p.id}`} name={p.name} what={['Product', 'المنتج']} consequence={['It leaves the menu and every customer cart. Past orders keep it.', 'يُزال من المنيو ومن سلال العملاء. تحتفظ الطلبات السابقة به.']} onDeleted={refresh} />
                 {p.inventoryMode === 'TRACKED' && (
                   <button onClick={() => handleSetProductInventoryToZero(p)} className="text-xs text-gray-500 underline">

@@ -1,4 +1,4 @@
-import { Body, Controller, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import { RolesGuard } from '../../common/guards/roles.guard';
 import { Roles } from '../../common/decorators/roles.decorator';
@@ -23,11 +23,14 @@ export class DeviceTokensController {
   constructor(private readonly deviceTokensService: DeviceTokensService) {}
 
   @Post()
-  async register(@CurrentUser() user: AuthenticatedUser, @Body() dto: RegisterDeviceTokenDto) {
+  async register(@CurrentUser() user: AuthenticatedUser, @Body() dto: RegisterDeviceTokenDto, @Req() req?: { get(name: string): string | undefined }) {
+    // Owner 2026-12-17: keep the driver app build (x-hatly-app: driver-android/N) for the app versions on Admin → Reports.
+    const app = (req?.get('x-hatly-app') ?? '').trim();
     await this.deviceTokensService.registerToken({
       userId: user.id,
       token: dto.token,
       platform: dto.platform,
+      clientApp: /^driver-(android|ios)\/\d{1,10}$/.test(app) ? app : null,
     });
     return { message: 'Device registered.' };
   }

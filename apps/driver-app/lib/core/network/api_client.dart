@@ -1,4 +1,7 @@
+import 'dart:io' show Platform;
+
 import 'package:dio/dio.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../storage/token_storage.dart';
 
 /// Central HTTP client for the customer app. Attaches the access token
@@ -15,6 +18,19 @@ import '../storage/token_storage.dart';
 /// which in turn lets the router's existing auth guard redirect to
 /// `/login`, so a stale/unauthorized session can never leave the driver
 /// looking at assignment/status data that isn't really theirs anymore.
+/// `driver-android/41`, read once; null when the build cannot be read (tests, unusual platforms).
+Future<String?>? _appHeaderValue;
+Future<String?> _appHeader() => _appHeaderValue ??= () async {
+      try {
+        final info = await PackageInfo.fromPlatform();
+        final build = int.tryParse(info.buildNumber);
+        if (build == null || build <= 0) return null;
+        return '${Platform.isIOS ? 'driver-ios' : 'driver-android'}/$build';
+      } catch (_) {
+        return null;
+      }
+    }();
+
 class ApiClient {
   ApiClient(
       {required this.baseUrl,
@@ -33,6 +49,10 @@ class ApiClient {
           }
           // R16: this build has the "I've seen this order" button, so opening an order must not count as acknowledging it.
           options.headers['X-Hatly-Driver-Ack'] = 'explicit';
+          // Owner 2026-12-17: which driver app build is calling (`driver-android/41`), so Admin → Reports shows the newest driver
+          // app in use. Not a secret and not proof of identity; the server's rules never depend on it.
+          final app = await _appHeader();
+          if (app != null) options.headers['x-hatly-app'] = app;
           handler.next(options);
         },
         onError: (error, handler) async {
