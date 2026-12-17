@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresPermission } from '../permissions/decorators/requires-permission.decorator';
@@ -14,6 +14,8 @@ import { Role } from '../../common/enums/role.enum';
 import { OrderVendorSegmentStateMachineService } from './order-vendor-segment-state-machine.service';
 import { UpdateSegmentStatusDto } from './dto/update-segment-status.dto';
 import { DriverNoteDto } from './dto/driver-note.dto';
+import { CorrectOrderAddressDto } from './dto/correct-order-address.dto';
+import { OrderAddressCorrectionService } from './address-correction/order-address-correction.service';
 
 /**
  * Admin Order Detail View (Chunk 2a). Read-only, general-purpose —
@@ -32,6 +34,7 @@ export class AdminOrdersController {
     private readonly adHocPurchaseRecordService: AdHocPurchaseRecordService,
     private readonly segmentStateMachine: OrderVendorSegmentStateMachineService,
     private readonly permissionsService: PermissionsService,
+    private readonly addressCorrection: OrderAddressCorrectionService,
   ) {}
 
   /** Customer name / phone are masked unless the caller holds VIEW_CUSTOMER_PII (SUPER_ADMIN always does). */
@@ -138,5 +141,33 @@ export class AdminOrdersController {
   @RequiresPermission(Permission.MANAGE_HATLY_SERVICE_PRICING)
   async setHatlyPlaces(@CurrentUser() user: AuthenticatedUser, @Param('itemId') itemId: string, @Body() dto: SetHatlyPlacesDto) {
     return { data: await this.adHocPurchaseRecordService.setHatlyPlaces(itemId, dto.places, user.id) };
+  }
+
+  /** PD-051: the neighborhoods the address can be corrected to (same list as the customer app). */
+  @Get('address-correction/zones')
+  @RequiresPermission(Permission.CORRECT_ORDER_ADDRESS)
+  async addressCorrectionZones() {
+    return { data: await this.addressCorrection.zones() };
+  }
+
+  /** PD-051: what correcting the address would do (new fee, deal, total, what the customer is asked) — nothing is saved. */
+  @Post(':id/address-correction/preview')
+  @RequiresPermission(Permission.CORRECT_ORDER_ADDRESS)
+  async previewAddressCorrection(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CorrectOrderAddressDto) {
+    return { data: await this.addressCorrection.preview(id, dto, user.id) };
+  }
+
+  /** PD-051 (owner 2026-12-17, "only on privilege"): correct the delivery address before pickup; the fee and its deal are recalculated. */
+  @Post(':id/address-correction')
+  @RequiresPermission(Permission.CORRECT_ORDER_ADDRESS)
+  async correctAddress(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CorrectOrderAddressDto) {
+    return { data: await this.addressCorrection.apply(id, dto, user.id) };
+  }
+
+  /** PD-051: the corrections of an order (who, when, why, before / after). */
+  @Get(':id/address-corrections')
+  @RequiresPermission(Permission.VIEW_ORDERS)
+  async addressCorrections(@CurrentUser() user: AuthenticatedUser, @Param('id', ParseUUIDPipe) id: string) {
+    return { data: await this.addressCorrection.history(id, user) };
   }
 }

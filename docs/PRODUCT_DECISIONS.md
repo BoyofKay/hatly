@@ -91,7 +91,7 @@ this decision does **not** define what happens (in particular: it does **not** d
 automatically, nor any automatic refund). No cancellation/refund behaviour may be invented for it; it needs a
 **separate product decision**. See "Unresolved edge cases" below.
 
-### PD-003 — The Delivery Fee is FIXED during partial cancellation
+### PD-003 — The Delivery Fee is FIXED during partial cancellation (amended by PD-051: Operations may correct the address before pickup, which recalculates the fee)
 
 Status: **APPROVED INVARIANT.** (Currently true in code, because nothing recalculates it — it must stay true when PD-002 is implemented.)
 
@@ -1150,6 +1150,20 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-051 — Owner decision of 2026-12-17: Operations correct an order's delivery address before pickup (APPROVED; `iteration/2026-12-17-address-correction`)
+Answers PD-050 open item (1) and amends PD-003 (the frozen delivery fee may be recalculated only through this correction). Owner answers: "Yes, but only on privilege"; the new fee: "System recalculates"; deals: "recalculated again including the deal eligibility"; the customer: "the same setting of the pricing … (same switch On/Off)" (PD-037); which orders: "Any order before pickup".
+
+- **Who:** staff holding the new permission **Correct order address** (`CORRECT_ORDER_ADDRESS`; in no template, granted per person; super admin has it). Everyone with *View orders* sees the corrections.
+- **Which orders:** customer delivery orders (stores, Hatly and Wasaly requests), any payment method, while nothing has been picked up (Pending, Confirmed, Preparing, Ready, Assigned — and no store part or "From" place picked up). Not pickup orders, External / Direct orders (edited on their own page), or orders already on the way.
+- **On the order page:** "Correct address" → choose the new neighborhood / village (the customer app's list), optionally the address text, "the map pin is right — keep it" (only when there is a pin; otherwise the pin is removed and the neighborhood centre is used), and a reason (required). **Preview** shows old → new neighborhood, delivery fee, delivery deal, total, money given back or extra cash, and what the customer will be asked; nothing is saved until **Correct address**.
+- **Fee:** recalculated exactly as at checkout for the new address (zone fee, distance fee from the hub, PD-046 extra stops kept; for Hatly / Wasaly the route end at the customer moves). Store and item offers are not touched.
+- **Deal:** the order's delivery-fee deal is decided again for the new neighborhood (zone scope included), judged for the phone the order was placed from, combined with the order's kept items deals as checkout would, and on the first place only (PD-046 extra places stay on top). A used voucher is kept only if it still applies, otherwise it is given back to the customer.
+- **Customer:** only when what they pay changed and the total is known. **A higher total** follows the rule the order was placed under (PD-037; an order that never needed a price answer follows the switch as it is now): ON → they must accept the new total in the app (same card and time limit; declining or not answering cancels the **whole** order); OFF → they are told. **A lower total is only told** (nothing to accept, so no order is cancelled for not answering). A notification says the address was corrected. While the customer is still answering a custom price (PD-041) the correction waits for their answer.
+- **Money:** a lower total is given back the existing ways (wallet / Hatly credit; a transfer is recorded as owed back, PD-004); a higher total on a cash order is added to what the driver collects. **A higher total on an order paid in full in advance (wallet, transfer or online) is refused** — Operations call the customer and cancel or keep the address. (Collecting the difference in cash is an open owner choice.)
+- **Safety:** saving is refused if the fee or total changed since the preview; a correction that changes nothing is refused.
+- **Record:** every correction is kept (who, when, why, old / new address, fee, deal, total, customer step, refund) and listed on the order page. The PD-050 address flags stay as they were, with the strong flag cleared.
+- **Not in this version:** the customer's saved address book is not changed; the driver gets no separate alert (the order page / app shows the new address); the customer app card uses the existing price wording. Server and admin only: every app version, no app release.
+
 ### PD-050 — Owner decision of 2026-12-16: orders whose address may not match the priced neighborhood are flagged for Operations (APPROVED; `iteration/2026-12-16-address-guard`)
 
 Why: order HT-100217 typed a Kafr Ayoub (village) address but chose a city neighborhood (المحطة) from the list, and its map pin sat on the town centre and was never checked. It was priced as a city order. The customer's app was older than the PD-035 address check (build 59), so no warning could have been shown.
@@ -1163,7 +1177,7 @@ Why: order HT-100217 typed a Kafr Ayoub (village) address but chose a city neigh
   - **Old app**: placed from an app older than build 59, or one that does not say its build. *Note.*
 - **Operations see it:** a strong flag shows a red "Check the address before this order goes out" card on the order page (which place the address names, its area fee, how far the pin is) and a red "Check the address" badge on the Operations board until a driver has it. Notes show as an amber card.
 - **A flag only:** the order is placed, priced and dispatched exactly as before; nothing is refused or re-priced. Operations call the customer, then go ahead or cancel. Server and admin only: every app version, no app release.
-- **Open (owner to decide):** (1) whether Operations may correct an order's neighborhood and fee after it is placed; (2) whether to stop customer apps older than build 59 from placing orders (Android build 64 is already the minimum for apps that say their build; apps up to build 51 do not say it and cannot be stopped by the minimum).
+- **Open (owner to decide):** (1) ~~whether Operations may correct an order's neighborhood and fee~~ — decided in PD-051; (2) whether to stop customer apps older than build 59 from placing orders (Android build 64 is already the minimum for apps that say their build; apps up to build 51 do not say it and cannot be stopped by the minimum).
 
 ### PD-049 — Owner decision of 2026-12-15: open / close stores and the services from one popup (APPROVED; revised the same day after QA, `iteration/2026-12-15-pause-all-stores`)
 - **Stores → Vendors** has an **"Open / close stores & services"** button. Its popup has on/off switches that save at once:

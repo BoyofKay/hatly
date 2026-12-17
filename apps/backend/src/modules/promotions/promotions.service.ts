@@ -5,7 +5,7 @@ import Redis from 'ioredis';
 import { randomInt } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { REDIS_CLIENT } from '../../common/redis/redis.constants';
-import { Deal, dealStatuses, decide, isNewAccountDeal, OrderContextGroup, PromotionContext, PromotionDecision, PromotionRejection, PromotionRule } from './promotion-engine';
+import { Deal, dealStatuses, decide, isNewAccountDeal, AppliedPromotion, OrderContextGroup, PromotionContext, PromotionDecision, PromotionRejection, PromotionRule } from './promotion-engine';
 import { PromotionAlertsService } from './promotion-alerts.service';
 import { FinancialEvent } from '../finance/entities/financial-event.entity';
 import { FinancialEventDirection, FinancialEventType } from '../finance/financial-event-type.enum';
@@ -176,10 +176,12 @@ export class PromotionsService {
       lock: boolean;
       /** PD-024: the delivery address's neighborhood (zone-scoped deals). */
       deliveryZone?: { id: string; key: string | null } | null;
+      /** PD-051: re-deciding from an admin request — the phone the order was placed from (the admin request has none). */
+      deviceHash?: string | null;
     },
   ): Promise<PromotionDecision> {
     const now = new Date();
-    const deviceHash = this.device();
+    const deviceHash = params.deviceHash !== undefined ? params.deviceHash : this.device();
     // Placing an order: serialize this customer's (and this phone's) orders only. Campaigns are no longer locked for everyone; their
     // counters are updated with a "still room left" condition in redeem().
     if (params.lock) {
@@ -326,8 +328,8 @@ export class PromotionsService {
   }
 
   /** Records the uses of an order (inside the order's transaction; rows were locked by decideFor). */
-  async redeem(manager: EntityManager, orderId: string, customerId: string, decision: PromotionDecision): Promise<void> {
-    const deviceHash = this.device();
+  async redeem(manager: EntityManager, orderId: string, customerId: string, decision: PromotionDecision, deviceHashOverride?: string | null): Promise<void> {
+    const deviceHash = deviceHashOverride !== undefined ? deviceHashOverride : this.device();
     let voucherPromotionId: string | null = null;
     if (decision.voucherCodeId) {
       // A unique code is used once, by the customer it belongs to (it becomes theirs if it was not claimed yet).
@@ -364,6 +366,88 @@ export class PromotionsService {
         [a.promotionId, orderId, customerId, a.target, a.discountMinor, a.feeBearer, deviceHash, a.promotionId === voucherPromotionId ? decision.voucherCodeId : null, a.storeShareMinor ?? 0],
       );
     }
+  }
+
+  /**
+   * PD-051 (owner 2026-12-17): the delivery address of a placed order was corrected, so its delivery fee changed. Only the order's
+   * DELIVERY-FEE deal is decided again, with the new fee and neighborhood (same rules as checkout: limits, zones, the same code or
+   * voucher, the customer's other uses): its current use is given back, then the deal that applies now (if any) is used. Items deals are
+   * left as they are. Inside the caller's transaction, with the order locked.
+   */
+  async redecideDeliveryDeal(
+    manager: EntityManager,
+    params: {
+      orderId: string;
+      customerId: string;
+      groups: OrderContextGroup[];
+      deliveryFeeMinor: number;
+      existingStoreDiscountMinor: number;
+      deliveryZone: { id: string; key: string | null } | null;
+    },
+  ): Promise<{ discountMinor: number; bearer: 'HATLY' | 'DRIVER' | null; applied: AppliedPromotion[] }> {
+    const current = rows<{ id: string; promotion_id: string; discount_minor: string; promotion_code_id: string | null; device_hash: string | null }>(
+      await manager.query(
+        `SELECT id, promotion_id, discount_minor, promotion_code_id, device_hash FROM promotion_redemptions WHERE order_id = $1 AND reversed_at IS NULL AND target = 'DELIVERY_FEE' FOR UPDATE`,
+        [params.orderId],
+      ),
+    );
+    // The code the customer used for the fee deal: their voucher's code, or the deal's own code (an automatic deal has none).
+    let code: string | null = null;
+    for (const r of current) {
+      if (r.promotion_code_id) {
+        const [c] = await manager.query(`SELECT code FROM promotion_codes WHERE id = $1`, [r.promotion_code_id]);
+        code = c?.code ?? code;
+      } else {
+        const [p] = await manager.query(`SELECT code, kind FROM promotions WHERE id = $1`, [r.promotion_id]);
+        if (p?.kind === 'CODE' && p.code) code = p.code;
+      }
+    }
+    if (current.length > 0) {
+      await manager.query(`UPDATE promotion_codes SET redeemed_order_id = NULL, redeemed_at = NULL WHERE id = ANY($1)`, [current.map((r) => r.promotion_code_id).filter(Boolean)]);
+      await manager.query(`UPDATE promotion_redemptions SET reversed_at = now() WHERE id = ANY($1)`, [current.map((r) => r.id)]);
+      for (const r of current) {
+        await manager.query(
+          `UPDATE promotions SET uses_count = greatest(0, uses_count - 1), discount_given_minor = greatest(0, discount_given_minor - $2), updated_at = now() WHERE id = $1`,
+          [r.promotion_id, num(r.discount_minor)],
+        );
+      }
+    }
+    // The phone the order was placed from (its deal uses keep it), so "new customers" / one-per-phone deals are judged as at checkout.
+    const [placed] = await manager.query(
+      `SELECT device_hash FROM promotion_redemptions WHERE order_id = $1 AND device_hash IS NOT NULL ORDER BY created_at LIMIT 1`,
+      [params.orderId],
+    );
+    const deviceHash: string | null = current.find((r) => r.device_hash)?.device_hash ?? placed?.device_hash ?? null;
+    const decision = await this.decideFor(manager, {
+      customerId: params.customerId,
+      groups: params.groups,
+      deliveryFeeMinor: params.deliveryFeeMinor,
+      existingStoreDiscountMinor: params.existingStoreDiscountMinor,
+      code,
+      lock: true,
+      deliveryZone: params.deliveryZone,
+      deviceHash,
+    });
+    // The order's Hatly items deals stay: a delivery deal is added only as checkout would combine them (one of each kind, both
+    // combinable; a non-combinable deal is used alone).
+    const keptItems = rows<{ stackable: boolean }>(
+      await manager.query(
+        `SELECT p.stackable FROM promotion_redemptions r JOIN promotions p ON p.id = r.promotion_id WHERE r.order_id = $1 AND r.reversed_at IS NULL AND r.target = 'ITEMS'`,
+        [params.orderId],
+      ),
+    );
+    let applied = decision.applied.filter((a) => a.target === 'DELIVERY_FEE');
+    if (keptItems.length > 0) applied = keptItems.every((k) => k.stackable) ? applied.filter((a) => a.stackable) : [];
+    if (applied.length > 0) {
+      let voucherCodeId: string | null = null;
+      if (decision.voucherCodeId) {
+        const [v] = await manager.query(`SELECT promotion_id FROM promotion_codes WHERE id = $1`, [decision.voucherCodeId]);
+        if (v && applied.some((a) => a.promotionId === v.promotion_id)) voucherCodeId = decision.voucherCodeId;
+      }
+      await this.redeem(manager, params.orderId, params.customerId, { ...decision, applied, voucherCodeId }, deviceHash);
+    }
+    const discountMinor = Math.min(params.deliveryFeeMinor, applied.reduce((t, a) => t + a.discountMinor, 0));
+    return { discountMinor, bearer: applied.length > 0 ? decision.deliveryFeeBearer : null, applied };
   }
 
   /** Cancellation gives the uses back (once): the customer may use the code again, and limits / budget are restored. */

@@ -222,6 +222,11 @@ export enum Permission {
    * who ordered by phone/WhatsApp) in the admin panel. A separate decision from handling app orders.
    */
   MANAGE_EXTERNAL_ORDERS = 'MANAGE_EXTERNAL_ORDERS',
+  /**
+   * PD-051 (owner 2026-12-17, "only on privilege"): correct an order's delivery address before pickup. The delivery fee and its delivery
+   * deal are recalculated; the customer accepts the new total or is told, following the price acceptance switch.
+   */
+  CORRECT_ORDER_ADDRESS = 'CORRECT_ORDER_ADDRESS',
 }
 
 /**

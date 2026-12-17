@@ -214,7 +214,8 @@ export class ManualTransferRefundService {
    * Returns the amount newly recorded (0 when nothing is due).
    */
   async recordRefundForReducedTotal(
-    params: { orderId: string; owedAfterMinor: number; segmentId: string; actorUserId: string; reason: string },
+    /** PD-051: an address correction has no store part — it passes `segmentId: null` and its own `idempotencyKey`. */
+    params: { orderId: string; owedAfterMinor: number; segmentId: string | null; idempotencyKey?: string; actorUserId: string; reason: string },
     manager: EntityManager,
   ): Promise<number> {
     const payment = await manager
@@ -238,7 +239,8 @@ export class ManualTransferRefundService {
       return 0;
     }
 
-    const key = ManualTransferRefundService.segmentKey(payment.id, params.segmentId);
+    if (!params.idempotencyKey && !params.segmentId) return 0; // never a refund without a key that stops it being recorded twice
+    const key = params.idempotencyKey ?? ManualTransferRefundService.segmentKey(payment.id, params.segmentId!);
     const existing = await manager.getRepository(FinancialEvent).findOne({ where: { idempotencyKey: key } });
     if (existing) {
       return 0; // this segment's refund was already recorded — never twice
@@ -251,7 +253,7 @@ export class ManualTransferRefundService {
         idempotencyKey: key,
         amountMinor: dueMinor,
         orderId: payment.orderId,
-        orderVendorSegmentId: params.segmentId,
+        orderVendorSegmentId: params.segmentId ?? null,
         paymentId: payment.id,
         actorUserId: params.actorUserId,
         reason: params.reason,
@@ -310,7 +312,7 @@ export class ManualTransferRefundService {
    * Runs on the caller's transaction, under the payment row lock.
    */
   async reconcileReducedTotal(
-    params: { orderId: string; owedAfterMinor: number; segmentId: string; actorUserId: string; reason: string },
+    params: { orderId: string; owedAfterMinor: number; segmentId: string | null; idempotencyKey?: string; actorUserId: string; reason: string },
     manager: EntityManager,
   ): Promise<{ refundedMinor: number; pendingRefundMinor: number }> {
     const payment = await this.lockPaymentByOrderId(params.orderId, manager);
