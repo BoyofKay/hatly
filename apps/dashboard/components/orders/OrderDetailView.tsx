@@ -32,6 +32,7 @@ import { AdminUnavailableItemsControl } from './AdminUnavailableItemsControl';
 import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/orders/store-message';
 import { resolveMediaUrl } from '../../lib/media-url';
 import { itemName } from '../../lib/orders/item-name';
+import { AddressCorrectionCard } from './AddressCorrectionCard';
 
 /**
  * M3b (Launch-Readiness Gap Audit, G-04). Reuses the EXISTING
@@ -181,6 +182,8 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
           {detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
 
           {detail.addressCheck && detail.addressCheck.flags.length > 0 && <AddressCheckCard check={detail.addressCheck} />}
+
+          <AddressCorrectionCard detail={detail} onChanged={refresh} />
 
           {detail.priceConfirmation && (
             <div

@@ -447,7 +447,7 @@ export class AdHocPurchaseRecordService {
     if (!order || !order.requiresPriceConfirmation || order.priceConfirmedAt || order.priceConfirmationDueAt || order.hasPendingAdHocPricing) return;
     const minutes = (await this.businessConfigService?.getPriceConfirmationWindowMinutes(manager)) ?? 10;
     const due = new Date(Date.now() + minutes * 60_000);
-    await manager.update(Order, { id: orderId }, { priceConfirmationDueAt: due });
+    await manager.update(Order, { id: orderId }, { priceConfirmationDueAt: due, addressCorrectionAwaiting: false }); // PD-051: a new price cycle, not a correction
     const type = CustomerNotificationType.ORDER_PRICE_READY;
     const inserted = await recordOrderNotification(manager, { id: order.id, customerId: order.customerId, orderNumber: order.orderNumber }, type, `price:${order.id}`);
     if (inserted && this.outbox) {

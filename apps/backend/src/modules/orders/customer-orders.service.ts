@@ -680,13 +680,14 @@ export class CustomerOrdersService {
 
 /** VN-09: where the customer's price acceptance stands. */
 export function priceConfirmationView(
-  order: { requiresPriceConfirmation?: boolean; priceConfirmationDueAt?: Date | null; priceConfirmedAt?: Date | null },
+  order: { requiresPriceConfirmation?: boolean; priceConfirmationDueAt?: Date | null; priceConfirmedAt?: Date | null; addressCorrectionAwaiting?: boolean },
   segments: Parameters<typeof priceDeclineScope>[0] = [],
 ) {
   if (!order.requiresPriceConfirmation) return null;
   const status: 'PRICING' | 'AWAITING_CUSTOMER' | 'ACCEPTED' = order.priceConfirmedAt ? 'ACCEPTED' : order.priceConfirmationDueAt ? 'AWAITING_CUSTOMER' : 'PRICING';
   // Owner 2026-12-13: on an order from several stores a decline cancels only the stores with a custom request — the app says which.
-  const scope = priceDeclineScope(segments);
+  // PD-051: declining the new total of an address correction cancels the whole order.
+  const scope = order.addressCorrectionAwaiting ? { partial: false, declinedStoreNames: [] as string[], declinedSegmentIds: [] as string[] } : priceDeclineScope(segments);
   return {
     status,
     dueAt: order.priceConfirmationDueAt?.toISOString() ?? null,

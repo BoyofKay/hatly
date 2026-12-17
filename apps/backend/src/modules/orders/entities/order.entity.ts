@@ -287,6 +287,10 @@ export class Order extends BaseEntity {
   @Column({ name: 'address_check', type: 'jsonb', nullable: true })
   addressCheck: Record<string, unknown> | null;
 
+  /** PD-051: the customer must accept the new total of an address correction; a decline or the time running out cancels the whole order. */
+  @Column({ name: 'address_correction_awaiting', type: 'boolean', default: false })
+  addressCorrectionAwaiting: boolean;
+
   /** When the order's attachments (request photos, voice notes, proof photo) were removed by the 90-day retention (owner 2026-11-28). */
   @Column({ name: 'attachments_purged_at', type: 'timestamptz', nullable: true })
   attachmentsPurgedAt?: Date | null;

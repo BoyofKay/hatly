@@ -95,7 +95,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
       if (order.priceConfirmationDueAt!.getTime() < now.getTime()) {
         throw new ConflictException({ message: 'The time to accept this price has passed; the order is being cancelled.', details: { code: 'PRICE_CONFIRMATION_EXPIRED' } });
       }
-      await m.update(Order, { id: orderId }, { priceConfirmedAt: now, priceConfirmedByUserId: by.staffUserId ?? null });
+      await m.update(Order, { id: orderId }, { priceConfirmedAt: now, priceConfirmedByUserId: by.staffUserId ?? null, addressCorrectionAwaiting: false });
       return now;
     });
     // The order continues: a Hatly / Wasally part becomes ready for a driver (after the usual payment gate); a store part can be accepted.
@@ -159,7 +159,9 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
   private async cancelForPrice(orderId: string, actor: { id: string | null; role: Role }, code: 'PRICE_DECLINED' | 'PRICE_NOT_CONFIRMED', reason: string): Promise<PriceDeclineResult> {
     const segments = await this.ds.getRepository(OrderVendorSegment).find({ where: { orderId }, relations: { items: true } });
     const scope = priceDeclineScope(segments);
-    if (!scope.partial) {
+    // PD-051: the new total of an address correction was declined (or not accepted in time): the whole order is cancelled.
+    const correction = (await this.ds.getRepository(Order).findOne({ where: { id: orderId } }))?.addressCorrectionAwaiting === true;
+    if (!scope.partial || correction) {
       await this.orders.cancel(orderId, actor, code, reason);
       return { orderId, scope: 'ORDER', cancelledSegmentIds: [], removedItemIds: [] };
     }
@@ -220,7 +222,7 @@ export class PriceConfirmationService implements OnModuleInit, OnModuleDestroy {
         }
       }
       // What remains is menu items only, whose prices were known at checkout: no acceptance is waited for any more.
-      await m.update(Order, { id: orderId }, { requiresPriceConfirmation: false, priceConfirmationDueAt: null });
+      await m.update(Order, { id: orderId }, { requiresPriceConfirmation: false, priceConfirmationDueAt: null, addressCorrectionAwaiting: false });
     });
     for (const run of afterOrderCancelled) await run();
     // The order continues without waiting any more: a store part can be accepted / made ready, a driver found.
