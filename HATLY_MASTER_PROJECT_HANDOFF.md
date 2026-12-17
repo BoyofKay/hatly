@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-17 09:21 UTC — PRODUCTION RELEASE of main `1d85f843` (PR #138 PD-050 address guard, PR #139 old Android app audience + no "Customer app" line on the order page, PR #140 "Copy app link" for broadcasts, readable admin version, App versions on Reports, driver app reports its build)
+- QA first: runs 49870505201 (PD-050), 49882724761 (#139), 50014251050 (#140, release `20261217T085128Z-6e79387dee1b`); QA driver APK 1.8.3+42 (run 50014528560, release `driver-qa-v1.8.3-b42-run50014528560`).
+- Production: run 50019058718, release **`20261217T091847Z-59feb8c6c4a7`**, backup `hatly-prod-20261217T092044Z.dump` (off-site backup still not configured). Migrations applied: `1700014100000-OrderAddressCheck`, `1700014200000-DeviceTokenAppBuild` (nullable columns only). Health OK; `GET /api/v1/app-updates/versions` answers on Production and QA.
+- Rollback target: `20261215T153607Z-61b8228d76a5` (the two migrations only add nullable columns; the old release ignores them).
+- Not done: Production driver app 1.8.3+42 (needs its own build before drivers report their version); address correction by Operations (PD-051, designed, not built).
+
 ### 2026-12-15 15:38 UTC — PRODUCTION RELEASE of main `3c3e1c0d` (PR #133 + #134 PD-049 "Open / close stores & services" popup with **Pause all stores** (`STORES_PAUSED`, keeps each store's own switch) and per-store list; PR #135 page-header buttons on the end side), by Claude (owner-authorized: "deploy to the prod")
 - QA first: run 49564246515 (main f26f9cae). Production: run 49577249988, release `20261215T153244Z-322a9bde90f8` (main f26f9cae, backup `hatly-prod-20261215T153438Z.dump`), then run 49578005670, release **`20261215T153607Z-61b8228d76a5`** (main 3c3e1c0d, backup `hatly-prod-20261215T153805Z.dump`). No migrations, health OK. Rollback target: `20261215T130916Z-dc006134a137` (before PD-049). No app builds (server + admin panel only; works for every app version).
 

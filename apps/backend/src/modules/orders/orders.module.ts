@@ -24,6 +24,7 @@ import { CheckoutPlannerService } from './checkout/checkout-planner.service';
 import { CheckoutQuoteService } from './checkout/checkout-quote.service';
 import { CheckoutQuoteTokenService } from './checkout/checkout-quote-token.service';
 import { AddressValidationService } from './checkout/address-validation.service';
+import { OrderAddressCorrectionService } from './address-correction/order-address-correction.service';
 import { OrderPaymentGateService } from './order-payment-gate.service';
 import { OrderStatusHistoryService } from './order-status-history.service';
 import { OrderWalletRefundService } from './order-wallet-refund.service';
@@ -162,6 +163,7 @@ import { AdminOrdersService } from './admin-orders.service';
     StockLedgerService,
     VendorFinanceService,
     VendorTeamService,
+    OrderAddressCorrectionService,
   ],
   // OrderItemWeightRecordService exported for DeliveryModule's
   // DriverWeightRecordService — same forwardRef-based cross-module
