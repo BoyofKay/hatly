@@ -104,7 +104,7 @@ jobs:
           path: |
             ${{ runner.temp }}/out/*.aab
             ${{ runner.temp }}/out/SHA256SUMS
-          retention-days: 30
+          retention-days: 7
 
       # Owner request 2026-11-23: the phone install file must NOT be inside a zip (phone file managers block installing from zips).
       # It is attached to a GitHub pre-release instead, where it downloads as a plain .apk (Releases page, or the link in the summary).
