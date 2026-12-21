@@ -40,6 +40,7 @@ export class CustomerVouchersController {
   /** The festive welcome card (owner 2026-12-05): deals for newly joined customers and their welcome vouchers. */
   @Get('welcome-offers')
   async welcomeOffers(@CurrentUser() user: AuthenticatedUser) {
+    await this.promotions.issueAllCustomerVouchers(user.id); // owner 2026-12-21: the every-customer voucher arrives after sign-in
     return { data: await this.promotions.welcomeOffers(user.id) };
   }
 
@@ -51,6 +52,7 @@ export class CustomerVouchersController {
 
   @Get('deals')
   async deals(@CurrentUser() user: AuthenticatedUser) {
+    await this.promotions.issueAllCustomerVouchers(user.id);
     const view = await this.cart.getCartView(user.id);
     const catalog = view.groups.filter((g) => g.vendorBranchId);
     if (catalog.length === 0) return { data: [] };

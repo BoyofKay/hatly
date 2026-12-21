@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
+import { BadRequestException, ConflictException, Inject, Injectable, Logger, NotFoundException, Optional } from '@nestjs/common';
 import { RequestContextService } from '../../common/request-context/request-context.service';
 import { hideStaffNames } from '../admin-platform/staff/staff-name-policy';
 import Redis from 'ioredis';
@@ -84,7 +84,7 @@ export interface PromotionInput {
   /** "The customer's first N delivered orders" (owner decision 2026-12-04). */
   maxDeliveredOrders?: number | null;
   /** Welcome voucher (VOUCHER only): give one code to each new customer when Operations verify the sign-up. */
-  autoIssue?: 'ON_VERIFICATION' | null;
+  autoIssue?: 'ON_VERIFICATION' | 'ALL_CUSTOMERS' | null;
   /** Each code is valid this many days from the day it is given (null = until the promotion ends). */
   voucherValidDays?: number | null;
   /** The discount is at most this % of the order's items. */
@@ -111,6 +111,8 @@ export interface PromotionInput {
  */
 @Injectable()
 export class PromotionsService {
+  private readonly logger = new Logger(PromotionsService.name);
+
   constructor(
     private readonly ds: DataSource,
     @Optional() @Inject(REDIS_CLIENT) private readonly redis?: Redis,
@@ -222,7 +224,7 @@ export class PromotionsService {
         else if (v.assigned_customer_id && v.assigned_customer_id !== params.customerId) voucherReject = 'PROMO_CODE_NOT_YOURS';
         // A shown code typed straight into checkout gets the same "one per customer and per phone" checks as scanning it into My vouchers.
         else {
-          if (!v.assigned_customer_id) voucherReject = await this.takerRefusal(manager, v.id, v.code_id, params.customerId, !!v.auto_issue);
+          if (!v.assigned_customer_id) voucherReject = await this.takerRefusal(manager, v.id, v.code_id, params.customerId, v.auto_issue === 'ON_VERIFICATION');
           if (!voucherReject) {
             voucherCodeId = v.code_id;
             list.push({ ...v, kind: 'CODE', code: v.voucher_code });
@@ -631,6 +633,98 @@ export class PromotionsService {
   }
 
   /**
+   * Owner 2026-12-21: one delivered (or collected) order verifies the customer for deals and vouchers — marked "from order history"
+   * (HISTORY), in the order's own transaction, unless the switch PROMO_VERIFY_BY_DELIVERED_ORDER is off. An SMS or team verification
+   * already there is kept.
+   */
+  async verifyByDeliveredOrder(manager: EntityManager, customerId: string): Promise<boolean> {
+    const [cfg] = await manager.query(`SELECT value FROM business_config WHERE key = 'PROMO_VERIFY_BY_DELIVERED_ORDER'`);
+    if (cfg && cfg.value === false) return false;
+    const r = await manager.query(
+      `UPDATE users SET promo_verified_at = now(), promo_verification_method = 'HISTORY', updated_at = now()
+        WHERE id = $1 AND role = 'CUSTOMER' AND promo_verified_at IS NULL AND NOT is_phone_verified RETURNING id`,
+      [customerId],
+    );
+    return rows<{ id: string }>(r).length > 0;
+  }
+
+  /**
+   * Owner 2026-12-21: a voucher "for every customer, current and new" (auto_issue = ALL_CUSTOMERS) lands in My vouchers by itself the
+   * next time the customer opens the app (My vouchers, deals, checkout), while the pool lasts. One per customer and one per phone: the
+   * phone must be known (sent by the app), and a code already held by another account seen on the same phone is not given again
+   * (unless Operations allowed this phone). Its expiry is the valid days from today, never past the deal's end. Using it still needs a
+   * verified phone. Returns the codes given; never throws (the screen it runs for must still load).
+   */
+  async issueAllCustomerVouchers(customerId: string): Promise<string[]> {
+    try {
+      const [any] = await this.ds.query(
+        `SELECT 1 FROM promotions p WHERE p.auto_issue = 'ALL_CUSTOMERS' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+            AND NOT EXISTS (SELECT 1 FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id = $1)
+            -- the pool is used up: nothing to give, skip the locks (every screen open runs this)
+            AND (p.max_codes IS NULL OR (SELECT count(*) FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id IS NOT NULL) < p.max_codes)
+            -- the phone was told already and another account on it holds one: skip as well
+            AND NOT EXISTS (SELECT 1 FROM customer_devices d JOIN promotion_codes c ON c.promotion_id = p.id AND c.assigned_customer_id <> $1
+                             AND (c.issued_device_hash = d.device_hash) WHERE d.user_id = $1)
+          LIMIT 1`,
+        [customerId],
+      );
+      if (!any) return [];
+      return await this.ds.transaction((m) => this.issueAllCustomerVouchersIn(m, customerId));
+    } catch (error) {
+      this.logger.warn(`Every-customer voucher not given: ${(error as Error).message}`);
+      return [];
+    }
+  }
+
+  private async issueAllCustomerVouchersIn(manager: EntityManager, customerId: string): Promise<string[]> {
+    await this.recordDevice(manager, customerId);
+    const [u] = await manager.query(
+      `SELECT u.promo_device_check_waived, u.created_at FROM users u WHERE u.id = $1 AND u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.deleted_at IS NULL`,
+      [customerId],
+    );
+    if (!u) return [];
+    const promos: Array<{ id: string; voucher_valid_days: number | null; ends_at: Date }> = await manager.query(
+      `SELECT p.id, p.voucher_valid_days, p.ends_at FROM promotions p
+        WHERE p.auto_issue = 'ALL_CUSTOMERS' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+          AND (NOT p.new_customers_only OR $1::timestamptz >= p.starts_at)
+        ORDER BY p.created_at`,
+      [u.created_at],
+    );
+    if (promos.length === 0) return [];
+    const devices: string[] = (await manager.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1 ORDER BY last_seen_at DESC`, [customerId])).map(
+      (d: any) => d.device_hash,
+    );
+    if (devices.length === 0) return []; // one per phone: wait until the app has told us which phone this is
+    await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
+    for (const d of [...devices].sort()) await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
+    const given: string[] = [];
+    for (const p of promos) {
+      const [has] = await manager.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 LIMIT 1`, [p.id, customerId]);
+      if (has) continue;
+      if (!u.promo_device_check_waived) {
+        const [other] = await manager.query(
+          `SELECT 1 FROM promotion_codes pc
+            WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
+              AND (pc.issued_device_hash = ANY($2)
+                   OR EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = pc.assigned_customer_id AND d.device_hash = ANY($2)))
+            LIMIT 1`,
+          [p.id, devices, customerId],
+        );
+        if (other) continue;
+      }
+      const made = await this.makeCode(manager, p.id, { customerId, deviceHash: devices[0], validDays: null });
+      if (!made) continue; // the pool is used up
+      await manager.query(
+        `UPDATE promotion_codes SET expires_at = least(CASE WHEN $2::int IS NULL THEN $3::timestamptz ELSE now() + make_interval(days => $2::int) END, $3::timestamptz)
+          WHERE id = $1`,
+        [made.id, p.voucher_valid_days ?? null, p.ends_at],
+      );
+      given.push(made.code);
+    }
+    return given;
+  }
+
+  /**
    * Makes one new code for a voucher promotion if its limit (`max_codes`) allows — under a per-promotion lock, so two staff screens or
    * two verifications at once never go over it. Codes count against the limit while they can still be used or were given to a customer
    * (a skipped on-screen code is disabled and frees its place). Returns null when the limit is reached.
@@ -901,6 +995,7 @@ export class PromotionsService {
    * voucher is listed while it has credit left and has not expired (`benefit: 'CREDIT'`, `creditLeftMinor`).
    */
   async customerVouchers(customerId: string) {
+    await this.issueAllCustomerVouchers(customerId);
     const r = await this.ds.query(
       `SELECT * FROM (
          SELECT c.code, c.assigned_at, p.id AS promotion_id, p.name, p.name_ar, p.target, p.discount_type, p.discount_value, p.max_discount_minor,
@@ -1053,7 +1148,7 @@ export class PromotionsService {
        SELECT p.id, p.name, p.name_ar, p.kind, NULL, p.target, p.discount_type, p.discount_value, p.max_discount_minor, p.min_subtotal_minor,
               CASE WHEN p.benefit = 'CREDIT' THEN c.expires_at ELSE least(p.ends_at, coalesce(c.expires_at, p.ends_at)) END, p.benefit, c.code
          FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
-        WHERE c.assigned_customer_id = $1 AND (p.auto_issue IS NOT NULL OR p.new_customers_only) AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL
+        WHERE c.assigned_customer_id = $1 AND (p.auto_issue = 'ON_VERIFICATION' OR p.new_customers_only) AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL
           AND p.is_active AND (c.expires_at IS NULL OR c.expires_at > now()) AND (p.benefit = 'CREDIT' OR p.ends_at > now())
         ORDER BY 11 NULLS LAST`,
       [customerId],
@@ -1103,7 +1198,7 @@ export class PromotionsService {
         await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
         const devices: string[] = (await m.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1`, [customerId])).map((d: any) => d.device_hash);
         for (const d of [...devices].sort()) await m.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
-        const refusal = await this.takerRefusal(m, v.promotion_id, v.id, customerId, !!v.auto_issue);
+        const refusal = await this.takerRefusal(m, v.promotion_id, v.id, customerId, v.auto_issue === 'ON_VERIFICATION');
         if (refusal === 'PROMO_ALREADY_HAVE') throw new BadRequestException({ message: 'You already have a voucher from this deal (see My vouchers).', details: { code: 'PROMO_ALREADY_HAVE' } });
         if (refusal === 'PROMO_DEVICE_ALREADY_USED') throw new BadRequestException({ message: 'This deal was already given to another account on this phone.', details: { code: 'PROMO_DEVICE_ALREADY_USED' } });
         if (refusal === 'PROMO_NEW_CUSTOMERS_ONLY') throw new BadRequestException({ message: 'This welcome voucher is for new customers only.', details: { code: 'PROMO_NEW_CUSTOMERS_ONLY' } });
@@ -1249,9 +1344,9 @@ export class PromotionsService {
       const [found] = await this.ds.query(`SELECT count(*)::int AS n FROM vendor_branches WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [scopeIds]).catch(() => [{ n: -1 }]);
       if (Number(found?.n) !== scopeIds.length) throw bad('One of the chosen stores does not exist.', 'PROMO_SCOPE_INVALID');
     }
-    const autoIssue = i.autoIssue === 'ON_VERIFICATION' ? 'ON_VERIFICATION' : null;
+    const autoIssue = i.autoIssue === 'ON_VERIFICATION' || i.autoIssue === 'ALL_CUSTOMERS' ? i.autoIssue : null;
     if (autoIssue && i.kind !== 'VOUCHER') throw bad('Only a voucher promotion can be given automatically to new customers.', 'PROMO_AUTO_ISSUE_KIND');
-    if (autoIssue && (i.maxCodes == null || (i.maxCodes as unknown) === '')) throw bad('Set how many new customers get the welcome voucher.', 'PROMO_WELCOME_LIMIT_REQUIRED');
+    if (autoIssue && (i.maxCodes == null || (i.maxCodes as unknown) === '')) throw bad('Set how many customers get the voucher.', 'PROMO_WELCOME_LIMIT_REQUIRED');
     const hadSize = selfId ? (await this.ds.query(`SELECT 1 FROM promotions WHERE id = $1 AND max_codes IS NOT NULL`, [selfId]))[0] : null;
     // (An older pool without a size may be saved as it is; a size, once set, cannot be cleared.)
     if ((!selfId || hadSize) && i.kind === 'VOUCHER' && (i.maxCodes == null || (i.maxCodes as unknown) === '')) {
@@ -1272,7 +1367,8 @@ export class PromotionsService {
     if (benefit === 'CREDIT') {
       if (i.kind !== 'VOUCHER') throw bad('Hatly credit is given only as a voucher.', 'PROMO_CREDIT_KIND');
       if (i.discountType !== 'FIXED') throw bad('Hatly credit is an amount.', 'PROMO_CREDIT_AMOUNT');
-      if (voucherValidDays == null) throw bad('Set for how many days the credit can be used.', 'PROMO_CREDIT_DAYS_REQUIRED');
+      // Given to every customer (owner 2026-12-21): empty = until the deal ends.
+      if (voucherValidDays == null && autoIssue !== 'ALL_CUSTOMERS') throw bad('Set for how many days the credit can be used.', 'PROMO_CREDIT_DAYS_REQUIRED');
     }
     // PD-024 delivery zones: single neighborhoods and / or whole zones (every neighborhood of the zone, also ones added later).
     const zoneIds = [...new Set((i.zoneIds ?? []).map(String))];

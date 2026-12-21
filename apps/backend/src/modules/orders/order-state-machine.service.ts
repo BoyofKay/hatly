@@ -532,6 +532,8 @@ export class OrderStateMachineService {
     // U2 (approved): a collected pickup order earns exactly like a delivered one.
     if (params.to === OrderStatus.DELIVERED || params.to === OrderStatus.COLLECTED) {
       await this.loyaltyService.awardOrderEarning(manager, order.id);
+      // Owner 2026-12-21: one successful order verifies the customer for deals and vouchers (Settings switch, on unless turned off).
+      if (this.promotionsService && order.customerId) await this.promotionsService.verifyByDeliveredOrder(manager, order.customerId);
     }
 
     // The delivery's own timestamps (exposed to the driver app as pickedUpAt/deliveredAt) were

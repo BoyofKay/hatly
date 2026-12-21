@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-19 13:40 UTC — GitHub Actions storage clean-up (owner: "yes"), by Claude
+- Cause found: the account's shared Actions artifact storage was full (OneSpace QA build failed 17–19 Dec with "Artifact storage quota has been hit"). Hatly held 14 files, 796 MB; its last stored file was 14 Dec, and its builds since then passed only because they store no artifact (QA APKs go to Releases).
+- Deleted 9 old Hatly artifacts (588 MB, owner approved): customer 1.0.1+7 (×2) and driver 1.0.1+10 (22 Nov); Play bundles driver 1.6.0+36, 1.7.0+37, customer 1.17.1+60, 1.21.0+64; iOS dSYMs 1.13.0+54, 1.21.0+64. Kept the newest: customer 1.23.2+68 AAB, driver 1.8.2+41 AAB, dSYMs 1.23.2+68, provider packages 1.21.0+64 and 1.23.2+68 (expire 20–21 Dec). Hatly now stores ≈ 201 MB.
+- Play bundles (driver, customer) are now kept 7 days instead of 30 — the owner downloads them at once. iOS dSYMs stay 30 days: this workflow uploads them nowhere, so the artifact is the only copy needed to read iPhone crash reports; download each one if it must be kept longer.
+
 ### 2026-12-17 09:21 UTC — PRODUCTION RELEASE of main `1d85f843` (PR #138 PD-050 address guard, PR #139 old Android app audience + no "Customer app" line on the order page, PR #140 "Copy app link" for broadcasts, readable admin version, App versions on Reports, driver app reports its build)
 - QA first: runs 49870505201 (PD-050), 49882724761 (#139), 50014251050 (#140, release `20261217T085128Z-6e79387dee1b`); QA driver APK 1.8.3+42 (run 50014528560, release `driver-qa-v1.8.3-b42-run50014528560`).
 - Production: run 50019058718, release **`20261217T091847Z-59feb8c6c4a7`**, backup `hatly-prod-20261217T092044Z.dump` (off-site backup still not configured). Migrations applied: `1700014100000-OrderAddressCheck`, `1700014200000-DeviceTokenAppBuild` (nullable columns only). Health OK; `GET /api/v1/app-updates/versions` answers on Production and QA.
