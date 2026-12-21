@@ -52,6 +52,13 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-21 23:08 UTC — PRODUCTION RELEASE of main `82733aec` (owner: "Deploy to Production"; PR #144 PD-052 every-customer delivery credit voucher + one delivered order verifies; also carried PR #142 PD-051 address correction by Operations and PR #143 CI artifact retention, already on QA since 17 / 19 Dec)
+- QA first: run 50027154820 (PD-051, release `20261217T100347Z-b22429a7fb4a`), run 50918893921 (PD-052, release `20261221T225217Z-e42fda28b569`).
+- Production: run 50921066674, release **`20261221T230441Z-87feda83c5fc`**, backups `hatly-prod-20261221T230736Z.dump` (restore drill OK: 125 tables, 584 users) and `hatly-prod-20261221T230749Z.dump` (off-site backup still not configured). Migrations applied: `1700014300000-OrderAddressCorrections` (new table + boolean column), `1700014400000-AllCustomerVouchersVerifyByOrder` (auto_issue check widened; customers with a delivered order marked verified "from order history"). Health OK (database, Redis up).
+- Rollback target: `20261217T091847Z-59feb8c6c4a7` (both migrations are additive; the old release ignores them).
+- Owner to do: pause the earlier "100 EGP vouchers"; create the delivery-credit voucher (credit 100, delivery fee only, max 20 per order, all stores, ends 27 Dec 23:59, every customer); grant "Correct order address" only to chosen staff (PD-051 is in no template).
+- Not done: Production driver app 1.8.3+42 build.
+
 ### 2026-12-19 13:40 UTC — GitHub Actions storage clean-up (owner: "yes"), by Claude
 - Cause found: the account's shared Actions artifact storage was full (OneSpace QA build failed 17–19 Dec with "Artifact storage quota has been hit"). Hatly held 14 files, 796 MB; its last stored file was 14 Dec, and its builds since then passed only because they store no artifact (QA APKs go to Releases).
 - Deleted 9 old Hatly artifacts (588 MB, owner approved): customer 1.0.1+7 (×2) and driver 1.0.1+10 (22 Nov); Play bundles driver 1.6.0+36, 1.7.0+37, customer 1.17.1+60, 1.21.0+64; iOS dSYMs 1.13.0+54, 1.21.0+64. Kept the newest: customer 1.23.2+68 AAB, driver 1.8.2+41 AAB, dSYMs 1.23.2+68, provider packages 1.21.0+64 and 1.23.2+68 (expire 20–21 Dec). Hatly now stores ≈ 201 MB.
