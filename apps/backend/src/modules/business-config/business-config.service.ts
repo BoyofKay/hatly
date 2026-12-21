@@ -153,6 +153,7 @@ const CLEARABLE_KEYS: ReadonlySet<string> = new Set([
   BusinessConfigKey.MANUAL_TRANSFER_METHOD_NUMBERS, // unset = one number for every app
   BusinessConfigKey.PRICE_CONFIRMATION_WINDOW_MINUTES, // unset = 10 min
   BusinessConfigKey.PRICE_CONFIRMATION_REQUIRED, // unset = on
+  BusinessConfigKey.PROMO_VERIFY_BY_DELIVERED_ORDER, // unset = on
   BusinessConfigKey.OPERATIONS_CONTACT_PHONE,
   BusinessConfigKey.MANUAL_TRANSFER_VERIFICATION_WINDOW_MINUTES,
   BusinessConfigKey.DRIVER_PRESENCE_STALE_MINUTES, // unset = the "app silent" driver alert is off
@@ -288,6 +289,10 @@ const VALUE_VALIDATORS: Partial<Record<string, { valid: (v: unknown) => boolean;
   [BusinessConfigKey.EARLY_DISPATCH_ENABLED]: {
     valid: (v) => typeof v === 'boolean',
     message: 'EARLY_DISPATCH_ENABLED must be true or false.',
+  },
+  [BusinessConfigKey.PROMO_VERIFY_BY_DELIVERED_ORDER]: {
+    valid: (v) => typeof v === 'boolean',
+    message: 'PROMO_VERIFY_BY_DELIVERED_ORDER must be true or false.',
   },
   [BusinessConfigKey.PRICE_CONFIRMATION_REQUIRED]: {
     valid: (v) => typeof v === 'boolean',
@@ -650,6 +655,11 @@ export class BusinessConfigService {
   }
 
   /** PD-037: must the customer accept an Operations price? On unless explicitly set to false. */
+  /** Owner 2026-12-21: one delivered order verifies the customer for deals (unset = on). */
+  async isVerifyByDeliveredOrder(manager?: EntityManager): Promise<boolean> {
+    return (await this.get<boolean | null>(BusinessConfigKey.PROMO_VERIFY_BY_DELIVERED_ORDER, null, manager)) !== false;
+  }
+
   async isPriceConfirmationRequired(manager?: EntityManager): Promise<boolean> {
     return (await this.get<boolean | null>(BusinessConfigKey.PRICE_CONFIRMATION_REQUIRED, null, manager)) !== false;
   }

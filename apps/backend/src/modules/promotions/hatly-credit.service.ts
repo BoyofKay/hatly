@@ -35,6 +35,8 @@ export interface CreditVoucher {
   scopeIds: string[];
   zoneIds: string[];
   zoneKeys: string[];
+  /** Owner 2026-12-21: 'DELIVERY_FEE' = the credit pays only the delivery fee; otherwise the order total (items + delivery). */
+  target?: 'ITEMS' | 'DELIVERY_FEE';
   /** What is left of the deal's budget (budget − credit spent by every customer); null = no budget. */
   budgetLeftMinor?: number | null;
 }
@@ -89,8 +91,10 @@ export function planCredit(
       plan.blocked.push({ code: v.code, reason: 'PROMO_MIN_SUBTOTAL', shortByMinor: v.minSubtotalMinor - scopedItems });
       continue;
     }
-    // What this voucher may pay: its stores' items + the delivery fee (the whole order when every store is in scope).
-    const base = Math.min(left, scopedItems + Math.max(0, ctx.deliveryFeeMinor ?? 0));
+    // What this voucher may pay: its stores' items + the delivery fee (the whole order when every store is in scope); a delivery-fee
+    // credit (owner 2026-12-21) pays the delivery fee only (after the delivery deal).
+    const fee = Math.max(0, ctx.deliveryFeeMinor ?? 0);
+    const base = Math.min(left, v.target === 'DELIVERY_FEE' ? fee : scopedItems + fee);
     let take = Math.min(v.balanceMinor, base);
     if (v.maxOrderSharePercent != null) take = Math.min(take, Math.floor((payableMinor * v.maxOrderSharePercent) / 100));
     if (v.maxDiscountMinor != null) take = Math.min(take, v.maxDiscountMinor);
@@ -133,7 +137,7 @@ export class HatlyCreditService {
     }
     const r: any[] = await db.query(
       `SELECT c.id AS code_id, c.code, c.expires_at, p.id AS promotion_id, p.name, p.name_ar, p.min_subtotal_minor, p.max_order_share_percent,
-              p.max_discount_minor, p.scope_type, p.scope_ids, p.zone_ids, p.zone_keys,
+              p.max_discount_minor, p.scope_type, p.scope_ids, p.zone_ids, p.zone_keys, p.target,
               CASE WHEN p.budget_cap_minor IS NULL THEN NULL
                    ELSE p.budget_cap_minor + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e
                                                          JOIN promotion_codes pc ON pc.id = e.promotion_code_id WHERE pc.promotion_id = p.id), 0) END AS budget_left,
@@ -161,6 +165,7 @@ export class HatlyCreditService {
         zoneIds: v.zone_ids ?? [],
         zoneKeys: v.zone_keys ?? [],
         budgetLeftMinor: v.budget_left == null ? null : num(v.budget_left),
+        target: v.target === 'DELIVERY_FEE' ? ('DELIVERY_FEE' as const) : ('ITEMS' as const),
       }))
       .filter((v) => v.balanceMinor > 0);
   }

@@ -60,6 +60,7 @@ export class CheckoutQuoteService {
 
   async quote(customerId: string, dto: CheckoutQuoteDto) {
     const multiVendorEnabled = await this.businessConfigService.isMultiVendorOrdersEnabled();
+    await this.planner.issueAutomaticVouchers(customerId); // before the transaction (owner 2026-12-21)
 
     return this.dataSource.transaction('REPEATABLE READ', async (manager) => {
       const cart = await manager.findOne(Cart, {

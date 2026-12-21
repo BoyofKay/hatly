@@ -279,6 +279,16 @@ const CONFIG_FIELDS: ConfigFieldDef[] = [
     "clearable": true
   },
   {
+    "key": "PROMO_VERIFY_BY_DELIVERED_ORDER",
+    "label": "One delivered order verifies the customer",
+    "labelAr": "طلب واحد ناجح يوثّق العميل",
+    "type": "boolean",
+    "help": "On: a customer whose order is delivered (or collected) counts as verified for deals and vouchers, marked automatically \"from order history\" — they leave the Verify sign-ups list. Customers who already have one were marked when this was added. Off: only an SMS code or our team verifies; marks already made stay. Unset defaults to On.",
+    "helpAr": "عند التفعيل: العميل الذي تم توصيل طلبه (أو استلامه) يُعتبر موثقًا للعروض والقسائم، ويُسجَّل تلقائيًا «من سجل الطلبات» ويخرج من قائمة التحقق من التسجيلات. العملاء الذين لديهم طلب ناجح تم توثيقهم عند إضافة هذا الإعداد. عند الإيقاف: التوثيق برمز SMS أو بواسطة فريقنا فقط، ويبقى ما تم توثيقه. الإعداد الافتراضي عند عدم التحديد: مفعّل.",
+    "booleanDefault": true,
+    "clearable": true
+  },
+  {
     "key": "VOICE_NOTE_MAX_SECONDS",
     "label": "Voice note limit",
     "labelAr": "الحد الأقصى للرسالة الصوتية",
@@ -521,7 +531,7 @@ const GROUPS: Array<{ id: SettingsGroup; en: string; ar: string; helpEn: string;
 ];
 const GROUP_OF: Record<string, SettingsGroup> = {
   SMS_CUSTOMER_SIGNUP_ENABLED: 'customers', SMS_CUSTOMER_RESET_ENABLED: 'customers', SMS_DRIVER_RESET_ENABLED: 'customers', SMS_STORE_STAFF_RESET_ENABLED: 'customers', SMS_OPS_STAFF_RESET_ENABLED: 'customers',
-  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
+  CUSTOMER_SERVICE_WHATSAPP_NUMBER: 'customers', PROMO_VERIFY_BY_DELIVERED_ORDER: 'customers', OPERATIONS_CONTACT_PHONE: 'customers', LOYALTY_POINTS_PER_EGP: 'customers', LOYALTY_WALLET_CONVERSION_POINTS_PER_EGP: 'customers',
   MULTI_VENDOR_ORDERS_ENABLED: 'orders', PRICE_CONFIRMATION_WINDOW_MINUTES: 'orders', PRICE_CONFIRMATION_REQUIRED: 'orders', VOICE_NOTE_MAX_SECONDS: 'orders', CHECKOUT_QUOTE_TTL_SECONDS: 'orders', ETA_RANGE_BUFFER_MINUTES: 'orders',
   REGISTERED_VENDOR_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MINIMUM_DELIVERY_FEE_MINOR: 'fees', REGISTERED_VENDOR_ADDITIONAL_VENDOR_FEE_MINOR: 'fees', HATLY_SERVICE_DELIVERY_FEE_MULTIPLIER: 'fees',
   REGISTERED_VENDOR_LONG_DISTANCE_FROM_METERS: 'fees', REGISTERED_VENDOR_LONG_DISTANCE_PRICE_PER_100M_MINOR: 'fees', REGISTERED_VENDOR_MAXIMUM_DELIVERY_FEE_MINOR: 'fees',
