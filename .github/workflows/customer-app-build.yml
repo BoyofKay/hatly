@@ -97,7 +97,10 @@ jobs:
 
       # The Play Store bundle (.aab) as a normal artifact (GitHub always zips artifacts) - ONLY when signed with the upload key: a
       # debug-signed bundle is useless for Play and must never be mistaken for a candidate (launch brief section 4).
+      # 2026-12-21: the account's shared artifact storage can be full (it is shared with other projects); the bundle is also attached
+      # to the GitHub release below (release files do not count against that storage), so a full storage no longer fails the build.
       - uses: actions/upload-artifact@v4
+        continue-on-error: true
         if: steps.sign.outputs.signed == 'yes'
         with:
           name: customer-app-${{ steps.build.outputs.version }}-aab
@@ -115,9 +118,14 @@ jobs:
           V: ${{ steps.build.outputs.version }}
         run: |
           TAG="customer-app-v${V//+/-b}-run$GITHUB_RUN_ID"
-          gh release create "$TAG" "$RUNNER_TEMP"/out/*.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+          FILES=("$RUNNER_TEMP"/out/*.apk)
+          # The Play bundle (+ checksums) only when signed with the upload key — a debug-signed bundle is useless for Play.
+          if [ "${{ steps.sign.outputs.signed }}" = "yes" ]; then
+            for f in "$RUNNER_TEMP"/out/*.aab "$RUNNER_TEMP"/out/SHA256SUMS; do [ -f "$f" ] && FILES+=("$f"); done
+          fi
+          gh release create "$TAG" "${FILES[@]}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
             --title "Customer app $V (install file)" \
-            --notes "Android install file (.apk) for the customer app $V. Open this page on the phone, tap the .apk under Assets, then install. Build run $GITHUB_RUN_ID."
+            --notes "Android install file (.apk) for the customer app $V. Open this page on the phone, tap the .apk under Assets, then install. When signed with the upload key, the Google Play bundle (.aab) and its SHA256SUMS are here too. Build run $GITHUB_RUN_ID."
           echo "url=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Summary + record
