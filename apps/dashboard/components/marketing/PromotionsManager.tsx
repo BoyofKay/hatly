@@ -14,7 +14,7 @@ type Promo = {
   discountType: 'PERCENTAGE' | 'FIXED' | 'FIXED_FEE'; discountValue: number; maxDiscountMinor: number | null; minSubtotalMinor: number | null;
   scopeType: 'ALL' | 'SECTORS' | 'BRANCHES' | 'NONE'; scopeIds: string[]; appliesHatlyService?: boolean; appliesWasallyService?: boolean; startsAt: string; endsAt: string; isActive: boolean; perCustomerLimit: number | null;
   totalUsesLimit: number | null; budgetCapMinor: number | null; newCustomersOnly: boolean; stackable: boolean; feeBearer: 'HATLY' | 'DRIVER'; maxDeliveredOrders?: number | null;
-  autoIssue?: 'ON_VERIFICATION' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
+  autoIssue?: 'ON_VERIFICATION' | 'ALL_CUSTOMERS' | null; voucherValidDays?: number | null; maxOrderSharePercent?: number | null; maxCodes?: number | null;
   benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
   /** PD-027: stores paying a share (%) of the discount on their own items. */
   storeShares?: Array<{ vendorBranchId: string; sharePercent: number }>;
@@ -27,7 +27,7 @@ const blank = () => ({
   name: '', nameAr: '', kind: 'CODE', code: '', target: 'ITEMS', discountType: 'PERCENTAGE', discountValue: '10', maxDiscount: '', minSubtotal: '',
   scopeType: 'ALL', scopeIds: [] as string[], appliesHatlyService: true, appliesWasallyService: true, scopeFilter: '', startsAt: toLocal(new Date().toISOString()), endsAt: toLocal(new Date(Date.now() + 7 * 86_400_000).toISOString()),
   perCustomerLimit: '1', totalUsesLimit: '', budgetCap: '', newCustomersOnly: false, stackable: false, feeBearer: 'HATLY', maxDeliveredOrders: '',
-  autoIssue: false, voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
+  autoIssue: '' as '' | 'ON_VERIFICATION' | 'ALL_CUSTOMERS', voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
   benefit: 'DISCOUNT', zoneIds: [] as string[], zones: [] as ZoneRef[],
   storeShares: [] as Array<{ vendorBranchId: string; sharePercent: string }>,
 });
@@ -72,7 +72,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
       discountValue: p.discountType === 'PERCENTAGE' ? String(p.discountValue) : egp(p.discountValue), maxDiscount: egp(p.maxDiscountMinor), minSubtotal: egp(p.minSubtotalMinor),
       scopeType: p.scopeType, scopeIds: p.scopeIds, appliesHatlyService: p.appliesHatlyService ?? p.scopeType === 'ALL', appliesWasallyService: p.appliesWasallyService ?? p.scopeType === 'ALL', scopeFilter: '', startsAt: toLocal(p.startsAt), endsAt: toLocal(p.endsAt), perCustomerLimit: p.perCustomerLimit ? String(p.perCustomerLimit) : '',
       totalUsesLimit: p.totalUsesLimit ? String(p.totalUsesLimit) : '', budgetCap: egp(p.budgetCapMinor), newCustomersOnly: p.newCustomersOnly, stackable: p.stackable, feeBearer: p.feeBearer, maxDeliveredOrders: p.maxDeliveredOrders ? String(p.maxDeliveredOrders) : '',
-      autoIssue: p.autoIssue === 'ON_VERIFICATION', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
+      autoIssue: (p.autoIssue ?? '') as '' | 'ON_VERIFICATION' | 'ALL_CUSTOMERS', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
       benefit: p.benefit ?? 'DISCOUNT', zoneIds: p.zoneIds ?? [], zones: p.zones ?? [],
       storeShares: (p.storeShares ?? []).map((x) => ({ vendorBranchId: x.vendorBranchId, sharePercent: String(x.sharePercent) })),
     } : { ...blank(), kind: kind ?? (vouchers ? 'VOUCHER' : 'CODE') });
@@ -99,13 +99,13 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
         perCustomerLimit: isVoucher ? 1 : form.perCustomerLimit ? Number(form.perCustomerLimit) : null,
         totalUsesLimit: poolCaps ? null : form.totalUsesLimit ? Number(form.totalUsesLimit) : null,
         budgetCapMinor: poolCaps ? null : minor(form.budgetCap), newCustomersOnly: form.newCustomersOnly, stackable: isCredit ? false : form.stackable, feeBearer: form.feeBearer, maxDeliveredOrders: form.maxDeliveredOrders ? Number(form.maxDeliveredOrders) : null,
-        autoIssue: form.kind === 'VOUCHER' && form.autoIssue ? 'ON_VERIFICATION' : null,
+        autoIssue: form.kind === 'VOUCHER' && form.autoIssue ? form.autoIssue : null,
         voucherValidDays: form.voucherValidDays ? Number(form.voucherValidDays) : null,
         maxOrderSharePercent: form.maxOrderSharePercent ? Number(form.maxOrderSharePercent) : null,
         maxCodes: form.kind === 'VOUCHER' && form.maxCodes ? Number(form.maxCodes) : null,
         // PD-024: a Hatly credit voucher is an amount (FIXED) the customer spends over several orders.
         benefit: form.kind === 'VOUCHER' ? form.benefit : 'DISCOUNT',
-        ...(form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? { target: 'ITEMS', discountType: 'FIXED' } : {}),
+        ...(form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? { target: form.target === 'DELIVERY_FEE' ? 'DELIVERY_FEE' : 'ITEMS', discountType: 'FIXED' } : {}),
         zoneIds: form.zoneIds, zones: form.zones,
         // PD-027: only an items discount can be shared with stores.
         storeShares: form.target === 'ITEMS' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT')
@@ -165,7 +165,9 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 {p.maxDiscountMinor != null && <> · {t('max', 'حد أقصى')} {money(p.maxDiscountMinor)}</>}
                 {p.perCustomerLimit != null && <> · {t(`${p.perCustomerLimit} per customer`, `${p.perCustomerLimit} لكل عميل`)}</>}
                 {p.newCustomersOnly && <> · {t('new customers', 'عملاء جدد')}</>}
-                {p.autoIssue && <> · {t('given automatically to new customers verified by SMS code or by our team', 'تُمنح تلقائيًا للعملاء الجدد بعد التحقق برمز SMS أو عن طريق فريقنا')}</>}
+                {p.autoIssue === 'ON_VERIFICATION' && <> · {t('given automatically to new customers verified by SMS code or by our team', 'تُمنح تلقائيًا للعملاء الجدد بعد التحقق برمز SMS أو عن طريق فريقنا')}</>}
+                {p.autoIssue === 'ALL_CUSTOMERS' && <> · {t('given automatically to every customer, current and new (one per phone)', 'تُمنح تلقائيًا لكل العملاء الحاليين والجدد (واحدة لكل هاتف)')}</>}
+                {p.benefit === 'CREDIT' && p.target === 'DELIVERY_FEE' && <> · {t('pays the delivery fee only', 'تدفع رسوم التوصيل فقط')}</>}
                 {p.maxCodes != null && <> · {t(`pool of ${p.maxCodes}`, `مجموعة من ${p.maxCodes}`)}</>}
                 {p.voucherValidDays != null && <> · {t(`valid ${p.voucherValidDays} days`, `مدة الصلاحية: ${p.voucherValidDays} يوم`)}</>}
                 {p.maxOrderSharePercent != null && <> · {t(`max ${p.maxOrderSharePercent}% of the order`, `بحد أقصى ${p.maxOrderSharePercent}% من الطلب`)}</>}
@@ -206,7 +208,11 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
             {form.kind === 'VOUCHER' && form.benefit === 'CREDIT' ? (
               <>
                 <LabeledInput label={t('Credit amount (EGP)', 'قيمة الرصيد (ج.م)')} inputMode="decimal" value={form.discountValue} onChange={(e) => set('discountValue', e.target.value)} data-testid="promo-credit-amount" />
-                <p className="text-xs text-gray-600 sm:col-span-2">{t('Hatly credit pays the order total, delivery fee included, until it runs out or expires. It is not wallet money: it cannot be withdrawn, and a cancelled order returns it to the credit. Not for Hatly / Wasally requests or pickup.', 'رصيد هاتلي يدفع إجمالي الطلب شاملًا رسوم التوصيل حتى ينفد أو تنتهي صلاحيته. ليس رصيد محفظة: لا يمكن سحبه، والطلب الملغي يعيده إلى الرصيد. لا ينطبق على طلبات هاتلي / وصّلي أو الاستلام.')}</p>
+                <LabeledSelect label={t('The credit pays', 'الرصيد يدفع')} value={form.target === 'DELIVERY_FEE' ? 'DELIVERY_FEE' : 'ITEMS'} onChange={(e) => set('target', e.target.value)} disabled={Boolean(editing && editing.usesCount > 0)} data-testid="promo-credit-target">
+                  <option value="ITEMS">{t('The order total (items and delivery)', 'إجمالي الطلب (المنتجات والتوصيل)')}</option>
+                  <option value="DELIVERY_FEE">{t('The delivery fee only', 'رسوم التوصيل فقط')}</option>
+                </LabeledSelect>
+                <p className="text-xs text-gray-600 sm:col-span-2">{form.target === 'DELIVERY_FEE' ? t('This credit pays only the delivery fee of each order (after any delivery deal), up to "Max credit per order", until it runs out or expires. ', 'هذا الرصيد يدفع رسوم التوصيل فقط في كل طلب (بعد أي عرض على التوصيل)، حتى «أقصى رصيد لكل طلب»، إلى أن ينفد أو تنتهي صلاحيته. ') : t('Hatly credit pays the order total, delivery fee included, until it runs out or expires. ', 'رصيد هاتلي يدفع إجمالي الطلب شاملًا رسوم التوصيل حتى ينفد أو تنتهي صلاحيته. ')}{t('It is not wallet money: it cannot be withdrawn, and a cancelled order returns it to the credit. Not for Hatly / Wasally requests or pickup.', 'ليس رصيد محفظة: لا يمكن سحبه، والطلب الملغي يعيده إلى الرصيد. لا ينطبق على طلبات هاتلي / وصّلي أو الاستلام.')}</p>
               </>
             ) : (<>
             <LabeledSelect label={t('Discount on', 'الخصم على')} value={form.target} onChange={(e) => { set('target', e.target.value); if (e.target.value === 'ITEMS' && form.discountType === 'FIXED_FEE') set('discountType', 'PERCENTAGE'); }} disabled={Boolean(editing && editing.usesCount > 0)}>
@@ -306,10 +312,12 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
               <div className="space-y-2 rounded-lg border border-blue-100 bg-blue-50 p-3 sm:col-span-2">
                 <LabeledInput label={t('How many vouchers in the pool', 'عدد القسائم في المجموعة')} inputMode="numeric" value={form.maxCodes} onChange={(e) => set('maxCodes', e.target.value.replace(/\D/g, ''))} data-testid="promo-max-codes" />
                 <PoolTotalHint amount={form.discountValue} count={form.maxCodes} show={form.benefit === 'CREDIT' || form.discountType === 'FIXED'} />
-                <LabeledInput label={form.benefit === 'CREDIT' ? t('Days the credit stays valid after it is given (required)', 'مدة صلاحية الرصيد بالأيام من يوم منحه (مطلوب)') : t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
+                <LabeledInput label={form.benefit === 'CREDIT' && form.autoIssue !== 'ALL_CUSTOMERS' ? t('Days the credit stays valid after it is given (required)', 'مدة صلاحية الرصيد بالأيام من يوم منحه (مطلوب)') : t('Days each code stays valid after it is given (empty = until the voucher ends)', 'مدة صلاحية الكود بالأيام من يوم منحه (فارغ = حتى نهاية القسيمة)')} inputMode="numeric" value={form.voucherValidDays} onChange={(e) => set('voucherValidDays', e.target.value.replace(/\D/g, ''))} data-testid="promo-valid-days" />
                 <p className="text-xs text-gray-600">{t('A voucher also stops on the deal\'s end date, whichever comes first.', 'تتوقف القسيمة أيضًا في تاريخ نهاية العرض، أيهما أقرب.')}</p>
                 <p className="text-sm font-medium">{t('How customers get them', 'كيف يحصل عليها العملاء')}</p>
-                <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={form.autoIssue} onChange={(e) => set('autoIssue', e.target.checked)} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="promo-auto-issue" checked={!form.autoIssue} onChange={() => set('autoIssue', '')} data-testid="promo-auto-issue-none" />{t('Only by "Show next code" / code sheets (below)', 'فقط من «عرض الكود التالي» / أوراق الأكواد (أدناه)')}</label>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="promo-auto-issue" checked={form.autoIssue === 'ON_VERIFICATION'} onChange={() => set('autoIssue', 'ON_VERIFICATION')} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
+                <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" name="promo-auto-issue" checked={form.autoIssue === 'ALL_CUSTOMERS'} onChange={() => set('autoIssue', 'ALL_CUSTOMERS')} data-testid="promo-auto-issue-all" /><span>{t('Automatically: every customer, current and new — it appears in My vouchers the next time they open the app, while the pool lasts (one per customer and per phone). Using it needs a verified phone.', 'تلقائيًا: كل العملاء الحاليين والجدد — تظهر في «قسائمي» عند فتح التطبيق، حتى تنفد المجموعة (واحدة لكل عميل ولكل هاتف). استخدامها يحتاج رقمًا موثقًا.')}</span></label>
                 <p className="text-xs text-blue-800">{t('Always: "Show next code" on this page shows one code at a time on your screen; the customer scans it in the app (My vouchers → Scan) or types it. Both ways take from the same pool, one per customer and per phone.', 'دائمًا: «عرض الكود التالي» في هذه الصفحة يعرض كودًا واحدًا في كل مرة على شاشتك؛ يمسحه العميل من التطبيق («قسائمي» ← «مسح») أو يكتبه. الطريقتان من نفس المجموعة، واحدة لكل عميل ولكل هاتف.')}</p>
               </div>
             )}

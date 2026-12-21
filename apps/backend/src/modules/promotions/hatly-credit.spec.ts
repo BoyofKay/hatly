@@ -16,6 +16,13 @@ describe('PD-024 Hatly credit — planCredit', () => {
     expect(p).toMatchObject({ balanceMinor: 10000, appliedMinor: 8000, uses: [{ codeId: 'c1', amountMinor: 8000 }] });
   });
 
+  it('owner 2026-12-21: a delivery-fee credit pays only the delivery fee, at most the amount per order; the rest stays for later orders', () => {
+    const fee = voucher({ target: 'DELIVERY_FEE', balanceMinor: 10000, maxDiscountMinor: 2000 });
+    expect(planCredit([fee], ctx({ deliveryFeeMinor: 3500 }), 9500)).toMatchObject({ appliedMinor: 2000, balanceMinor: 10000 });
+    expect(planCredit([fee], ctx({ deliveryFeeMinor: 1500 }), 7500).appliedMinor).toBe(1500); // never more than the fee
+    expect(planCredit([fee], ctx({ deliveryFeeMinor: 0 }), 6000).appliedMinor).toBe(0); // free delivery already: nothing to pay
+  });
+
   it('spends the voucher that expires first, then the next', () => {
     const a = voucher({ codeId: 'late', code: 'L', balanceMinor: 5000, expiresAt: new Date('2027-03-01') });
     const b = voucher({ codeId: 'soon', code: 'S', balanceMinor: 3000, expiresAt: new Date('2027-01-01') });

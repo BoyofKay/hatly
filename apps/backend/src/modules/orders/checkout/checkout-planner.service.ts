@@ -78,6 +78,14 @@ export class CheckoutPlannerService {
     @Optional() private readonly hatlyCreditService?: HatlyCreditService,
   ) {}
 
+  /**
+   * Owner 2026-12-21: a voucher given to every customer arrives at the latest at checkout (the customer may come straight from a push
+   * without opening My vouchers). Called BEFORE the quote / order transaction opens: issuing takes the same per-customer locks.
+   */
+  async issueAutomaticVouchers(customerId: string): Promise<void> {
+    if (this.promotionsService) await this.promotionsService.issueAllCustomerVouchers(customerId);
+  }
+
   async plan(manager: EntityManager, cart: Cart, input: CheckoutInput): Promise<CheckoutPlan> {
     const isOrder = input.mode === 'ORDER';
     const blockers: CheckoutPlan['blockers'] = [];

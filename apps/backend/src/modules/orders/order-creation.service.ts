@@ -164,6 +164,7 @@ export class OrderCreationService {
       throw new BadRequestException({ message: 'The quote is not valid. Please request a new one.', details: { code: 'QUOTE_INVALID' } });
     }
 
+    await this.plannerService.issueAutomaticVouchers(customerId); // before the transaction (owner 2026-12-21)
     const createdOrder = await this.dataSource.transaction(async (manager) => {
       // 1. Lock the ACTIVE cart — the same pessimistic_write pattern CartService.addItem already uses. This is also the whole
       // idempotency story: a concurrent second submit either queues behind this lock, or — once this transaction commits and the

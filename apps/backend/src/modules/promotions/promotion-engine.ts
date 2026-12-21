@@ -59,7 +59,8 @@ export interface PromotionRule {
   /** The discount is at most this share (%) of the order's items in scope (welcome vouchers; null = no such cap). */
   maxOrderSharePercent?: number | null;
   /** Given automatically to new customers when Operations verify them (a welcome voucher). */
-  autoIssue?: 'ON_VERIFICATION' | null;
+  /** ON_VERIFICATION: new sign-ups when verified (welcome). ALL_CUSTOMERS (owner 2026-12-21): every customer, current and new, one per phone. */
+  autoIssue?: 'ON_VERIFICATION' | 'ALL_CUSTOMERS' | null;
   /** PD-024: DISCOUNT (every promotion so far) or CREDIT (a "Hatly credit" voucher: spent over several orders, never decided here). */
   benefit?: 'DISCOUNT' | 'CREDIT';
   /**
@@ -153,7 +154,7 @@ export type PromotionRejection =
 
 /** A deal meant for new accounts — the kind multiple accounts could farm, so it needs verification and the device check. */
 export const isNewAccountDeal = (p: Pick<PromotionRule, 'newCustomersOnly' | 'maxDeliveredOrders' | 'autoIssue'>) =>
-  p.newCustomersOnly || p.maxDeliveredOrders != null || p.autoIssue === 'ON_VERIFICATION';
+  p.newCustomersOnly || p.maxDeliveredOrders != null || p.autoIssue === 'ON_VERIFICATION' || p.autoIssue === 'ALL_CUSTOMERS';
 
 export interface PromotionDecision {
   applied: AppliedPromotion[];

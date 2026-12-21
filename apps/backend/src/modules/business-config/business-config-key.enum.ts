@@ -312,6 +312,12 @@ export enum BusinessConfigKey {
   PRICE_CONFIRMATION_REQUIRED = 'PRICE_CONFIRMATION_REQUIRED',
 
   /**
+   * Owner 2026-12-21: a customer with one delivered (or collected) order counts as verified for deals and vouchers, marked automatically
+   * when the order is delivered ("from order history"). Unset = ON. Off: only an SMS code or our team verifies.
+   */
+  PROMO_VERIFY_BY_DELIVERED_ORDER = 'PROMO_VERIFY_BY_DELIVERED_ORDER',
+
+  /**
    * F-17 (owner 2026-12-10): a Wasaly request needs the customer's consent to the forbidden-items conditions. Unset = ON. An emergency
    * switch only (e.g. while customers update the app); turning it off lets Wasaly orders through WITHOUT a consent record.
    */
