@@ -1,3 +1,3 @@
-# 2026-12-17 QA update: PD-051 address correction (PR 142)
+# 2026-12-21 QA update: PD-052 every-customer credit voucher + verify by delivered order (PR 144)
 ACTION=qa-update
 ARG=
