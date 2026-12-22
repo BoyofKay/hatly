@@ -14,6 +14,7 @@
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
+#   remote-ops.sh voucher-check "<qa|prod> [last4]"  (READ-ONLY: live vouchers' settings, holders, credit used; one customer's credit and orders)
 #   remote-ops.sh push-report "<qa|prod> [last4]"  (READ-ONLY: why a push did or did not reach phones; counts and error codes only, 2026-12-22)
 #   remote-ops.sh super-admin "<qa|prod> show" | "<qa|prod> promote <last4>" | "<qa|prod> demote <last4>"  (second super admin, owner 2026-12-12)
 #                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
@@ -233,6 +234,53 @@ SQL
     $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
     echo
     $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
+  voucher-check)
+    # READ-ONLY (owner 2026-12-22, "the voucher does not work at checkout"): the live voucher deals' rules, who holds them (verified or
+    # not), credit spent, and with [last4] the one customer's verification, credit vouchers and last orders (amounts only; no names).
+    read -r env last4 extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    [ -z "${last4:-}" ] || [[ "$last4" =~ ^[0-9]{4}$ ]] || { echo "second word, if given, must be the last 4 digits of a phone"; exit 2; }
+    vc() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off -x "$@"' sh "$@"; }
+    step "voucher deals running or recent ($env)"
+    vc -c "SELECT left(p.id::text, 8) AS id, p.name, p.kind, p.benefit, p.target, p.discount_type, p.discount_value, p.max_discount_minor, p.min_subtotal_minor,
+                  p.max_order_share_percent, p.budget_cap_minor, p.scope_type, coalesce(array_length(p.scope_ids, 1), 0) AS scope_count,
+                  p.applies_hatly_service, p.applies_wasally_service, coalesce(array_length(p.zone_ids, 1), 0) AS zones, coalesce(array_length(p.zone_keys, 1), 0) AS whole_zones,
+                  p.new_customers_only, p.max_delivered_orders, p.stackable, p.auto_issue, p.announce, p.max_codes, p.voucher_valid_days, p.is_active,
+                  p.starts_at::timestamp(0) AS starts, p.ends_at::timestamp(0) AS ends, p.uses_count,
+                  (SELECT count(*) FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id IS NOT NULL) AS holders,
+                  (SELECT count(*) FROM promotion_codes c JOIN users u ON u.id = c.assigned_customer_id WHERE c.promotion_id = p.id
+                     AND (u.is_phone_verified OR u.promo_verified_at IS NOT NULL)) AS holders_verified,
+                  (SELECT count(*) FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id IS NOT NULL AND (c.expires_at IS NULL OR c.expires_at <= now())) AS holders_expired_or_no_expiry,
+                  (SELECT -coalesce(sum(e.amount_delta_minor), 0) FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id) AS credit_spent_minor,
+                  (SELECT count(DISTINCT e.order_id) FROM hatly_credit_entries e JOIN promotion_codes c ON c.id = e.promotion_code_id WHERE c.promotion_id = p.id) AS orders_with_credit
+             FROM promotions p WHERE p.kind = 'VOUCHER' AND p.ends_at > now() - interval '2 days' ORDER BY p.created_at DESC LIMIT 5" </dev/null
+    step "orders since yesterday by customers holding a live credit voucher"
+    vc -c "SELECT o.fulfillment_type, o.status, o.client_app, (o.credit_amount_minor > 0) AS credit_used, (o.delivery_fee_minor > 0) AS has_fee,
+                  o.has_pending_ad_hoc_pricing AS unpriced_items, (o.external_kind IS NOT NULL) AS external, count(*) AS orders
+             FROM orders o
+            WHERE o.created_at > now() - interval '1 day'
+              AND EXISTS (SELECT 1 FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id
+                           WHERE c.assigned_customer_id = o.customer_id AND p.benefit = 'CREDIT' AND p.is_active)
+            GROUP BY 1, 2, 3, 4, 5, 6, 7 ORDER BY 8 DESC" </dev/null
+    if [ -n "${last4:-}" ]; then
+      W="right(u.phone, 4) = '$last4' AND u.role = 'CUSTOMER' AND u.deleted_at IS NULL"
+      step "one customer: phone ending $last4"
+      vc -c "SELECT u.is_active, u.is_phone_verified, u.promo_verified_at::timestamp(0) AS promo_verified_at, u.promo_verification_method, u.created_at::timestamp(0) AS joined,
+                    (SELECT count(*) FROM customer_devices d WHERE d.user_id = u.id) AS phones_known FROM users u WHERE $W" </dev/null
+      vc -c "SELECT p.name, p.benefit, p.target, p.is_active, c.expires_at::timestamp(0) AS expires, c.disabled_at IS NOT NULL AS code_disabled, c.redeemed_order_id IS NOT NULL AS redeemed,
+                    p.discount_value + coalesce((SELECT sum(e.amount_delta_minor) FROM hatly_credit_entries e WHERE e.promotion_code_id = c.id), 0) AS balance_minor
+               FROM promotion_codes c JOIN promotions p ON p.id = c.promotion_id JOIN users u ON u.id = c.assigned_customer_id WHERE $W ORDER BY c.created_at DESC LIMIT 5" </dev/null
+      vc -c "SELECT o.created_at::timestamp(0) AS created, o.status, o.fulfillment_type, o.client_app, o.subtotal_minor, o.delivery_fee_minor, o.delivery_fee_discount_minor,
+                    o.promotion_discount_minor, o.credit_amount_minor, o.wallet_amount_minor, o.total_minor, o.amount_due_minor, o.has_pending_ad_hoc_pricing AS unpriced_items,
+                    (o.external_kind IS NOT NULL) AS external
+               FROM orders o JOIN users u ON u.id = o.customer_id WHERE $W ORDER BY o.created_at DESC LIMIT 5" </dev/null
+    fi
     ;;
   push-report)
     # READ-ONLY (owner 2026-12-22, "my brother's iPhone did not get the test broadcast"): phones registered for push by platform, the
