@@ -12,7 +12,7 @@ import { inScope, inZone, OrderContextGroup, PromotionContext, PromotionRejectio
  *  - it pays the order's TOTAL, delivery fee included, after every discount and before the wallet; the stores' and the driver's
  *    amounts do not change (Hatly funds it, like a Hatly-borne discount, and the amount still to collect shrinks);
  *  - every voucher rule applies: minimum order (on the stores in scope), at most N % of the order, at most an amount per order, chosen
- *    sectors and delivery zones, a verified customer; one per customer and phone is enforced when it is taken (claim);
+ *    sectors and delivery zones; one per customer and phone is enforced when it is taken (claim); no verified phone needed (owner 2026-12-22);
  *  - not for Hatly / Wasally requests, pickup orders, or an order whose total is not known yet;
  *  - owner decisions 2026-12-05: a PAUSED credit deal freezes the credit customers hold (it neither pays nor shows in My vouchers until
  *    the deal runs again; the voucher's own expiry keeps running); credit spent counts against the deal's budget (`budget_cap_minor`),
@@ -73,10 +73,7 @@ export function planCredit(
   const budgetLeft = new Map<string, number>(); // per deal, shrinking as this order's vouchers of the same deal take from it
   for (const v of [...vouchers].sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime() || a.codeId.localeCompare(b.codeId))) {
     if (v.balanceMinor <= 0) continue;
-    if (!ctx.promoVerified) {
-      plan.blocked.push({ code: v.code, reason: 'PROMO_VERIFICATION_REQUIRED' });
-      continue;
-    }
+    // Owner 2026-12-22: credit vouchers no longer need a verified phone (one per customer and per phone is enforced when given).
     if (!inZone(v, ctx.deliveryZone)) {
       plan.blocked.push({ code: v.code, reason: 'PROMO_NOT_IN_ZONE' });
       continue;

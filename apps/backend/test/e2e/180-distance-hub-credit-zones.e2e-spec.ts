@@ -137,15 +137,15 @@ describe('E2E — distance fee hub, Hatly credit, zone-limited deals (PD-024)', 
     const listed = expectData<any[]>(await world.api('get', '/admin/promotions', { token: admin.accessToken })).find((x) => x.id === promo.id);
     expect(listed).toMatchObject({ creditSpentMinor: Number(r1.total_minor), budgetLeftMinor: 1000 });
 
-    // an unverified customer holds credit but it does not pay
+    // owner 2026-12-22: an unverified customer's credit pays too (vouchers need no verified phone)
     const u = await s.customer('Unverified credit');
     await world.ds.query(`UPDATE users SET is_phone_verified = false, promo_verified_at = NULL WHERE id = $1`, [u.id]);
     const b2 = expectData<any>(await world.api('post', `/admin/promotions/${promo.id}/batches`, { token: admin.accessToken, body: { quantity: 1, customerId: u.id } }), 201);
     expect(b2.id).toBeTruthy();
     await s.addToCart(u, product.id, 1);
     const qu = await quote(u);
-    expect(qu.summary.creditAppliedMinor).toBe(0);
-    expect(qu.credit.blocked[0].reason).toBe('PROMO_VERIFICATION_REQUIRED');
+    expect(qu.summary.creditAppliedMinor).toBeGreaterThan(0);
+    expect(qu.credit.blocked).toEqual([]);
 
     // owner QA 2026-12-11: on an order kind credit never pays (pickup), the credit held is still reported, with the reason
     await world.api('patch', '/cart/fulfillment-type', { token: u.accessToken, body: { fulfillmentType: 'PICKUP' } });

@@ -1150,6 +1150,13 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-054 — Owner decision of 2026-12-22: vouchers no longer need a verified phone; one per phone stays (APPROVED; `iteration/2026-12-22-vouchers-no-verification`)
+- **Retired for vouchers:** a voucher (discount or Hatly credit, welcome and every-customer vouchers included) pays without a verified phone (SMS code, Operations call or a delivered order). Reason (owner): it blocked real customers and adds little protection; delivery-fee vouchers can only be turned into value by placing and paying for real orders. To revisit when a voucher pays for the order's items.
+- **Kept:** one voucher per customer and **per phone** (device id), the pool, budget, expiry and per-order maximum.
+- New-account promo **codes and deals** (not vouchers) still need a verified customer, as before. Welcome vouchers are still *given* on verification (that is their trigger).
+- **iPhone:** the app had no phone id on iPhone, so iPhone customers could never be given device-checked vouchers (every-customer, welcome). Customer app **1.24.1+70** keeps a random id in the iPhone's Keychain (this device only: survives reinstalling, not copied by backups), sent like Android's. Until iPhones have that build, iPhone customers are not given those vouchers.
+- Supersedes for vouchers: PD-052 "using it needs a verified phone" and the verification part of PD-022 / PD-024 for vouchers.
+
 ### PD-053 — Owner decision of 2026-12-22: a voucher announces itself to the customers who get it (APPROVED; `iteration/2026-12-22-voucher-announcements`)
 - Every voucher has an **Announce to customers** tick box (ticked by default when *every customer* or *welcome on verification* is chosen on a new voucher).
 - Ticked: each customer it is for gets, **once**, a message from Hatly with the voucher details, opened **by itself as a popup** on Home with a **My vouchers** button (it stays in the bell list), and a **push notification**.

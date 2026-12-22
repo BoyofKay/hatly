@@ -251,7 +251,9 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
   // "First N orders": delivered orders, plus orders on their way that already used this deal (no N orders placed at once before one arrives).
   if (p.maxDeliveredOrders != null && (ctx.deliveredOrders ?? 0) + (ctx.openUses?.[p.id] ?? 0) >= p.maxDeliveredOrders) return { reason: 'PROMO_ORDER_LIMIT_REACHED' };
   if (isNewAccountDeal(p)) {
-    if (!ctx.promoVerified) return { reason: 'PROMO_VERIFICATION_REQUIRED' };
+    // Owner 2026-12-22: vouchers no longer need a verified phone (one per phone is the protection that matters); new-account codes and
+    // deals still do.
+    if (!ctx.promoVerified && p.kind !== 'VOUCHER') return { reason: 'PROMO_VERIFICATION_REQUIRED' };
     if (!ctx.deviceCheckWaived) {
       if (!ctx.hasDevice) return { reason: 'PROMO_APP_UPDATE_REQUIRED' };
       if (ctx.deviceUsedElsewhere?.[p.id]) return { reason: 'PROMO_DEVICE_ALREADY_USED' };

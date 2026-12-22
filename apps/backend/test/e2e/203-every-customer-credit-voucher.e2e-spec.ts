@@ -69,13 +69,13 @@ describe('E2E — every-customer delivery credit voucher, verification by a deli
     expect((await mine(current, 'a1b2c3d4e5f60701'))[0].creditLeftMinor).toBe(8000);
   });
 
-  it('a new sign-up gets it too but uses it only once verified; one delivered order verifies the customer', async () => {
+  it('a new sign-up gets it too and uses it without a verified phone (owner 2026-12-22); one delivered order still verifies the customer', async () => {
     const fresh = await s.customer('Street sign-up');
     await world.ds.query(`UPDATE users SET is_phone_verified = false, promo_verified_at = NULL WHERE id = $1`, [fresh.id]); // no SMS code yet
     expect(await mine(fresh, 'a1b2c3d4e5f60702')).toEqual([expect.objectContaining({ creditLeftMinor: 10000 })]);
     await s.addToCart(fresh, product.id, 1);
     const q = expectData<any>(await world.api('post', '/checkout/quote', { token: fresh.accessToken, body, headers: dev('a1b2c3d4e5f60702') }), 201);
-    expect(q.summary.creditAppliedMinor ?? 0).toBe(0); // not verified yet
+    expect(q.summary.creditAppliedMinor).toBe(2000); // owner 2026-12-22: no verified phone needed
     const o = expectData<any>(await world.api('post', '/orders', { token: fresh.accessToken, body: { ...body, quoteToken: q.quoteToken }, headers: dev('a1b2c3d4e5f60702') }), 201);
 
     await s.driver({ lat: 30.42, lng: 31.56 });
