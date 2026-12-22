@@ -6,6 +6,7 @@ import { Role } from '../../../common/enums/role.enum';
 import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams, REPORTING_TIMEZONE, returned } from '../common/platform-sql';
 import { HomeSectionsCache } from '../../home-products/home-sections.cache';
 import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
+import { PromotionsService } from '../../promotions/promotions.service';
 
 const maxPerDay = () => Number(process.env.BROADCAST_MAX_PER_CUSTOMER_PER_DAY ?? 1);
 const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('-').map((x) => Number(x.split(':')[0]));
@@ -68,6 +69,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     private readonly homeCache: HomeSectionsCache,
     @Optional() private readonly requestContext?: RequestContextService,
     @Optional() private readonly outbox?: NotificationOutboxService,
+    @Optional() private readonly promotions?: PromotionsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -250,6 +252,8 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       await this.ds.query(`UPDATE notification_broadcasts SET status = 'APPROVED' WHERE status = 'SCHEDULED' AND scheduled_at <= now()`);
       const [b] = await this.ds.query(`SELECT * FROM notification_broadcasts WHERE status IN ('APPROVED','SENDING') ORDER BY created_at LIMIT 1`);
       if (b) await this.send(b);
+      // PD-053: every-customer vouchers go out at once to customers whose phone is known, then their announcements.
+      for (let i = 0; i < 5 && this.promotions && (await this.promotions.issueAllCustomerVouchersToKnownPhones(100)) > 0; i++);
       await this.announceVouchers();
       await this.runCampaigns();
     } catch (e) {
@@ -324,7 +328,8 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   /**
    * A voucher with "Announce to customers" ticked tells each customer who gets it, once: a message in the app's message list (the app
    * opens it by itself as a popup with a "My vouchers" button) and a push. Only customers holding an unused, valid one are told (owner
-   * 2026-12-22): an every-customer voucher lands in My vouchers when the customer opens the app, and is announced from then on.
+   * 2026-12-22): an every-customer voucher is given at once to every customer whose phone is known (issueAllCustomerVouchersToKnownPhones,
+   * just before this), others get it on opening the app; each is told as soon as they hold it.
    * Messages are written at any hour; pushes wait outside the quiet hours (22:00-08:00 Cairo). Neither counts toward the daily broadcast
    * limit. Idempotent: one message per customer and voucher (unique index), one push per customer and voucher (outbox event key).
    */
