@@ -14,6 +14,7 @@
 #   remote-ops.sh inspect                        (read-only: launch inventory — host, containers, routes, databases, backups; no secrets)
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
+#   remote-ops.sh push-report "<qa|prod> [last4]"  (READ-ONLY: why a push did or did not reach phones; counts and error codes only, 2026-12-22)
 #   remote-ops.sh super-admin "<qa|prod> show" | "<qa|prod> promote <last4>" | "<qa|prod> demote <last4>"  (second super admin, owner 2026-12-12)
 #                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
 #                 | "<qa|prod> android latest <build|off>" (update prompt of Android apps up to build 51) | "<qa|prod> show"
@@ -232,6 +233,48 @@ SQL
     $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
     echo
     $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
+  push-report)
+    # READ-ONLY (owner 2026-12-22, "my brother's iPhone did not get the test broadcast"): phones registered for push by platform, the
+    # last 3 days of broadcasts and their push results, grouped by status / skip reason / error code and by the platforms the customer
+    # has registered. With [last4]: the same for the one customer whose phone ends in those 4 digits (no name, token or text printed).
+    read -r env last4 extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    [ -z "${last4:-}" ] || [[ "$last4" =~ ^[0-9]{4}$ ]] || { echo "second word, if given, must be the last 4 digits of a phone"; exit 2; }
+    pr() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    # error text cut to its code-like start; long token-like strings masked
+    ERR="regexp_replace(left(coalesce(o.last_error, o.skip_reason, ''), 90), '[A-Za-z0-9_:-]{30,}', '<id>', 'g')"
+    PLAT="coalesce((SELECT string_agg(DISTINCT t.platform, '+' ORDER BY t.platform) FROM device_tokens t WHERE t.user_id = o.recipient_user_id AND t.is_active AND t.deleted_at IS NULL), 'no phone registered')"
+    step "customer phones registered for push ($env)"
+    pr -c "SELECT t.platform, count(*) AS active_tokens, count(DISTINCT t.user_id) AS customers, max(t.updated_at)::timestamp(0) AS newest
+             FROM device_tokens t JOIN users u ON u.id = t.user_id AND u.role = 'CUSTOMER'
+            WHERE t.is_active AND t.deleted_at IS NULL GROUP BY t.platform ORDER BY t.platform" </dev/null
+    step "broadcasts of the last 3 days"
+    pr -c "SELECT left(b.id::text, 8) AS id, b.status, b.channels, b.created_at::timestamp(0) AS created, b.finished_at::timestamp(0) AS finished,
+                  (SELECT string_agg(r.status || ' ' || r.n, ', ') FROM (SELECT status, count(*) AS n FROM broadcast_recipients WHERE broadcast_id = b.id GROUP BY status) r) AS recipients
+             FROM notification_broadcasts b WHERE b.created_at > now() - interval '3 days' ORDER BY b.created_at" </dev/null
+    step "push results of the last 3 days (broadcasts and voucher announcements), by the platforms the customer registered"
+    pr -c "SELECT o.category, $PLAT AS phones, o.status, $ERR AS reason, count(*) AS n
+             FROM notification_outbox o WHERE o.recipient_kind = 'CUSTOMER' AND o.created_at > now() - interval '3 days'
+            GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 5 DESC" </dev/null
+    if [ -n "${last4:-}" ]; then
+      step "one customer: phone ending $last4"
+      pr -c "SELECT u.role, u.is_active, u.preferred_language AS lang, t.platform, t.is_active AS token_active, t.created_at::timestamp(0) AS registered, t.updated_at::timestamp(0) AS refreshed
+               FROM users u LEFT JOIN device_tokens t ON t.user_id = u.id AND t.deleted_at IS NULL
+              WHERE right(u.phone, 4) = '$last4' AND u.role = 'CUSTOMER' AND u.deleted_at IS NULL ORDER BY t.updated_at DESC NULLS LAST" </dev/null
+      pr -c "SELECT o.category, o.status, $ERR AS reason, o.attempts, o.created_at::timestamp(0) AS queued, o.sent_at::timestamp(0) AS sent
+               FROM notification_outbox o JOIN users u ON u.id = o.recipient_user_id
+              WHERE right(u.phone, 4) = '$last4' AND u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND o.channel = 'PUSH'
+              ORDER BY o.created_at DESC LIMIT 10" </dev/null
+      pr -c "SELECT left(r.broadcast_id::text, 8) AS broadcast, r.status, r.attempts, r.sent_at::timestamp(0) AS sent
+               FROM broadcast_recipients r JOIN users u ON u.id = r.customer_user_id
+              WHERE right(u.phone, 4) = '$last4' AND u.role = 'CUSTOMER' AND r.created_at > now() - interval '3 days' ORDER BY r.created_at DESC" </dev/null
+    fi
     ;;
   super-admin)
     # Owner decision 2026-12-12: a second super admin (the owner's brother) so each person has their own sign-in. The admin panel never
