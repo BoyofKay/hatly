@@ -1168,6 +1168,8 @@ Owner: "a vouchers of 100 EGP for all the current and new users that goes to the
 - **One delivered order verifies a customer** (amends PD-020): Settings → Customers → "One delivered order verifies the customer" (unset = on). When an order is delivered (or collected), its customer counts as verified for deals and vouchers, marked "from order history"; they leave the Verify sign-ups list. Customers who already had one were marked when this was released. Off: only an SMS code or our team verifies; marks made stay. A new customer still needs an SMS code, our team (call / in person) or a first delivered order before new-account deals and credit pay.
 - The customer app shows the voucher's name, credit left and expiry: the name should say what it is (e.g. "100 EGP delivery credit — up to 20 EGP per order"). Server and admin only; no app release.
 
+- **Follow-up 2026-12-22:** the rule now also covers successful orders from before it was released (migration `1700014600000-VerifyCustomersWithPastOrders`, once). Before this, 375 of the 416 holders of the live every-customer voucher could not use it because their only successful orders were older.
+
 ### PD-051 — Owner decision of 2026-12-17: Operations correct an order's delivery address before pickup (APPROVED; `iteration/2026-12-17-address-correction`)
 Answers PD-050 open item (1) and amends PD-003 (the frozen delivery fee may be recalculated only through this correction). Owner answers: "Yes, but only on privilege"; the new fee: "System recalculates"; deals: "recalculated again including the deal eligibility"; the customer: "the same setting of the pricing … (same switch On/Off)" (PD-037); which orders: "Any order before pickup".
 
