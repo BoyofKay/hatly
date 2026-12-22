@@ -37,7 +37,7 @@ describe('PD-024 Hatly credit — planCredit', () => {
     expect(planCredit([voucher({ scopeType: 'SECTORS', scopeIds: ['s-other'] })], ctx(), 8000).blocked[0].reason).toBe('PROMO_NOT_IN_SCOPE');
     expect(planCredit([voucher({ zoneIds: ['z9'] })], ctx(), 8000).blocked[0].reason).toBe('PROMO_NOT_IN_ZONE');
     expect(planCredit([voucher({ zoneKeys: ['area|Zone A'] })], ctx(), 8000).appliedMinor).toBe(8000);
-    expect(planCredit([voucher()], ctx({ promoVerified: false }), 8000).blocked[0].reason).toBe('PROMO_VERIFICATION_REQUIRED');
+    expect(planCredit([voucher()], ctx({ promoVerified: false }), 8000).appliedMinor).toBe(8000); // owner 2026-12-22: no verification
     expect(planCredit([voucher({ zoneIds: ['z1'] })], ctx({ deliveryZone: null }), 8000).appliedMinor).toBe(0);
   });
 
