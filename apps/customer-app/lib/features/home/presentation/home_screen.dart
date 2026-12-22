@@ -12,6 +12,7 @@ import '../../../shared_widgets/hatly_state_view.dart';
 import '../../../shared_widgets/skeleton_box.dart';
 import '../../auth/presentation/widgets/phone_verification_banner.dart';
 import '../../notifications/data/notifications_providers.dart';
+import '../../notifications/presentation/widgets/voucher_announcement_gate.dart';
 import '../../search/presentation/widgets/explore_discovery.dart';
 import '../data/home_banners_providers.dart';
 import '../data/home_providers.dart';
@@ -108,6 +109,7 @@ class HomeScreen extends ConsumerWidget {
                         children: [
                           if (!extended) const PhoneVerificationBanner(),
                           const AppUpdateGate(),
+                          const VoucherAnnouncementGate(),
                           const WelcomeOfferGate(),
                           // 3. Rotating promo carousel — INDEPENDENT of the product rows below: its own request starts with the screen, and a slow
                           // or failed product load can never hold it back. Admin banners when there are any, otherwise the offer-derived promos

@@ -9,7 +9,7 @@ import { NotificationOutboxService } from '../../notifications/outbox/notificati
 
 const maxPerDay = () => Number(process.env.BROADCAST_MAX_PER_CUSTOMER_PER_DAY ?? 1);
 const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('-').map((x) => Number(x.split(':')[0]));
-export const DEEP_LINKS = /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|inbox|home)$/;
+export const DEEP_LINKS = /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|inbox|home|vouchers)$/;
 
 export interface AudienceRules {
   lastOrderWithinDays?: number;
@@ -250,6 +250,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       await this.ds.query(`UPDATE notification_broadcasts SET status = 'APPROVED' WHERE status = 'SCHEDULED' AND scheduled_at <= now()`);
       const [b] = await this.ds.query(`SELECT * FROM notification_broadcasts WHERE status IN ('APPROVED','SENDING') ORDER BY created_at LIMIT 1`);
       if (b) await this.send(b);
+      await this.announceVouchers();
       await this.runCampaigns();
     } catch (e) {
       this.logger.error(`marketing worker pass failed: ${(e as Error).message}`);
@@ -316,6 +317,74 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       eventKey: `broadcast:${b.id}`, recipientUserId: customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: 'BROADCAST', severity: 'INFO',
       title: en ? b.title_en : b.title_ar, body: en ? b.body_en : b.body_ar, data: { type: 'BROADCAST', messageId: m.id },
     });
+  }
+
+  // ------------------------------------------------------------------ voucher announcements (owner 2026-12-22)
+
+  /**
+   * A voucher with "Announce to customers" ticked tells each customer who gets it, once: a message in the app's message list (the app
+   * opens it by itself as a popup with a "My vouchers" button) and a push. Only customers holding an unused, valid one are told (owner
+   * 2026-12-22): an every-customer voucher lands in My vouchers when the customer opens the app, and is announced from then on.
+   * Messages are written at any hour; pushes wait outside the quiet hours (22:00-08:00 Cairo). Neither counts toward the daily broadcast
+   * limit. Idempotent: one message per customer and voucher (unique index), one push per customer and voucher (outbox event key).
+   */
+  async announceVouchers(): Promise<void> {
+    const cols = `title_en, title_ar, body_en, body_ar`;
+    const fromPromo = `p.announce_title_en, p.announce_title_ar, p.announce_body_en, p.announce_body_ar`;
+    // An announcement not opened yet no longer pops up (it stays in the bell list, no push) once its voucher is paused, ended or no
+    // longer announced, or the customer no longer holds an unused one.
+    await this.ds.query(
+      `UPDATE customer_inbox_messages m SET read_at = now(), pushed_at = coalesce(m.pushed_at, now())
+         FROM promotions p
+        WHERE m.promotion_id = p.id AND m.read_at IS NULL
+          AND (NOT p.announce OR NOT p.is_active OR (p.benefit <> 'CREDIT' AND p.ends_at <= now())
+               OR NOT EXISTS (SELECT 1 FROM promotion_codes h WHERE h.promotion_id = p.id AND h.assigned_customer_id = m.customer_user_id
+                               AND h.redeemed_order_id IS NULL AND h.disabled_at IS NULL))`,
+    );
+    await this.ds.query(
+      `INSERT INTO customer_inbox_messages (customer_user_id, promotion_id, ${cols}, deep_link)
+       SELECT DISTINCT ON (c.assigned_customer_id, p.id) c.assigned_customer_id, p.id, ${fromPromo}, 'vouchers'
+         FROM promotion_codes c
+         JOIN promotions p ON p.id = c.promotion_id
+         JOIN users u ON u.id = c.assigned_customer_id AND u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.is_active AND u.deleted_at IS NULL
+        WHERE p.announce AND p.kind = 'VOUCHER' AND p.is_active
+          AND p.announce_title_en IS NOT NULL AND p.announce_body_en IS NOT NULL AND p.announce_title_ar IS NOT NULL AND p.announce_body_ar IS NOT NULL
+          AND c.redeemed_order_id IS NULL AND c.disabled_at IS NULL AND (c.expires_at IS NULL OR c.expires_at > now())
+          AND (p.benefit = 'CREDIT' OR p.ends_at > now())
+          AND NOT EXISTS (SELECT 1 FROM customer_inbox_messages m WHERE m.customer_user_id = c.assigned_customer_id AND m.promotion_id = p.id)
+        LIMIT 2000
+       ON CONFLICT DO NOTHING`,
+    );
+    if (inQuietHours(await this.cairoHour())) return;
+    for (let guard = 0; guard < 20; guard++) {
+      // Claim a batch (marked before sending: at most one push each, never a repeat on a retry).
+      const batch: any[] = returned(await this.ds.query(
+        `UPDATE customer_inbox_messages SET pushed_at = now()
+          WHERE id IN (SELECT id FROM customer_inbox_messages WHERE promotion_id IS NOT NULL AND pushed_at IS NULL ORDER BY created_at LIMIT 200 FOR UPDATE SKIP LOCKED)
+          RETURNING id, customer_user_id, promotion_id, read_at, title_en, title_ar, body_en, body_ar`,
+      ));
+      if (batch.length === 0) return;
+      if (!this.outbox) continue;
+      const live: Array<{ id: string }> = await this.ds.query(
+        `SELECT id FROM promotions WHERE id = ANY($1::uuid[]) AND announce AND is_active AND (benefit = 'CREDIT' OR ends_at > now())`,
+        [[...new Set(batch.map((m) => m.promotion_id))]],
+      );
+      const liveIds = new Set(live.map((x) => x.id));
+      const langs: Array<{ id: string; lang: string }> = await this.ds.query(
+        `SELECT id, coalesce(preferred_language, 'ar') AS lang FROM users WHERE id = ANY($1::uuid[])`,
+        [batch.map((m) => m.customer_user_id)],
+      );
+      const lang = new Map(langs.map((x) => [x.id, x.lang]));
+      for (const m of batch) {
+        // Already opened in the app (the popup), or the voucher was paused or ended meanwhile: no push.
+        if (m.read_at || !liveIds.has(m.promotion_id)) continue;
+        const en = lang.get(m.customer_user_id) === 'en';
+        await this.outbox.enqueue(this.ds.manager, {
+          eventKey: `voucher-announce:${m.promotion_id}`, recipientUserId: m.customer_user_id, recipientKind: 'CUSTOMER', channel: 'PUSH', category: 'BROADCAST', severity: 'INFO',
+          title: en ? m.title_en : m.title_ar, body: en ? m.body_en : m.body_ar, data: { type: 'BROADCAST', messageId: m.id },
+        });
+      }
+    }
   }
 
   // ------------------------------------------------------------------ customer inbox (the customer's own rows only)

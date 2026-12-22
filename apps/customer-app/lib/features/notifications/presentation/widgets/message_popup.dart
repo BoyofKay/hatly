@@ -26,6 +26,7 @@ class MessagePopup extends StatelessWidget {
     final p = context.palette;
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
     final route = messageLinkRoute(notification.deepLink);
+    final voucher = notification.deepLink == 'vouchers';
     final when = DateFormat.yMMMd(Localizations.localeOf(context).toString())
         .add_jm()
         .format(notification.createdAt.toLocal());
@@ -48,7 +49,7 @@ class MessagePopup extends StatelessWidget {
                 CircleAvatar(
                   radius: 28,
                   backgroundColor: p.accent,
-                  child: const Icon(Icons.campaign_rounded,
+                  child: Icon(voucher ? Icons.card_giftcard_rounded : Icons.campaign_rounded,
                       color: Colors.white, size: 30),
                 ),
                 const SizedBox(height: HatlySpacing.sm),
@@ -95,7 +96,7 @@ class MessagePopup extends StatelessWidget {
                         Navigator.of(context).pop();
                         context.push(route);
                       },
-                      child: Text(l10n.messageOpen),
+                      child: Text(voucher ? l10n.vouchersTitle : l10n.messageOpen),
                     ),
                     const SizedBox(height: HatlySpacing.sm),
                   ],

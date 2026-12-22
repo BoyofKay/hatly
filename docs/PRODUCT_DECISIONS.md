@@ -1150,6 +1150,15 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-053 — Owner decision of 2026-12-22: a voucher announces itself to the customers who get it (APPROVED; `iteration/2026-12-22-voucher-announcements`)
+- Every voucher has an **Announce to customers** tick box (ticked by default when *every customer* or *welcome on verification* is chosen on a new voucher).
+- Ticked: each customer it is for gets, **once**, a message from Hatly with the voucher details, opened **by itself as a popup** on Home with a **My vouchers** button (it stays in the bell list), and a **push notification**.
+  - **Only customers who get the voucher are told** (owner 2026-12-22, over telling every customer): an *every customer* voucher (PD-052) is announced to each customer the moment it lands in their My vouchers (on opening the app, while the pool lasts, one per phone); customers who get none are not told.
+  - Any other voucher (welcome vouchers included): each customer holding an unused, valid one.
+- The text (title and message, Arabic and English) is written from the voucher details (amount, what it pays, max per order, stores, expiry); Operations can change it before saving.
+- Pushes are held between 22:00 and 08:00 Cairo (the broadcast quiet hours); the popup shows at any hour. A message already opened in the app, or a voucher paused or ended meanwhile, gets no push. An announcement not opened yet stops popping up (it stays in the bell list, no push) once the voucher is paused or ended, or the customer no longer holds an unused one. The announcement does **not** count toward the daily broadcast limit.
+- No change to who gets a voucher, its value, pool or verification. Old app versions get the push and the message in the bell list (no My vouchers button); the automatic popup and the button come with customer app 1.24.0+69. Migration `1700014500000-VoucherAnnouncements` (additive).
+
 ### PD-052 — Owner decisions of 2026-12-21: a credit voucher for every customer, delivery fee only; one delivered order verifies a customer (APPROVED; `iteration/2026-12-21-all-customer-credit`)
 Owner: "a vouchers of 100 EGP for all the current and new users that goes to them in the vouchers screen … used as discounts on the delivery fees only for the registered stores with expiry by the end of day of 27, with max of discounts of 20 EGP per order … keep the rule of one account per phone … anyone who has one successful order is verified account … create that rule in the admin panel and run it automatically".
 
