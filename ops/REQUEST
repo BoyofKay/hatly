@@ -1,3 +1,3 @@
-# 2026-12-22 Production deploy (owner approved): vouchers without phone verification (PR 152, PD-054) + verify customers with past orders (PR 151). Migration 1700014600000.
+# 2026-12-22 Production deploy (owner: apply directly to Production): vouchers reach customers whose phone is not identified, one per account (PR 153)
 ACTION=deploy
 ARG=
