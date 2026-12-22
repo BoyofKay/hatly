@@ -1,0 +1,29 @@
+action=push-report arg=prod commit=80f2f3b0b924cf8d7d80234239afebd05e053876 run=51023063528 started=2026-12-22T09:32:07Z
+
+==== customer phones registered for push (prod)  (09:32:09 UTC)
+ platform | active_tokens | customers |       newest        
+----------+---------------+-----------+---------------------
+ android  |           363 |       363 | 2026-12-22 09:30:56
+(1 row)
+
+
+==== broadcasts of the last 3 days  (09:32:10 UTC)
+    id    |  status   |   channels   |       created       |      finished       |   recipients    
+----------+-----------+--------------+---------------------+---------------------+-----------------
+ 37c5d199 | COMPLETED | {INBOX,PUSH} | 2026-12-22 07:18:08 | 2026-12-22 07:25:46 | SENT 562
+ ce54f45f | COMPLETED | {INBOX,PUSH} | 2026-12-22 08:22:52 | 2026-12-22 08:23:04 | SKIPPED_CAP 562
+(2 rows)
+
+
+==== push results of the last 3 days (broadcasts and voucher announcements), by the platforms the customer registered  (09:32:10 UTC)
+    category     |       phones        | status  |     reason      |  n  
+-----------------+---------------------+---------+-----------------+-----
+ BROADCAST       | android             | SENT    |                 | 710
+ BROADCAST       | no phone registered | SKIPPED | NO_DEVICE       | 231
+ BROADCAST       | no phone registered | SKIPPED | NO_VALID_DEVICE |  34
+ ORDER_PRICE_SET | no phone registered | SKIPPED | NO_DEVICE       |   1
+(4 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
