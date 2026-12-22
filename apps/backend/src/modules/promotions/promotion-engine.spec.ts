@@ -138,7 +138,7 @@ describe('phase 3 — welcome vouchers', () => {
     const p = welcome();
     expect(isNewAccountDeal(p)).toBe(true);
     expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ discountMinor: 10000 });
-    expect(evaluate(p, ctx({}))).toEqual({ reason: 'PROMO_APP_UPDATE_REQUIRED' });
+    expect(evaluate(p, ctx({}))).toEqual({ discountMinor: 10000 }); // phone not identified: one per account (owner 2026-12-22)
     expect(evaluate(p, ctx({ ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
   });
 });

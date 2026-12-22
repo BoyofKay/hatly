@@ -255,7 +255,8 @@ export function evaluate(p: PromotionRule, ctx: PromotionContext): { reason: Pro
     // deals still do.
     if (!ctx.promoVerified && p.kind !== 'VOUCHER') return { reason: 'PROMO_VERIFICATION_REQUIRED' };
     if (!ctx.deviceCheckWaived) {
-      if (!ctx.hasDevice) return { reason: 'PROMO_APP_UPDATE_REQUIRED' };
+      // Owner 2026-12-22: a voucher is not held back when the phone cannot be identified (one per account then).
+      if (!ctx.hasDevice && p.kind !== 'VOUCHER') return { reason: 'PROMO_APP_UPDATE_REQUIRED' };
       if (ctx.deviceUsedElsewhere?.[p.id]) return { reason: 'PROMO_DEVICE_ALREADY_USED' };
     }
   }

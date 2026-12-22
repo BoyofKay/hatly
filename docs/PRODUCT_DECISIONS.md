@@ -1155,6 +1155,7 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Kept:** one voucher per customer and **per phone** (device id), the pool, budget, expiry and per-order maximum.
 - New-account promo **codes and deals** (not vouchers) still need a verified customer, as before. Welcome vouchers are still *given* on verification (that is their trigger).
 - **iPhone:** the app had no phone id on iPhone, so iPhone customers could never be given device-checked vouchers (every-customer, welcome). Customer app **1.24.1+70** keeps a random id in the iPhone's Keychain (this device only: survives reinstalling, not copied by backups), sent like Android's. Until iPhones have that build, iPhone customers are not given those vouchers.
+- **Follow-up (owner, same day):** a phone the app cannot identify (iPhones before 1.24.1, older Android apps) no longer holds a customer back: every-customer and welcome vouchers are given and pay with **one per account**; one per phone still applies wherever the phone is known. Every-customer vouchers are given at once to every active customer (not only known phones).
 - Supersedes for vouchers: PD-052 "using it needs a verified phone" and the verification part of PD-022 / PD-024 for vouchers.
 
 ### PD-053 — Owner decision of 2026-12-22: a voucher announces itself to the customers who get it (APPROVED; `iteration/2026-12-22-voucher-announcements`)
