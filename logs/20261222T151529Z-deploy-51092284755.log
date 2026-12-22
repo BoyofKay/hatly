@@ -1,0 +1,389 @@
+action=deploy arg= commit=5af96b1929917e9d9ef7f1d729b09bdf825835e0 run=51092284755 started=2026-12-22T15:12:38Z
+bundle OK: /home/runner/work/_temp/rel/hatly-prod-src.tar.gz  (31558349 bytes, 2305 entries, 147 migrations)
+release id: 20261222T151236Z-d8843ba73481
+uploaded 20261222T151236Z-d8843ba73481
+current release (rollback target): 20261222T085808Z-a3edb346a39b
+
+==== 1. verify + extract  (15:12:50 UTC)
+incoming/20261222T151236Z-d8843ba73481.tar.gz: OK
+
+==== 2. build images (the live release keeps serving)  (15:12:51 UTC)
+ Image hatly-prod-dashboard:20261222T151236Z-d8843ba73481 Building 
+ Image hatly-prod-backend:20261222T151236Z-d8843ba73481 Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.36kB done
+#1 DONE 0.0s
+
+#2 [prod-dashboard internal] load build definition from dashboard.Dockerfile
+#2 transferring dockerfile: 2.32kB done
+#2 DONE 0.0s
+
+#3 [prod-backend internal] load build definition from backend.Dockerfile
+#3 transferring dockerfile: 2.58kB done
+#3 DONE 0.0s
+
+#4 [prod-backend internal] load metadata for docker.io/library/node:22-bookworm-slim
+#4 DONE 0.6s
+
+#5 [prod-dashboard build  1/10] FROM docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+#5 resolve docker.io/library/node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e 0.0s done
+#5 DONE 0.0s
+
+#6 [prod-dashboard internal] load build context
+#6 transferring context: 3.92MB 0.1s done
+#6 DONE 0.1s
+
+#7 [prod-dashboard build  2/10] WORKDIR /repo
+#7 CACHED
+
+#8 [prod-dashboard build  4/10] COPY apps/backend/package.json apps/backend/package.json
+#8 CACHED
+
+#9 [prod-dashboard build  5/10] COPY apps/dashboard/package.json apps/dashboard/package.json
+#9 CACHED
+
+#10 [prod-dashboard build  3/10] COPY package.json package-lock.json ./
+#10 CACHED
+
+#11 [prod-dashboard build  6/10] COPY packages packages
+#11 CACHED
+
+#12 [prod-dashboard build  7/10] RUN npm ci --workspace=apps/dashboard --include-workspace-root
+#12 CACHED
+
+#13 [prod-backend internal] load build context
+#13 transferring context: 11.51MB 0.2s done
+#13 DONE 0.2s
+
+#14 [prod-backend runtime 4/9] COPY --from=prod-deps /repo/node_modules /repo/node_modules
+#14 CACHED
+
+#15 [prod-backend runtime 2/9] WORKDIR /repo/apps/backend
+#15 CACHED
+
+#16 [prod-backend prod-deps 7/7] RUN npm ci --omit=dev --workspace=apps/backend --include-workspace-root
+#16 CACHED
+
+#17 [prod-backend build 7/9] RUN npm ci --workspace=apps/backend --include-workspace-root
+#17 CACHED
+
+#18 [prod-backend runtime 7/9] COPY apps/backend/assets ./assets
+#18 CACHED
+
+#19 [prod-backend build 6/9] COPY packages packages
+#19 CACHED
+
+#20 [prod-backend build 4/9] COPY apps/backend/package.json apps/backend/package.json
+#20 CACHED
+
+#21 [prod-backend build 5/9] COPY apps/dashboard/package.json apps/dashboard/package.json
+#21 CACHED
+
+#22 [prod-backend runtime 6/9] COPY --from=build /repo/apps/backend/dist ./dist
+#22 CACHED
+
+#23 [prod-backend runtime 3/9] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#23 CACHED
+
+#24 [prod-backend runtime 8/9] COPY apps/backend/package.json ./package.json
+#24 CACHED
+
+#25 [prod-backend build 3/9] COPY package.json package-lock.json ./
+#25 CACHED
+
+#26 [prod-backend runtime 5/9] COPY --from=prod-deps /repo/apps/backend/node_modules ./node_modules
+#26 CACHED
+
+#27 [prod-backend build 8/9] COPY apps/backend apps/backend
+#27 CACHED
+
+#7 [prod-backend build  2/10] WORKDIR /repo
+#7 CACHED
+
+#28 [prod-backend build 9/9] RUN cd apps/backend && npx nest build
+#28 CACHED
+
+#29 [prod-backend runtime 9/9] RUN mkdir -p /data/uploads && chown -R node:node /data /repo/apps/backend
+#29 CACHED
+
+#30 [prod-dashboard build  8/10] COPY apps/dashboard apps/dashboard
+#30 DONE 0.2s
+
+#31 [prod-backend] exporting to image
+#31 exporting layers done
+#31 exporting manifest sha256:0df5f681edd04610e3fe86c4b2e55e09d4d67ad10248c378626d60b5af6ba30b 0.0s done
+#31 exporting config sha256:b3f6f859080981fe54f1e75e482b1e3cad6e7856a8b15de5d82373880997af3a done
+#31 exporting attestation manifest sha256:800af6e4401ae8b28876381aa47624faf7397bd25ef04a10101f1d3c60339e48 0.0s done
+#31 exporting manifest list sha256:bbd99c04559d12a6defeb8b66e1d4fffd5c410a96309146930f06531258a16b6 done
+#31 naming to docker.io/library/hatly-prod-backend:20261222T151236Z-d8843ba73481 done
+#31 unpacking to docker.io/library/hatly-prod-backend:20261222T151236Z-d8843ba73481 done
+#31 DONE 0.1s
+
+#32 [prod-backend] resolving provenance for metadata file
+#32 DONE 0.0s
+
+#33 [prod-dashboard build  9/10] RUN test -f apps/dashboard/postcss.config.js
+#33 DONE 0.2s
+
+#34 [prod-dashboard build 10/10] RUN test -n "https://api.hatly.dev/api/v1" && cd apps/dashboard && npx next build
+#34 1.463    ▲ Next.js 15.5.27
+#34 1.464 
+#34 1.504    Creating an optimized production build ...
+#34 23.08  ✓ Compiled successfully in 18.6s
+#34 23.08    Linting and checking validity of types ...
+#34 37.12    Collecting page data ...
+#34 40.07    Generating static pages (0/97) ...
+#34 40.78    Generating static pages (24/97) 
+#34 40.85    Generating static pages (48/97) 
+#34 40.93    Generating static pages (72/97) 
+#34 41.03  ✓ Generating static pages (97/97)
+#34 41.83    Finalizing page optimization ...
+#34 41.83    Collecting build traces ...
+#34 48.09 
+#34 48.10 Route (app)                                 Size  First Load JS
+#34 48.10 ┌ ○ /                                      152 B         103 kB
+#34 48.10 ├ ○ /_not-found                             1 kB         104 kB
+#34 48.10 ├ ○ /access/templates                    3.56 kB         171 kB
+#34 48.10 ├ ○ /account-deletion                    5.49 kB         126 kB
+#34 48.10 ├ ○ /account-deletion-requests           3.69 kB         158 kB
+#34 48.10 ├ ○ /alerts                              2.75 kB         166 kB
+#34 48.10 ├ ○ /audiences                           3.94 kB         164 kB
+#34 48.10 ├ ○ /audit-log                           4.38 kB         159 kB
+#34 48.10 ├ ○ /banners                             12.4 kB         154 kB
+#34 48.10 ├ ○ /branch-requests                      2.6 kB         157 kB
+#34 48.10 ├ ○ /branches                            4.84 kB         168 kB
+#34 48.10 ├ ƒ /branches/[id]                       14.2 kB         209 kB
+#34 48.10 ├ ○ /broadcasts                          4.52 kB         168 kB
+#34 48.10 ├ ƒ /broadcasts/[id]                     5.96 kB         169 kB
+#34 48.10 ├ ○ /campaigns                           3.39 kB         167 kB
+#34 48.10 ├ ƒ /campaigns/[id]                      5.72 kB         169 kB
+#34 48.10 ├ ○ /cash-remainders                     2.27 kB         160 kB
+#34 48.10 ├ ○ /catalog                             8.02 kB         185 kB
+#34 48.10 ├ ○ /change-password                     2.98 kB         149 kB
+#34 48.10 ├ ○ /config                               3.9 kB         167 kB
+#34 48.10 ├ ○ /control-tower                       12.7 kB         174 kB
+#34 48.10 ├ ○ /customers                           4.08 kB         168 kB
+#34 48.10 ├ ƒ /customers/[id]                      10.8 kB         174 kB
+#34 48.10 ├ ○ /customers/verify                    4.16 kB         168 kB
+#34 48.10 ├ ○ /delivery-zones                      11.6 kB         170 kB
+#34 48.10 ├ ○ /delivery-zones/map                  8.65 kB         158 kB
+#34 48.10 ├ ○ /dispatch                              602 B         119 kB
+#34 48.10 ├ ƒ /download                              152 B         103 kB
+#34 48.10 ├ ○ /drivers                             11.4 kB         166 kB
+#34 48.10 ├ ○ /drivers-today                       11.4 kB         175 kB
+#34 48.10 ├ ○ /earnings                            3.09 kB         167 kB
+#34 48.10 ├ ○ /employee-loans                      4.74 kB         165 kB
+#34 48.10 ├ ○ /exceptions                          9.79 kB         173 kB
+#34 48.10 ├ ○ /executive                           5.92 kB         172 kB
+#34 48.10 ├ ○ /exports                              3.9 kB         164 kB
+#34 48.10 ├ ○ /failed-deliveries                   2.68 kB         161 kB
+#34 48.10 ├ ƒ /failed-deliveries/[id]              5.43 kB         163 kB
+#34 48.10 ├ ○ /finance                             4.93 kB         168 kB
+#34 48.10 ├ ○ /finance/ledger                      6.23 kB         170 kB
+#34 48.10 ├ ○ /finance/liabilities                  4.6 kB         165 kB
+#34 48.10 ├ ○ /finance/receivables                 2.85 kB         163 kB
+#34 48.10 ├ ○ /finance/reconciliation              3.29 kB         163 kB
+#34 48.10 ├ ○ /finance/revenue                     4.38 kB         164 kB
+#34 48.10 ├ ○ /fleet                               5.91 kB         169 kB
+#34 48.10 ├ ○ /growth                              2.54 kB         163 kB
+#34 48.10 ├ ○ /home                                7.27 kB         207 kB
+#34 48.10 ├ ○ /inbox                               3.12 kB         184 kB
+#34 48.10 ├ ○ /insights                            3.08 kB         163 kB
+#34 48.10 ├ ○ /inventory                           2.16 kB         166 kB
+#34 48.10 ├ ○ /login                                9.2 kB         155 kB
+#34 48.10 ├ ○ /manual-transfer                     9.34 kB         167 kB
+#34 48.10 ├ ○ /media                               4.67 kB         170 kB
+#34 48.10 ├ ○ /my-branches                         6.18 kB         170 kB
+#34 48.10 ├ ○ /notification-setup                  6.59 kB         180 kB
+#34 48.10 ├ ○ /notifications                         392 B         163 kB
+#34 48.10 ├ ○ /offers                              13.9 kB         177 kB
+#34 48.10 ├ ○ /operations                           1.5 kB         186 kB
+#34 48.10 ├ ○ /order-history                       3.33 kB         167 kB
+#34 48.10 ├ ○ /order-management                    11.5 kB         212 kB
+#34 48.10 ├ ○ /order-search                        3.95 kB         162 kB
+#34 48.10 ├ ƒ /order-search/[id]                     396 B         201 kB
+#34 48.10 ├ ○ /orders                              7.66 kB         172 kB
+#34 48.10 ├ ƒ /orders/[id]                           377 B         153 kB
+#34 48.10 ├ ○ /overview                            6.99 kB         173 kB
+#34 48.10 ├ ○ /password-requests                   2.81 kB         163 kB
+#34 48.10 ├ ○ /payments                            5.25 kB         169 kB
+#34 48.10 ├ ○ /privacy                               152 B         103 kB
+#34 48.10 ├ ○ /product-requests                    3.81 kB         158 kB
+#34 48.10 ├ ○ /products                            9.88 kB         173 kB
+#34 48.10 ├ ○ /promotions                            279 B         186 kB
+#34 48.10 ├ ○ /promotions/alerts                     152 B         103 kB
+#34 48.10 ├ ○ /promotions/board                      152 B         103 kB
+#34 48.10 ├ ○ /promotions/results                  5.13 kB         169 kB
+#34 48.10 ├ ○ /refunds                             2.74 kB         166 kB
+#34 48.10 ├ ○ /reports                             3.56 kB         167 kB
+#34 48.10 ├ ƒ /reports/[id]                        4.42 kB         168 kB
+#34 48.10 ├ ○ /reviews                             2.53 kB         163 kB
+#34 48.10 ├ ○ /sectors                               11 kB         176 kB
+#34 48.10 ├ ○ /security                            2.88 kB         157 kB
+#34 48.10 ├ ○ /service-areas                       5.35 kB         160 kB
+#34 48.10 ├ ○ /settings                            22.4 kB         177 kB
+#34 48.10 ├ ○ /settlement                          10.9 kB         174 kB
+#34 48.10 ├ ○ /settlement-statements               8.13 kB         172 kB
+#34 48.10 ├ ○ /settlements                          5.3 kB         169 kB
+#34 48.10 ├ ƒ /settlements/[party]/[id]            9.82 kB         173 kB
+#34 48.10 ├ ○ /staff-performance                     152 B         103 kB
+#34 48.10 ├ ○ /staff-schedules                     4.65 kB         165 kB
+#34 48.10 ├ ○ /staff-targets                       3.39 kB         163 kB
+#34 48.10 ├ ○ /stock                               3.11 kB         158 kB
+#34 48.10 ├ ○ /stock-history                       7.17 kB         162 kB
+#34 48.10 ├ ○ /stores-now                          6.73 kB         170 kB
+#34 48.10 ├ ○ /system                              3.25 kB         167 kB
+#34 48.10 ├ ○ /system/jobs                         2.78 kB         166 kB
+#34 48.10 ├ ○ /system/metrics                      3.01 kB         163 kB
+#34 48.10 ├ ○ /team                                 6.3 kB         166 kB
+#34 48.10 ├ ○ /team-performance                      312 B         170 kB
+#34 48.10 ├ ○ /team-performance/activity             315 B         171 kB
+#34 48.10 ├ ○ /team-performance/drivers              314 B         170 kB
+#34 48.10 ├ ○ /team-performance/staff                309 B         170 kB
+#34 48.10 ├ ○ /users                               6.38 kB         168 kB
+#34 48.10 ├ ƒ /v/[code]                              152 B         103 kB
+#34 48.10 ├ ○ /vehicle-types                        4.3 kB         159 kB
+#34 48.10 ├ ○ /vendor-staff                        7.31 kB         162 kB
+#34 48.10 ├ ○ /vendors                             9.95 kB         173 kB
+#34 48.10 ├ ƒ /vendors/[id]                        10.2 kB         175 kB
+#34 48.10 ├ ○ /vouchers                              281 B         186 kB
+#34 48.10 └ ○ /wallet-adjustments                  3.38 kB         167 kB
+#34 48.10 + First Load JS shared by all             103 kB
+#34 48.10   ├ chunks/1255-8dc91b756d944555.js      46.2 kB
+#34 48.10   ├ chunks/4bd1b696-100b9d70ed4e49c1.js  54.2 kB
+#34 48.10   └ other shared chunks (total)           2.1 kB
+#34 48.10 
+#34 48.10 
+#34 48.10 ○  (Static)   prerendered as static content
+#34 48.10 ƒ  (Dynamic)  server-rendered on demand
+#34 48.10 
+#34 DONE 48.3s
+
+#35 [prod-dashboard runtime 3/5] RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+#35 CACHED
+
+#36 [prod-dashboard runtime 4/5] COPY --from=build /repo /repo
+#36 DONE 6.1s
+
+#37 [prod-dashboard runtime 5/5] WORKDIR /repo/apps/dashboard
+#37 DONE 0.3s
+
+#38 [prod-dashboard] exporting to image
+#38 exporting layers
+#38 exporting layers 33.8s done
+#38 exporting manifest sha256:4b53a6f48e4731f7ebb85ebf21402145372a21b99e17964b6313b896d6bd9118 done
+#38 exporting config sha256:2d52deb25bdd01330b111f680caa94e91e72884dcecee71d27373fc7b9b2636f done
+#38 exporting attestation manifest sha256:f50d5a70683bf46feb5cef5ec7a058310081b2b19127f1103e893773d6087ce5 done
+#38 exporting manifest list sha256:60df9d1f2b0a3d012cf1fed09a1e53dc38f1765de576277a669b0c9456a6c510 done
+#38 naming to docker.io/library/hatly-prod-dashboard:20261222T151236Z-d8843ba73481 done
+#38 unpacking to docker.io/library/hatly-prod-dashboard:20261222T151236Z-d8843ba73481
+#38 unpacking to docker.io/library/hatly-prod-dashboard:20261222T151236Z-d8843ba73481 8.0s done
+#38 DONE 41.9s
+
+#39 [prod-dashboard] resolving provenance for metadata file
+#39 DONE 0.0s
+ Image hatly-prod-backend:20261222T151236Z-d8843ba73481 Built 
+ Image hatly-prod-dashboard:20261222T151236Z-d8843ba73481 Built 
+
+==== 3. env check with the new image  (15:14:36 UTC)
+ Container hatly-prod-prod-backend-run-e498b9c27aba Creating 
+ Container hatly-prod-prod-backend-run-e498b9c27aba Created 
+WARN   REDIS_URL is not TLS (redis://): acceptable only on a private network (e.g. the staging compose network); use rediss:// for a managed/remote Redis.
+WARN   MAPS_PROVIDER=none: Google Maps is disabled — delivery fees and serviceability come from the selected Delivery Zone only, address search/suggestions are off, and dispatch ranks drivers by straight-line distance (bicycle drivers are not auto-ranked).
+WARN   SMS provider (Unifonic) is not configured (ALLOW_MISSING_SMS_PROVIDER=true): OTP/phone-verification messages cannot be sent.
+ENV CHECK PASSED (3 warnings)
+
+==== 4. migration plan  (15:14:38 UTC)
+ Container hatly-prod-prod-backend-run-a8b90525200a Creating 
+ Container hatly-prod-prod-backend-run-a8b90525200a Created 
+ Container hatly-prod-prod-backend-run-f2b5617f9783 Creating 
+ Container hatly-prod-prod-backend-run-f2b5617f9783 Created 
+[X] 140 VendorDisplayOrder1700013900000
+[X] 141 PromotionServiceScope1700014000000
+[X] 142 OrderAddressCheck1700014100000
+[X] 143 DeviceTokenAppBuild1700014200000
+[X] 144 OrderAddressCorrections1700014300000
+[X] 145 AllCustomerVouchersVerifyByOrder1700014400000
+[X] 146 VoucherAnnouncements1700014500000
+[ ] VerifyCustomersWithPastOrders1700014600000
+pending migrations: 1
+
+==== 5. backup + restore drill  (15:14:39 UTC)
+backup OK: hatly-prod-20261222T151439Z.dump 9438763 bytes, 126 table-data sections, sha256 3fc90b7c8428…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261222T151441Z.tar.gz 89940724 bytes, 2033 files, sha256 df2425edc7dd…, off-site: NOT CONFIGURED
+newest dump: hatly-prod-20261222T151439Z.dump
+drill database hatly_drill_20261222151445 restored from hatly-prod-20261222T151439Z.dump: 126 tables, 146 migrations recorded, 602 users
+restore drill OK
+
+==== 6. migrate (guarded; additive migrations — the old release stays compatible while it runs)  (15:14:51 UTC)
+ Container hatly-prod-prod-backend-run-e55311a39a40 Creating 
+ Container hatly-prod-prod-backend-run-e55311a39a40 Created 
+database target: postgres/hatly_prod | NODE_ENV=production | OK (production)
+before: 146 migrations applied, 126 public tables
+backup OK: hatly-prod-20261222T151452Z.dump 9438763 bytes, 126 table-data sections, sha256 7de04ce89d2d…, off-site: NOT CONFIGURED
+uploads backup OK: hatly-prod-uploads-20261222T151454Z.tar.gz 89940724 bytes, 2033 files, sha256 df2425edc7dd…, off-site: NOT CONFIGURED
+ Container hatly-prod-prod-backend-run-f601d8d7273e Creating 
+ Container hatly-prod-prod-backend-run-f601d8d7273e Created 
+query: SELECT version()
+query: SELECT * FROM current_schema()
+query: CREATE EXTENSION IF NOT EXISTS "uuid-ossp"
+query: SELECT * FROM "information_schema"."tables" WHERE "table_schema" = 'public' AND "table_name" = 'migrations'
+query: SELECT * FROM "migrations" "migrations" ORDER BY "id" DESC
+146 migrations are already loaded in the database.
+147 migrations were found in the source code.
+VoucherAnnouncements1700014500000 is the last executed migration. It was executed on Wed Nov 15 2023 02:15:00 GMT+0000 (Coordinated Universal Time).
+1 migrations are new migrations must be executed.
+query: START TRANSACTION
+query: 
+      UPDATE users u SET promo_verified_at = now(), promo_verification_method = 'HISTORY', updated_at = now()
+       WHERE u.role = 'CUSTOMER' AND u.promo_verified_at IS NULL AND NOT u.is_phone_verified AND u.deleted_at IS NULL
+         AND NOT EXISTS (SELECT 1 FROM business_config c WHERE c.key = 'PROMO_VERIFY_BY_DELIVERED_ORDER' AND c.value = 'false'::jsonb)
+         AND EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = u.id AND o.status IN ('DELIVERED', 'COLLECTED'))
+    
+query: INSERT INTO "migrations"("timestamp", "name") VALUES ($1, $2) -- PARAMETERS: [1700014600000,"VerifyCustomersWithPastOrders1700014600000"]
+Migration VerifyCustomersWithPastOrders1700014600000 has been executed successfully.
+query: COMMIT
+after: 147 migrations applied
+ Container hatly-prod-prod-backend-run-a85369462088 Creating 
+ Container hatly-prod-prod-backend-run-a85369462088 Created 
+OK    no pending migrations
+
+==== 7. switch release + start the new apps  (15:15:00 UTC)
+ Container hatly-prod-postgres-1 Running 
+ Container hatly-prod-redis-1 Running 
+ Container hatly-prod-backend-1 Recreate 
+ Container hatly-prod-backend-1 Recreated 
+ Container hatly-prod-dashboard-1 Recreate 
+ Container hatly-prod-dashboard-1 Recreated 
+ Container hatly-prod-postgres-1 Waiting 
+ Container hatly-prod-redis-1 Waiting 
+ Container hatly-prod-redis-1 Healthy 
+ Container hatly-prod-postgres-1 Healthy 
+ Container hatly-prod-backend-1 Starting 
+ Container hatly-prod-backend-1 Started 
+ Container hatly-prod-backend-1 Waiting 
+ Container hatly-prod-backend-1 Healthy 
+ Container hatly-prod-dashboard-1 Starting 
+ Container hatly-prod-dashboard-1 Started 
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED         STATUS                                     PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261222T151236Z-d8843ba73481     "docker-entrypoint.s…"   prod-backend     7 seconds ago   Up 5 seconds (healthy)                     3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261222T151236Z-d8843ba73481   "docker-entrypoint.s…"   prod-dashboard   7 seconds ago   Up Less than a second (health: starting)   3001/tcp
+
+==== 8. health  (15:15:08 UTC)
+NAME                     IMAGE                                                COMMAND                  SERVICE          CREATED          STATUS                    PORTS
+hatly-prod-backend-1     hatly-prod-backend:20261222T151236Z-d8843ba73481     "docker-entrypoint.s…"   prod-backend     13 seconds ago   Up 11 seconds (healthy)   3000/tcp
+hatly-prod-dashboard-1   hatly-prod-dashboard:20261222T151236Z-d8843ba73481   "docker-entrypoint.s…"   prod-dashboard   13 seconds ago   Up 5 seconds (healthy)    3001/tcp
+hatly-prod-postgres-1    postgres:16-alpine                                   "docker-entrypoint.s…"   postgres         8 weeks ago      Up 6 weeks (healthy)      5432/tcp
+hatly-prod-redis-1       redis:7-alpine                                       "docker-entrypoint.s…"   redis            8 weeks ago      Up 6 weeks (healthy)      6379/tcp
+{"data":{"status":"ok","checks":{"database":"up","redis":"up"}}}
+dashboard /privacy 200
+
+==== 9. recent backend errors  (15:15:14 UTC)
+0
+
+==== 10. tidy disk (keeps the 3 newest releases + their images; build cache capped at 5 GB)  (15:15:14 UTC)
+/dev/sda1        96G   28G   69G  29% /
+DEPLOYED 20261222T151236Z-d8843ba73481 (previous: 20261222T085808Z-a3edb346a39b — rollback: request ACTION=rollback RELEASE=20261222T085808Z-a3edb346a39b)
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
