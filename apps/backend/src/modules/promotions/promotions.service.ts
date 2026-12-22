@@ -102,6 +102,15 @@ export interface PromotionInput {
    * and owe the share at their settlement. Omitted on an edit = unchanged; [] = none.
    */
   storeShares?: Array<{ vendorBranchId: string; sharePercent: number }>;
+  /**
+   * Owner 2026-12-22: "Announce to customers" (VOUCHER only). Each customer who gets it (every customer for an every-customer voucher)
+   * receives this message once: a popup in the app with a "My vouchers" button, and a push (held between 22:00 and 08:00 Cairo).
+   */
+  announce?: boolean;
+  announceTitleEn?: string | null;
+  announceTitleAr?: string | null;
+  announceBodyEn?: string | null;
+  announceBodyAr?: string | null;
 }
 
 /**
@@ -719,6 +728,16 @@ export class PromotionsService {
           WHERE id = $1`,
         [made.id, p.voucher_valid_days ?? null, p.ends_at],
       );
+      // PD-053: an announced voucher's message is written with it, so the popup can show on this very visit (the push follows from the
+      // marketing worker, outside the quiet hours).
+      await manager.query(
+        `INSERT INTO customer_inbox_messages (customer_user_id, promotion_id, title_en, title_ar, body_en, body_ar, deep_link)
+         SELECT $1, p.id, p.announce_title_en, p.announce_title_ar, p.announce_body_en, p.announce_body_ar, 'vouchers' FROM promotions p
+          WHERE p.id = $2 AND p.announce AND p.announce_title_en IS NOT NULL AND p.announce_title_ar IS NOT NULL
+            AND p.announce_body_en IS NOT NULL AND p.announce_body_ar IS NOT NULL
+         ON CONFLICT DO NOTHING`,
+        [customerId, p.id],
+      );
       given.push(made.code);
     }
     return given;
@@ -1257,11 +1276,13 @@ export class PromotionsService {
     const [r] = await this.ds.query(
       `INSERT INTO promotions (name, name_ar, kind, code, target, discount_type, discount_value, max_discount_minor, min_subtotal_minor, scope_type, scope_ids,
          starts_at, ends_at, per_customer_limit, total_uses_limit, budget_cap_minor, new_customers_only, stackable, fee_bearer, created_by_user_id, max_delivered_orders,
-         auto_issue, voucher_valid_days, max_order_share_percent, max_codes, benefit, zone_ids, zone_keys, applies_hatly_service, applies_wasally_service)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30) RETURNING *`,
+         auto_issue, voucher_valid_days, max_order_share_percent, max_codes, benefit, zone_ids, zone_keys, applies_hatly_service, applies_wasally_service,
+         announce, announce_title_en, announce_title_ar, announce_body_en, announce_body_ar)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35) RETURNING *`,
       [v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, actorUserId, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService,
+       v.announce, v.announceTitleEn, v.announceTitleAr, v.announceBodyEn, v.announceBodyAr],
     );
     await this.saveStoreShares(r.id, v.storeShares);
     return this.view(await this.withCreditSpent(await this.withStoreShares(r)));
@@ -1290,11 +1311,13 @@ export class PromotionsService {
       `UPDATE promotions SET name=$2, name_ar=$3, kind=$4, code=$5, target=$6, discount_type=$7, discount_value=$8, max_discount_minor=$9, min_subtotal_minor=$10,
          scope_type=$11, scope_ids=$12, starts_at=$13, ends_at=$14, per_customer_limit=$15, total_uses_limit=$16, budget_cap_minor=$17, new_customers_only=$18,
          stackable=$19, fee_bearer=$20, max_delivered_orders=$21, auto_issue=$22, voucher_valid_days=$23, max_order_share_percent=$24, max_codes=$25,
-         benefit=$26, zone_ids=$27, zone_keys=$28, applies_hatly_service=$29, applies_wasally_service=$30, updated_at=now()
+         benefit=$26, zone_ids=$27, zone_keys=$28, applies_hatly_service=$29, applies_wasally_service=$30,
+         announce=$31, announce_title_en=$32, announce_title_ar=$33, announce_body_en=$34, announce_body_ar=$35, updated_at=now()
        WHERE id=$1 RETURNING *`,
       [id, v.name, v.nameAr, v.kind, v.code, v.target, v.discountType, v.discountValue, v.maxDiscountMinor, v.minSubtotalMinor, v.scopeType, v.scopeIds,
        v.startsAt, v.endsAt, v.perCustomerLimit, v.totalUsesLimit, v.budgetCapMinor, v.newCustomersOnly, v.stackable, v.feeBearer, v.maxDeliveredOrders,
-       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService],
+       v.autoIssue, v.voucherValidDays, v.maxOrderSharePercent, v.maxCodes, v.benefit, v.zoneIds, v.zoneKeys, v.appliesHatlyService, v.appliesWasallyService,
+       v.announce, v.announceTitleEn, v.announceTitleAr, v.announceBodyEn, v.announceBodyAr],
     ));
     // Changing who pays applies to orders from now on; orders already placed keep the shares they were placed with (frozen per order).
     if (v.storeShares !== undefined) await this.saveStoreShares(id, v.storeShares);
@@ -1403,6 +1426,22 @@ export class PromotionsService {
         }
       }
     }
+    // Owner 2026-12-22: the announcement of a voucher (popup + push). Its four texts are required: the form fills them in from the voucher.
+    const announce = i.kind === 'VOUCHER' && !!i.announce;
+    if (i.announce && i.kind !== 'VOUCHER') throw bad('Only a voucher can be announced to customers.', 'PROMO_ANNOUNCE_KIND');
+    const text = (x: unknown, max: number, what: string) => {
+      const t = typeof x === 'string' ? x.trim() : '';
+      if (!announce) return t || null;
+      if (!t) throw bad(`Write the announcement ${what}.`, 'PROMO_ANNOUNCE_TEXT_REQUIRED');
+      if (t.length > max) throw bad(`The announcement ${what} is longer than ${max} characters.`, 'PROMO_ANNOUNCE_TEXT_TOO_LONG');
+      return t;
+    };
+    const announceTitleEn = text(i.announceTitleEn, 60, 'title (English)');
+    const announceTitleAr = text(i.announceTitleAr, 60, 'title (Arabic)');
+    const announceBodyEn = text(i.announceBodyEn, 240, 'message (English)');
+    const announceBodyAr = text(i.announceBodyAr, 240, 'message (Arabic)');
+    if (!announce && [announceTitleEn, announceTitleAr].some((t) => t && t.length > 60)) throw bad('The announcement title is longer than 60 characters.', 'PROMO_ANNOUNCE_TEXT_TOO_LONG');
+    if (!announce && [announceBodyEn, announceBodyAr].some((t) => t && t.length > 240)) throw bad('The announcement message is longer than 240 characters.', 'PROMO_ANNOUNCE_TEXT_TOO_LONG');
     // PD-047: a deal for the services only must be able to apply — Hatly / Wasaly requests have no item price and use no Hatly credit.
     if (i.scopeType === 'NONE' && (i.target === 'ITEMS' || benefit === 'CREDIT')) {
       throw bad('A deal for the Hatly / Wasaly services only must be a delivery-fee discount.', 'PROMO_SERVICES_FEE_ONLY');
@@ -1410,6 +1449,7 @@ export class PromotionsService {
     return {
       storeShares,
       benefit,
+      announce, announceTitleEn, announceTitleAr, announceBodyEn, announceBodyAr,
       zoneIds,
       zoneKeys,
       name, nameAr: i.nameAr?.trim() || null, kind: i.kind, code, target: i.target, discountType: i.discountType, discountValue: value,
@@ -1458,7 +1498,9 @@ export class PromotionsService {
       // whole zones back in the shape the form sends them
       zones: (rule.zoneKeys ?? []).map((k) => ({ serviceAreaId: k.slice(0, k.indexOf('|')), zoneNameAr: k.slice(k.indexOf('|') + 1) })),
       storeShares: Object.entries(rule.storeShares ?? {}).map(([vendorBranchId, sharePercent]) => ({ vendorBranchId, sharePercent: Number(sharePercent) })),
-      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes), creditSpentMinor: r.credit_spent_minor == null ? null : num(r.credit_spent_minor), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - (r.credit_spent_minor != null ? num(r.credit_spent_minor) : rule.discountGivenMinor)), createdAt: r.created_at, updatedAt: r.updated_at };
+      voucherValidDays: r.voucher_valid_days == null ? null : Number(r.voucher_valid_days), maxCodes: r.max_codes == null ? null : Number(r.max_codes),
+      announce: !!r.announce, announceTitleEn: r.announce_title_en ?? null, announceTitleAr: r.announce_title_ar ?? null, announceBodyEn: r.announce_body_en ?? null, announceBodyAr: r.announce_body_ar ?? null,
+      creditSpentMinor: r.credit_spent_minor == null ? null : num(r.credit_spent_minor), budgetLeftMinor: rule.budgetCapMinor == null ? null : Math.max(0, rule.budgetCapMinor - (r.credit_spent_minor != null ? num(r.credit_spent_minor) : rule.discountGivenMinor)), createdAt: r.created_at, updatedAt: r.updated_at };
   }
 }
 

@@ -1,13 +1,14 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Badge, Button, ErrorState, LabeledInput, LabeledSelect, Modal, PageHeader, useToast } from '../../components/ui';
+import { Badge, Button, ErrorState, LabeledInput, LabeledSelect, LabeledTextarea, Modal, PageHeader, useToast } from '../../components/ui';
 import { send, useApi } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { parseEgpToMinor, parseEgpToMinorAllowZero } from '../../lib/money';
 import { VoucherCodes } from '../../components/marketing/VoucherCodes';
 import { ZoneRef, ZoneScopePicker } from '../../components/marketing/ZoneScopePicker';
+import { ANNOUNCE_KEYS, draftAnnouncement } from '../../lib/marketing/voucher-announcement';
 
 type Promo = {
   id: string; name: string; nameAr: string | null; kind: 'CODE' | 'AUTOMATIC' | 'VOUCHER'; code: string | null; target: 'ITEMS' | 'DELIVERY_FEE';
@@ -18,6 +19,8 @@ type Promo = {
   benefit?: 'DISCOUNT' | 'CREDIT'; creditSpentMinor?: number | null; zoneIds?: string[]; zones?: ZoneRef[];
   /** PD-027: stores paying a share (%) of the discount on their own items. */
   storeShares?: Array<{ vendorBranchId: string; sharePercent: number }>;
+  /** Owner 2026-12-22: announce the voucher to each customer who gets it (popup in the app + push). */
+  announce?: boolean; announceTitleEn?: string | null; announceTitleAr?: string | null; announceBodyEn?: string | null; announceBodyAr?: string | null;
   usesCount: number; discountGivenMinor: number; budgetLeftMinor: number | null; state: 'RUNNING' | 'SCHEDULED' | 'ENDED' | 'PAUSED';
 };
 
@@ -30,7 +33,11 @@ const blank = () => ({
   autoIssue: '' as '' | 'ON_VERIFICATION' | 'ALL_CUSTOMERS', voucherValidDays: '', maxOrderSharePercent: '', maxCodes: '',
   benefit: 'DISCOUNT', zoneIds: [] as string[], zones: [] as ZoneRef[],
   storeShares: [] as Array<{ vendorBranchId: string; sharePercent: string }>,
+  announce: false, announceTitleEn: '', announceTitleAr: '', announceBodyEn: '', announceBodyAr: '',
 });
+
+type Form = ReturnType<typeof blank>;
+
 
 export type PromotionsMode = 'deals' | 'vouchers';
 
@@ -75,6 +82,7 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
       autoIssue: (p.autoIssue ?? '') as '' | 'ON_VERIFICATION' | 'ALL_CUSTOMERS', voucherValidDays: p.voucherValidDays ? String(p.voucherValidDays) : '', maxOrderSharePercent: p.maxOrderSharePercent ? String(p.maxOrderSharePercent) : '', maxCodes: p.maxCodes ? String(p.maxCodes) : '',
       benefit: p.benefit ?? 'DISCOUNT', zoneIds: p.zoneIds ?? [], zones: p.zones ?? [],
       storeShares: (p.storeShares ?? []).map((x) => ({ vendorBranchId: x.vendorBranchId, sharePercent: String(x.sharePercent) })),
+      announce: !!p.announce, announceTitleEn: p.announceTitleEn ?? '', announceTitleAr: p.announceTitleAr ?? '', announceBodyEn: p.announceBodyEn ?? '', announceBodyAr: p.announceBodyAr ?? '',
     } : { ...blank(), kind: kind ?? (vouchers ? 'VOUCHER' : 'CODE') });
   };
 
@@ -88,7 +96,12 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
       const isVoucher = form.kind === 'VOUCHER';
       const isCredit = isVoucher && form.benefit === 'CREDIT';
       const poolCaps = isVoucher && Boolean(form.maxCodes);
+      const announce = isVoucher && form.announce;
+      // A ticked box with empty texts: write them from the voucher details.
+      const texts = announce && ANNOUNCE_KEYS.some((k) => !form[k].trim()) ? { ...draftAnnouncement(form), ...Object.fromEntries(ANNOUNCE_KEYS.filter((k) => form[k].trim()).map((k) => [k, form[k]])) } : form;
       const body = {
+        announce,
+        ...Object.fromEntries(ANNOUNCE_KEYS.map((k) => [k, announce ? texts[k].trim() : form[k].trim() || null])),
         name: form.name, nameAr: form.nameAr || null, kind: form.kind, code: form.kind === 'CODE' ? form.code : null, target: form.target,
         discountType: form.discountType, discountValue: form.discountType === 'PERCENTAGE' && !(form.kind === 'VOUCHER' && form.benefit === 'CREDIT') ? Number(form.discountValue) : form.discountType === 'FIXED_FEE' ? feeMinor(form.discountValue) : minor(form.discountValue) ?? 0,
         // Owner 2026-12-05: "Maximum discount" means something only for a percentage discount (and as "max credit per order" for credit).
@@ -316,8 +329,9 @@ export function PromotionsManager({ mode }: { mode: PromotionsMode }) {
                 <p className="text-xs text-gray-600">{t('A voucher also stops on the deal\'s end date, whichever comes first.', 'تتوقف القسيمة أيضًا في تاريخ نهاية العرض، أيهما أقرب.')}</p>
                 <p className="text-sm font-medium">{t('How customers get them', 'كيف يحصل عليها العملاء')}</p>
                 <label className="flex items-center gap-2 text-sm"><input type="radio" name="promo-auto-issue" checked={!form.autoIssue} onChange={() => set('autoIssue', '')} data-testid="promo-auto-issue-none" />{t('Only by "Show next code" / code sheets (below)', 'فقط من «عرض الكود التالي» / أوراق الأكواد (أدناه)')}</label>
-                <label className="flex items-center gap-2 text-sm"><input type="radio" name="promo-auto-issue" checked={form.autoIssue === 'ON_VERIFICATION'} onChange={() => set('autoIssue', 'ON_VERIFICATION')} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
-                <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" name="promo-auto-issue" checked={form.autoIssue === 'ALL_CUSTOMERS'} onChange={() => set('autoIssue', 'ALL_CUSTOMERS')} data-testid="promo-auto-issue-all" /><span>{t('Automatically: every customer, current and new — it appears in My vouchers the next time they open the app, while the pool lasts (one per customer and per phone). Using it needs a verified phone.', 'تلقائيًا: كل العملاء الحاليين والجدد — تظهر في «قسائمي» عند فتح التطبيق، حتى تنفد المجموعة (واحدة لكل عميل ولكل هاتف). استخدامها يحتاج رقمًا موثقًا.')}</span></label>
+                <label className="flex items-center gap-2 text-sm"><input type="radio" name="promo-auto-issue" checked={form.autoIssue === 'ON_VERIFICATION'} onChange={() => { set('autoIssue', 'ON_VERIFICATION'); if (!editing && !form.announce) setForm((f) => (f ? { ...f, announce: true } : f)); }} data-testid="promo-auto-issue" />{t('Automatically: each new customer gets one when our team verifies the sign-up (one per phone)', 'تلقائيًا: يحصل كل عميل جديد على واحدة عندما يتحقق فريقنا من تسجيله (واحدة لكل هاتف)')}</label>
+                <label className="flex items-start gap-2 text-sm"><input type="radio" className="mt-1" name="promo-auto-issue" checked={form.autoIssue === 'ALL_CUSTOMERS'} onChange={() => { set('autoIssue', 'ALL_CUSTOMERS'); if (!editing && !form.announce) setForm((f) => (f ? { ...f, announce: true } : f)); }} data-testid="promo-auto-issue-all" /><span>{t('Automatically: every customer, current and new — it appears in My vouchers the next time they open the app, while the pool lasts (one per customer and per phone). Using it needs a verified phone.', 'تلقائيًا: كل العملاء الحاليين والجدد — تظهر في «قسائمي» عند فتح التطبيق، حتى تنفد المجموعة (واحدة لكل عميل ولكل هاتف). استخدامها يحتاج رقمًا موثقًا.')}</span></label>
+                <AnnounceFields form={form} setForm={setForm} />
                 <p className="text-xs text-blue-800">{t('Always: "Show next code" on this page shows one code at a time on your screen; the customer scans it in the app (My vouchers → Scan) or types it. Both ways take from the same pool, one per customer and per phone.', 'دائمًا: «عرض الكود التالي» في هذه الصفحة يعرض كودًا واحدًا في كل مرة على شاشتك؛ يمسحه العميل من التطبيق («قسائمي» ← «مسح») أو يكتبه. الطريقتان من نفس المجموعة، واحدة لكل عميل ولكل هاتف.')}</p>
               </div>
             )}
@@ -387,5 +401,44 @@ function PoolTotalHint({ amount, count, show }: { amount: string; count: string;
     <p className="text-xs text-blue-800" data-testid="promo-pool-total">
       {t(`Total if every voucher is fully used: ${money(total)} (${n} × ${money(each.minor)}). This is the most these vouchers can cost.`, `الإجمالي لو استُخدمت كل القسائم بالكامل: ${money(total)} (${n} × ${money(each.minor)}). وهذا أقصى ما يمكن أن تكلّفه هذه القسائم.`)}
     </p>
+  );
+}
+
+/** Owner 2026-12-22: "Announce to customers": a popup in the app with a "My vouchers" button, and a push notification. */
+function AnnounceFields({ form, setForm }: { form: Form; setForm: (fn: (f: Form | null) => Form | null) => void }) {
+  const { t } = useLang();
+  const put = (patch: Partial<Form>) => setForm((f) => (f ? { ...f, ...patch } : f));
+  const rewrite = () => put(draftAnnouncement(form));
+  return (
+    <div className="space-y-2 rounded-lg border border-orange-200 bg-white p-3" data-testid="promo-announce-box">
+      <label className="flex items-start gap-2 text-sm font-medium">
+        <input
+          type="checkbox" className="mt-1" checked={form.announce} data-testid="promo-announce"
+          onChange={(e) => put(e.target.checked && ANNOUNCE_KEYS.every((k) => !form[k].trim()) ? { announce: true, ...draftAnnouncement(form) } : { announce: e.target.checked })}
+        />
+        <span>
+          {t('Announce to customers', 'إعلام العملاء')}
+          <span className="block text-xs font-normal text-gray-600">
+            {form.autoIssue === 'ALL_CUSTOMERS'
+              ? t('Each customer gets a popup in the app with a "My vouchers" button, and a push notification, when the voucher lands in their My vouchers (customers who get none are not told). Pushes are held between 10 pm and 8 am. Not counted in the daily broadcast limit.', 'كل عميل يرى رسالة منبثقة في التطبيق بزر «قسائمي» ويصله إشعار عندما تصل القسيمة إلى «قسائمي» (من لا يحصل عليها لا يُبلَّغ). الإشعارات لا تُرسل بين 10 مساءً و8 صباحًا. لا تُحسب ضمن حد الرسائل اليومي.')
+              : t('Each customer who gets one of these vouchers gets a popup in the app with a "My vouchers" button, and a push notification. Pushes are held between 10 pm and 8 am. Not counted in the daily broadcast limit.', 'كل عميل يحصل على قسيمة من هذه يرى رسالة منبثقة في التطبيق بزر «قسائمي»، ويصله إشعار. الإشعارات لا تُرسل بين 10 مساءً و8 صباحًا. لا تُحسب ضمن حد الرسائل اليومي.')}
+          </span>
+        </span>
+      </label>
+      {form.announce && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <LabeledInput label={t('Title (English, max 60)', 'العنوان (إنجليزي، حتى 60)')} maxLength={60} value={form.announceTitleEn} onChange={(e) => put({ announceTitleEn: e.target.value })} data-testid="promo-announce-title-en" />
+          <LabeledInput label={t('Title (Arabic, max 60)', 'العنوان (عربي، حتى 60)')} dir="rtl" maxLength={60} value={form.announceTitleAr} onChange={(e) => put({ announceTitleAr: e.target.value })} data-testid="promo-announce-title-ar" />
+          <LabeledTextarea label={t('Message (English, max 240)', 'الرسالة (إنجليزي، حتى 240)')} rows={3} maxLength={240} value={form.announceBodyEn} onChange={(e) => put({ announceBodyEn: e.target.value })} data-testid="promo-announce-body-en" />
+          <LabeledTextarea label={t('Message (Arabic, max 240)', 'الرسالة (عربي، حتى 240)')} dir="rtl" rows={3} maxLength={240} value={form.announceBodyAr} onChange={(e) => put({ announceBodyAr: e.target.value })} data-testid="promo-announce-body-ar" />
+          <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+            <button type="button" className="text-xs font-medium text-hatly-orangeDark underline" onClick={rewrite} data-testid="promo-announce-rewrite">
+              {t('Write it again from the voucher details', 'إعادة كتابتها من تفاصيل القسيمة')}
+            </button>
+            <span className="text-xs text-gray-600">{t('Changed the amount or dates? Write it again so the message matches.', 'غيّرت المبلغ أو التواريخ؟ أعد كتابتها لتطابق القسيمة.')}</span>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
