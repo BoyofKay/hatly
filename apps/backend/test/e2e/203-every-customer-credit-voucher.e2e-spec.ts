@@ -53,9 +53,10 @@ describe('E2E — every-customer delivery credit voucher, verification by a deli
     // another account on the same phone gets none
     const second = await s.customer('Second account');
     expect(await mine(second, 'a1b2c3d4e5f60701')).toHaveLength(0);
-    // an app that does not say which phone it is gets none yet
+    // owner 2026-12-22: an app that cannot say which phone it is (iPhone, older Android) still gets one, one per account
     const noPhone = await s.customer('No phone id');
-    expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: noPhone.accessToken }))).toHaveLength(0);
+    expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: noPhone.accessToken }))).toHaveLength(1);
+    expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: noPhone.accessToken }))).toHaveLength(1);
 
     // checkout: the credit pays 20 EGP of the 35 EGP fee, nothing of the items
     await s.addToCart(current, product.id, 1);

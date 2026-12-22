@@ -686,16 +686,15 @@ export class PromotionsService {
   }
 
   /**
-   * Owner 2026-12-22 (PD-053 follow-up): an every-customer voucher is given at once, when it goes live, to every customer whose phone is
-   * already known (the app has told us), so they can be told by push and popup without opening the app first. Same rules as on
-   * opening the app: one per customer and per phone, while the pool lasts, expiry from today. A customer whose phone is not known yet
-   * still gets it on opening the app. Run by the marketing worker in batches; returns how many customers got one.
+   * Owner 2026-12-22 (PD-053 follow-up): an every-customer voucher is given at once, when it goes live, to every active customer, so they
+   * can be told by push and popup without opening the app first. Same rules as on opening the app: one per customer, one per phone
+   * where the phone is known (a phone the app cannot identify does not hold anyone back), while the pool lasts, expiry from today.
+   * Run by the marketing worker in batches; returns how many customers got one.
    */
   async issueAllCustomerVouchersToKnownPhones(limit = 100): Promise<number> {
     const due: Array<{ id: string }> = await this.ds.query(
       `SELECT u.id FROM users u
         WHERE u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.is_active AND u.deleted_at IS NULL
-          AND EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = u.id)
           AND EXISTS (
             SELECT 1 FROM promotions p
              WHERE p.auto_issue = 'ALL_CUSTOMERS' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
@@ -736,14 +735,15 @@ export class PromotionsService {
     const devices: string[] = (await manager.query(`SELECT device_hash FROM customer_devices WHERE user_id = $1 ORDER BY last_seen_at DESC`, [customerId])).map(
       (d: any) => d.device_hash,
     );
-    if (devices.length === 0) return []; // one per phone: wait until the app has told us which phone this is
+    // Owner 2026-12-22: a phone the app cannot identify (iPhones before 1.24.1, older Android apps) still gets it, one per account;
+    // one per phone applies wherever the phone is known.
     await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-customer:${customerId}`]);
     for (const d of [...devices].sort()) await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`promo-device:${d}`]);
     const given: string[] = [];
     for (const p of promos) {
       const [has] = await manager.query(`SELECT 1 FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = $2 LIMIT 1`, [p.id, customerId]);
       if (has) continue;
-      if (!u.promo_device_check_waived) {
+      if (!u.promo_device_check_waived && devices.length > 0) {
         const [other] = await manager.query(
           `SELECT 1 FROM promotion_codes pc
             WHERE pc.promotion_id = $1 AND pc.assigned_customer_id IS NOT NULL AND pc.assigned_customer_id <> $3
@@ -754,7 +754,7 @@ export class PromotionsService {
         );
         if (other) continue;
       }
-      const made = await this.makeCode(manager, p.id, { customerId, deviceHash: devices[0], validDays: null });
+      const made = await this.makeCode(manager, p.id, { customerId, deviceHash: devices[0] ?? null, validDays: null });
       if (!made) continue; // the pool is used up
       await manager.query(
         `UPDATE promotion_codes SET expires_at = least(CASE WHEN $2::int IS NULL THEN $3::timestamptz ELSE now() + make_interval(days => $2::int) END, $3::timestamptz)

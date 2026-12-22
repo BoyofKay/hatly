@@ -118,20 +118,22 @@ describe('E2E — voucher announcements (message popup + push)', () => {
     expect(await messages(holder.id, silent.id)).toHaveLength(0);
   });
 
-  it('an every-customer voucher is given at once to customers whose phone is known, and they are told without opening the app; one per phone', async () => {
+  it('an every-customer voucher is given at once to every customer, and they are told without opening the app; one per phone where known', async () => {
     process.env.BROADCAST_QUIET_HOURS = '00:00-00:00';
     const known = await s.customer('Phone known');
     const sharedPhone = await s.customer('Second account, same phone');
-    const unknown = await s.customer('Old app, phone unknown');
+    const unknown = await s.customer('iPhone, phone unknown');
     await world.ds.query(`INSERT INTO customer_devices (user_id, device_hash) VALUES ($1, 'hash-known-phone-0001'), ($2, 'hash-known-phone-0001')`, [known.id, sharedPhone.id]);
     const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: admin.accessToken, body: voucher({ autoIssue: 'ALL_CUSTOMERS', announce: true, ...text }) }), 201);
     await world.app.get(MarketingService).tick();
     const holders = await world.ds.query(`SELECT assigned_customer_id AS id FROM promotion_codes WHERE promotion_id = $1 AND assigned_customer_id = ANY($2::uuid[])`, [promo.id, [known.id, sharedPhone.id, unknown.id]]);
-    expect(holders).toHaveLength(1); // one per phone; the unknown phone waits for the app
-    const holder = holders[0].id;
+    expect(holders).toHaveLength(2); // one per known phone (one of the two accounts), and the unidentified phone too (owner 2026-12-22)
+    expect(holders.map((h: any) => h.id)).toContain(unknown.id);
+    const holder = holders.map((h: any) => h.id).find((id: string) => id !== unknown.id);
     expect([known.id, sharedPhone.id]).toContain(holder);
-    expect(await messages(holder, promo.id)).toHaveLength(1);
-    expect(await pushes(holder, promo.id)).toHaveLength(1);
-    expect(await messages(unknown.id, promo.id)).toHaveLength(0);
+    for (const id of [holder, unknown.id]) {
+      expect(await messages(id, promo.id)).toHaveLength(1);
+      expect(await pushes(id, promo.id)).toHaveLength(1);
+    }
   });
 });
