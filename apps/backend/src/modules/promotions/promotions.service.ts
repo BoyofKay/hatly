@@ -685,6 +685,39 @@ export class PromotionsService {
     }
   }
 
+  /**
+   * Owner 2026-12-22 (PD-053 follow-up): an every-customer voucher is given at once, when it goes live, to every customer whose phone is
+   * already known (the app has told us), so they can be told by push and popup without opening the app first. Same rules as on
+   * opening the app: one per customer and per phone, while the pool lasts, expiry from today. A customer whose phone is not known yet
+   * still gets it on opening the app. Run by the marketing worker in batches; returns how many customers got one.
+   */
+  async issueAllCustomerVouchersToKnownPhones(limit = 100): Promise<number> {
+    const due: Array<{ id: string }> = await this.ds.query(
+      `SELECT u.id FROM users u
+        WHERE u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.is_active AND u.deleted_at IS NULL
+          AND EXISTS (SELECT 1 FROM customer_devices d WHERE d.user_id = u.id)
+          AND EXISTS (
+            SELECT 1 FROM promotions p
+             WHERE p.auto_issue = 'ALL_CUSTOMERS' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
+               AND (NOT p.new_customers_only OR u.created_at >= p.starts_at)
+               AND NOT EXISTS (SELECT 1 FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id = u.id)
+               AND (p.max_codes IS NULL OR (SELECT count(*) FROM promotion_codes c WHERE c.promotion_id = p.id AND c.assigned_customer_id IS NOT NULL) < p.max_codes)
+               -- one per phone: another account seen on one of this customer's phones already holds one
+               AND (u.promo_device_check_waived OR NOT EXISTS (
+                     SELECT 1 FROM customer_devices d
+                       JOIN promotion_codes c ON c.promotion_id = p.id AND c.assigned_customer_id IS NOT NULL AND c.assigned_customer_id <> u.id
+                      WHERE d.user_id = u.id
+                        AND (c.issued_device_hash = d.device_hash
+                             OR EXISTS (SELECT 1 FROM customer_devices d2 WHERE d2.user_id = c.assigned_customer_id AND d2.device_hash = d.device_hash)))))
+        ORDER BY u.created_at
+        LIMIT $1`,
+      [limit],
+    );
+    let given = 0;
+    for (const u of due) if ((await this.issueAllCustomerVouchers(u.id)).length > 0) given++;
+    return given;
+  }
+
   private async issueAllCustomerVouchersIn(manager: EntityManager, customerId: string): Promise<string[]> {
     await this.recordDevice(manager, customerId);
     const [u] = await manager.query(
