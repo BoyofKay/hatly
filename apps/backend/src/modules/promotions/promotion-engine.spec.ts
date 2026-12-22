@@ -134,10 +134,11 @@ describe('phase 3 — welcome vouchers', () => {
     expect(evaluate(p, ctx({ ...ok, groups: items(50000) }))).toEqual({ discountMinor: 10000 });
   });
 
-  it('a welcome voucher is a new-account deal: verified customer, one per phone', () => {
+  it('a welcome voucher is a new-account deal: one per phone, no verified phone needed (owner 2026-12-22)', () => {
     const p = welcome();
     expect(isNewAccountDeal(p)).toBe(true);
-    expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ reason: 'PROMO_VERIFICATION_REQUIRED' });
+    expect(evaluate(p, ctx({ hasDevice: true }))).toEqual({ discountMinor: 10000 });
+    expect(evaluate(p, ctx({}))).toEqual({ reason: 'PROMO_APP_UPDATE_REQUIRED' });
     expect(evaluate(p, ctx({ ...ok, deviceUsedElsewhere: { welcome: true } }))).toEqual({ reason: 'PROMO_DEVICE_ALREADY_USED' });
   });
 });
