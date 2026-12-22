@@ -420,7 +420,7 @@ function AnnounceFields({ form, setForm }: { form: Form; setForm: (fn: (f: Form 
           {t('Announce to customers', 'إعلام العملاء')}
           <span className="block text-xs font-normal text-gray-600">
             {form.autoIssue === 'ALL_CUSTOMERS'
-              ? t('Every customer it is for (current and new) gets a popup in the app with a "My vouchers" button, and a push notification. Pushes are held between 10 pm and 8 am. Not counted in the daily broadcast limit.', 'كل عميل تخصّه القسيمة (الحاليون والجدد) يرى رسالة منبثقة في التطبيق بزر «قسائمي»، ويصله إشعار. الإشعارات لا تُرسل بين 10 مساءً و8 صباحًا. لا تُحسب ضمن حد الرسائل اليومي.')
+              ? t('Each customer gets a popup in the app with a "My vouchers" button, and a push notification, when the voucher lands in their My vouchers (customers who get none are not told). Pushes are held between 10 pm and 8 am. Not counted in the daily broadcast limit.', 'كل عميل يرى رسالة منبثقة في التطبيق بزر «قسائمي» ويصله إشعار عندما تصل القسيمة إلى «قسائمي» (من لا يحصل عليها لا يُبلَّغ). الإشعارات لا تُرسل بين 10 مساءً و8 صباحًا. لا تُحسب ضمن حد الرسائل اليومي.')
               : t('Each customer who gets one of these vouchers gets a popup in the app with a "My vouchers" button, and a push notification. Pushes are held between 10 pm and 8 am. Not counted in the daily broadcast limit.', 'كل عميل يحصل على قسيمة من هذه يرى رسالة منبثقة في التطبيق بزر «قسائمي»، ويصله إشعار. الإشعارات لا تُرسل بين 10 مساءً و8 صباحًا. لا تُحسب ضمن حد الرسائل اليومي.')}
           </span>
         </span>

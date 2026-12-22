@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/auth_gate.dart';
@@ -22,16 +24,20 @@ class VoucherAnnouncementGate extends ConsumerStatefulWidget {
 class _VoucherAnnouncementGateState
     extends ConsumerState<VoucherAnnouncementGate> with WidgetsBindingObserver {
   bool _checking = false;
+  Timer? _again;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    // An every-customer voucher is given while Home loads (with its message): look once more a moment later.
+    _again = Timer(const Duration(seconds: 6), _check);
   }
 
   @override
   void dispose() {
+    _again?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

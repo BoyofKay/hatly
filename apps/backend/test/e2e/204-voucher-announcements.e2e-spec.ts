@@ -51,45 +51,56 @@ describe('E2E — voucher announcements (message popup + push)', () => {
     expect(JSON.stringify(c.body)).toContain('PROMO_ANNOUNCE_KIND');
   });
 
-  it('an every-customer voucher reaches current and new customers once; the push waits outside the quiet hours', async () => {
-    const current = await s.customer('Current customer');
+  const dev = (d: string) => ({ 'x-hatly-device': d });
+
+  it('an every-customer voucher is announced only to customers who got it, once, as they get it; the push waits outside the quiet hours', async () => {
+    const getter = await s.customer('Opened the app');
+    const other = await s.customer('Did not open the app');
     const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: admin.accessToken, body: voucher({ autoIssue: 'ALL_CUSTOMERS', announce: true, ...text }) }), 201);
     expect(promo).toMatchObject({ announce: true, ...text });
     const marketing = world.app.get(MarketingService);
 
     process.env.BROADCAST_QUIET_HOURS = '00:00-24:00'; // always quiet: messages yes, pushes not yet
     await marketing.announceVouchers();
-    const [m] = await messages(current.id, promo.id);
+    expect(await messages(getter.id, promo.id)).toHaveLength(0); // nobody holds one yet: nobody is told
+    expect(expectData<any[]>(await world.api('get', '/customer/vouchers', { token: getter.accessToken, headers: dev('a1b2c3d4e5f60801') }))).toHaveLength(1);
+    const [m] = await messages(getter.id, promo.id); // written with the voucher, before any worker pass
     expect(m).toMatchObject({ deep_link: 'vouchers', pushed_at: null });
-    expect(await pushes(current.id, promo.id)).toHaveLength(0);
-    const inbox = expectData<any>(await world.api('get', '/customer/inbox', { token: current.accessToken }));
+    await marketing.announceVouchers();
+    expect(await pushes(getter.id, promo.id)).toHaveLength(0);
+    const inbox = expectData<any>(await world.api('get', '/customer/inbox', { token: getter.accessToken }));
     expect(inbox).toEqual(expect.arrayContaining([expect.objectContaining({ id: m.id, deepLink: 'vouchers', titleAr: text.announceTitleAr, read: false })]));
 
     process.env.BROADCAST_QUIET_HOURS = '00:00-00:00'; // never quiet
-    const fresh = await s.customer('New sign-up');
     await marketing.announceVouchers();
     await marketing.announceVouchers(); // a second pass sends nothing twice
-    expect(await messages(current.id, promo.id)).toHaveLength(1);
-    expect(await pushes(current.id, promo.id)).toHaveLength(1);
-    expect(await messages(fresh.id, promo.id)).toHaveLength(1);
-    expect(await pushes(fresh.id, promo.id)).toHaveLength(1);
+    expect(await messages(getter.id, promo.id)).toHaveLength(1);
+    expect(await pushes(getter.id, promo.id)).toHaveLength(1);
+    expect(await messages(other.id, promo.id)).toHaveLength(0);
     // not a broadcast: the daily broadcast limit is untouched
-    const [{ n }] = await world.ds.query(`SELECT count(*)::int AS n FROM customer_inbox_messages WHERE customer_user_id = $1 AND broadcast_id IS NOT NULL`, [current.id]);
+    const [{ n }] = await world.ds.query(`SELECT count(*)::int AS n FROM customer_inbox_messages WHERE customer_user_id = $1 AND broadcast_id IS NOT NULL`, [getter.id]);
     expect(n).toBe(0);
   });
 
-  it('a message already opened in the app, or a paused voucher, gets no push', async () => {
+  it('a message already opened in the app gets no push; a paused voucher no longer pops up', async () => {
     process.env.BROADCAST_QUIET_HOURS = '00:00-24:00';
     const seen = await s.customer('Opened it at night');
+    const unopened = await s.customer('Not opened yet');
     const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: admin.accessToken, body: voucher({ autoIssue: 'ALL_CUSTOMERS', announce: true, ...text }) }), 201);
     const marketing = world.app.get(MarketingService);
-    await marketing.announceVouchers();
+    await world.api('get', '/customer/vouchers', { token: seen.accessToken, headers: dev('a1b2c3d4e5f60802') });
+    await world.api('get', '/customer/vouchers', { token: unopened.accessToken, headers: dev('a1b2c3d4e5f60803') });
     const [m] = await messages(seen.id, promo.id);
     expectData(await world.api('post', `/customer/inbox/${m.id}/read`, { token: seen.accessToken }));
     process.env.BROADCAST_QUIET_HOURS = '00:00-00:00';
     await marketing.announceVouchers();
     expect(await pushes(seen.id, promo.id)).toHaveLength(0);
     expect((await messages(seen.id, promo.id))[0].pushed_at).not.toBeNull();
+    expect(await pushes(unopened.id, promo.id)).toHaveLength(1);
+    expect((await messages(unopened.id, promo.id))[0].read_at).toBeNull();
+    await world.ds.query(`UPDATE promotions SET is_active = false WHERE id = $1`, [promo.id]);
+    await marketing.announceVouchers();
+    expect((await messages(unopened.id, promo.id))[0].read_at).not.toBeNull();
   });
 
   it('any other voucher (a welcome voucher) is announced to the customers holding one; without the tick box nobody is told', async () => {
@@ -105,27 +116,5 @@ describe('E2E — voucher announcements (message popup + push)', () => {
     expect(await pushes(holder.id, welcome.id)).toHaveLength(1);
     expect(await messages(other.id, welcome.id)).toHaveLength(0);
     expect(await messages(holder.id, silent.id)).toHaveLength(0);
-  });
-
-  it('once the voucher is paused, or the pool is used up for a customer without one, an unopened announcement no longer pops up', async () => {
-    process.env.BROADCAST_QUIET_HOURS = '00:00-24:00';
-    const holder = await s.customer('Got one');
-    const late = await s.customer('Too late');
-    const promo = expectData<any>(await world.api('post', '/admin/promotions', { token: admin.accessToken, body: voucher({ autoIssue: 'ALL_CUSTOMERS', announce: true, maxCodes: 1, ...text }) }), 201);
-    const marketing = world.app.get(MarketingService);
-    await marketing.announceVouchers();
-    expect((await messages(late.id, promo.id))[0].read_at).toBeNull();
-    // the only voucher goes to the holder: the pool is used up
-    await world.ds.query(`INSERT INTO promotion_codes (promotion_id, code, assigned_customer_id, expires_at) VALUES ($1, 'POOL-TEST-0001', $2, now() + interval '7 days')`, [promo.id, holder.id]);
-    process.env.BROADCAST_QUIET_HOURS = '00:00-00:00';
-    await marketing.announceVouchers();
-    expect((await messages(late.id, promo.id))[0].read_at).not.toBeNull();
-    expect(await pushes(late.id, promo.id)).toHaveLength(0);
-    expect((await messages(holder.id, promo.id))[0].read_at).toBeNull();
-    expect(await pushes(holder.id, promo.id)).toHaveLength(1);
-    // paused: the holder's unopened message no longer pops up either
-    await world.ds.query(`UPDATE promotions SET is_active = false WHERE id = $1`, [promo.id]);
-    await marketing.announceVouchers();
-    expect((await messages(holder.id, promo.id))[0].read_at).not.toBeNull();
   });
 });

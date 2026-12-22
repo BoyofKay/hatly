@@ -31,7 +31,6 @@ export function draftAnnouncement(f: VoucherDetails): AnnouncementTexts {
   const days = n(f.voucherValidDays);
   en += days ? `. Valid ${days} days, until ${endEn} at the latest.` : `. Valid until ${endEn}.`;
   ar += days ? `. صالحة ${days} أيام وحتى ${endAr} بحد أقصى.` : `. صالحة حتى ${endAr}.`;
-  if (f.autoIssue === 'ALL_CUSTOMERS' && f.maxCodes) { en += ' While they last.'; ar += ' حتى نفاد الكمية.'; }
   en += ' Find it in My vouchers.'; ar += ' تجدها في «قسائمي».';
   return { announceTitleEn: '🎁 A voucher for you!', announceTitleAr: '🎁 قسيمة هدية لك!', announceBodyEn: en.slice(0, 240), announceBodyAr: ar.slice(0, 240) };
 }

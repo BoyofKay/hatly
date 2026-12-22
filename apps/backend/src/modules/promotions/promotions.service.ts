@@ -728,6 +728,16 @@ export class PromotionsService {
           WHERE id = $1`,
         [made.id, p.voucher_valid_days ?? null, p.ends_at],
       );
+      // PD-053: an announced voucher's message is written with it, so the popup can show on this very visit (the push follows from the
+      // marketing worker, outside the quiet hours).
+      await manager.query(
+        `INSERT INTO customer_inbox_messages (customer_user_id, promotion_id, title_en, title_ar, body_en, body_ar, deep_link)
+         SELECT $1, p.id, p.announce_title_en, p.announce_title_ar, p.announce_body_en, p.announce_body_ar, 'vouchers' FROM promotions p
+          WHERE p.id = $2 AND p.announce AND p.announce_title_en IS NOT NULL AND p.announce_title_ar IS NOT NULL
+            AND p.announce_body_en IS NOT NULL AND p.announce_body_ar IS NOT NULL
+         ON CONFLICT DO NOTHING`,
+        [customerId, p.id],
+      );
       given.push(made.code);
     }
     return given;

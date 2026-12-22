@@ -7,8 +7,6 @@ import { addCairoRange, assertDate, assertMaxRange, assertUuid, num, pageParams,
 import { HomeSectionsCache } from '../../home-products/home-sections.cache';
 import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
 
-/** Same as promotions.service SHOWN_QR_MINUTES: a code shown on screen keeps its place in the pool this long. */
-const SHOWN_QR_MINUTES = 15;
 const maxPerDay = () => Number(process.env.BROADCAST_MAX_PER_CUSTOMER_PER_DAY ?? 1);
 const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('-').map((x) => Number(x.split(':')[0]));
 export const DEEP_LINKS = /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|inbox|home|vouchers)$/;
@@ -325,42 +323,23 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
 
   /**
    * A voucher with "Announce to customers" ticked tells each customer who gets it, once: a message in the app's message list (the app
-   * opens it by itself as a popup with a "My vouchers" button) and a push. Who gets it:
-   * - an "every customer" voucher (auto_issue = ALL_CUSTOMERS), live and with vouchers left: every active customer it applies to, current
-   *   and new (new sign-ups are picked up on the next pass); the voucher itself lands in My vouchers when they open the app;
-   * - any voucher (welcome vouchers included): each customer holding an unused, valid one.
+   * opens it by itself as a popup with a "My vouchers" button) and a push. Only customers holding an unused, valid one are told (owner
+   * 2026-12-22): an every-customer voucher lands in My vouchers when the customer opens the app, and is announced from then on.
    * Messages are written at any hour; pushes wait outside the quiet hours (22:00-08:00 Cairo). Neither counts toward the daily broadcast
    * limit. Idempotent: one message per customer and voucher (unique index), one push per customer and voucher (outbox event key).
    */
   async announceVouchers(): Promise<void> {
     const cols = `title_en, title_ar, body_en, body_ar`;
     const fromPromo = `p.announce_title_en, p.announce_title_ar, p.announce_body_en, p.announce_body_ar`;
-    // Vouchers still to give: the same count the pool itself uses (given + codes waiting on screen or on a sheet).
-    const poolLeft = `(p.max_codes IS NULL OR (SELECT count(*) FROM promotion_codes c LEFT JOIN promotion_code_batches b ON b.id = c.batch_id
-        WHERE c.promotion_id = p.id AND (c.assigned_customer_id IS NOT NULL OR (c.disabled_at IS NULL AND b.disabled_at IS NULL
-              AND (c.shown_at IS NULL OR c.shown_at > now() - interval '${SHOWN_QR_MINUTES} minutes')))) < p.max_codes)`;
     // An announcement not opened yet no longer pops up (it stays in the bell list, no push) once its voucher is paused, ended or no
-    // longer announced, or, for a customer who does not hold one, once the pool is used up.
+    // longer announced, or the customer no longer holds an unused one.
     await this.ds.query(
       `UPDATE customer_inbox_messages m SET read_at = now(), pushed_at = coalesce(m.pushed_at, now())
          FROM promotions p
         WHERE m.promotion_id = p.id AND m.read_at IS NULL
           AND (NOT p.announce OR NOT p.is_active OR (p.benefit <> 'CREDIT' AND p.ends_at <= now())
-               OR (NOT ${poolLeft} AND NOT EXISTS (SELECT 1 FROM promotion_codes h WHERE h.promotion_id = p.id AND h.assigned_customer_id = m.customer_user_id
-                                                     AND h.redeemed_order_id IS NULL AND h.disabled_at IS NULL)))`,
-    );
-    await this.ds.query(
-      `INSERT INTO customer_inbox_messages (customer_user_id, promotion_id, ${cols}, deep_link)
-       SELECT u.id, p.id, ${fromPromo}, 'vouchers'
-         FROM promotions p
-         JOIN users u ON u.role = 'CUSTOMER' AND NOT u.is_system_account AND u.is_active AND u.deleted_at IS NULL
-                     AND (NOT p.new_customers_only OR u.created_at >= p.starts_at)
-        WHERE p.announce AND p.kind = 'VOUCHER' AND p.auto_issue = 'ALL_CUSTOMERS' AND p.is_active AND p.starts_at <= now() AND p.ends_at > now()
-          AND p.announce_title_en IS NOT NULL AND p.announce_body_en IS NOT NULL AND p.announce_title_ar IS NOT NULL AND p.announce_body_ar IS NOT NULL
-          AND ${poolLeft}
-          AND NOT EXISTS (SELECT 1 FROM customer_inbox_messages m WHERE m.customer_user_id = u.id AND m.promotion_id = p.id)
-        LIMIT 2000
-       ON CONFLICT DO NOTHING`,
+               OR NOT EXISTS (SELECT 1 FROM promotion_codes h WHERE h.promotion_id = p.id AND h.assigned_customer_id = m.customer_user_id
+                               AND h.redeemed_order_id IS NULL AND h.disabled_at IS NULL))`,
     );
     await this.ds.query(
       `INSERT INTO customer_inbox_messages (customer_user_id, promotion_id, ${cols}, deep_link)
