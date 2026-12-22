@@ -1,0 +1,96 @@
+action=voucher-check arg=prod commit=d9a220f7d056751c439a5d25f7b4be829ed69aa9 run=51083746472 started=2026-12-22T14:34:31Z
+
+==== voucher deals running or recent (prod)  (14:34:33 UTC)
+-[ RECORD 1 ]----------------+--------------------
+id                           | 98f864ce
+name                         | 100 EGP vouchers
+kind                         | VOUCHER
+benefit                      | CREDIT
+target                       | DELIVERY_FEE
+discount_type                | FIXED
+discount_value               | 10000
+max_discount_minor           | 
+min_subtotal_minor           | 
+max_order_share_percent      | 
+budget_cap_minor             | 
+scope_type                   | ALL
+scope_count                  | 0
+applies_hatly_service        | f
+applies_wasally_service      | f
+zones                        | 0
+whole_zones                  | 0
+new_customers_only           | f
+max_delivered_orders         | 
+stackable                    | f
+auto_issue                   | ALL_CUSTOMERS
+announce                     | t
+max_codes                    | 5000
+voucher_valid_days           | 6
+is_active                    | t
+starts                       | 2026-12-22 08:11:00
+ends                         | 2026-12-27 21:00:00
+uses_count                   | 0
+holders                      | 416
+holders_verified             | 41
+holders_expired_or_no_expiry | 0
+credit_spent_minor           | 0
+orders_with_credit           | 1
+-[ RECORD 2 ]----------------+--------------------
+id                           | 72d6b417
+name                         | 100 EGP vouchers
+kind                         | VOUCHER
+benefit                      | CREDIT
+target                       | DELIVERY_FEE
+discount_type                | FIXED
+discount_value               | 10000
+max_discount_minor           | 2000
+min_subtotal_minor           | 
+max_order_share_percent      | 
+budget_cap_minor             | 
+scope_type                   | ALL
+scope_count                  | 0
+applies_hatly_service        | f
+applies_wasally_service      | f
+zones                        | 0
+whole_zones                  | 0
+new_customers_only           | f
+max_delivered_orders         | 
+stackable                    | f
+auto_issue                   | ALL_CUSTOMERS
+announce                     | t
+max_codes                    | 750
+voucher_valid_days           | 5
+is_active                    | f
+starts                       | 2026-12-22 07:00:00
+ends                         | 2026-12-27 21:00:00
+uses_count                   | 0
+holders                      | 0
+holders_verified             | 0
+holders_expired_or_no_expiry | 0
+credit_spent_minor           | 0
+orders_with_credit           | 0
+
+
+==== orders since yesterday by customers holding a live credit voucher  (14:34:33 UTC)
+-[ RECORD 1 ]----+--------------------
+fulfillment_type | DELIVERY
+status           | DELIVERED
+client_app       | customer-android/64
+credit_used      | f
+has_fee          | t
+unpriced_items   | f
+external         | f
+orders           | 6
+-[ RECORD 2 ]----+--------------------
+fulfillment_type | DELIVERY
+status           | CANCELLED
+client_app       | customer-android/64
+credit_used      | t
+has_fee          | f
+unpriced_items   | f
+external         | f
+orders           | 1
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
