@@ -1,3 +1,3 @@
-# 2026-12-22 QA update (owner asked QA + Production together): PD-053 voucher announcements (PR 147). Migration 1700014500000.
-ACTION=qa-update
+# 2026-12-22 Production deploy (owner asked: release to QA and Production together): PD-053 voucher announcements (PR 147). Migration 1700014500000.
+ACTION=deploy
 ARG=
