@@ -1,3 +1,3 @@
-# 2026-12-22 QA update: verify customers with past successful orders (PR 151)
+# 2026-12-22 QA update: vouchers without phone verification (PR 152, PD-054)
 ACTION=qa-update
 ARG=
