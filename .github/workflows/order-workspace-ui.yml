@@ -1,0 +1,38 @@
+name: Order workspace rendered UI
+on:
+  pull_request:
+    paths:
+      - 'apps/dashboard/components/orders/**'
+      - 'apps/dashboard/components/operations/**'
+      - 'apps/dashboard/lib/orders/**'
+      - 'apps/dashboard/ui-regression/**'
+      - 'apps/dashboard/playwright.workspace.config.ts'
+      - '.github/workflows/order-workspace-ui.yml'
+permissions:
+  contents: read
+concurrency:
+  group: workspace-ui-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  workspace-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - run: npm ci --workspace=apps/dashboard --include-workspace-root
+      - run: npx --workspace=apps/dashboard playwright install --with-deps chromium
+      - run: npx --workspace=apps/dashboard playwright test --config=playwright.workspace.config.ts
+      # Screenshots contain only synthetic data, never QA or production customer information. Keep briefly for review.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        continue-on-error: true
+        with:
+          name: workspace-ui-synthetic-screenshots
+          path: apps/dashboard/test-results/**/*.png
+          retention-days: 1
+          if-no-files-found: ignore

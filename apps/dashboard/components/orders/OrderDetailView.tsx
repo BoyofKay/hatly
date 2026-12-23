@@ -15,7 +15,7 @@ import { DispatchDriver, listDispatchDrivers } from '../../lib/api/admin-control
 import { DispatchAction } from '../../components/operations/DispatchAction';
 import { markOrderCollected } from '../../lib/api/order-collection';
 import { deliveryAddressText, deliveryAreaLabel } from '../../lib/delivery-address';
-import { Badge, Card, ErrorState, Skeleton, StatusPill, Tabs } from '../../components/ui';
+import { Badge, Card, ErrorState, Skeleton, StatusPill, Tabs, Modal } from '../../components/ui';
 import { FINANCIAL_DIRECTION, FINANCIAL_EVENT_TYPE, FULFILLMENT, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../lib/admin/labels';
 import { useLang } from '../../lib/ui/lang';
 import { HatlyPlacesControl, HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
@@ -23,7 +23,7 @@ import { walletWords } from './PaymentPill';
 import { OrderTotals } from '../../components/orders/OrderTotals';
 import { TransferShortfallPanel } from './TransferShortfallPanel';
 import { apiErrorMessage } from '../../lib/api/errors';
-import { SegmentOperations } from '../../components/operations/SegmentOperations';
+import { SegmentOperations, SegmentHistory } from '../../components/operations/SegmentOperations';
 import { OrderExtrasPanel } from '../../components/orders/OrderExtrasPanel';
 import { DispatchAttemptsList, RefundSummaryCard } from '../../components/operations/OrderRefundsAndAttempts';
 import { MessageKey } from '../../lib/i18n/messages';
@@ -33,6 +33,11 @@ import { isSpecialItem, optionKind, segmentHasStoreMessage } from '../../lib/ord
 import { resolveMediaUrl } from '../../lib/media-url';
 import { itemName } from '../../lib/orders/item-name';
 import { AddressCorrectionCard } from './AddressCorrectionCard';
+import { OrderJourney, OrderSummary, OrderActionPanel } from './OrderWorkSummary';
+import { orderLineAmounts } from '../../lib/orders/order-workflow';
+import { useApi } from '../../lib/ui/api';
+import { CasePanel, REQUIRED } from '../operations/ExceptionCasePanel';
+import { ManualTransferQueue } from '../operations/ManualTransferQueue';
 
 /**
  * M3b (Launch-Readiness Gap Audit, G-04). Reuses the EXISTING
@@ -70,6 +75,7 @@ export function OrderDetailView({ orderId, embedded = false, onClose, initialSec
 function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { orderId: string; embedded: boolean; onClose?: () => void; initialSection?: OrderDetailSection }) {
   const { t, locale } = useI18n();
   const { t: tl, money, dateTime } = useLang();
+  const canVerify = useAdminPermission('VERIFY_MANUAL_PAYMENTS') === true;
   const canConfirmPrices = useAdminPermission(MANAGE_HATLY_SERVICE_PRICING);
   const canFulfil = useAdminPermission('MANAGE_ORDER_FULFILMENT') === true;
   const canIssues = useAdminPermission('MANAGE_ORDER_ISSUES') === true;
@@ -79,12 +85,16 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
     const raw = new URLSearchParams(window.location.search).get('section');
     if (raw && ['overview', 'items', 'delivery', 'payments', 'issues', 'notes', 'activity'].includes(raw)) setSection(raw as OrderDetailSection);
   }, [initialSection]);
-  const show = (...sections: OrderDetailSection[]) => section === 'overview' || sections.includes(section);
+  const show = (...sections: OrderDetailSection[]) => sections.includes(section);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [caseId, setCaseId] = useState<string | null>(null);
   const [priceBusy, setPriceBusy] = useState<'accept' | 'decline' | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<AdminOrderDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const exceptions = useApi<any[]>(detail ? '/admin/order-exceptions' : null, { q: detail?.orderNumber, includeClosedOrders: 'true', limit: 100 });
+  const activeCases = (exceptions.data ?? []).filter(c => c.order?.id === orderId && !['RESOLVED','WITHDRAWN'].includes(c.status));
 
   const refresh = useCallback(async () => {
     setError(null);
@@ -122,9 +132,18 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
     .flatMap((s) => s.items)
     .filter((i) => i.priceStatus !== 'CONFIRMED').length;
   const hasHatlyService = detail.segments.some((s) => s.groupType === 'AD_HOC_SERVICE');
+  const jump = (id: OrderDetailSection) => setSection(id);
+  const caseActions = <>{exceptions.error && <p className="text-xs text-amber-800">{tl('Could not load active exceptions.','تعذر تحميل الاستثناءات النشطة.')} <button className="underline" onClick={()=>exceptions.reload()}>{tl('Retry','إعادة المحاولة')}</button></p>}{activeCases.map(c=><button key={c.id} type="button" onClick={()=>setCaseId(c.id)} className="block w-full rounded-lg border border-red-200 bg-red-50 p-2 text-start text-xs text-red-900" data-testid={`order-open-exception-${c.id}`}><span className="font-semibold">{tl('Open exception','استثناء مفتوح')} · {c.vendor || detail.orderNumber}</span><span className="mt-1 block">{c.summary || tl(...(REQUIRED[c.requiredAction] ?? REQUIRED.REVIEW))}</span>{c.itemCount > 0 && <span className="mt-1 block">{c.itemCount} {tl('affected items','أصناف متأثرة')}</span>}</button>)}</>;
+  const address = <section className="rounded-xl border border-gray-200 bg-white p-4" data-testid="order-current-address">
+    <h2 className="font-semibold">{detail.fulfillmentType === 'PICKUP' ? tl('Collection','الاستلام') : tl('Current delivery / route','العنوان / المسار الحالي')}</h2>
+    {detail.fulfillmentType === 'PICKUP' ? <p className="mt-2 text-sm text-gray-700">{tl('Customer collects from the store.','العميل يستلم من المتجر.')}</p> : detail.externalDetails ? <dl className="mt-2 grid grid-cols-[auto,1fr] gap-2 text-sm"><dt className="text-gray-600">{tl('Pickup','الاستلام')}</dt><dd><bdi>{(locale==='ar'?detail.externalDetails.pickup.textAr:detail.externalDetails.pickup.text)||detail.externalDetails.pickup.text}</bdi></dd><dt className="text-gray-600">{tl('Drop-off','التسليم')}</dt><dd><bdi>{(locale==='ar'?detail.externalDetails.dropoff.textAr:detail.externalDetails.dropoff.text)||detail.externalDetails.dropoff.text}</bdi></dd><dt className="text-gray-600">{tl('Request','الطلب')}</dt><dd className="whitespace-pre-wrap">{detail.externalDetails.description}</dd></dl> : detail.segments.some(s=>s.hatlyService) ? <div className="mt-2 space-y-2">{detail.segments.filter(s=>s.hatlyService).map(s=><HatlyServiceRoute key={s.id} service={s.hatlyService!} detail={detail}/>)}</div> : <p className="mt-2 text-sm text-gray-800" data-testid="order-delivery-address">{detail.deliveryAddress?deliveryAddressText(detail.deliveryAddress,locale):'—'}</p>}
+    {deliveryAreaLabel(detail.deliveryAddress,locale)&&<p className="mt-1 text-xs text-gray-600" data-testid="order-customer-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress,locale)}</p>}
+    {detail.addressCheck?.review&&<p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-900">{tl('Address needs review','العنوان يحتاج مراجعة')}</p>}
+    <AddressCorrectionCard detail={detail} onChanged={refresh} mode="current"/>
+  </section>;
 
   return (
-    <div className={embedded ? '' : 'max-w-6xl'} data-testid={embedded ? 'order-drawer-body' : undefined}>
+    <div className={embedded ? '' : 'max-w-[1500px]'} data-testid={embedded ? 'order-drawer-body' : undefined}>
       {back}
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
@@ -139,6 +158,8 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
             {pendingHatlyCount > 0 && <Badge tone="amber">{t('priceBadge')}</Badge>}
             {detail.totalMinor != null && <span className="font-semibold text-gray-900">{money(detail.totalMinor)}</span>}
             <span>{t('detailCreated')}: {dateTime(detail.createdAt)}</span>
+            <span className="text-gray-800 font-medium"><bdi>{detail.customer?.fullName ?? tl('Customer','العميل')}</bdi></span>
+            <span>{label(PAYMENT_METHOD,detail.paymentMethod,tl)}{detail.payment ? ' · '+label(PAYMENT_STATUS,detail.payment.status,tl) : ''}</span>
           </p>
         </div>
         {embedded && (
@@ -148,15 +169,16 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
         )}
       </div>
 
-      <Tabs value={section} onChange={(id) => setSection(id as OrderDetailSection)} tabs={[
+      <OrderJourney detail={detail} />
+      <div className="sticky top-0 z-10 mt-3 mb-4 bg-gray-50 pt-1"><Tabs value={section} onChange={(id) => setSection(id as OrderDetailSection)} tabs={[
         { id: 'overview', label: tl('Overview', 'نظرة عامة') },
         { id: 'items', label: tl('Items & stores', 'الأصناف والمتاجر') },
         { id: 'delivery', label: tl('Delivery / collection', 'التوصيل / الاستلام') },
         { id: 'payments', label: tl('Payments & refunds', 'المدفوعات والمستردات') },
         { id: 'issues', label: tl('Issues', 'المشكلات') },
         { id: 'notes', label: tl('Notes', 'الملاحظات') },
-        { id: 'activity', label: tl('Activity', 'النشاط') },
-      ]} />
+        { id: 'activity', label: tl('Activity / audit', 'النشاط / السجل') },
+      ]} /></div>
       {(detail.cancellationReason || detail.failureReason) && (
         <div role="note" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {detail.cancellationReason && <p><span className="font-medium">{t('detailCancellationReason')}:</span> {tl(...cancellationReasonWords(detail.cancellationReason)!)}{detail.cancelledByName ? ` (${hatlyLabel(detail.cancelledByName, locale)})` : detail.cancelledByRole ? ` (${tl(...actorRoleWords(detail.cancelledByRole)!)})` : ''}</p>}
@@ -164,9 +186,14 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
         </div>
       )}
 
-      <div className={embedded || section !== 'overview' ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-3"}>
-        <div className={embedded || section !== 'overview' ? "space-y-4" : "space-y-4 lg:col-span-2"}>
-          {show('delivery', 'activity') && <OperationsPanel detail={detail} onChanged={refresh} />}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(265px,310px)]" data-testid="order-work-layout">
+        <main className="order-2 min-w-0 space-y-4 lg:order-1">
+          {show('overview') && <OrderSummary detail={detail} jump={jump} specials={item=><ItemSpecials item={item}/>} address={address}/>}
+          {show('delivery') && address}
+          {show('delivery') && <OperationsPanel detail={detail} onChanged={refresh} mode="current" />}
+          {show('activity') && <OperationsPanel detail={detail} onChanged={refresh} mode="history" />}
+          {show('activity') && <Card title={tl('Store status history','سجل حالات المتاجر')}>{detail.segments.filter(s=>s.groupType!=='AD_HOC_SERVICE').map(s=><div key={s.id} className="border-b py-2 last:border-0"><p className="text-sm font-semibold">{locale==='ar'?s.storeContact?.vendorNameAr||s.vendorName:s.vendorName}</p><SegmentHistory entries={s.history??[]} fmt={dateTime}/></div>)}</Card>}
+          {show('activity') && <AddressCorrectionCard detail={detail} onChanged={refresh} mode="history"/>}
 
           {show('items') && detail.segments.some((segment) => segment.groupType !== 'AD_HOC_SERVICE') && (
             <Card title={t('opSegmentsTitle')}>
@@ -175,7 +202,7 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
                 {detail.segments
                   .filter((segment) => segment.groupType !== 'AD_HOC_SERVICE')
                   .map((segment) => (
-                    <SegmentOperations key={segment.id} segment={segment} onChanged={refresh} orderStatus={detail.status} />
+                    <SegmentOperations key={segment.id} segment={segment} onChanged={refresh} orderStatus={detail.status} showHistory={false} />
                   ))}
               </div>
             </Card>
@@ -201,7 +228,7 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
 
           {show('delivery','issues') && detail.addressCheck && detail.addressCheck.flags.length > 0 && <AddressCheckCard check={detail.addressCheck} />}
 
-          {show('delivery','issues') && <AddressCorrectionCard detail={detail} onChanged={refresh} />}
+
 
           {show('items', 'issues') && detail.priceConfirmation && (
             <div
@@ -323,9 +350,7 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
                           <div className="flex items-baseline justify-between gap-3">
                             <span className="min-w-0"><bdi>{itemName(item, locale) ?? item.freeTextDescription ?? t('detailCustomItem')}</bdi> <span className="text-gray-500">&times; {item.quantity}</span></span>
                             {/* UAT 2026-11-29: the LINE amount (as ordered), not the unit price — a weighed item's unit price is per kg. */}
-                            {(item.estimatedAmountMinor ?? (item.unitPriceMinor != null ? item.unitPriceMinor * item.quantity : null)) != null && (
-                              <span className="shrink-0 tabular-nums text-gray-600" data-testid={`item-amount-${item.id}`}>{money((item.estimatedAmountMinor ?? item.unitPriceMinor! * item.quantity)!)}</span>
-                            )}
+                            {orderLineAmounts(item).net != null && <span className="shrink-0 text-end tabular-nums text-gray-800 font-semibold" data-testid={`item-amount-${item.id}`}>{money(orderLineAmounts(item).net!)}{(orderLineAmounts(item).discount??0)>0&&<span className="block text-xs font-normal"><s className="text-gray-500">{money(orderLineAmounts(item).gross!)}</s> <span className="text-emerald-800">−{money(orderLineAmounts(item).discount!)}</span></span>}</span>}
                           </div>
                           <ItemSpecials item={item} />
                           {item.requestedWeightGrams != null && (
@@ -346,6 +371,7 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
                       ))}
                     </ul>
                   )}
+                  {(segment.removedItems??[]).length>0&&<div className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-800"><p className="font-semibold">{tl('Removed / missed items — not charged','الأصناف المحذوفة / الناقصة — غير محتسبة')}</p>{segment.removedItems!.map(i=><div key={i.id} className="flex justify-between gap-2 py-1"><span className="line-through">{itemName(i,locale)||i.freeTextDescriptionSnapshot||'—'} × {i.quantity}</span><span className="line-through">{i.removedAmountMinor!=null?money(i.removedAmountMinor):'—'}</span></div>)}</div>}
                   {segment.groupType !== 'AD_HOC_SERVICE' && canFulfil && (
                     <AdminUnavailableItemsControl segmentId={segment.id} segmentStatus={segment.status} orderStatus={detail.status} items={segment.items} onDone={refresh} />
                   )}
@@ -354,7 +380,7 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
             </div>
           </Card>}
 
-          {show('payments') && <Card title={t('detailFinancialEvents')}>
+          {show('activity') && <Card title={t('detailFinancialEvents')}>
             {detail.financialEvents.length === 0 ? (
               <p className="text-sm text-gray-500">{t('detailNone')}</p>
             ) : (
@@ -377,42 +403,21 @@ function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { ord
               </p>
             )}
           </Card>}
-        </div>
-
-        <aside className="space-y-4">
-          {show('delivery', 'payments', 'issues') && <Card title={t('detailCustomer')}>
-            <dl className="space-y-2 text-sm">
-              <Fact label={t('detailCustomer')}>{detail.customer?.fullName ?? detail.customerId}{detail.customer?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.customer.phone}</span>}</Fact>
-              {/* UAT 2026-11-29: a Hatly / Wasally order goes by its route (shown with the request), not the customer's saved address. */}
-              {detail.deliveryAddress && !detail.segments.some((g) => g.hatlyService?.route) && <Fact label={t('detailDeliveryAddress')}><span data-testid="order-delivery-address">{deliveryAddressText(detail.deliveryAddress, locale)}</span></Fact>}
-              {/* Owner request 2026-12-13: the customer's neighbourhood (delivery zone | village) at a glance, for every order type. */}
-              {deliveryAreaLabel(detail.deliveryAddress, locale) && <Fact label={t('detailNeighbourhood')}><span data-testid="order-customer-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress, locale)}</span></Fact>}
-              <Fact label={t('detailDriver')}>{detail.driver?.fullName ?? t('dash')}{detail.driver?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.driver.phone}</span>}</Fact>
-              <Fact label={t('detailPayment')}>
-                <span className="inline-flex flex-wrap items-center gap-1.5">
-                  {label(PAYMENT_METHOD, detail.paymentMethod, tl)}
-                  {detail.electronicPaymentMethod && <span className="rounded bg-orange-50 px-1.5 py-0.5 text-xs font-medium text-hatly-orangeDark" data-testid="order-wallet">{walletWords(detail.electronicPaymentMethod, tl)}</span>}
-                  {detail.payment && <><StatusPill status={detail.payment.status} label={label(PAYMENT_STATUS, detail.payment.status, tl)} /><span className="tabular-nums text-gray-600">{money(detail.payment.amountMinor ?? 0)}</span></>}
-                  {/* Jump to the transfer of THIS order (verify it, or record a refund) — the page opens on this order number. */}
-                  {detail.paymentMethod === 'MANUAL_TRANSFER' && (
-                    <Link href={`/manual-transfer?order=${encodeURIComponent(detail.orderNumber)}`} className="text-xs font-medium text-hatly-orangeDark hover:underline" data-testid="order-open-transfer">
-                      {tl('Open this transfer', 'فتح هذا التحويل')} <span aria-hidden className="rtl:rotate-180">→</span>
-                    </Link>
-                  )}
-                </span>
-              </Fact>
-              {detail.status === 'FAILED_DELIVERY' && (
-                <Fact label={tl('Failed delivery', 'توصيل فاشل')}>
-                  <Link href={`/failed-deliveries/${detail.id}`} className="text-sm font-medium text-hatly-orangeDark hover:underline">{tl('Open the failed-delivery case', 'فتح حالة التوصيل الفاشل')} <span aria-hidden className="rtl:rotate-180">→</span></Link>
-                </Fact>
-              )}
-            </dl>
-          </Card>}
+          {show('payments') && <Card title={tl('Current payment','الدفع الحالي')}><div className="space-y-2 text-sm">
+            <p>{label(PAYMENT_METHOD,detail.paymentMethod,tl)} {detail.electronicPaymentMethod && <span data-testid="order-wallet">{walletWords(detail.electronicPaymentMethod,tl)}</span>}</p>
+            {detail.payment&&<><StatusPill status={detail.payment.status} label={label(PAYMENT_STATUS,detail.payment.status,tl)}/><p>{tl('Payment amount','مبلغ الدفع')}: {money(detail.payment.amountMinor??0)}</p>{detail.payment.receivedMinor!=null&&<p>{tl('Confirmed received','المبلغ المؤكد استلامه')}: {money(detail.payment.receivedMinor)}</p>}</>}
+            {detail.paymentMethod==='MANUAL_TRANSFER' && canVerify ? <button type="button" onClick={()=>setTransferOpen(true)} data-testid="order-open-transfer" className="rounded-lg border px-3 py-2 text-sm font-medium text-hatly-orangeDark">{tl('Open this transfer','فتح هذا التحويل')}</button> : <p className="text-xs text-gray-600">{tl('Transfer verification requires the relevant permission.','تتطلب مراجعة التحويل الصلاحية المناسبة.')}</p>}
+          </div></Card>}
           {show('payments') && detail.payment && <TransferShortfallPanel orderId={detail.id} payment={detail.payment} onChanged={refresh} />}
-          {show('payments') && <OrderTotals detail={detail} />}
           {show('payments') && detail.refundSummary && <RefundSummaryCard summary={detail.refundSummary} />}
-          {show('issues','notes','activity') && <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} section={section === 'overview' ? 'all' : section as 'issues' | 'notes' | 'activity'} />}
-        </aside>
+          {show('issues') && <Card title={tl('Active exceptions','الاستثناءات النشطة')}>{activeCases.length?caseActions:<div className="text-sm text-gray-600">{exceptions.loading?tl('Loading…','جاري التحميل…'):exceptions.error?caseActions:tl('No open exception recorded.','لا يوجد استثناء مفتوح مسجل.')}</div>}</Card>}
+          {show('issues','notes','activity') && <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} section={section as 'issues' | 'notes' | 'activity'} />}
+        </main>
+        <div className="order-1 min-w-0 lg:order-2 lg:sticky lg:top-16">
+          <OrderActionPanel detail={detail} jump={jump} reviewTransfer={()=>setTransferOpen(true)} exceptions={section==='issues'||section==='activity'?null:caseActions} totals={<OrderTotals detail={detail} collapsible/>}/>
+        </div>
+        {caseId && <CasePanel id={caseId} canCancel={canIssues} canAct={canFulfil} onClose={()=>{setCaseId(null);exceptions.reload();void refresh();}} onChanged={()=>{exceptions.reload();void refresh();}} money={money} dateTime={dateTime}/>}
+        {canVerify && <Modal open={transferOpen} wide title={tl('Review this transfer','مراجعة هذا التحويل')} onClose={()=>{setTransferOpen(false);void refresh();}}>{transferOpen&&<ManualTransferQueue key={detail.id} embedded orderNumber={detail.orderNumber} onChanged={()=>void refresh()}/>}</Modal>}
       </div>
     </div>
   );
@@ -535,7 +540,7 @@ function Fact({ label: l, children }: { label: string; children: React.ReactNode
  * (for an admin holding ASSIGN_REASSIGN_ORDERS) the same assign / reassign control the Control Tower uses. After an action the
  * order is re-read from the backend.
  */
-function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onChanged: () => Promise<void> | void }) {
+function OperationsPanel({ detail, onChanged, mode }: { detail: AdminOrderDetail; onChanged: () => Promise<void> | void; mode: 'current' | 'history' }) {
   const { t } = useI18n();
   const { t: tl, dateTime, locale } = useLang();
   const canAssign = useAdminPermission('ASSIGN_REASSIGN_ORDERS');
@@ -545,7 +550,7 @@ function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onCh
   const dispatchable = detail.fulfillmentType === 'DELIVERY' && (detail.status === 'READY_FOR_PICKUP' || detail.status === 'ASSIGNED_TO_DRIVER');
 
   useEffect(() => {
-    if (canAssign !== true || !dispatchable) return;
+    if (mode !== 'current' || canAssign !== true || !dispatchable) return;
     let cancelled = false;
     listDispatchDrivers()
       .then((list) => !cancelled && setDrivers(list))
@@ -559,8 +564,8 @@ function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onCh
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-4 text-sm shadow-sm" data-testid="order-operations">
-      <h2 className="text-sm font-semibold text-gray-900">{t('odOperations')}</h2>
-      {detail.fulfillmentType !== 'DELIVERY' ? (
+      <h2 className="text-sm font-semibold text-gray-900">{mode === 'current' ? t('odOperations') : tl('Delivery & dispatch history','سجل التوصيل والإسناد')}</h2>
+      {mode === 'current' && (detail.fulfillmentType !== 'DELIVERY' ? (
         <>
           <p className="mt-1 text-gray-600">{t('odPickupOrder')}</p>
           <PickupCollection detail={detail} onChanged={onChanged} />
@@ -615,13 +620,13 @@ function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onCh
             </div>
           )}
         </>
-      )}
+      ))}
 
-      {detail.dispatchAlerts && detail.dispatchAlerts.length > 0 && (
+      {mode === 'current' && (detail.dispatchAlerts??[]).some(a=>!a.resolvedAt) && (
         <div className="mt-3">
           <h3 className="text-xs font-medium uppercase text-gray-500">{t('odDispatchAlerts')}</h3>
           <ul className="mt-1 space-y-0.5" data-testid="od-alerts">
-            {detail.dispatchAlerts.map((a) => (
+            {detail.dispatchAlerts!.filter(a=>!a.resolvedAt).map((a) => (
               <li key={a.id}>
                 {t(`opReason_${a.reason}` as MessageKey)}{a.detail ? ` (${a.detail})` : ''} — {fmt(a.createdAt)} ·{' '}
                 <span className={a.resolvedAt ? 'text-green-700' : 'text-amber-800'}>{a.resolvedAt ? `${t('ctAlertResolved')} ${fmt(a.resolvedAt)}` : t('ctAlertOpen')}</span>
@@ -631,9 +636,9 @@ function OperationsPanel({ detail, onChanged }: { detail: AdminOrderDetail; onCh
         </div>
       )}
 
-      {detail.dispatchAttempts && <DispatchAttemptsList attempts={detail.dispatchAttempts} />}
+      {mode === 'history' && detail.dispatchAttempts && <DispatchAttemptsList attempts={detail.dispatchAttempts} />}
 
-      {detail.timeline && detail.timeline.length > 0 && (
+      {mode === 'history' && detail.timeline && detail.timeline.length > 0 && (
         <div className="mt-3">
           <h3 className="text-xs font-medium uppercase text-gray-500">{t('odTimeline')}</h3>
           <ol className="mt-1 space-y-0.5" data-testid="od-timeline">

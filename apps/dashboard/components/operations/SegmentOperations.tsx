@@ -27,7 +27,7 @@ const ACTION_LABEL: Record<SegmentTarget, MessageKey> = {
 /** The backend refuses every vendor-part change once the order left the vendor or ended (SEGMENT_LOCKED_ORDER_STATUSES); never offer one. */
 const LOCKED_ORDER_STATUSES = ['PICKED_UP', 'ON_THE_WAY', 'DELIVERED', 'COLLECTED', 'CANCELLED', 'FAILED_DELIVERY'];
 
-export function SegmentOperations({ segment, onChanged, orderStatus }: { segment: Segment; onChanged: () => Promise<void> | void; orderStatus?: string }) {
+export function SegmentOperations({ segment, onChanged, orderStatus, showHistory = true }: { segment: Segment; onChanged: () => Promise<void> | void; orderStatus?: string; showHistory?: boolean }) {
   const { t, locale } = useI18n();
   const canAct = useAdminPermission(MANAGE_ORDER_FULFILMENT);
   const [busy, setBusy] = useState(false);
@@ -156,12 +156,12 @@ export function SegmentOperations({ segment, onChanged, orderStatus }: { segment
         </p>
       )}
 
-      <SegmentHistory entries={segment.history ?? []} fmt={fmt} />
+      {showHistory && <SegmentHistory entries={segment.history ?? []} fmt={fmt} />}
     </div>
   );
 }
 
-function SegmentHistory({ entries, fmt }: { entries: AdminSegmentHistoryEntry[]; fmt: (iso: string) => string }) {
+export function SegmentHistory({ entries, fmt }: { entries: AdminSegmentHistoryEntry[]; fmt: (iso: string) => string }) {
   const { t, locale } = useI18n();
   return (
     <div className="mt-2">

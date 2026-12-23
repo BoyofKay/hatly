@@ -25,9 +25,9 @@ export function OrderExtrasPanel({ orderId, onChanged, section = 'all' }: { orde
   const { t, locale, dateTime, money } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
-  const timeline = useApi<any[]>(`/admin/orders/${orderId}/timeline`);
-  const notes = useApi<any[]>(`/admin/orders/${orderId}/notes`);
-  const caps = useApi<any>(`/admin/orders/${orderId}/capabilities`);
+  const timeline = useApi<any[]>(section === 'all' || section === 'activity' ? `/admin/orders/${orderId}/timeline` : null);
+  const notes = useApi<any[]>(section === 'all' || section === 'notes' ? `/admin/orders/${orderId}/notes` : null);
+  const caps = useApi<any>(section === 'all' || section === 'issues' ? `/admin/orders/${orderId}/capabilities` : null);
   const [note, setNote] = useState('');
   const [noteBusy, setNoteBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);

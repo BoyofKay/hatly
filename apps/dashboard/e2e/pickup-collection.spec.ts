@@ -134,7 +134,7 @@ test.describe('Admin — pickup collection fallback', () => {
   test('an admin with MANAGE_ORDER_ISSUES marks it collected from the order detail; the timeline shows it, no driver/dispatch controls', async ({ page }) => {
     const order = await placeReadyPickupOrder();
     try {
-      await page.goto(`/order-search/${order.orderId}`);
+      await page.goto(`/order-search/${order.orderId}?section=delivery`);
       const ops = page.getByTestId('order-operations');
       await expect(ops).toContainText('the customer collects it at the branch');
       await expect(ops.getByTestId('dispatch-submit')).toHaveCount(0);
@@ -142,8 +142,9 @@ test.describe('Admin — pickup collection fallback', () => {
       const [res] = await Promise.all([page.waitForResponse((r) => STATUS_URL.test(r.url())), ops.getByTestId('od-mark-collected').click()]);
       expect(res.status()).toBe(200);
       await expect(ops.getByTestId('od-collected')).toHaveText(`${order.orderNumber} marked as collected.`);
-      await expect(page.getByTestId('od-timeline').locator('li').last()).toContainText('Collected');
       await expect(ops.getByTestId('od-mark-collected')).toHaveCount(0);
+      await page.getByRole('tab', { name: 'Activity / audit' }).click();
+      await expect(page.getByTestId('od-timeline').locator('li').last()).toContainText('Collected');
       expect(await backendStatus(order.orderId)).toBe('COLLECTED');
     } finally {
       await cancelIfStillReady(order);
@@ -156,7 +157,7 @@ test.describe('Admin — pickup collection fallback', () => {
       await page.route(ME_URL, (route) =>
         route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: { role: 'ADMIN', permissions: ['VIEW_ORDERS'] } }) }),
       );
-      await page.goto(`/order-search/${order.orderId}`);
+      await page.goto(`/order-search/${order.orderId}?section=delivery`);
       const ops = page.getByTestId('order-operations');
       await expect(ops).toContainText('Only the branch, or an admin with the order-issues permission, can mark it collected.');
       await expect(ops.getByTestId('od-mark-collected')).toHaveCount(0);
@@ -180,7 +181,7 @@ test.describe('Admin — pickup collection fallback', () => {
   test('Arabic: the admin collect action is translated', async ({ page }) => {
     const order = await placeReadyPickupOrder();
     try {
-      await page.goto(`/order-search/${order.orderId}?lang=ar`);
+      await page.goto(`/order-search/${order.orderId}?lang=ar&section=delivery`);
       await expect(page.getByTestId('od-mark-collected')).toHaveText('تأكيد الاستلام (دعم)');
     } finally {
       await cancelIfStillReady(order);

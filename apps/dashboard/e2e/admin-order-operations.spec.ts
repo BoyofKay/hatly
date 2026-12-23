@@ -12,14 +12,16 @@ test.describe('Admin order operations', () => {
 
   test('accept on behalf of the vendor, then reject: the reason is required, the history says "on behalf", the order re-reads from the server', async ({ page }) => {
     const { orderId, segmentId } = await placeNewOrder();
-    await page.goto(`/order-search/${orderId}`);
+    await page.goto(`/order-search/${orderId}?section=items`);
     const part = page.getByTestId(`segment-ops-${segmentId}`);
     await expect(part).toBeVisible();
     await expect(part.getByTestId('segment-status')).toHaveText('PENDING');
 
     await part.getByTestId('segment-action-CONFIRMED').click();
     await expect(part.getByTestId('segment-status')).toHaveText('CONFIRMED');
-    await expect(part.getByTestId('segment-history')).toContainText('on behalf of the vendor');
+    await page.getByRole('tab', { name: 'Activity / audit' }).click();
+    await expect(page.getByTestId('segment-history')).toContainText('on behalf of the vendor');
+    await page.getByRole('tab', { name: 'Items & stores' }).click();
 
     await part.getByTestId('segment-action-CANCELLED').click();
     await part.getByTestId('segment-reject-confirm').click(); // no reason typed
@@ -30,7 +32,8 @@ test.describe('Admin order operations', () => {
     await part.getByTestId('segment-reject-confirm').click();
     await expect(part.getByTestId('segment-status')).toHaveText('CANCELLED');
     await expect(part.getByTestId('segment-rejection-reason')).toContainText('Vendor phoned: closed today');
-    await expect(part.getByTestId('segment-history')).toContainText('Vendor phoned: closed today');
+    await page.getByRole('tab', { name: 'Activity / audit' }).click();
+    await expect(page.getByTestId('segment-history')).toContainText('Vendor phoned: closed today');
     const detail = await orderDetail(orderId);
     expect(detail.status).toBe('CANCELLED'); // the only vendor part was rejected → the whole order
     expect(detail.segments[0].history.at(-1)).toMatchObject({ toStatus: 'CANCELLED', onBehalfOfVendor: true });
