@@ -55,6 +55,22 @@ describe('E2E — Operations board', () => {
     expect(await row(order.id)).toMatchObject({ reason: 'PREPARING' });
   });
 
+  it('exposes independent open exceptions alongside the primary processing reason and excludes failed outcomes', async () => {
+    const order = await place();
+    const segmentId = await segmentOf(order.id);
+    const [item] = await world.ds.query('SELECT id FROM order_items WHERE order_vendor_segment_id = $1', [segmentId]);
+    const ex = expectData<any>(await world.api('post', `/vendor/orders/segments/${segmentId}/unavailable-items`, {
+      token: v1.manager.accessToken, body: { itemIds: [item.id] },
+    }), 201);
+    expect(await row(order.id)).toMatchObject({
+      exceptions: [expect.objectContaining({ id: ex.id, type: 'ITEM_UNAVAILABLE', status: 'AWAITING_CUSTOMER' })],
+      reason: expect.any(String),
+    });
+    // Fixture-only status mutation to verify the read-model boundary independently of driver lifecycle transitions.
+    await world.ds.query("UPDATE orders SET status = 'FAILED_DELIVERY' WHERE id = $1", [order.id]);
+    expect(await row(order.id)).toBeUndefined();
+  });
+
   it('a store that has not accepted within the alert window is STORE_NOT_ACCEPTED and ranks above a fresh new order', async () => {
     const late = await place();
     await world.ds.query(`UPDATE order_vendor_segments SET created_at = now() - interval '10 minutes' WHERE order_id = $1`, [late.id]);

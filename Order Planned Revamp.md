@@ -103,7 +103,9 @@ One shared OrderDetailView for drawer and full page. Prioritize a compact order 
 
 - Specification baseline: `e908508e2815acc9e2bf81e20f7e0f9c66203b1f`.
 - Iteration branch: `iteration/2026-12-23-order-revamp`.
-- Implementation: pending.
+- Implementation candidate: active Workspace queue filters (including independent pricing, transfer, store, dispatch, and exception facts), driver perspective, shared direct transfer/exception dialogs, shared order-detail tabs and drawer, grouped Workspace/Outcomes/All Orders/Payment Records navigation, terminal outcome history, separate failed-delivery and refund-request/record views. Existing legacy routes retained. Backend changes are read-only; no migration or financial/transition changes.
+- Implementation choices: keep the existing store and Control Tower views as Workspace subpages rather than rewrite them; keep All Orders' existing advanced filters/actions; Overview retains the complete detail for compatibility, other tabs focus the same shared data and actions. Customer contact/PII remains in the authorized existing detail/transfer/exception views, not a new broad board data field. Use existing transfer verification evidence/context only (no new bank-proof storage). The board's bounded counts represent visible active records; outcome counts are open work records, not distinct orders.
+- Local verification: dashboard and backend typecheck PASS; dashboard unit 108/108 PASS; backend unit 2743/2743 PASS. Existing dashboard build passed during development; final build/checks recorded with candidate. Added focused queue unit and real-HTTP E2E regression; updated navigation tests to reflect the revised IA. Full isolated DB/Playwright E2E execution and owner visual/RTL workflow UAT still required; this environment has no local PostgreSQL/Redis test services. No production release or changed live data.
 - PR / checks: pending.
 - QA workflow / release: pending.
 - Owner UAT: pending.

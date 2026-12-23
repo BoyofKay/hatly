@@ -76,7 +76,7 @@ export default function FailedDeliveriesPage() {
     <div className="max-w-6xl">
       <PageHeader
         title={t('Failed Deliveries', 'التوصيلات الفاشلة')}
-        subtitle={t('Delivery attempts that failed and still need a decision: refund, redeliver or close.', 'محاولات توصيل فشلت وما زالت تحتاج قرارًا: استرداد أو إعادة توصيل أو إغلاق.')}
+        subtitle={t('Delivery attempts that failed and still need a decision: refund or resolve without a refund.', 'محاولات توصيل فشلت وما زالت تحتاج قرارًا: استرداد أو معالجة بدون استرداد.')}
         actions={<Button onClick={refresh} loading={loading}>{t('Refresh', 'تحديث')}</Button>}
       />
       {items && (

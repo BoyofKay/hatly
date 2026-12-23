@@ -15,9 +15,8 @@ test.describe('Admin Manual Transfer — record refund', () => {
   test.use({ storageState: SUPER_ADMIN_STORAGE_STATE });
 
   // Owner UAT 2026-11-28 (MT-06): the free "Record a Manual Transfer Refund" form was removed; refunds are handled as request cards.
-  test('the Refund requests tab shows the request cards and no manual refund form', async ({ page }) => {
-    await page.goto('/manual-transfer');
-    await page.getByRole('tab', { name: 'Refund requests' }).click();
+  test('the Order Outcomes refund requests screen shows the request cards and no manual refund form', async ({ page }) => {
+    await page.goto('/refund-requests');
     await expect(page.getByTestId('refund-requests')).toBeVisible();
     await expect(page.getByText('Record a Manual Transfer Refund')).toHaveCount(0);
     await expect(page.getByTestId('refund-find')).toHaveCount(0);
