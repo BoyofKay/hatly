@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy, Optional } from '@nestjs/common';
+import Redis from 'ioredis';
 import { DataSource } from 'typeorm';
+import { REDIS_CLIENT } from '../../common/redis/redis.constants';
 
 /**
  * Customer app journey events (owner 2026-12-23, analytics plan phase 2, kept on Hatly's own server).
@@ -9,6 +11,8 @@ import { DataSource } from 'typeorm';
  * typed text can be stored. Unknown event names are ignored (an older server must not break a newer app). Times from the phone are
  * trusted only within 3 days back / 10 minutes ahead; otherwise the server's receive time is used. Events are analytics only: no
  * business rule reads them. Rows older than APP_EVENTS_RETENTION_DAYS (default 120) are deleted every 6 hours on the jobs worker.
+ * Disk safety: at most APP_EVENTS_MAX_PER_HOUR (default 100,000) events are stored per hour across all phones (counted in Redis);
+ * beyond that a batch is accepted but not stored, so a flood can never fill the disk. Normal use is a few thousand an hour.
  */
 type Kind = 'uuid' | 'int' | 'code';
 const P: Record<string, Kind> = {
@@ -71,7 +75,25 @@ export class AppEventsService implements OnApplicationBootstrap, OnModuleDestroy
   private readonly logger = new Logger(AppEventsService.name);
   private timer?: NodeJS.Timeout;
 
-  constructor(private readonly ds: DataSource) {}
+  constructor(private readonly ds: DataSource, @Optional() @Inject(REDIS_CLIENT) private readonly redis?: Redis) {}
+
+  maxPerHour(): number {
+    const v = Number(process.env.APP_EVENTS_MAX_PER_HOUR ?? 100_000);
+    return Number.isFinite(v) && v > 0 ? Math.floor(v) : 100_000;
+  }
+
+  /** True when this batch still fits in the hour's cap. If Redis cannot be reached, events are stored (they are bounded per client). */
+  private async withinHourlyCap(count: number): Promise<boolean> {
+    if (!this.redis) return true;
+    try {
+      const key = `app-events:hour:${new Date().toISOString().slice(0, 13)}`;
+      const total = await this.redis.incrby(key, count);
+      if (total === count) await this.redis.expire(key, 7200);
+      return total <= this.maxPerHour();
+    } catch {
+      return true;
+    }
+  }
 
   onApplicationBootstrap(): void {
     if (process.env.JOBS_WORKER_ENABLED === 'false' || process.env.APP_EVENTS_PRUNE_INTERVAL_MS === '0') return;
@@ -93,6 +115,10 @@ export class AppEventsService implements OnApplicationBootstrap, OnModuleDestroy
   async record(body: unknown, customerId: string | null, appHeader: string | undefined): Promise<number> {
     const events = cleanEvents(body);
     if (events.length === 0) return 0;
+    if (!(await this.withinHourlyCap(events.length))) {
+      this.logger.warn('App events: hourly cap reached, batch not stored');
+      return 0;
+    }
     const app = appHeader && APP.test(appHeader.trim()) ? appHeader.trim() : null;
     const params: unknown[] = [];
     const rows = events.map((e) => {

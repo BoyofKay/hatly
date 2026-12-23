@@ -11,8 +11,9 @@ import { AppEventsService } from './app-events.service';
 
 /**
  * Customer app journey events (owner 2026-12-23). `POST /app-events` for guests, `POST /me/app-events` when signed in (the events are
- * then linked to the customer so Insights can follow them to their orders). Both answer 202 with how many events were kept. The limit
- * is generous per client because many phones can share one mobile-network address; a batch holds at most 50 events.
+ * then linked to the customer so Insights can follow them to their orders). Both answer 202 with how many events were kept. A phone
+ * sends about 3 batches a minute; the guest limit (60 a minute per address) leaves room for many phones sharing one mobile-network
+ * address, and a batch holds at most 50 events. The service also caps what is stored per hour.
  */
 @ApiTags('app-events')
 @Controller()
@@ -20,7 +21,7 @@ export class AppEventsController {
   constructor(private readonly events: AppEventsService) {}
 
   @Public()
-  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
   @Post('app-events')
   @HttpCode(HttpStatus.ACCEPTED)
   async guest(@Body() body: unknown, @Req() req: Request) {

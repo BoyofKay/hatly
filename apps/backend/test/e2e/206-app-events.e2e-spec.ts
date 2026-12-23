@@ -87,6 +87,19 @@ describe('E2E — customer app journey events', () => {
     expect((await world.api('get', '/admin/insights/journey', { token: customer.accessToken })).status).toBe(403);
   });
 
+  it('past the hourly cap a batch is accepted but not stored (a flood cannot fill the disk)', async () => {
+    const before = process.env.APP_EVENTS_MAX_PER_HOUR;
+    process.env.APP_EVENTS_MAX_PER_HOUR = '1';
+    try {
+      const res = await world.api('post', '/app-events', { body: { events: [{ name: 'app_open', sessionId: randomUUID(), at: at() }] } });
+      expect(res.status).toBe(202);
+      expect(res.body.data.kept).toBe(0);
+    } finally {
+      if (before === undefined) delete process.env.APP_EVENTS_MAX_PER_HOUR;
+      else process.env.APP_EVENTS_MAX_PER_HOUR = before;
+    }
+  });
+
   it('old events are pruned after the retention window', async () => {
     await world.ds.query(`INSERT INTO app_events (occurred_at, session_id, name) VALUES (now() - interval '200 days', $1, 'app_open')`, [randomUUID()]);
     expect(await world.app.get(AppEventsService).prune()).toBeGreaterThanOrEqual(1);
