@@ -4,12 +4,29 @@
 String? messageLinkRoute(String? link) {
   if (link == null) return null;
   final v = link.trim();
-  if (v == 'home') return '/';
-  if (v == 'inbox') return null; // the customer is already looking at it
-  if (v == 'vouchers') return '/profile/vouchers'; // a voucher announcement (owner 2026-12-22)
-  final m = RegExp(
-          r'^(order|vendor|sector|offer|product)/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$')
-      .firstMatch(v);
+  // Fixed places (owner 2026-12-23: the broadcast link picker).
+  switch (v) {
+    case 'home':
+      return '/';
+    case 'inbox':
+      return null; // the customer is already looking at it
+    case 'vouchers':
+      return '/profile/vouchers'; // a voucher announcement (owner 2026-12-22)
+    case 'offers':
+      return '/home/products/offers';
+    case 'hatly':
+      return '/hatly-service?entry=sector'; // Hatly: buy from a place
+    case 'wasaly':
+      return '/hatly-service?type=deliver'; // Wasaly: deliver to a place
+    case 'addresses':
+      return '/profile/addresses';
+  }
+  const uuid =
+      r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
+  // A store's menu opened on one of its categories: category/<branch id>/<category id>.
+  final c = RegExp('^category/($uuid)/($uuid)\$').firstMatch(v);
+  if (c != null) return '/vendors/${c.group(1)}?category=${c.group(2)}';
+  final m = RegExp('^(order|vendor|sector|offer|product)/($uuid)\$').firstMatch(v);
   if (m == null) return null;
   final id = m.group(2)!;
   switch (m.group(1)) {

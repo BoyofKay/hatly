@@ -50,6 +50,7 @@ class HatlyServiceScreen extends ConsumerStatefulWidget {
       {super.key,
       this.pickImageOverride,
       this.buyFromPlaceOnly = false,
+      this.deliverToPlaceFirst = false,
       this.initialPlaceName,
       this.storeOrigin});
 
@@ -62,6 +63,9 @@ class HatlyServiceScreen extends ConsumerStatefulWidget {
 
   /// Sector-listing entry: present only Hatly/Buys From Place. Never alters cart rules.
   final bool buyFromPlaceOnly;
+
+  /// Starts on "Deliver to a place" (Wasaly), e.g. from a message link; the customer can still switch.
+  final bool deliverToPlaceFirst;
 
   /// Test hook only — defaults to the real gallery picker
   /// (`ImagePicker().pickImage(...)`, the same call
@@ -84,6 +88,8 @@ class _HatlyServiceScreenState extends ConsumerState<HatlyServiceScreen> {
     super.initState();
     if (widget.buyFromPlaceOnly || widget.storeOrigin != null) {
       _serviceType = HatlyServiceType.buyFromPlace;
+    } else if (widget.deliverToPlaceFirst) {
+      _serviceType = HatlyServiceType.deliverToPlace;
     }
     _originChoice = widget.storeOrigin;
     final place = widget.initialPlaceName?.trim();
