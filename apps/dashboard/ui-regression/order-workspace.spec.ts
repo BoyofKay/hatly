@@ -18,7 +18,7 @@ const detail:AdminOrderDetail={
 const correction={id:'correction-1',reason:'Historic correction reason',actorName:'Historic actor',createdAt:at,oldZone:{name:'Previous village',nameAr:'القرية السابقة'},newZone:{name:'Example Village',nameAr:'قرية تجريبية'},oldLine1:'Old address',newLine1:'Corrected address — Sample Street',pinRemoved:false,oldFeeMinor:2000,newFeeMinor:1500,oldFeeDiscountMinor:0,newFeeDiscountMinor:0,oldTotalMinor:25000,newTotalMinor:24500,customerStep:'NOTICE',refundedMinor:0};
 const boardRow={id,orderNumber:detail.orderNumber,status:detail.status,reason:'VERIFY_TRANSFER',priceHold:'AWAITING_CUSTOMER',unverifiedTransfer:true,createdAt:at,area:'Example Village',fulfillmentType:'DELIVERY',paymentMethod:'MANUAL_TRANSFER',paymentStatus:'UNDER_REVIEW',totalMinor:24500,amountDueMinor:24500,segments:[{id:'s1',vendorName:'Sample Restaurant',vendorNameAr:'مطعم تجريبي',status:'PREPARING',groupType:'VENDOR'}],driver:{id:'driver-1',name:'Sample Driver',online:true},exceptions:[{id:'exception-1',status:'AWAITING_OPERATIONS',type:'ITEM_UNAVAILABLE',priority:'HIGH'}],openDispatchAlerts:[],addressReview:false};
 const openCase={id:'exception-1',order:{id,orderNumber:detail.orderNumber},status:'AWAITING_OPERATIONS',type:'ITEM_UNAVAILABLE',priority:'HIGH',summary:'Unavailable item — follow up',vendor:'Sample Restaurant',itemCount:1};
-async function mock(page:Page,locale='en',withAlerts=false){
+async function mock(page:Page,locale='en',withAlerts=false,permissions=['VIEW_ORDERS','MANAGE_ORDER_FULFILMENT','MANAGE_ORDER_ISSUES','MANAGE_HATLY_SERVICE_PRICING','VERIFY_MANUAL_PAYMENTS','ASSIGN_REASSIGN_ORDERS','CORRECT_ORDER_ADDRESS','VIEW_FINANCIALS']){
   await page.addInitScript(({locale})=>{
     localStorage.setItem('hatly_dashboard_user',JSON.stringify({sub:'sample-admin',role:'ADMIN',phone:'00000000000',fullName:'Test operator'}));
     localStorage.setItem('hatly_dashboard_locale',locale);
@@ -29,7 +29,7 @@ async function mock(page:Page,locale='en',withAlerts=false){
     const headers={'access-control-allow-origin':'http://127.0.0.1:3137','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'content-type,x-csrf-token'};
     if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
     let data:any=[];
-    if(p==='/admin/me/permissions')data={role:'ADMIN',permissions:['VIEW_ORDERS','MANAGE_ORDER_FULFILMENT','MANAGE_ORDER_ISSUES','MANAGE_HATLY_SERVICE_PRICING','VERIFY_MANUAL_PAYMENTS','ASSIGN_REASSIGN_ORDERS','CORRECT_ORDER_ADDRESS','VIEW_FINANCIALS']};
+    if(p==='/admin/me/permissions')data={role:'ADMIN',permissions};
     else if(p===`/admin/orders/${id}`)data=detail;
     else if(p===`/admin/orders/${id}/address-corrections`)data=[correction];
     else if(p===`/admin/orders/${id}/timeline`)data=[{ref:'unique-history',kind:'FINANCIAL',title:'Historic ledger event',at,amountMinor:500}];
@@ -196,8 +196,11 @@ test('dedicated views share compact navigation, counts and real action entry poi
  for(const name of ['Operations Workspace','Order Outcomes','All Orders','Payment Records','Alerts','Notifications','Notification setup']) await expect(nav.getByRole('link',{name:new RegExp('^'+name)})).toBeVisible();
  await expect(nav.getByTestId('section-tabs-more')).toHaveCount(0);
  const rail=page.getByTestId('workspace-queue-rail');
- await rail.getByRole('link',{name:'Store overview'}).click();
+ await rail.getByTestId('workspace-view-stores-now').click();
  await expect(page).toHaveURL(/stores-now$/);
+ await expect(rail.getByTestId('workspace-view-stores-now')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
+ await expect(rail.getByTestId('board-filter-VERIFY_TRANSFER')).toContainText('1');
  await expect(page.getByTestId('operations-banner')).toHaveCount(0);
  await expect(page.getByTestId('ops-alarm-bar')).toBeVisible();
  await expect(page.getByTestId('sn-summary')).toContainText('1 not accepted after 5 min');
@@ -205,7 +208,9 @@ test('dedicated views share compact navigation, counts and real action entry poi
  await expect(page.getByTestId('sn-call')).toBeVisible();
  expect((await page.getByTestId('sn-summary').boundingBox())!.height).toBeLessThan(60);
  await page.screenshot({path:testInfo.outputPath('specialized-stores.png'),fullPage:true});
- await page.getByTestId('section-subtabs').getByRole('link',{name:'Dispatch',exact:true}).click();
+ await rail.getByTestId('board-other-assign-errors').click();
+ await expect(rail.getByTestId('board-other-assign-errors')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
  await expect(page.getByTestId('ct-urgent')).toBeVisible();
  await expect(page.getByTestId('ct-kpis')).toHaveCount(0);
  await expect(page.getByTestId('ct-operations')).toHaveCount(0);
@@ -220,7 +225,9 @@ test('dedicated views share compact navigation, counts and real action entry poi
  await page.getByTestId('ct-tools-toggle').click();
  await expect(page.getByRole('button',{name:'Save this view'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Export visible rows (CSV)'})).toBeVisible();
- await page.getByTestId('section-subtabs').getByRole('link',{name:/^Transfer verification/}).click();
+ await rail.getByTestId('workspace-view-manual-transfer').click();
+ await expect(rail.getByTestId('workspace-view-manual-transfer')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
  const transfer=page.getByTestId('transfer-HT-100145');
  await expect(transfer).toContainText('200.00');
  await expect(transfer.getByTestId('transfer-rest')).toContainText('45.00');
@@ -231,18 +238,36 @@ test('dedicated views share compact navigation, counts and real action entry poi
  await transfer.getByRole('button',{name:'Approve',exact:true}).click();
  await expect(page.getByRole('dialog')).toContainText('Confirm Hatly received');
  await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
- await page.getByTestId('section-subtabs').getByRole('link',{name:'Exceptions',exact:true}).click();
+ await rail.getByTestId('board-other-exceptions').click();
+ await expect(rail.getByTestId('board-other-exceptions')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
  await expect(page.getByTestId('exception-tab-AWAITING_OPERATIONS')).toContainText('3');
  await page.getByTestId('exception-tab-AWAITING_OPERATIONS').click();
  await expect(page.getByTestId('exception-tab-AWAITING_OPERATIONS')).toHaveAttribute('aria-selected','true');
  await expect(page.getByRole('button',{name:'Open',exact:true})).toBeVisible();
  await expect(page.getByTestId('operations-banner')).toHaveCount(0);
  await page.screenshot({path:testInfo.outputPath('specialized-exceptions.png'),fullPage:true});
+ await rail.getByTestId('board-filter-PRICE').click();
+ await expect(page).toHaveURL(/operations\?queue=PRICE$/);
+ await expect(rail.getByTestId('board-filter-PRICE')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('board-row-HT-100145')).toBeVisible();
+ await page.goBack();
+ await expect(rail.getByTestId('board-other-exceptions')).toHaveAttribute('aria-current','page');
+ await rail.getByTestId('board-filter-NEW').click();
+ await expect(page).toHaveURL(/operations\?queue=NEW$/);
+ await expect(rail.getByTestId('board-filter-NEW')).toHaveAttribute('aria-current','page');
+ await expect(page.getByTestId('board-row-HT-100145')).toHaveCount(0);
 });
 test('Arabic phone dedicated views wrap without page overflow; actions stay visible',async({page},testInfo)=>{
  await page.setViewportSize({width:390,height:844}); await mock(page,'ar');
+ await page.goto('/operations');
+ const select = page.getByTestId('mobile-work-queue');
+ await expect(select).toBeVisible();
  for(const [path, tid] of [['stores-now','sn-part-s1'],['control-tower','ct-row-HT-100145'],['manual-transfer','transfer-HT-100145'],['exceptions','exception-tab-AWAITING_OPERATIONS']]){
-   await page.goto('/'+path);
+   await select.selectOption('/'+path);
+   await expect(page).toHaveURL(new RegExp('/'+path+'$'));
+   await expect(select).toHaveValue('/'+path);
+   await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
    await expect(page.getByTestId(tid)).toBeVisible();
    await expect(page.locator('html')).toHaveAttribute('dir','rtl');
    await expect(page.getByTestId('section-tabs-more')).toHaveCount(0);
@@ -250,4 +275,38 @@ test('Arabic phone dedicated views wrap without page overflow; actions stay visi
    expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),path).toBeLessThanOrEqual(1);
    await page.screenshot({path:testInfo.outputPath(path+'-ar-mobile.png'),fullPage:true});
  }
+});
+
+
+test('medium desktop pane switches wide dispatch and exception tables to usable cards',async({page},testInfo)=>{
+ await page.setViewportSize({width:1280,height:900}); await mock(page);
+ await page.goto('/control-tower');
+ await expect(page.getByTestId('workspace-queue-rail')).toBeVisible();
+ await expect(page.getByTestId('ct-cards')).toBeVisible();
+ await expect(page.getByTestId('ct-table')).toHaveCount(0);
+ await expect(page.getByTestId('ct-row-HT-100145').getByTestId('ct-action-HT-100145')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+ await page.screenshot({path:testInfo.outputPath('dispatch-medium-desktop.png'),fullPage:true});
+ await page.getByTestId('board-other-exceptions').click();
+ await expect(page.getByRole('button',{name:'Open',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+ await page.screenshot({path:testInfo.outputPath('exceptions-medium-desktop.png'),fullPage:true});
+ await page.setViewportSize({width:1600,height:1000});
+ await page.getByTestId('board-other-assign-errors').click();
+ await expect(page.getByTestId('ct-table')).toBeVisible();
+ await expect(page.getByTestId('ct-cards')).toHaveCount(0);
+});
+test('transfer-only role retains its permitted view without loading or exposing order queues',async({page})=>{
+ const requested:string[]=[];
+ page.on('request', r=>requested.push(r.url()));
+ await mock(page,'en',false,['VERIFY_MANUAL_PAYMENTS']);
+ await page.goto('/manual-transfer');
+ const rail=page.getByTestId('workspace-queue-rail');
+ await expect(rail.getByTestId('workspace-view-manual-transfer')).toHaveAttribute('aria-current','page');
+ await expect(rail.getByTestId('board-filter-all')).toHaveCount(0);
+ await expect(rail.getByTestId('workspace-view-stores-now')).toHaveCount(0);
+ await expect(rail.getByTestId('board-other-assign-errors')).toHaveCount(0);
+ await expect(rail.getByTestId('board-other-exceptions')).toHaveCount(0);
+ await expect(page.getByTestId('transfer-HT-100145')).toBeVisible();
+ expect(requested.some(url=>url.includes('/admin/operations/board') || url.includes('/admin/order-exceptions/summary'))).toBe(false);
 });

@@ -279,9 +279,11 @@ export interface Column<T> {
  * Server-paginated table. ≥ md: a real <table> (horizontal scroll when needed). < md: one card per row, every column labelled.
  * Loading shows skeleton rows, errors show a retry, an empty result is explicit (never a blank panel).
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard, rowProps, compact = false }: {
+export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard, rowProps, compact = false, forceCards = false }: {
   columns: Column<T>[]; rows: T[] | undefined; rowKey: (r: T) => string; loading?: boolean; error?: string | null; status?: number | null; onRetry?: () => void; emptyTitle?: string; emptyHint?: string; onRowClick?: (r: T) => void; footer?: ReactNode;
   compact?: boolean;
+  /** Force the existing card layout when a parent pane is narrower than the viewport. */
+  forceCards?: boolean;
   /** Phone layout: a purpose-built compact card per row instead of one labelled line per column. */
   renderCard?: (r: T) => ReactNode;
   /** Extra row attributes (e.g. drag to sort from `useDragSort().rowProps`); its className is added to the row's own. */
@@ -293,7 +295,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, status, on
   if (!rows || rows.length === 0) return <EmptyState compact={compact} title={emptyTitle ?? t('No results', 'لا توجد نتائج')} hint={emptyHint ?? t('Try changing or clearing the filters.', 'جرّب تغيير الفلاتر أو مسحها.')} />;
   return (
     <div className={loading ? 'opacity-60 transition-opacity' : ''}>
-      <div className="hidden overflow-x-auto md:block">
+      <div className={forceCards ? "hidden" : "hidden overflow-x-auto md:block"}>
         <table className="min-w-full text-sm">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50 text-xs uppercase tracking-wide text-gray-500">
@@ -310,7 +312,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, status, on
           {footer}
         </table>
       </div>
-      <ul className="divide-y divide-gray-100 md:hidden">
+      <ul className={`divide-y divide-gray-100 ${forceCards ? "" : "md:hidden"}`}>
         {rows.map((r) => (
           <li key={rowKey(r)} {...(rowProps?.(r) ?? {})} onClick={onRowClick ? () => onRowClick(r) : undefined} className={`px-3 py-3 ${renderCard ? '' : 'space-y-1'} ${onRowClick ? 'cursor-pointer active:bg-gray-50' : ''} ${rowProps?.(r)?.className ?? ''}`}>
             {renderCard ? renderCard(r) : columns.map((c) => (

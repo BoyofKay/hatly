@@ -21,6 +21,7 @@ import { OpsAlarmBar, OpsAlarmProvider } from '../alerts/OpsAlarm';
 import { forgetThisDevice } from '../../lib/alerts/push-client';
 import { OpsShellContext } from './ops-shell-context';
 import { ChangePasswordModal } from '../account/ChangePasswordModal';
+import { WorkspaceLayout, isWorkspacePath } from '../operations/WorkspaceLayout';
 
 const ICONS: Record<string, ReactNode> = {
   home: <><path d="M3 11l9-7 9 7" /><path d="M5 10v10h14V10" /><path d="M10 20v-6h4v6" /></>,
@@ -242,7 +243,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   const moreTabs = here.group ? here.group.items.filter((i) => i.more && here.item?.href !== i.href) : [];
   const subItems = here.group && here.item?.sub ? here.group.items.filter((i) => i.sub?.id === here.item!.sub!.id) : [];
   const ordersTabs = here.group?.id === 'orders';
-  const subTabs = subItems.length > 1 && pathname !== '/operations' ? (
+  const workspacePath = isWorkspacePath(pathname);
+  const subTabs = subItems.length > 1 && !workspacePath ? (
     <nav aria-label={t('Section sub-pages', 'صفحات فرعية')} data-testid="section-subtabs" className={ordersTabs ? "-mt-2 mb-3" : "-mt-4 mb-5"}>
       <ul className={`flex gap-1 rounded-lg bg-gray-100 p-1 ${settingsTabs || ordersTabs ? 'flex-wrap' : 'overflow-x-auto'}`}>
         {subItems.map((i) => {
@@ -330,7 +332,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         {/* Stage 5: the Operations board shows these facts itself (its "Other work" strip), so the banner steps aside wherever the board is on screen. */}
         {!boardShown && !['/operations', '/control-tower', '/stores-now', '/manual-transfer', '/exceptions', '/order-management', '/home', '/order-outcomes', '/failed-deliveries', '/refund-requests', '/refunds'].some((p) => pathname === p) && <OperationsBanner facts={operations} />}
         <OpsShellContext.Provider value={shellCtx}>
-          <main className={ordersTabs ? "min-w-0 flex-1 p-3 sm:px-5 sm:py-3" : "min-w-0 flex-1 p-4 sm:p-6 lg:p-8"}>{tabs}{children}</main>
+          <main className={ordersTabs ? "min-w-0 flex-1 p-3 sm:px-5 sm:py-3" : "min-w-0 flex-1 p-4 sm:p-6 lg:p-8"}>{tabs}{workspacePath ? <WorkspaceLayout>{children}</WorkspaceLayout> : children}</main>
         </OpsShellContext.Provider>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />
