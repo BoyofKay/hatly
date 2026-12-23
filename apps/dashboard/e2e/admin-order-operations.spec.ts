@@ -89,6 +89,7 @@ test.describe('Admin order operations', () => {
 
   test('the Control Tower shows the operations facts and every open alert by its reason', async ({ page }) => {
     await page.goto('/control-tower');
+    await page.getByTestId('ct-operational-details-toggle').click();
     const card = page.getByTestId('ct-operations');
     await expect(card).toBeVisible();
     await expect(card.getByTestId('ct-action-required')).toHaveText(/^\d+$/);

@@ -17,7 +17,7 @@ import {
 import { DispatchAlert, assignDriver, listDispatchAlerts } from '../../../lib/api/admin-dispatch';
 import { fetchAdminChanges } from '../../../lib/api/changes';
 import { useChangeFeed } from '../../../lib/changes/use-change-feed';
-import { Badge, Button, Card, ConfirmDialog, KpiCard, Modal, PageHeader, StatusPill } from '../../../components/ui';
+import { Badge, Button, Card, ConfirmDialog, Modal, PageHeader, StatusPill } from '../../../components/ui';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 import { useIsMobile, useMediaQuery } from '../../../lib/ui/use-media-query';
@@ -296,7 +296,6 @@ function ControlTowerScreen() {
 
   const pages = deliveries ? Math.max(1, Math.ceil(deliveries.meta.total / deliveries.meta.limit)) : 1;
   const at = summary?.attention;
-  const hot = (n: number) => (n > 0 ? 'bad' : 'neutral') as 'bad' | 'neutral';
   const canAct = (r: ControlTowerDeliveryRow) => r.status === 'READY_FOR_PICKUP' || r.status === 'ASSIGNED_TO_DRIVER';
   const actionLabel = (r: ControlTowerDeliveryRow) => (r.status === 'ASSIGNED_TO_DRIVER' ? tt('Reassign driver', 'إعادة إسناد السائق') : tt('Assign a driver', 'إسناد سائق'));
 
@@ -313,13 +312,12 @@ function ControlTowerScreen() {
   const toneCls: Record<string, string> = { red: 'bg-red-600 text-white', amber: 'bg-amber-500 text-white', blue: 'bg-blue-600 text-white', gray: 'bg-gray-300 text-gray-800' };
 
   const fleetLine = summary?.drivers && (
-    <Link href="/drivers" data-testid="ct-drivers" className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm shadow-sm">
-      <span className="font-medium">{tt('Drivers', 'السائقون')}</span>
-      <span className="flex items-center gap-3 text-xs text-gray-600">
-        <span><b className="text-green-700">{summary.drivers.onlineAndAvailable}</b> {tt('free', 'متاح')}</span>
-        <span><b>{summary.drivers.onlineBusy}</b> {tt('busy', 'مشغول')}</span>
-        <span><b>{summary.drivers.offline}</b> {tt('offline', 'غير متصل')}</span>
-      </span>
+    <Link href="/drivers" data-testid="ct-drivers" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-600 hover:underline">
+      <b className="text-gray-900">{t('ctDrivers')}: {summary.drivers.approved}</b>
+      <span><b className={summary.drivers.onlineAndAvailable ? 'text-green-700' : 'text-amber-800'}>{summary.drivers.onlineAndAvailable}</b> {t('ctDriversAvailable')}</span>
+      <span><b>{summary.drivers.onlineBusy}</b> {t('ctDriversBusy')}</span>
+      <span><b>{summary.drivers.offline}</b> {t('ctDriversOffline')}</span>
+      <span><b>{summary.drivers.pendingVerification}</b> {t('ctDriversPending')}</span>
     </Link>
   );
 
@@ -338,7 +336,7 @@ function ControlTowerScreen() {
   );
 
   const tabs = (
-    <div role="tablist" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 text-sm md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0">
+    <div role="tablist" className="flex flex-wrap gap-1.5 text-sm">
       {CONTROL_TOWER_STAGES.map((s) => (
         <button
           key={s}
@@ -399,10 +397,10 @@ function ControlTowerScreen() {
   );
 
   return (
-    <div className="space-y-4 md:space-y-5">
+    <div className="space-y-2">
       <PageHeader
         title={t('ctTitle')}
-        subtitle={isMobile ? undefined : tt('One place to see what needs a person right now: orders waiting for a driver, released or late, failed deliveries, and the fleet. Press ? for shortcuts.', 'مكان واحد لما يحتاج إلى شخص الآن: الطلبات التي تنتظر سائقًا أو أُعيدت أو تأخرت، والتوصيلات الفاشلة، والأسطول. اضغط ? للاختصارات.')}
+        compact
         actions={
           <>
             {summary && (
@@ -433,152 +431,53 @@ function ControlTowerScreen() {
       )}
       {!summaryError && !summary && <p className="text-gray-500">{t('loading')}</p>}
 
-      {summary && at && isMobile && (
-        <>
-          {/* PHONE: urgent items first, as large tappable rows; the fleet in one line; everything else folded away. */}
-          <section className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm" data-testid="ct-attention">
-            <h2 className="mb-2 text-sm font-semibold text-gray-900">{t('ctNeedsAttention')}</h2>
-            <ul className="divide-y divide-gray-100" data-testid="ct-urgent">
-              {urgent.map((u) => {
-                const inner = (
-                  <>
-                    <span className={`inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full px-2 text-sm font-bold tabular-nums ${u.n > 0 ? toneCls[u.tone] : toneCls.gray}`}>{u.n}</span>
-                    <span className="min-w-0 flex-1 text-sm text-gray-900">{u.label}</span>
-                    {(u.go || u.href) && <span aria-hidden className="text-gray-400 rtl:rotate-180">›</span>}
-                  </>
-                );
-                const cls = 'flex min-h-[52px] w-full items-center gap-3 py-2 text-start';
-                const tid = u.id === 'awaiting' ? 'ct-awaiting' : u.id === 'released' ? 'ct-released' : u.id === 'deadline' ? 'ct-past-deadline' : u.id === 'failed' ? 'ct-failed' : 'ct-pickup-ready';
-                return (
-                  <li key={u.id} data-testid={tid}>
-                    {u.go ? <button className={cls} onClick={u.go}>{inner}</button> : u.href ? <Link href={u.href} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>}
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="mt-2 text-xs text-gray-600" data-testid="ct-auto-dispatch">
-              {t('ctAutoDispatch')}: <span className={summary.automaticDispatchEnabled ? 'font-medium text-green-700' : 'font-medium text-amber-800'}>{summary.automaticDispatchEnabled ? t('ctOn') : t('ctOff')}</span>
-            </p>
-          </section>
-          {fleetLine}
-          <button type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="flex min-h-[48px] w-full items-center justify-between rounded-xl border border-gray-200 bg-white px-3 text-sm font-medium shadow-sm">
-            {tt('More operational details', 'مزيد من التفاصيل التشغيلية')}<span aria-hidden>{moreOpen ? '▴' : '▾'}</span>
-          </button>
+      {summary && at && (
+        <section className="space-y-1 rounded-lg border border-gray-200 bg-white px-3 py-2" data-testid="ct-attention">
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-0.5" data-testid="ct-urgent" aria-label={t('ctNeedsAttention')}>
+            {urgent.map((u) => {
+              const inner = <><b className={`inline-flex min-w-[1.5rem] justify-center rounded px-1.5 py-0.5 text-xs font-bold tabular-nums ${u.n > 0 ? toneCls[u.tone] : 'bg-gray-100 text-gray-600'}`}>{u.n}</b><span>{u.label}</span></>;
+              const cls = 'inline-flex min-h-[40px] items-center gap-1.5 text-start text-sm md:min-h-[28px]';
+              const tid = u.id === 'awaiting' ? 'ct-awaiting' : u.id === 'released' ? 'ct-released' : u.id === 'deadline' ? 'ct-past-deadline' : u.id === 'failed' ? 'ct-failed' : 'ct-pickup-ready';
+              return <li key={u.id} data-testid={tid}>{u.go ? <button className={cls + ' hover:underline'} onClick={u.go}>{inner}</button> : u.href ? <Link href={u.href} className={cls + ' hover:underline'}>{inner}</Link> : <div className={cls}>{inner}</div>}</li>;
+            })}
+          </ul>
+          {(summary.operations?.openDispatchAlerts?.ASSIGNMENT_ERROR ?? 0) > 0 && <p className="text-xs font-medium text-red-700">{summary.operations?.openDispatchAlerts.ASSIGNMENT_ERROR} {t('opReason_ASSIGNMENT_ERROR')}</p>}
+          {at.releasedAwaitingManualAssignment > 0 && <p className="text-xs text-red-700">{t('ctReleasedAwaitingManualHelp')}</p>}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-100 pt-1.5">
+            <p className="text-sm text-gray-600" data-testid="ct-auto-dispatch">{t('ctAutoDispatch')}: <span className={summary.automaticDispatchEnabled ? 'font-medium text-green-700' : 'font-medium text-amber-800'}>{summary.automaticDispatchEnabled ? t('ctOn') : t('ctOff')}</span></p>
+            {fleetLine}
+            <button data-testid="ct-operational-details-toggle" type="button" aria-expanded={moreOpen} onClick={() => setMoreOpen((v) => !v)} className="ms-auto min-h-[40px] text-sm font-medium text-hatly-orangeDark hover:underline md:min-h-[28px]">
+              {tt('Operational details', 'التفاصيل التشغيلية')} <span aria-hidden>{moreOpen ? '▴' : '▾'}</span>
+            </button>
+          </div>
           {moreOpen && (
-            <div className="space-y-3">
+            <div className="space-y-2 border-t border-gray-100 pt-2">
+              <p className="text-xs text-gray-600">{t('ctAwaitingAssignment')}: {at.awaitingWithOpenNoDriverAlert} {t('ctAwaitingWithAlert')} · {at.awaitingWithoutAlert} {t('ctAwaitingWithoutAlert')}</p>
+              {at.awaitingWithoutAlert > 0 && <p className="text-xs text-gray-600">{t('ctAwaitingWithoutAlertHelp')}</p>}
               {summary.operations && <OperationsFactsCard facts={summary.operations} />}
-              <section className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm" data-testid="ct-by-status">
-                <h2 className="mb-2 text-sm font-semibold text-gray-900">{t('ctActiveOrders')}</h2>
-                <div className="flex flex-wrap gap-2 text-sm">
-                  {Object.entries(summary.ordersByStatus).map(([status, count]) => (
-                    <Link key={status} href={`/order-management?status=${status}`} className="inline-flex min-h-[40px] items-center rounded-lg border border-gray-200 bg-gray-50 px-3" data-testid={`ct-status-${status}`}>{status.replace(/_/g, ' ')}: <b className="ms-1">{count}</b></Link>
-                  ))}
-                </div>
+              <section data-testid="ct-by-status" className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+                <h2 className="font-semibold text-gray-900">{t('ctActiveOrders')}</h2>
+                {Object.entries(summary.ordersByStatus).map(([status, count]) => <Link key={status} href={`/order-management?status=${status}`} className="inline-flex items-center gap-1 py-1 hover:underline" data-testid={`ct-status-${status}`}>{status.replace(/_/g, ' ')}: <b>{count}</b></Link>)}
               </section>
             </div>
           )}
-        </>
-      )}
-
-      {summary && at && !isMobile && (
-        <>
-          <div className="grid grid-cols-3 gap-3 xl:grid-cols-6" data-testid="ct-kpis">
-            <KpiCard label={tt('Waiting for a driver', 'بانتظار سائق')} value={at.awaitingAssignment} tone={hot(at.awaitingAssignment)} />
-            <KpiCard label={tt('Released by a driver', 'أعادها سائق')} value={at.releasedAwaitingManualAssignment} tone={hot(at.releasedAwaitingManualAssignment)} />
-            <KpiCard label={tt('Past accept deadline', 'تجاوزت مهلة القبول')} value={at.assignedPastAcceptDeadline} tone={hot(at.assignedPastAcceptDeadline)} />
-            <KpiCard label={tt('Failed, unresolved', 'فاشلة غير محسومة')} value={at.failedDeliveriesUnresolved} tone={hot(at.failedDeliveriesUnresolved)} />
-            <KpiCard label={tt('Pickup ready', 'جاهزة للاستلام')} value={at.readyForCustomerPickup} />
-            <KpiCard label={tt('Drivers available', 'سائقون متاحون')} value={summary.drivers ? summary.drivers.onlineAndAvailable : '—'} tone={summary.drivers && summary.drivers.onlineAndAvailable === 0 ? 'bad' : 'neutral'} />
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:col-span-2" data-testid="ct-attention">
-              <h2 className="text-sm font-semibold text-gray-900">{t('ctNeedsAttention')}</h2>
-              <ul className="mt-3 space-y-3 text-sm">
-                <li data-testid="ct-awaiting">
-                  <button className="text-start hover:underline" onClick={() => { setStage('AWAITING_ASSIGNMENT'); setReleasedOnly(false); setPage(1); }}>
-                    <b>{at.awaitingAssignment}</b> {t('ctAwaitingAssignment')}
-                  </button>
-                  <span className="ms-2 text-gray-500">
-                    ({at.awaitingWithOpenNoDriverAlert} {t('ctAwaitingWithAlert')} · {at.awaitingWithoutAlert} {t('ctAwaitingWithoutAlert')})
-                  </span>
-                  {at.awaitingWithoutAlert > 0 && <p className="text-xs text-gray-500">{t('ctAwaitingWithoutAlertHelp')}</p>}
-                </li>
-                <li data-testid="ct-released">
-                  <button
-                    className={`text-start hover:underline ${at.releasedAwaitingManualAssignment > 0 ? 'font-medium text-red-700' : ''}`}
-                    onClick={() => { setStage('AWAITING_ASSIGNMENT'); setReleasedOnly(true); setPage(1); }}
-                  >
-                    <b>{at.releasedAwaitingManualAssignment}</b> {t('ctReleasedAwaitingManual')}
-                  </button>
-                  {at.releasedAwaitingManualAssignment > 0 && <p className="text-xs text-red-700">{t('ctReleasedAwaitingManualHelp')}</p>}
-                </li>
-                <li data-testid="ct-past-deadline"><b>{at.assignedPastAcceptDeadline}</b> {t('ctPastDeadline')}</li>
-                <li data-testid="ct-failed">
-                  <Link href="/failed-deliveries" className="hover:underline"><b>{at.failedDeliveriesUnresolved}</b> {t('ctFailedUnresolved')}</Link>
-                </li>
-                <li data-testid="ct-pickup-ready">
-                  <Link href="/order-management?view=readyPickup" className="hover:underline"><b>{at.readyForCustomerPickup}</b> {t('ctReadyForCustomerPickup')}</Link>
-                </li>
-                <li data-testid="ct-auto-dispatch">
-                  {t('ctAutoDispatch')}:{' '}
-                  <span className={summary.automaticDispatchEnabled ? 'font-medium text-green-700' : 'font-medium text-amber-800'}>{summary.automaticDispatchEnabled ? t('ctOn') : t('ctOff')}</span>
-                </li>
-              </ul>
-            </section>
-
-            {summary.drivers && (
-              <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm" data-testid="ct-drivers">
-                <h2 className="text-sm font-semibold text-gray-900">
-                  <Link href="/drivers" className="hover:underline">{t('ctDrivers')}: {summary.drivers.approved}</Link>
-                </h2>
-                <ul className="mt-3 space-y-2 text-sm">
-                  <li className="flex justify-between"><span>{t('ctDriversAvailable')}</span><b className="tabular-nums">{summary.drivers.onlineAndAvailable}</b></li>
-                  <li className="flex justify-between"><span>{t('ctDriversBusy')}</span><b className="tabular-nums">{summary.drivers.onlineBusy}</b></li>
-                  <li className="flex justify-between"><span>{t('ctDriversOffline')}</span><b className="tabular-nums">{summary.drivers.offline}</b></li>
-                  <li className="flex justify-between"><span>{t('ctDriversPending')}</span><b className="tabular-nums">{summary.drivers.pendingVerification}</b></li>
-                </ul>
-              </section>
-            )}
-
-            {summary.operations && (
-              <div className="lg:col-span-3">
-                <OperationsFactsCard facts={summary.operations} />
-              </div>
-            )}
-
-            <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm lg:col-span-3" data-testid="ct-by-status">
-              <h2 className="text-sm font-semibold text-gray-900">{t('ctActiveOrders')}</h2>
-              <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                {Object.entries(summary.ordersByStatus).map(([status, count]) => (
-                  <Link key={status} href={`/order-management?status=${status}`} className="rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1 hover:bg-white hover:shadow-sm" data-testid={`ct-status-${status}`}>
-                    {status.replace(/_/g, ' ')}: <b>{count}</b>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          </div>
-        </>
+        </section>
       )}
 
       {/* ---- deliveries ---- */}
       <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="space-y-3 border-b border-gray-100 p-3 md:flex md:flex-wrap md:items-center md:justify-between md:gap-3 md:space-y-0">
+        <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 p-2">
           <h2 className="text-sm font-semibold text-gray-900">{t('ctDeliveries')}</h2>
           {tabs}
           {searchForm}
         </div>
 
-        {isMobile ? (
-          <div className="border-b border-gray-100 bg-gray-50/60 px-3 py-2">
-            <button type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)} className="flex min-h-[40px] w-full items-center justify-between text-xs font-medium text-gray-700">
-              {tt('Saved views and export', 'العروض المحفوظة والتصدير')}<span aria-hidden>{toolsOpen ? '▴' : '▾'}</span>
-            </button>
-            {toolsOpen && <div className="pt-2">{toolsBar}</div>}
-          </div>
-        ) : (
-          <div className="border-b border-gray-100 bg-gray-50/60 px-3 py-2">{toolsBar}</div>
-        )}
+        <div className="border-b border-gray-100 px-3">
+          <button data-testid="ct-tools-toggle" type="button" aria-expanded={toolsOpen} onClick={() => setToolsOpen((v) => !v)} className="min-h-[40px] text-xs font-medium text-gray-700 hover:underline md:min-h-[28px]">
+            {tt('Saved views and export', 'العروض المحفوظة والتصدير')} <span aria-hidden>{toolsOpen ? '▴' : '▾'}</span>
+          </button>
+          {toolsOpen && <div className="pb-2">{toolsBar}</div>}
+        </div>
 
         {releasedOnly && (
           <div className="flex items-center gap-2 border-b border-red-100 bg-red-50 px-3 py-2 text-sm text-red-800" data-testid="ct-released-filter">
@@ -597,7 +496,7 @@ function ControlTowerScreen() {
         )}
         {!deliveriesError && deliveries === null && <p className="p-3 text-gray-500">{t('loading')}</p>}
         {deliveries && deliveries.data.length === 0 && !deliveriesError && (
-          <p data-testid="ct-empty" className="p-6 text-center text-sm text-gray-500">{search ? t('ctEmptySearch') : t('ctEmpty')}</p>
+          <p data-testid="ct-empty" className="p-4 text-center text-sm text-gray-500">{search ? t('ctEmptySearch') : t('ctEmpty')}</p>
         )}
         {driversError && canAssign && <p className="px-3 pt-2 text-xs text-red-600">{driversError}</p>}
 
@@ -718,7 +617,7 @@ function ControlTowerScreen() {
 
       {/* ---- dispatch alerts (dispatchers only — same permission as the endpoint) ---- */}
       {canAssign && (
-        <section className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm md:p-4" data-testid="ct-alerts">
+        <section className="rounded-lg border border-gray-200 bg-white p-3" data-testid="ct-alerts">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-gray-900">{t('ctAlerts')}</h2>
             <label className="flex min-h-[40px] items-center gap-1.5 text-sm md:min-h-0">
