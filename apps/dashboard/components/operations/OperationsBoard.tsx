@@ -5,8 +5,6 @@ import { unreadByOrder } from '../../lib/notifications/group-by-order';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useApi } from '../../lib/ui/api';
-import { useChangeFeed } from '../../lib/changes/use-change-feed';
-import { fetchAdminChanges } from '../../lib/api/changes';
 import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
 import { apiErrorMessage } from '../../lib/api/errors';
@@ -24,9 +22,10 @@ import { Drawer } from '../ui/Drawer';
 import { OrderDetailView } from '../orders/OrderDetailView';
 import { CasePanel } from './ExceptionCasePanel';
 import { ManualTransferQueue } from './ManualTransferQueue';
-import { isActiveWorkspaceOrder, matchesWorkspaceQueue, type WorkspaceQueue } from '../../lib/orders/workspace-queues';
+import { matchesWorkspaceQueue } from '../../lib/orders/workspace-queues';
+import { useWorkspace, WORKSPACE_FILTERS } from './WorkspaceLayout';
 import { PAYMENT_STATUS, PAYMENT_METHOD, ORDER_STATUS, label } from '../../lib/admin/labels';
-import { useBoardShown, useShellFacts } from '../shell/ops-shell-context';
+import { useBoardShown } from '../shell/ops-shell-context';
 
 /**
  * Operations board (stage 1 of the Admin simplification, 2026-11-13): every live order in ONE list, most urgent first, with the next step
@@ -50,19 +49,6 @@ const REASON: Record<Reason, { en: string; ar: string; tone: string; bar: string
   PREPARING: { en: 'In preparation', ar: 'قيد التحضير', tone: 'bg-gray-100 text-gray-700', bar: 'bg-gray-300' },
   WITH_DRIVER: { en: 'With the driver', ar: 'مع المندوب', tone: 'bg-green-50 text-green-800', bar: 'bg-green-500' },
 };
-const FILTERS: Array<{ id: WorkspaceQueue; en: string; ar: string }> = [
-  { id: 'urgent', en: 'Needs action', ar: 'يحتاج إجراء' },
-  { id: 'all', en: 'All live', ar: 'كل الطلبات الجارية' },
-  { id: 'NEW', en: 'New', ar: 'جديدة' },
-  { id: 'PRICE', en: 'Pricing', ar: 'التسعير' },
-  { id: 'VERIFY_TRANSFER', en: 'Transfers', ar: 'التحويلات' },
-  { id: 'STORES', en: 'Stores', ar: 'المتاجر' },
-  { id: 'DISPATCH', en: 'Dispatch attention', ar: 'الإسناد يحتاج متابعة' },
-  { id: 'NEEDS_DRIVER', en: 'Ready to assign', ar: 'جاهزة للإسناد' },
-  { id: 'PREPARING', en: 'Preparing', ar: 'قيد التحضير' },
-  { id: 'WITH_DRIVER', en: 'Delivery / collection', ar: 'التوصيل / الاستلام' },
-  { id: 'EXCEPTIONS', en: 'Exceptions', ar: 'الاستثناءات' },
-];
 const SEG_STATUS: Record<string, [string, string]> = {
   PENDING: ['waiting to accept', 'بانتظار القبول'], CONFIRMED: ['accepted', 'مقبول'], PREPARING: ['preparing', 'قيد التحضير'],
   READY_FOR_PICKUP: ['ready', 'جاهز'], CANCELLED: ['rejected', 'مرفوض'], PICKED_UP: ['picked up', 'تم الاستلام'],
@@ -85,31 +71,6 @@ export function OperationsBoard() {
   );
 }
 
-/** Dedicated workflows are different from the board's live-order filters. Case/alert counts are all-system counts. */
-function OperationalViews() {
-  const { t } = useLang();
-  const { can } = usePermissions();
-  const facts = useShellFacts();
-  const exceptions = useApi<any>('/admin/order-exceptions/summary', undefined, { refreshInterval: 30_000 });
-  const alerts = useApi<any[]>('/admin/alerts', undefined, { refreshInterval: 60_000 });
-  const ex = exceptions.data;
-  const openAlerts = (alerts.data ?? []).filter((a) => !a.acknowledged).length;
-  const assignments = facts?.openDispatchAlerts?.ASSIGNMENT_ERROR ?? 0;
-  const linkCls = 'flex min-h-[32px] items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100';
-  return <div className="flex flex-wrap items-center gap-x-1 lg:block lg:border-t lg:border-gray-200 lg:pt-2" data-testid="board-other-work">
-    <p className="hidden lg:block px-2 pb-1 text-xs font-semibold text-gray-500">{t('Dedicated views','عروض متخصصة')}</p>
-    <Link href="/stores-now" className={linkCls}>{t('Store overview','نظرة المتاجر')}</Link>
-    <Link href="/control-tower" className={linkCls} data-testid="board-other-assign-errors">
-      <span>{t('Driver control tower','مركز متابعة المندوبين')}{assignments > 0 && <span className="block text-red-700">{t('Assignment errors','أخطاء الإسناد')}: {assignments}</span>}</span>
-    </Link>
-    {can('VERIFY_MANUAL_PAYMENTS') && <Link href="/manual-transfer" className={linkCls}>{t('Transfer verification','التحقق من التحويل')}</Link>}
-    <Link href="/exceptions" className={linkCls} data-testid="board-other-exceptions">
-      <span>{t('Exception cases','حالات الاستثناء')}{ex && <span className={`block text-[11px] leading-snug ${(ex.awaitingOperations ?? 0) > 0 || (ex.escalated ?? 0)>0 ? "text-red-700" : "text-gray-500"}`}>{t('Awaiting operations','بانتظار العمليات')}: {ex.awaitingOperations ?? 0}{(ex.escalated ?? 0) > 0 && <> · {t('Escalated','مُصعَّدة')}: {ex.escalated}</>}</span>}</span>
-    </Link>
-    {openAlerts > 0 && <Link href="/alerts" className={linkCls} data-testid="board-other-alerts"><span>{t('System alerts','تنبيهات النظام')}</span><span className="rounded bg-amber-100 px-1.5 text-amber-900">{openAlerts}</span></Link>}
-  </div>;
-}
-
 function Board() {
   useBoardShown();
   const { t, money, locale, dateTime } = useLang();
@@ -121,11 +82,7 @@ function Board() {
   // Owner 2026-12-13: the same "new External / Direct order" form as the External orders page, in a popup beside the search box.
   const canExternal = can('MANAGE_EXTERNAL_ORDERS');
   const [externalOpen, setExternalOpen] = useState(false);
-  // Owner remark 2026-12-08: no full reload every 10 s. The board reloads when an order or store part changes (a tiny "anything new?" check
-  // every 8 s), and once a minute regardless, because some flags are time-based (store not accepting, driver not acknowledging, late).
-  // If the change check is unavailable it falls back to a full reload every 20 s.
-  const board = useApi<any>('/admin/operations/board', undefined, { refreshInterval: 0 });
-  useChangeFeed((since) => fetchAdminChanges('orders,exceptions', since), () => board.reload(), true, { safetyReloadMs: 60_000 });
+  const { board, items, filter } = useWorkspace();
   // Owner request 2026-11-27: each order row also shows its own unread notifications, so one place holds the order's updates and actions.
   const [orderAlerts, setOrderAlerts] = useState<Map<string, number>>(new Map());
   useEffect(() => {
@@ -136,7 +93,6 @@ function Board() {
     return () => { stop = true; clearInterval(id); };
   }, []);
   const drivers = useApi<DispatchDriver[]>(canAssign ? '/admin/control-tower/drivers' : null, undefined, { refreshInterval: 20_000 });
-  const [filter, setFilter] = useState<WorkspaceQueue>('urgent');
   const [perspective, setPerspective] = useState<'order' | 'driver'>('order');
   const [detail, setDetail] = useState<{ id: string; tab?: 'items' | 'delivery' | 'payments' | 'issues' } | null>(null);
   const [exceptionId, setExceptionId] = useState<string | null>(null);
@@ -150,8 +106,6 @@ function Board() {
   const busyRef = useRef(false);
   const now = Date.now();
 
-  const items: any[] = (board.data?.items ?? []).filter(isActiveWorkspaceOrder);
-  const counts = Object.fromEntries(FILTERS.map(f => [f.id, items.filter(i => matchesWorkspaceQueue(i, f.id)).length]));
   const shown = useMemo(() => {
     const text = q.trim().toLowerCase();
     const found = items.filter(i => matchesWorkspaceQueue(i, filter)
@@ -228,26 +182,9 @@ function Board() {
 
   return (
     <div data-testid="operations-board">
-      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[175px_minmax(0,1fr)]">
-      <aside className="min-w-0 rounded-lg border border-gray-200 bg-white p-2" data-testid="workspace-queue-rail">
-        <div className="flex items-center gap-2 lg:hidden">
-          <label htmlFor="mobile-work-queue" className="shrink-0 text-xs font-semibold text-gray-600">{t('Queue','قائمة العمل')}</label>
-          <select id="mobile-work-queue" data-testid="mobile-work-queue" className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value as WorkspaceQueue)}>
-            {FILTERS.map(f=><option key={f.id} value={f.id}>{f.id==='EXCEPTIONS'?t('Orders with issues','طلبات بها مشكلات'):t(f.en,f.ar)} ({board.data?counts[f.id]??0:'—'})</option>)}
-          </select>
-        </div>
-        <h2 className="hidden lg:block px-2 pb-1 text-xs font-semibold text-gray-600">{t('Work queues','قوائم العمل')}</h2>
-        <div className="hidden lg:grid gap-0.5">
-        {FILTERS.map(f=>{
-          const n=counts[f.id]??0;const on=filter===f.id;
-          return <button key={f.id} type="button" data-testid={`board-filter-${f.id}`} aria-pressed={on} onClick={()=>setFilter(f.id)} className={`flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-xs font-medium ${on?'bg-orange-50 text-hatly-orangeDark ring-1 ring-inset ring-orange-200':'text-gray-800 hover:bg-gray-100'}`}><span>{f.id==='EXCEPTIONS'?t('Orders with issues','طلبات بها مشكلات'):t(f.en,f.ar)}</span><span className={`tabular-nums rounded px-1.5 py-0.5 font-semibold ${f.id==='urgent'&&n>0?'bg-red-100 text-red-800':'bg-gray-100 text-gray-700'}`}>{board.data?n:'—'}</span></button>
-        })}
-        </div>
-        <div className="mt-1"><OperationalViews /></div>
-      </aside>
       <section className="min-w-0" aria-label={t('Active work','العمل النشط')}>
       <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white p-2">
-        <div className="min-w-0 flex-1"><h2 className="font-semibold text-gray-900">{t(FILTERS.find(f=>f.id===filter)!.en,FILTERS.find(f=>f.id===filter)!.ar)}</h2><p className="text-xs text-gray-600">{board.data ? t(`${shown.length} matching orders`,`${shown.length} طلب مطابق`) : t('Loading orders…','جاري تحميل الطلبات…')}</p></div>
+        <div className="min-w-0 flex-1"><h2 className="font-semibold text-gray-900">{t(WORKSPACE_FILTERS.find(f=>f.id===filter)!.en,WORKSPACE_FILTERS.find(f=>f.id===filter)!.ar)}</h2><p className="text-xs text-gray-600">{board.data ? t(`${shown.length} matching orders`,`${shown.length} طلب مطابق`) : t('Loading orders…','جاري تحميل الطلبات…')}</p></div>
         <div className="flex rounded-lg border p-0.5 text-xs">{(['order','driver'] as const).map(p=><button key={p} type="button" aria-pressed={perspective===p} onClick={()=>setPerspective(p)} className={`rounded-md px-3 py-2 ${perspective===p?'bg-gray-900 text-white':'text-gray-700 hover:bg-gray-100'}`}>{p==='order'?t('By order','حسب الطلب'):t('By driver','حسب المندوب')}</button>)}</div>
         <input value={q} onChange={e=>setQ(e.target.value)} data-testid="board-search" aria-label={t('Search active orders','بحث الطلبات النشطة')} placeholder={t('Order, store or driver','رقم الطلب أو المتجر أو المندوب')} className="min-h-9 min-w-[10rem] flex-1 rounded-md border border-gray-300 px-2.5 text-sm"/>
         {canExternal && <button type="button" onClick={()=>setExternalOpen(true)} data-testid="board-new-external" className="min-h-10 rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark">{t('+ New external / direct order','+ طلب خارجي / مباشر جديد')}</button>}
@@ -412,7 +349,6 @@ function Board() {
         })}
       </ul>
       </section>
-      </div>
 
       {exceptionId && <CasePanel id={exceptionId} canCancel={can('MANAGE_ORDER_ISSUES')} canAct={canStore} onClose={() => { setExceptionId(null); board.reload(); }} onChanged={() => board.reload()} money={money} dateTime={dateTime} />}
       <Drawer open={Boolean(detail)} onClose={() => { setDetail(null); board.reload(); drivers.reload(); }} title={t('Order details', 'تفاصيل الطلب')} testId="workspace-order-drawer" widthClass="sm:max-w-[1100px]">

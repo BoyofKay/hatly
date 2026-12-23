@@ -112,7 +112,7 @@ export default function StoresNowPage() {
           return (
             <li key={s.branchId} className={`overflow-hidden rounded-xl border bg-white shadow-sm ${late ? 'border-red-300' : 'border-gray-200'}`} data-testid={`sn-store-${s.branchId}`}>
               <div className="flex flex-wrap items-start gap-2 border-b border-gray-100 px-3 py-2">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-[1_1_14rem]">
                   <p className="flex flex-wrap items-center gap-2">
                     <bdi className="text-base font-bold text-gray-900">{name(s)}</bdi>
                     <span className="text-sm text-gray-500"><bdi>{s.branchName}</bdi></span>
@@ -128,11 +128,11 @@ export default function StoresNowPage() {
                     {s.counts.ready > 0 && <span className="rounded-full bg-blue-50 px-2 py-0.5 text-blue-800">{t(`${s.counts.ready} ready`, `${s.counts.ready} جاهز`)}</span>}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex max-w-full flex-wrap gap-2">
                   {s.contacts.length === 0 && <span className="text-xs text-gray-500" data-testid="sn-no-contact">{t('No store account to call', 'لا يوجد حساب للمتجر للاتصال به')}</span>}
                   {s.contacts.map((c) => (
                     <a key={c.phone} href={`tel:${c.phone}`} data-testid="sn-call"
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800 hover:bg-gray-50">
+                      className="inline-flex min-h-[40px] max-w-full flex-wrap items-center gap-1.5 rounded-lg border border-gray-300 px-3 py-1 text-sm font-medium text-gray-800 hover:bg-gray-50">
                       {t('Call', 'اتصل')} <bdi>{c.name}</bdi> <bdi dir="ltr" className="text-xs text-gray-500">{c.phone}</bdi>
                     </a>
                   ))}
@@ -143,7 +143,7 @@ export default function StoresNowPage() {
                   const mins = minutesSince(p.status === 'PENDING' ? p.createdAt : p.expectedReadyAt, now);
                   return (
                     <li key={p.segmentId} className="flex flex-wrap items-center gap-2 px-3 py-2" data-testid={`sn-part-${p.segmentId}`} data-status={p.status}>
-                      <span className="min-w-0 flex-1 text-sm">
+                      <span className="min-w-0 flex-[1_1_15rem] text-sm">
                         <Link href={`/order-management?order=${p.orderId}`} className="font-mono font-bold text-gray-900 hover:underline"><bdi>{p.orderNumber}</bdi></Link>
                         <span className="ms-2 text-xs text-gray-600">{t(...STATUS[p.status])}</span>
                         {p.lateAccept && <span className="ms-2 text-xs font-semibold text-red-700" data-testid="sn-late">{t(`waiting ${mins} min`, `منتظر ${mins} د`)}</span>}

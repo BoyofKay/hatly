@@ -15,6 +15,7 @@ import { useLang } from '../../lib/ui/lang';
 import { ago } from '../../lib/ui/time';
 import { methodWords, walletWords } from '../orders/PaymentPill';
 import { RejectTransferDialog, TransferRejection } from '../operations/RejectTransferDialog';
+import { useWorkspaceContentWidth } from './WorkspaceLayout';
 import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Skeleton, StatusPill, useToast } from '../ui';
 
 /**
@@ -24,6 +25,7 @@ import { Button, Card, ConfirmDialog, EmptyState, ErrorState, PageHeader, Skelet
  */
 export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }: { orderNumber?: string; embedded?: boolean; onChanged?: () => void } = {}) {
   const { t, money, dateTime, locale } = useLang();
+  const contentWidth = useWorkspaceContentWidth();
   const toast = useToast();
   const [payments, setPayments] = useState<ManualTransferPayment[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -148,7 +150,7 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
         <ul className="space-y-2">
           {payments.filter(matches).map((p) => (
             <li key={p.id} className={`rounded-lg border bg-white p-3 ${focusOrder && p.orderNumber === focusOrder ? 'border-hatly-orange ring-2 ring-hatly-orange/40' : 'border-gray-200'}`} data-testid={`transfer-${p.orderNumber ?? p.orderId}`}>
-              <div className={embedded ? "space-y-2" : "grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]"}>
+              <div className={embedded || (contentWidth != null && contentWidth < 750) ? "space-y-2" : "grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]"}>
               <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wide text-hatly-orangeDark" data-testid="transfer-wallet-header">
                 {t('Wallet Transfer', 'تحويل محفظة')}{p.electronicPaymentMethod ? ` - ${walletWords(p.electronicPaymentMethod, t)}` : ''}
