@@ -1,10 +1,9 @@
 'use client';
 
 import { groupByOrder } from '../../lib/notifications/group-by-order';
-import { useCallback, useEffect, useState } from 'react';
+import { ReactNode, useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Badge, Button, Card, EmptyState, KpiCard, PageHeader, Pagination, Tabs } from '../ui';
-import { ICONS } from '../ui/icons';
+import { Badge, Button, Card, EmptyState, PageHeader, Pagination, Tabs } from '../ui';
 import { useLang } from '../../lib/ui/lang';
 import { ago } from '../../lib/ui/time';
 import { apiErrorMessage } from '../../lib/api/errors';
@@ -22,7 +21,7 @@ const LIMIT = 20;
  * inbox). Live: the list refreshes when the change feed reports a change (the dashboards' existing live channel), with its own timed fallback.
  * Push reaches a device only when a push provider is configured and the person registered a device; SMS, WhatsApp and e-mail are not channels here.
  */
-export function NotificationCenter({ hrefFor, changes }: { hrefFor: (a: StaffAlert) => string | null; changes: (since?: string) => Promise<ChangesPage> }) {
+export function NotificationCenter({ hrefFor, changes, setup }: { hrefFor: (a: StaffAlert) => string | null; changes: (since?: string) => Promise<ChangesPage>; setup?: ReactNode }) {
   const { t, locale } = useLang();
   const router = useRouter();
   const [tab, setTab] = useState<'all' | 'unread' | 'settings'>('all');
@@ -69,34 +68,38 @@ export function NotificationCenter({ hrefFor, changes }: { hrefFor: (a: StaffAle
 
   const unread = data?.unreadCount ?? 0;
   return (
-    <div className="space-y-5" data-testid="notification-center">
+    <div className="space-y-2" data-testid="notification-center">
       <PageHeader
+        compact
         title={t('Notifications', 'الإشعارات')}
         subtitle={t('What needs you, newest first. Opening a notification takes you to its order or case and marks it read.', 'ما يحتاج إليك، الأحدث أولًا. فتح الإشعار ينقلك إلى طلبه أو حالته ويعلّمه كمقروء.')}
-        actions={tab !== 'settings' ? <Button onClick={readAll} disabled={unread === 0} loading={busy} data-testid="notifications-read-all">{t('Mark all as read', 'تعليم الكل كمقروء')}</Button> : undefined}
+        actions={<>
+          <span className="text-sm text-gray-600" data-testid="notifications-counts">
+            <strong className={unread > 0 ? 'text-red-700' : 'text-gray-900'} data-testid="notifications-unread-value">{data ? String(unread) : '—'}</strong> {t('unread', 'غير مقروء')}
+            {tab === 'all' && data && <> · {t(`${data.total} in all`, `${data.total} إجمالًا`)}</>}
+          </span>
+          {tab !== 'settings' && <Button size="sm" onClick={readAll} disabled={unread === 0} loading={busy} data-testid="notifications-read-all">{t('Mark all as read', 'تعليم الكل كمقروء')}</Button>}
+        </>}
       />
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <KpiCard label={t('Unread', 'غير مقروءة')} value={data ? String(unread) : '—'} icon={ICONS.bell} tone={unread > 0 ? 'bad' : 'neutral'} testId="notifications-unread" />
-        <KpiCard label={tab === 'unread' ? t('Unread shown', 'غير المقروءة المعروضة') : t('All notifications', 'كل الإشعارات')} value={data ? String(data.total) : '—'} icon={ICONS.list} />
-      </div>
-      <Tabs tabs={[{ id: 'all', label: t('All', 'الكل') }, { id: 'unread', label: t(`Unread (${unread})`, `غير المقروءة (${unread})`) }, { id: 'settings', label: t('Settings', 'الإعدادات') }]} value={tab} onChange={(id) => { setTab(id as typeof tab); setPage(1); }} />
+      {/* Owner 2026-12-24: compact — the counts sit in the tabs instead of two big cards. */}
+      <Tabs tabs={[{ id: 'all', label: t('All', 'الكل') }, { id: 'unread', label: t('Unread', 'غير المقروءة') }, { id: 'settings', label: t('What reaches me', 'ما يصلني') }]} value={tab} onChange={(id) => { setTab(id as typeof tab); setPage(1); }} />
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
       {tab === 'settings' ? (
-        <Card title={t('What reaches you', 'ما يصلك')}>
-          <p className="mb-3 text-xs text-gray-500">{t('Critical alerts always stay in your inbox. Push reaches your device only when push delivery is configured and your device is registered.', 'التنبيهات الحرجة تبقى دائمًا في صندوقك. يصل الإشعار إلى جهازك فقط عند تفعيل الإشعارات الفورية وتسجيل جهازك.')}</p>
+        <Card title={t('What reaches me', 'ما يصلني')}>
+          <p className="mb-1 text-xs text-gray-500">{t('Choose, for each kind of notification, whether it shows in this list and whether it pops up on your registered devices. These choices are yours only. Critical ones always stay in the list.', 'اختر لكل نوع من الإشعارات هل يظهر في هذه القائمة وهل يظهر كتنبيه على أجهزتك المسجّلة. هذه الاختيارات لك وحدك. الحرجة تبقى دائمًا في القائمة.')} {setup}</p>
           <ul className="divide-y divide-gray-100" data-testid="notification-settings">
             {prefs === null && <li className="py-3 text-sm text-gray-500">{t('Loading…', 'جارٍ التحميل…')}</li>}
             {prefs?.map((p) => (
-              <li key={p.category} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <li key={p.category} className="flex flex-wrap items-center justify-between gap-x-3 py-1">
                 <span className="flex items-center gap-2 text-sm font-medium text-gray-900">{words(CATEGORY, p.category, locale)}{p.severity === 'CRITICAL' && <Badge tone="red">{t('Critical', 'حرِج')}</Badge>}</span>
                 <span className="flex flex-wrap items-center gap-4 text-sm text-gray-700">
-                  <label className="flex min-h-[40px] items-center gap-2">
+                  <label className="flex min-h-[32px] items-center gap-2">
                     <input type="checkbox" className="h-4 w-4 accent-hatly-orange" checked={p.inApp.enabled} disabled={p.inApp.locked} onChange={(e) => setPref(p.category, 'IN_APP', e.target.checked)} data-testid={`pref-${p.category}-inapp`} />
                     {t('In the dashboard', 'في لوحة التحكم')}{p.inApp.locked && <span className="text-xs text-gray-500">({t('always on', 'دائمًا')})</span>}
                   </label>
                   {p.push.available && (
-                    <label className="flex min-h-[40px] items-center gap-2">
+                    <label className="flex min-h-[32px] items-center gap-2">
                       <input type="checkbox" className="h-4 w-4 accent-hatly-orange" checked={p.push.enabled} onChange={(e) => setPref(p.category, 'PUSH', e.target.checked)} />
                       {t('Push to my device', 'إشعار على جهازي')}
                     </label>
@@ -117,7 +120,7 @@ export function NotificationCenter({ hrefFor, changes }: { hrefFor: (a: StaffAle
               const href = hrefFor(a);
               const note = noteText(a, locale);
               return (
-                <li key={g.key} data-testid={`notification-${a.id}`} data-read={g.unread === 0 ? 'true' : 'false'} className={`flex items-start gap-3 px-5 py-4 ${g.unread === 0 ? '' : 'bg-orange-50/50'}`}>
+                <li key={g.key} data-testid={`notification-${a.id}`} data-read={g.unread === 0 ? 'true' : 'false'} className={`flex items-start gap-3 px-4 py-2.5 ${g.unread === 0 ? '' : 'bg-orange-50/50'}`}>
                   <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${g.unread === 0 ? 'bg-transparent' : 'bg-hatly-orange'}`} />
                   <button type="button" onClick={() => { void Promise.all(g.items.filter((x) => !x.isRead && x.id !== a.id).map((x) => markStaffAlertRead(x.id).catch(() => undefined))); void open(a); }} disabled={!href && a.isRead} className="min-w-0 flex-1 text-start disabled:cursor-default">
                     <span className="flex flex-wrap items-center gap-2">
@@ -125,14 +128,14 @@ export function NotificationCenter({ hrefFor, changes }: { hrefFor: (a: StaffAle
                       {a.severity === 'CRITICAL' && <Badge tone="red">{t('Critical', 'حرِج')}</Badge>}
                       {!a.isRead && <span className="sr-only">{t('unread', 'غير مقروء')}</span>}
                     </span>
-                    <span className="mt-1 block text-xs text-gray-600">
+                    <span className="mt-0.5 block text-xs text-gray-600">
                       {a.orderNumber && <bdi className="font-mono font-semibold text-gray-800">{a.orderNumber}</bdi>}
                       {a.requiredAction && <> · {words(ACTION, a.requiredAction, locale)}</>}
                     </span>
                     {note && <span className="mt-0.5 block text-xs text-gray-700"><bdi>{note}</bdi></span>}
-                    <span className="mt-1 block text-xs text-gray-400">{ago(a.createdAt, locale)}</span>
+                    <span className="mt-0.5 block text-xs text-gray-400">{ago(a.createdAt, locale)}</span>
                     {g.items.length > 1 && (
-                      <span className="mt-2 block rounded-lg bg-gray-50 px-2 py-1.5 text-xs text-gray-600" data-testid={`notification-group-${g.key}`}>
+                      <span className="mt-1 block rounded-lg bg-gray-50 px-2 py-1 text-xs text-gray-600" data-testid={`notification-group-${g.key}`}>
                         <span className="font-medium text-gray-800">{t(`${g.items.length} updates for this order`, `${g.items.length} تحديثات لهذا الطلب`)}</span>
                         {g.items.slice(1).map((x) => (
                           <span key={x.id} className="mt-0.5 block">{x.isRead ? '○' : '●'} {words(CATEGORY, x.category, locale) || x.title} · {ago(x.createdAt, locale)}</span>

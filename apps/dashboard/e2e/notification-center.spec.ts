@@ -80,7 +80,17 @@ test.describe('Admin — Notification Center', () => {
       await expect(page.getByTestId('notifications-unread-value')).toHaveText(String(before - 1));
     }
 
-    await page.getByRole('tab', { name: 'Settings' }).click();
+    // Owner 2026-12-24: the device setup opens as a popup from Notifications (no separate tab in the Orders bar).
+    await expect(page.getByRole('navigation', { name: 'Section pages' }).getByRole('link', { name: 'Notification setup' })).toHaveCount(0);
+    await page.getByTestId('ops-alerts-panel').getByTestId('ops-alarm-setup-link').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByTestId('setup-status').getByTestId('setup-row-permission')).toBeVisible();
+    await expect(page).toHaveURL(/\/inbox$/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    await page.getByRole('tab', { name: 'What reaches me' }).click();
+    await expect(page.getByTestId('notification-settings-setup-link')).toBeVisible();
     await expect(page.getByTestId('pref-OPS_FAILED_DELIVERY-inapp')).toBeDisabled(); // critical
     await expect(page.getByTestId('pref-OPS_FAILED_DELIVERY-inapp')).toBeChecked();
     await expect(page.getByTestId('pref-OPS_DISPATCH_NEEDED-inapp')).toBeEnabled();
