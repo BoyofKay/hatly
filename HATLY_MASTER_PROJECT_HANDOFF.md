@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 20:12 UTC — PRODUCTION RELEASE of branch `iteration/2026-12-23-multi-product-offers` `422ea875` WITHOUT the QA order revamp (owner: "deploy it to the production without deploying the other order revamp in the QA"; PR #165, PD-056)
+- What: one flash-sale offer for several products, each with its own price after discount or its own % off; admin New offer / Edit get a product tick list and a "Price for each product" box (EN/AR). Server-only for customers.
+- Source: the branch was made from `ff10a83e` (the previous Production release) so Production did **not** receive the order revamp (#158, #161–#164) that is on `main` / QA. PR #165 merged into `main` as `abee32b0` for QA and future releases. Deployed with `production-ops.yml` workflow_dispatch on that branch.
+- Production: run 51427092017, release **`20261223T200912Z-47ea3f1aac55`**, backup `hatly-prod-20261223T201118Z.dump` (restore drill OK: 127 tables, 148 migrations, 638 users; off-site backup still not configured). Migration applied: `1700014800000-OfferProductPrices` (two nullable columns on `offer_products`; flash sale shared price may be empty). Health 200; no backend errors after the switch.
+- Rollback target: `20261223T103712Z-aa9fbc7832d1`. The old release ignores the new columns, but an offer created with **no** shared price gives no discount on it — switch such offers off if rolling back. Reverting the migration switches off every flash sale with own prices (see PD-056).
+- QA: ops `qa-update` of `main` `abee32b0` (offers on top of the order revamp), run 51427960331 (success; migration applied on QA).
+- Note for the next Production release from `main`: it will bring the order revamp; this migration is already applied there.
+
 ### 2026-12-23 10:40 UTC — PRODUCTION RELEASE of main `ff10a83e` (owner: "Deploy and build"; PR #154 Insights, PR #155 journey events + Crashlytics, PD-055)
 - QA first: run 51297732572 (Insights, release `20261223T092710Z-e4e26b24eb1e`), run 51306907777 (journey events, release `20261223T101454Z-82eef7fa0b29`; live event accepted).
 - Production: run 51311180842, release **`20261223T103712Z-aa9fbc7832d1`**, backup `hatly-prod-20261223T103913Z.dump` + uploads backup (off-site backup still not configured). Migration applied: `1700014700000-AppEvents` (additive). Health 200; `POST /app-events` answers 202.
