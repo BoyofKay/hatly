@@ -9,6 +9,7 @@ import { apiErrorCode, apiErrorMessage } from '../../../../lib/api/errors';
 import { useLang } from '../../../../lib/ui/lang';
 import { usePermissions } from '../../../../lib/ui/permissions';
 import { BroadcastForm } from '../../../../components/marketing/BroadcastForm';
+import { LinkLabel } from '../../../../components/marketing/LinkPicker';
 import { hatlyLabel } from '../../../../lib/staff/hatly-label';
 
 export default function BroadcastDetailPage() {
@@ -52,7 +53,7 @@ export default function BroadcastDetailPage() {
               <Card title="العربية"><div dir="rtl"><p className="font-medium">{d.titleAr}</p><p className="mt-1 whitespace-pre-wrap text-sm">{d.bodyAr}</p></div></Card>
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:max-w-xl">
-              <dt className="text-gray-500">{t('Opens', 'يفتح')}</dt><dd>{d.deepLink ?? '—'}</dd>
+              <dt className="text-gray-500">{t('Opens', 'يفتح')}</dt><dd><LinkLabel link={d.deepLink} /></dd>
               <dt className="text-gray-500">{t('Scheduled', 'مجدولة')}</dt><dd>{d.scheduledAt ? dateTime(d.scheduledAt) : t('Immediately after approval', 'فور الموافقة')}</dd>
               <dt className="text-gray-500">{t('Created by', 'أنشأها')}</dt><dd><bdi>{hatlyLabel(d.createdByName, locale)}</bdi> · {dateTime(d.createdAt)}</dd>
               {d.approvedAt && <><dt className="text-gray-500">{t('Approved', 'اعتُمدت')}</dt><dd>{dateTime(d.approvedAt)}{d.selfApproved && <> · {t('by the super admin who created it', 'بواسطة المدير العام الذي أنشأها')}</>}</dd></>}

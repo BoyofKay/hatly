@@ -63,6 +63,20 @@ export class MarketingController {
     return { data: r.items, meta: { page: r.page, limit: r.limit, total: r.total } };
   }
 
+  /** The link picker's lists: stores, sectors, or one store's categories / items (names and ids only). */
+  @Get('broadcasts/link-targets')
+  @RequiresAnyPermission(...VIEW)
+  async linkTargets(@Query('kind') kind: string, @Query('branchId') branchId?: string, @Query('q') q?: string) {
+    return { data: await this.marketing.linkTargets(kind, branchId, q) };
+  }
+
+  /** What a message link opens, in words. */
+  @Get('broadcasts/link-label')
+  @RequiresAnyPermission(...VIEW)
+  async linkLabel(@Query('link') link?: string) {
+    return { data: await this.marketing.linkLabel(link) };
+  }
+
   @Post('broadcasts')
   @RequiresPermission(Permission.MANAGE_BROADCASTS)
   async createBroadcast(@CurrentUser() actor: AuthenticatedUser, @Body() body: any) {

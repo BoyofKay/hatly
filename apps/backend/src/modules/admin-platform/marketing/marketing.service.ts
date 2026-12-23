@@ -10,7 +10,10 @@ import { PromotionsService } from '../../promotions/promotions.service';
 
 const maxPerDay = () => Number(process.env.BROADCAST_MAX_PER_CUSTOMER_PER_DAY ?? 1);
 const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('-').map((x) => Number(x.split(':')[0]));
-export const DEEP_LINKS = /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|inbox|home|vouchers)$/;
+/** Where a message's button leads (a closed list; the customer app maps each onto its own screens). Owner 2026-12-23: the link picker
+ * adds a store category, Hatly, Wasaly, my addresses and all offers. */
+export const DEEP_LINKS =
+  /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|category\/[0-9a-f-]{36}\/[0-9a-f-]{36}|inbox|home|vouchers|offers|hatly|wasaly|addresses)$/;
 
 export interface AudienceRules {
   lastOrderWithinDays?: number;
@@ -127,7 +130,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       if (typeof i[k] !== 'string' || !i[k].trim() || i[k].length > max) throw bad(`${k} is required (max ${max} characters).`);
     };
     need('titleEn', 60); need('titleAr', 60); need('bodyEn', 240); need('bodyAr', 240);
-    if (i.deepLink !== undefined && i.deepLink !== null && i.deepLink !== '' && !DEEP_LINKS.test(i.deepLink)) throw bad('deepLink must be inbox, home, or order/vendor/sector/offer/product followed by a valid id.', 'INVALID_DEEP_LINK');
+    if (i.deepLink !== undefined && i.deepLink !== null && i.deepLink !== '' && !DEEP_LINKS.test(i.deepLink)) throw bad('Choose where the message opens with the link picker.', 'INVALID_DEEP_LINK');
     if (i.channels !== undefined) {
       if (!Array.isArray(i.channels) || i.channels.some((c: string) => !['INBOX', 'PUSH'].includes(c)) || !i.channels.includes('INBOX')) throw bad('channels must include INBOX and may include PUSH (SMS is not available).', 'INVALID_CHANNELS');
     }
@@ -416,6 +419,64 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   // ------------------------------------------------------------------ offers: edit, clone, performance (no discount arithmetic is changed)
 
   private static readonly LOCKED_AFTER_USE = ['mechanism', 'discountType', 'discountValue', 'couponCode', 'vendorBranchId', 'specialPriceMinor', 'minimumEligibleSubtotalMinor', 'maximumDiscountMinor'];
+
+  // ---- broadcast link picker (owner 2026-12-23): names and ids only, for choosing where a message opens ----
+  async linkTargets(kind: string, branchId?: string, q?: string) {
+    const term = (q ?? '').trim().slice(0, 60);
+    const like = `%${term.replace(/[\\%_]/g, (c) => '\\' + c)}%`;
+    if (kind === 'stores') {
+      return this.ds.query(
+        `SELECT b.id, v.name AS "storeName", v.name_ar AS "storeNameAr", b.name AS "branchName", b.name_ar AS "branchNameAr", b.is_active AND v.is_active AS active
+           FROM vendor_branches b JOIN vendors v ON v.id = b.vendor_id
+          WHERE b.deleted_at IS NULL AND v.deleted_at IS NULL AND ($1 = '' OR v.name ILIKE $2 OR v.name_ar ILIKE $2 OR b.name ILIKE $2 OR b.name_ar ILIKE $2)
+          ORDER BY v.name, b.name LIMIT 500`, [term, like]);
+    }
+    if (kind === 'sectors') {
+      return this.ds.query(`SELECT id, name, name_ar AS "nameAr", is_active AS active FROM marketplace_sectors WHERE deleted_at IS NULL ORDER BY sort_order, name`);
+    }
+    if (kind === 'categories') {
+      if (!branchId) throw bad('branchId is required.'); assertUuid(branchId, 'branchId');
+      return this.ds.query(
+        `SELECT id, name, name_ar AS "nameAr", is_active AS active FROM product_categories WHERE vendor_branch_id = $1 AND deleted_at IS NULL ORDER BY sort_order, name`, [branchId]);
+    }
+    if (kind === 'products') {
+      if (!branchId) throw bad('branchId is required.'); assertUuid(branchId, 'branchId');
+      return this.ds.query(
+        `SELECT id, name, name_ar AS "nameAr", price_minor::int AS "priceMinor", is_available AS active FROM products
+          WHERE vendor_branch_id = $1 AND deleted_at IS NULL AND ($2 = '' OR name ILIKE $3 OR name_ar ILIKE $3) ORDER BY sort_order, name LIMIT 500`, [branchId, term, like]);
+    }
+    throw bad('kind must be stores, sectors, categories or products.');
+  }
+
+  /** What a message link opens, in words (for the picker and the broadcast page). Unknown or deleted targets say so. */
+  async linkLabel(link?: string | null): Promise<{ link: string | null; en: string; ar: string; found: boolean }> {
+    const v = (link ?? '').trim();
+    const fixed: Record<string, [string, string]> = {
+      '': ['Nothing (the message only)', 'لا شيء (الرسالة فقط)'], home: ['Home', 'الرئيسية'], inbox: ['Messages', 'الرسائل'], vouchers: ['My vouchers', 'قسائمي'],
+      offers: ['All offers', 'كل العروض'], hatly: ['Hatly — buy from a place', 'هاتلي من مكان'], wasaly: ['Wasaly — deliver to a place', 'وصّلي لمكان'], addresses: ['My addresses', 'عناويني'],
+    };
+    if (fixed[v]) return { link: v || null, en: fixed[v][0], ar: fixed[v][1], found: true };
+    if (!DEEP_LINKS.test(v)) return { link: v, en: 'Not a valid link', ar: 'رابط غير صالح', found: false };
+    const [kind, a, b] = v.split('/');
+    const one = async (sql: string, args: unknown[]) => (await this.ds.query(sql, args))[0];
+    const store = (id: string) => one(`SELECT v.name, v.name_ar, b.name AS bn, b.name_ar AS bn_ar FROM vendor_branches b JOIN vendors v ON v.id = b.vendor_id WHERE b.id = $1 AND b.deleted_at IS NULL`, [id]);
+    const storeText = (r: any) => [`${r.name} — ${r.bn}`, `${r.name_ar || r.name} — ${r.bn_ar || r.bn}`];
+    let en: string | null = null; let ar: string | null = null;
+    if (kind === 'vendor') { const r = await store(a); if (r) [en, ar] = storeText(r).map((t, i) => (i ? `المتجر: ${t}` : `Store: ${t}`)); }
+    else if (kind === 'category') {
+      const r = await store(a); const c = await one(`SELECT name, name_ar FROM product_categories WHERE id = $1 AND vendor_branch_id = $2 AND deleted_at IS NULL`, [b, a]);
+      if (r && c) { const [se, sa] = storeText(r); en = `Category: ${c.name} in ${se}`; ar = `القسم: ${c.name_ar || c.name} في ${sa}`; }
+    } else if (kind === 'product') {
+      const p = await one(`SELECT p.name, p.name_ar, v.name AS vn, v.name_ar AS vn_ar FROM products p JOIN vendor_branches b ON b.id = p.vendor_branch_id JOIN vendors v ON v.id = b.vendor_id WHERE p.id = $1 AND p.deleted_at IS NULL`, [a]);
+      if (p) { en = `Item: ${p.name} (${p.vn})`; ar = `الصنف: ${p.name_ar || p.name} (${p.vn_ar || p.vn})`; }
+    } else if (kind === 'sector') {
+      const r = await one(`SELECT name, name_ar FROM marketplace_sectors WHERE id = $1 AND deleted_at IS NULL`, [a]);
+      if (r) { en = `Sector: ${r.name}`; ar = `القطاع: ${r.name_ar || r.name}`; }
+    } else if (kind === 'offer') { en = 'All offers'; ar = 'كل العروض'; }
+    else if (kind === 'order') { en = 'An order'; ar = 'طلب'; }
+    if (en === null) return { link: v, en: 'Not found — it may have been deleted', ar: 'غير موجود — ربما حُذف', found: false };
+    return { link: v, en, ar: ar ?? en, found: true };
+  }
 
   async editOffer(id: string, input: Record<string, any>, actorId: string) {
     assertUuid(id, 'id');

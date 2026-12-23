@@ -45,9 +45,13 @@ import '../../hatly_service/domain/store_hatly_route.dart';
 const String storeMenuSortValue = 'menu';
 
 class VendorDetailsScreen extends ConsumerStatefulWidget {
-  const VendorDetailsScreen({super.key, required this.vendorId});
+  const VendorDetailsScreen(
+      {super.key, required this.vendorId, this.initialCategoryId});
 
   final String vendorId;
+
+  /// Opens the menu on this category (a message link, owner 2026-12-23); the customer can still pick another one.
+  final String? initialCategoryId;
 
   @override
   ConsumerState<VendorDetailsScreen> createState() =>
@@ -55,7 +59,7 @@ class VendorDetailsScreen extends ConsumerStatefulWidget {
 }
 
 class _VendorDetailsScreenState extends ConsumerState<VendorDetailsScreen> {
-  String? _selectedCategoryId;
+  late String? _selectedCategoryId = widget.initialCategoryId;
   String? _sortOption;
   String _searchQuery = '';
   // Filters V1. The committed/active filter state — the filter sheet
