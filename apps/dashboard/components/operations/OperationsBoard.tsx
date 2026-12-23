@@ -4,6 +4,7 @@ import { listStaffAlerts } from '../../lib/api/staff-notifications';
 import { unreadByOrder } from '../../lib/notifications/group-by-order';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useApi } from '../../lib/ui/api';
 import { useChangeFeed } from '../../lib/changes/use-change-feed';
 import { fetchAdminChanges } from '../../lib/api/changes';
@@ -20,6 +21,12 @@ import { RejectPart } from './RejectReason';
 import { ExternalKindBadge } from '../orders/ExternalKindBadge';
 import { Modal, useToast } from '../ui';
 import { ExternalOrderForm } from '../orders/ExternalOrderForm';
+import { Drawer } from '../ui/Drawer';
+import { OrderDetailView } from '../orders/OrderDetailView';
+import { CasePanel } from './ExceptionCasePanel';
+import { ManualTransferQueue } from './ManualTransferQueue';
+import { isActiveWorkspaceOrder, matchesWorkspaceQueue, type WorkspaceQueue } from '../../lib/orders/workspace-queues';
+import { PAYMENT_STATUS, label } from '../../lib/admin/labels';
 import { useBoardShown, useShellFacts } from '../shell/ops-shell-context';
 
 /**
@@ -44,15 +51,18 @@ const REASON: Record<Reason, { en: string; ar: string; tone: string; bar: string
   PREPARING: { en: 'In preparation', ar: 'قيد التحضير', tone: 'bg-gray-100 text-gray-700', bar: 'bg-gray-300' },
   WITH_DRIVER: { en: 'With the driver', ar: 'مع المندوب', tone: 'bg-green-50 text-green-800', bar: 'bg-green-500' },
 };
-const FILTERS: Array<{ id: 'urgent' | 'all' | Reason; en: string; ar: string }> = [
+const FILTERS: Array<{ id: WorkspaceQueue; en: string; ar: string }> = [
   { id: 'urgent', en: 'Needs action', ar: 'يحتاج إجراء' },
   { id: 'all', en: 'All live', ar: 'كل الطلبات الجارية' },
   { id: 'NEW', en: 'New', ar: 'جديدة' },
+  { id: 'PRICE', en: 'Pricing', ar: 'التسعير' },
+  { id: 'VERIFY_TRANSFER', en: 'Transfers', ar: 'التحويلات' },
+  { id: 'STORES', en: 'Stores', ar: 'المتاجر' },
   { id: 'NEEDS_DRIVER', en: 'Needs a driver', ar: 'تحتاج مندوبًا' },
   { id: 'PREPARING', en: 'Preparing', ar: 'قيد التحضير' },
-  { id: 'WITH_DRIVER', en: 'With a driver', ar: 'مع المندوب' },
+  { id: 'WITH_DRIVER', en: 'Delivery / collection', ar: 'التوصيل / الاستلام' },
+  { id: 'EXCEPTIONS', en: 'Exceptions', ar: 'الاستثناءات' },
 ];
-const URGENT: Reason[] = ['FAILED_DELIVERY', 'STORE_NOT_ACCEPTED', 'DRIVER_OFFLINE', 'NEEDS_DRIVER', 'VERIFY_TRANSFER', 'NEW', 'DRIVER_NOT_ACKNOWLEDGED', 'PREPARATION_LATE'];
 const SEG_STATUS: Record<string, [string, string]> = {
   PENDING: ['waiting to accept', 'بانتظار القبول'], CONFIRMED: ['accepted', 'مقبول'], PREPARING: ['preparing', 'قيد التحضير'],
   READY_FOR_PICKUP: ['ready', 'جاهز'], CANCELLED: ['rejected', 'مرفوض'], PICKED_UP: ['picked up', 'تم الاستلام'],
@@ -91,7 +101,6 @@ function OtherWork() {
     { id: 'exceptions', n: ex?.awaitingOperations ?? 0, en: 'order issues waiting for Operations', ar: 'مشكلة طلب بانتظار العمليات', href: '/exceptions', strong: true },
     { id: 'escalated', n: ex?.escalated ?? 0, en: 'escalated to a supervisor', ar: 'مُصعَّدة لمشرف', href: '/exceptions', strong: true },
     { id: 'assign-errors', n: facts?.openDispatchAlerts?.ASSIGNMENT_ERROR ?? 0, en: 'automatic assignment errors', ar: 'خطأ في الإسناد التلقائي', href: '/control-tower', strong: true },
-    { id: 'refunds', n: facts?.refundsToSend ?? 0, en: 'refunds to send', ar: 'استرداد بانتظار الإرسال', href: '/refunds' },
     { id: 'alerts', n: openAlerts, en: 'alerts (stock, integrations…)', ar: 'تنبيه (المخزون، التكاملات…)', href: '/alerts' },
   ].filter((c) => c.n > 0);
   if (chips.length === 0) return null;
@@ -110,8 +119,9 @@ function OtherWork() {
 
 function Board() {
   useBoardShown();
-  const { t, money, locale } = useLang();
+  const { t, money, locale, dateTime } = useLang();
   const ar = locale === 'ar';
+  const home = usePathname() === '/home';
   const { can } = usePermissions();
   const toast = useToast();
   const canStore = can('MANAGE_ORDER_FULFILMENT');
@@ -134,7 +144,11 @@ function Board() {
     return () => { stop = true; clearInterval(id); };
   }, []);
   const drivers = useApi<DispatchDriver[]>(canAssign ? '/admin/control-tower/drivers' : null, undefined, { refreshInterval: 20_000 });
-  const [filter, setFilter] = useState<'urgent' | 'all' | Reason>('urgent');
+  const [filter, setFilter] = useState<WorkspaceQueue>('urgent');
+  const [perspective, setPerspective] = useState<'order' | 'driver'>('order');
+  const [detail, setDetail] = useState<{ id: string; tab?: 'items' | 'delivery' | 'payments' | 'issues' } | null>(null);
+  const [exceptionId, setExceptionId] = useState<string | null>(null);
+  const [transfer, setTransfer] = useState<{ id: string; orderNumber: string } | null>(null);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
   const [other, setOther] = useState<string | null>(null);
@@ -144,15 +158,16 @@ function Board() {
   const busyRef = useRef(false);
   const now = Date.now();
 
-  const items: any[] = board.data?.items ?? [];
-  const counts: Record<string, number> = board.data?.counts ?? {};
-  const urgentCount = URGENT.reduce((n, r) => n + (counts[r] ?? 0), 0);
+  const items: any[] = (board.data?.items ?? []).filter(isActiveWorkspaceOrder);
+  const counts = Object.fromEntries(FILTERS.map(f => [f.id, items.filter(i => matchesWorkspaceQueue(i, f.id)).length]));
   const shown = useMemo(() => {
-    const s = q.trim().toLowerCase();
-    return items.filter((i) =>
-      (filter === 'all' || (filter === 'urgent' ? URGENT.includes(i.reason) : filter === 'PREPARING' ? ['PREPARING', 'PREPARATION_LATE'].includes(i.reason) : filter === 'WITH_DRIVER' ? ['WITH_DRIVER', 'DRIVER_OFFLINE', 'DRIVER_NOT_ACKNOWLEDGED'].includes(i.reason) : i.reason === filter))
-      && (!s || i.orderNumber.toLowerCase().includes(s) || i.segments.some((g: any) => `${g.vendorName ?? ''} ${g.vendorNameAr ?? ''} ${g.placeName ?? ''}`.toLowerCase().includes(s)) || (i.driver?.name ?? '').toLowerCase().includes(s)));
-  }, [items, filter, q]);
+    const text = q.trim().toLowerCase();
+    const found = items.filter(i => matchesWorkspaceQueue(i, filter)
+      && (!text || i.orderNumber.toLowerCase().includes(text) || (i.area ?? '').toLowerCase().includes(text)
+        || i.segments.some((g: any) => `${g.vendorName ?? ''} ${g.vendorNameAr ?? ''} ${g.placeName ?? ''}`.toLowerCase().includes(text))
+        || (i.driver?.name ?? '').toLowerCase().includes(text)));
+    return perspective === 'driver' ? [...found].sort((a,b) => (a.driver?.name ?? '').localeCompare(b.driver?.name ?? '') || (a.driver?.id ?? '').localeCompare(b.driver?.id ?? '') || (b.score ?? 0) - (a.score ?? 0)) : found;
+  }, [items, filter, q, perspective]);
 
   // A ticked order that no longer needs a driver (assigned meanwhile, cancelled…) silently drops out of the selection.
   const needing = useMemo(() => new Set(items.filter((i) => i.reason === 'NEEDS_DRIVER').map((i) => i.id)), [items]);
@@ -221,10 +236,21 @@ function Board() {
 
   return (
     <div data-testid="operations-board">
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-2 text-sm">
+        {(['order', 'driver'] as const).map(p => <button key={p} type="button" aria-pressed={perspective === p} onClick={() => setPerspective(p)} className={`rounded-lg px-3 py-2 ${perspective === p ? 'bg-hatly-orange text-white' : 'text-gray-700 hover:bg-gray-100'}`}>{p === 'order' ? t('By order', 'حسب الطلب') : t('By driver', 'حسب المندوب')}</button>)}
+        {home && <><Link href="/stores-now" className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100">{t('By store', 'حسب المتجر')}</Link>
+        <Link href="/control-tower" className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100">{t('Dispatch', 'الإسناد')}</Link>
+        {can('VERIFY_MANUAL_PAYMENTS') && <Link href="/manual-transfer" className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100">{t('Review transfers', 'مراجعة التحويلات')}</Link>}
+        <Link href="/exceptions" className="rounded-lg px-3 py-2 text-gray-700 hover:bg-gray-100">{t('Exceptions', 'الاستثناءات')}</Link></>}
+      </div>
+      {home && <div className="mb-3 flex flex-wrap gap-3 text-sm">
+        <Link href="/order-outcomes" className="font-medium text-hatly-orangeDark hover:underline">{t('Order Outcomes', 'نتائج الطلبات')}</Link>
+        <Link href="/order-management" className="font-medium text-hatly-orangeDark hover:underline">{t('All Orders', 'كل الطلبات')}</Link>
+      </div>}
       <OtherWork />
       <div className="mb-3 flex flex-wrap items-center gap-2">
         {FILTERS.map((f) => {
-          const n = f.id === 'urgent' ? urgentCount : f.id === 'all' ? items.length : f.id === 'PREPARING' ? (counts.PREPARING ?? 0) + (counts.PREPARATION_LATE ?? 0) : f.id === 'WITH_DRIVER' ? (counts.WITH_DRIVER ?? 0) + (counts.DRIVER_OFFLINE ?? 0) + (counts.DRIVER_NOT_ACKNOWLEDGED ?? 0) : counts[f.id] ?? 0;
+          const n = counts[f.id] ?? 0;
           const on = filter === f.id;
           return (
             <button key={f.id} type="button" onClick={() => setFilter(f.id)} aria-pressed={on} data-testid={`board-filter-${f.id}`}
@@ -266,13 +292,14 @@ function Board() {
       )}
 
       <ul className="space-y-2">
-        {shown.map((o) => {
+        {shown.map((o, index) => {
           const r = REASON[o.reason as Reason];
           const live = o.segments.filter((g: any) => g.status !== 'CANCELLED');
           const suggested = o.suggestedDrivers?.[0];
           return (
             <li key={o.id} className="relative overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm" data-testid={`board-row-${o.orderNumber}`} data-reason={o.reason}>
               <span aria-hidden className={`absolute inset-y-0 start-0 w-1.5 ${r.bar}`} />
+              {perspective === 'driver' && (index === 0 || shown[index - 1].driver?.id !== o.driver?.id) && <div className="border-b bg-gray-50 px-5 py-2 text-xs font-bold text-gray-700">{o.driver?.name ?? t('Unassigned / no driver', 'غير مسند / بدون مندوب')}</div>}
               <div className="flex flex-wrap items-start gap-x-4 gap-y-2 p-3 ps-5">
                 <div className="min-w-[11rem] flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -280,12 +307,18 @@ function Board() {
                       <input type="checkbox" checked={selected.includes(o.id)} onChange={() => toggle(o.id)} data-testid="board-select"
                         aria-label={t(`Select ${o.orderNumber} to assign`, `تحديد ${o.orderNumber} للإسناد`)} className="h-5 w-5 accent-hatly-orange" />
                     )}
-                    <Link href={`/order-management?order=${o.id}`} className="font-mono text-base font-bold text-gray-900 hover:underline"><bdi>{o.orderNumber}</bdi></Link>
+                    <button type="button" onClick={() => setDetail({ id: o.id })} className="font-mono text-base font-bold text-gray-900 hover:underline"><bdi>{o.orderNumber}</bdi></button>
                     <ExternalKindBadge kind={(o as any).externalKind} />
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.tone}`} data-testid="board-reason">{t(r.en, r.ar)}</span>
+                    {o.priceHold && <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{t('Price work', 'التسعير')}</span>}
+                    {o.unverifiedTransfer && <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{t('Unverified transfer', 'تحويل غير مؤكد')}</span>}
+                    {o.storeAcceptanceLate && o.reason !== 'STORE_NOT_ACCEPTED' && <span className="rounded-full bg-red-50 px-2 py-1 text-xs font-semibold text-red-800">{t('Store acceptance late', 'تأخر قبول المتجر')}</span>}
+                    {o.preparationLate && o.reason !== 'PREPARATION_LATE' && <span className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{t('Preparation late', 'التحضير متأخر')}</span>}
+                    {o.exceptions?.map((e: any) => <button key={e.id} type="button" onClick={() => setExceptionId(e.id)} className="rounded-full bg-red-50 px-2 py-1 text-xs font-semibold text-red-800">{t('Open exception', 'استثناء مفتوح')} · {e.priority === 'HIGH' ? t('High', 'عالي') : t('Normal', 'عادي')}</button>)}
+                    {o.openDispatchAlerts?.length > 0 && <button type="button" onClick={() => setDetail({ id: o.id, tab: 'delivery' })} className="rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-900">{t('Dispatch alerts', 'تنبيهات الإسناد')} ({o.openDispatchAlerts.length})</button>}
                     {o.addressReview && (
-                      <Link href={`/order-management?order=${o.id}`} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-200" data-testid="board-address-review"
-                        title={t('The address may not match the neighborhood it was priced on', 'قد لا يطابق العنوان المنطقة المحسوب عليها')}>{t('Check the address', 'راجع العنوان')}</Link>
+                      <button type="button" onClick={() => setDetail({ id: o.id, tab: 'delivery' })} className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-800 ring-1 ring-inset ring-red-200" data-testid="board-address-review"
+                        title={t('The address may not match the neighborhood it was priced on', 'قد لا يطابق العنوان المنطقة المحسوب عليها')}>{t('Check the address', 'راجع العنوان')}</button>
                     )}
                     <span className="text-xs text-gray-500">{age(o.createdAt, now, ar)}</span>
                     {(orderAlerts.get(o.id) ?? 0) > 0 && (
@@ -296,27 +329,30 @@ function Board() {
                   <p className="mt-1 text-xs text-gray-600">
                     {o.fulfillmentType === 'PICKUP' ? t('Customer pickup', 'استلام من العميل') : <bdi>{o.area ?? t('Delivery', 'توصيل')}</bdi>}
                     {' · '}{o.paymentMethod === 'COD' ? t(`Cash ${money(o.amountDueMinor ?? o.totalMinor ?? 0)}`, `نقدي ${money(o.amountDueMinor ?? o.totalMinor ?? 0)}`) : o.paymentMethod === 'MANUAL_TRANSFER' ? t('Transfer', 'تحويل') : o.paymentMethod === 'WALLET' ? t('Wallet', 'محفظة') : o.paymentMethod}
+                    {o.paymentStatus && <> · {label(PAYMENT_STATUS, o.paymentStatus, t)}</>}
+                    {o.totalMinor != null && <> · {t('Total', 'الإجمالي')} {money(o.totalMinor)}</>}
                     {o.driver && <> · {t('Driver', 'المندوب')} <bdi className="font-medium">{o.driver.name}</bdi>{!o.driver.online && <span className="ms-1 text-red-700">({t('offline', 'غير متصل')})</span>}</>}
                   </p>
+                  <p className="mt-1 flex flex-wrap gap-1 text-xs text-gray-600">{o.segments.map((g: any) => <span key={g.id} className="rounded bg-gray-100 px-2 py-1"><bdi>{storeName(g)}</bdi> · {t(...(SEG_STATUS[g.status] ?? [g.status, g.status]))}</span>)}</p>
                 </div>
 
                 <div className="flex w-full flex-col gap-1.5 sm:w-auto sm:min-w-[22rem]">
                   {(o.priceHold === 'PRICE_NEEDED' || o.priceHold === 'PRICING') && (
                     // PD-038: an order waiting for its price is not held — the store actions stay below; only READY / pickup wait.
-                    <Link href={`/order-management?order=${o.id}`} data-testid="board-price-needed"
+                    <button type="button" onClick={() => setDetail({ id: o.id, tab: 'items' })} data-testid="board-price-needed"
                       className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark">
                       {t('Enter the price', 'أدخل السعر')}
-                    </Link>
+                    </button>
                   )}
                   {o.priceHold === 'AWAITING_CUSTOMER' && (
                     // PD-038: priced, the customer must accept (switch ON). Operations may accept or decline for the customer on the order page.
-                    <Link href={`/order-management?order=${o.id}`} data-testid="board-price-hold"
+                    <button type="button" onClick={() => setDetail({ id: o.id, tab: 'items' })} data-testid="board-price-hold"
                       className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900">
                       {t('Waiting for the customer to accept the price', 'بانتظار موافقة العميل على السعر')}
-                    </Link>
+                    </button>
                   )}
                   {o.unverifiedTransfer && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(o.status) ? (
-                    <Link href={`/manual-transfer?order=${encodeURIComponent(o.orderNumber)}`} className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark" data-testid="board-verify-transfer">{t('Verify the transfer', 'تحقق من التحويل')}</Link>
+                    <button type="button" onClick={() => can('VERIFY_MANUAL_PAYMENTS') ? setTransfer({ id: o.id, orderNumber: o.orderNumber }) : setDetail({ id: o.id, tab: 'payments' })} className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark" data-testid="board-verify-transfer">{can('VERIFY_MANUAL_PAYMENTS') ? t('Verify the transfer', 'تحقق من التحويل') : t('View payment status', 'عرض حالة الدفع')}</button>
                   ) : (
                     live.filter((g: any) => g.groupType !== 'AD_HOC_SERVICE' && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(g.status)).map((g: any) => (
                       <div key={g.id} className="flex flex-wrap items-center gap-2" data-testid={`board-seg-${g.id}`}>
@@ -376,9 +412,8 @@ function Board() {
                   {o.driver?.phone && ['DRIVER_OFFLINE', 'DRIVER_NOT_ACKNOWLEDGED'].includes(o.reason) && (
                     <a href={`tel:${o.driver.phone}`} className="inline-flex min-h-[40px] items-center justify-center rounded-lg border border-gray-300 px-3 text-sm font-medium text-gray-800" data-testid="board-call-driver">{t('Call the driver', 'اتصل بالمندوب')} <bdi className="ms-1">{o.driver.phone}</bdi></a>
                   )}
-                  {o.reason === 'FAILED_DELIVERY' && (
-                    <Link href={`/failed-deliveries/${o.id}`} className="inline-flex min-h-[40px] items-center justify-center rounded-lg bg-red-600 px-3 text-sm font-semibold text-white">{t('Decide what happens next', 'قرّر الخطوة التالية')}</Link>
-                  )}
+                  {['ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY', 'READY_FOR_PICKUP'].includes(o.status) && <button type="button" onClick={() => setDetail({ id: o.id, tab: 'delivery' })} className="rounded-lg border border-gray-200 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">{t('Delivery / collection details', 'تفاصيل التوصيل / الاستلام')}</button>}
+
                 </div>
               </div>
             </li>
@@ -386,6 +421,13 @@ function Board() {
         })}
       </ul>
 
+      {exceptionId && <CasePanel id={exceptionId} canCancel={can('MANAGE_ORDER_ISSUES')} canAct={canStore} onClose={() => { setExceptionId(null); board.reload(); }} onChanged={() => board.reload()} money={money} dateTime={dateTime} />}
+      <Drawer open={Boolean(detail)} onClose={() => { setDetail(null); board.reload(); drivers.reload(); }} title={t('Order details', 'تفاصيل الطلب')} testId="workspace-order-drawer">
+        {detail && <OrderDetailView key={detail.id} orderId={detail.id} embedded initialSection={detail.tab} />}
+      </Drawer>
+      <Drawer open={Boolean(transfer)} onClose={() => { setTransfer(null); board.reload(); }} title={t('Verify transfer', 'التحقق من التحويل')} testId="workspace-transfer-drawer">
+        {transfer && <ManualTransferQueue key={transfer.id} orderNumber={transfer.orderNumber} embedded onChanged={() => board.reload()} />}
+      </Drawer>
       {canAssign && picked.length > 0 && (
         <div className="sticky bottom-3 z-20 mt-3 rounded-2xl border border-gray-300 bg-white p-3 shadow-lg" data-testid="board-bulk-bar">
           <div className="flex flex-wrap items-center gap-2">

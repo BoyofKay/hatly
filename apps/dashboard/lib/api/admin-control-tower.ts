@@ -41,6 +41,8 @@ export interface OperationsFacts {
   /** Manual transfers waiting for an admin to verify (optional: older backends omit it). */
   transfersToVerify?: number;
   actionRequired: number;
+  /** Unresolved failed deliveries, taken from the existing summary attention. */
+  failedDeliveriesUnresolved?: number;
 }
 
 export interface ControlTowerDeliveryRow {

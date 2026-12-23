@@ -5,7 +5,6 @@ import { DataSource } from 'typeorm';
 import { storesPaused } from '../../common/branch-availability';
 import { AdminDispatchService } from './admin-dispatch.service';
 import { ACTIVE_DRIVER_ORDER_STATUSES } from './driver-capacity';
-import { failedDeliveryHandledSql } from '../failed-delivery-resolution/failed-delivery-handled.sql';
 
 const num = (v: unknown) => (v == null ? null : Number(v));
 const iso = (v: unknown) => (v ? new Date(v as string).toISOString() : null);
@@ -25,8 +24,7 @@ type Suggestion = { id: string; name: string; active: number; capacity: number }
 /** The newest live orders the board carries; when there are more, the response says so (never silently cut). */
 export const BOARD_LIMIT = 500;
 const LIVE = `o.deleted_at IS NULL
-          AND (o.status IN ('PENDING','CONFIRMED','PREPARING','READY_FOR_PICKUP','ASSIGNED_TO_DRIVER','PICKED_UP','ON_THE_WAY')
-               OR (o.status = 'FAILED_DELIVERY' AND NOT ${failedDeliveryHandledSql('o')}))`;
+          AND o.status IN ('PENDING','CONFIRMED','PREPARING','READY_FOR_PICKUP','ASSIGNED_TO_DRIVER','PICKED_UP','ON_THE_WAY')`;
 
 export type BoardReason =
   | 'FAILED_DELIVERY' | 'STORE_NOT_ACCEPTED' | 'DRIVER_OFFLINE' | 'NEEDS_DRIVER' | 'VERIFY_TRANSFER' | 'NEW'
@@ -92,8 +90,11 @@ export class OperationsBoardService {
               (SELECT p.status FROM payments p WHERE p.order_id = o.id ORDER BY p.created_at DESC LIMIT 1) AS payment_status,
               d.id AS delivery_id, d.driver_id, d.assigned_at, d.acknowledged_at, d.accept_deadline_at, u.full_name AS driver_name, u.phone AS driver_phone,
               dr.is_online AS driver_online,
-              ${failedDeliveryHandledSql('o')} AS failure_resolved,
               EXISTS (SELECT 1 FROM ops_alerts a WHERE a.order_id = o.id AND a.category = 'DRIVER_OFFLINE' AND a.resolved_at IS NULL) AS driver_offline_alert,
+              (SELECT coalesce(json_agg(json_build_object('id', e.id, 'status', e.status, 'type', e.type, 'priority', e.priority) ORDER BY e.created_at), '[]'::json)
+                 FROM order_exceptions e WHERE e.order_id = o.id AND e.status NOT IN ('RESOLVED','WITHDRAWN')) AS exceptions,
+              (SELECT coalesce(json_agg(a.reason ORDER BY a.created_at), '[]'::json)
+                 FROM dispatch_alerts a WHERE a.order_id = o.id AND a.resolved_at IS NULL AND a.deleted_at IS NULL) AS open_dispatch_alerts,
               coalesce((o.address_check->>'review')::boolean, false) AS address_review,
               (SELECT coalesce(json_agg(json_build_object(
                   'id', s.id, 'status', s.status, 'groupType', s.group_type, 'vendorName', v.name, 'vendorNameAr', v.name_ar, 'branchName', b.name,
@@ -143,6 +144,9 @@ export class OperationsBoardService {
         priceDueAt: iso(r.price_confirmation_due_at),
         // PD-050: the address may not match the neighborhood it was priced on — check it before the order goes out.
         addressReview: Boolean(r.address_review) && !withDriver,
+        // Secondary facts are independent from the primary display priority (and do not grant action eligibility).
+        storeAcceptanceLate: lateAccept, preparationLate: lateReady,
+        exceptions: r.exceptions ?? [], openDispatchAlerts: r.open_dispatch_alerts ?? [],
         reason, score: SCORE[reason],
         segments: segments.map((s) => ({ ...s, createdAt: iso(s.createdAt), expectedReadyAt: iso(s.expectedReadyAt), subtotalMinor: num(s.subtotalMinor) })),
         driver: r.driver_id && !assignedButReleased

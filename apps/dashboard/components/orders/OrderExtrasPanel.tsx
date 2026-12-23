@@ -21,7 +21,7 @@ const FAIL_REASONS: Array<[string, string, string]> = [
 ];
 
 /** Timeline, internal notes and administrative cancel for the order detail page. Cancel uses the ordinary cancellation on the server (refund, stock, coupon restoration); this UI computes no money. */
-export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; status: string; onChanged: () => void }) {
+export function OrderExtrasPanel({ orderId, onChanged, section = 'all' }: { orderId: string; status: string; onChanged: () => void; section?: 'all' | 'issues' | 'notes' | 'activity' }) {
   const { t, locale, dateTime, money } = useLang();
   const { can } = usePermissions();
   const toast = useToast();
@@ -37,6 +37,7 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
   const [error, setError] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<any>(null);
   const canIssues = can('MANAGE_ORDER_ISSUES');
+  const issues = section === 'all' || section === 'issues';
   const [failOpen, setFailOpen] = useState(false);
   const [failReason, setFailReason] = useState('CUSTOMER_UNREACHABLE');
   const [failNote, setFailNote] = useState('');
@@ -68,19 +69,19 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
 
   return (
     <div className="space-y-4" data-testid="order-extras">
-      {canIssues && caps.data?.adminCanCancel && (
+      {issues && canIssues && caps.data?.adminCanCancel && (
         <Card title={t('Cancel this order', 'إلغاء هذا الطلب')}>
           <p className="mb-3 text-xs text-gray-600">{t('Cancelling follows the standard cancellation: stock is restored, the refund is created according to how the customer paid, and Hatly-funded discounts and coupon uses are given back exactly once.', 'يتبع الإلغاء المسار المعتمد: يُستعاد المخزون، ويُنشأ الاسترداد حسب طريقة دفع العميل، وتُستعاد الخصومات الممولة من حاتلي واستخدامات القسائم مرة واحدة فقط.')}</p>
           <Button variant="danger" onClick={() => { setError(null); setCancelOpen(true); }}>{t('Cancel order…', 'إلغاء الطلب…')}</Button>
         </Card>
       )}
-      {canIssues && caps.data?.adminCanFailDelivery && (
+      {issues && canIssues && caps.data?.adminCanFailDelivery && (
         <Card title={t('Delivery failed?', 'التوصيل فشل؟')}>
           <p className="mb-3 text-xs text-gray-600">{t('Use this only when the driver cannot record it from the driver app. It is the same as the driver\'s "failed delivery": the driver is freed and no money moves. The refund decision is taken afterwards on the Failed Deliveries page.', 'استخدمه بس لو المندوب مش قادر يسجّله من تطبيقه. نفس «فشل التوصيل» بتاع المندوب: المندوب بيتحرر ومفيش فلوس بتتحرك. قرار الاسترداد بعدين من صفحة «التوصيلات الفاشلة».')}</p>
           <Button variant="danger" onClick={() => { setError(null); setFailOpen(true); }} data-testid="admin-fail-delivery">{t('Record failed delivery…', 'تسجيل فشل التوصيل…')}</Button>
         </Card>
       )}
-      {outcome && (
+      {issues && outcome && (
         <Card title={t('Cancellation result', 'نتيجة الإلغاء')}>
           <dl className="grid grid-cols-2 gap-1 text-sm">
             <dt className="text-gray-500">{t('Status', 'الحالة')}</dt><dd><StatusPill status={outcome.status} /></dd>
@@ -91,7 +92,7 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
           </dl>
         </Card>
       )}
-      <Card title={t('Timeline', 'الجدول الزمني')} pad={false}>
+      {(section === 'all' || section === 'activity') && <Card title={t('Timeline', 'الجدول الزمني')} pad={false}>
         <Async state={timeline} empty={timeline.data && timeline.data.length === 0} emptyTitle={t('No events', 'لا توجد أحداث')} rows={3}>
           <ol className="divide-y divide-gray-100">
             {(timeline.data ?? []).map((e, i) => (
@@ -104,15 +105,15 @@ export function OrderExtrasPanel({ orderId, onChanged }: { orderId: string; stat
             ))}
           </ol>
         </Async>
-      </Card>
-      <Card title={t('Internal notes (staff only, never edited)', 'ملاحظات داخلية (للموظفين فقط، لا تُعدَّل)')}>
+      </Card>}
+      {(section === 'all' || section === 'notes') && <Card title={t('Internal notes (staff only, never edited)', 'ملاحظات داخلية (للموظفين فقط، لا تُعدَّل)')}>
         {canIssues && (
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-end"><div className="flex-1"><LabeledTextarea label={t('Add a note', 'إضافة ملاحظة')} value={note} onChange={(e) => setNote(e.target.value)} rows={2} maxLength={1000} /></div><Button variant="primary" loading={noteBusy} disabled={!note.trim()} onClick={addNote}>{t('Add', 'إضافة')}</Button></div>
         )}
         <Async state={notes} empty={notes.data && notes.data.length === 0} emptyTitle={t('No notes yet', 'لا توجد ملاحظات بعد')} rows={2}>
           <ul className="space-y-2">{(notes.data ?? []).map((n) => <li key={n.id} className="rounded-lg bg-amber-50 px-3 py-2 text-sm"><p className="whitespace-pre-wrap"><bdi>{n.body}</bdi></p><p className="mt-1 text-xs text-gray-500"><bdi>{hatlyLabel(n.authorName, locale)}</bdi> · {dateTime(n.createdAt)}</p></li>)}</ul>
         </Async>
-      </Card>
+      </Card>}
       <Modal open={cancelOpen} title={t('Cancel this order?', 'إلغاء هذا الطلب؟')} onClose={() => !busy && setCancelOpen(false)} footer={<><Button onClick={() => setCancelOpen(false)} disabled={busy}>{t('Keep the order', 'إبقاء الطلب')}</Button><Button variant="danger" loading={busy} onClick={cancel}>{t('Cancel order', 'إلغاء الطلب')}</Button></>}>
         <LabeledSelect label={t('Reason', 'السبب')} value={reason} onChange={(e) => setReason(e.target.value)}>{REASONS.map(([k, en, ar]) => <option key={k} value={k}>{locale === 'ar' ? ar : en}</option>)}</LabeledSelect>
         <LabeledInput label={t('Details (optional)', 'تفاصيل (اختياري)')} value={text} onChange={(e) => setText(e.target.value)} maxLength={500} />

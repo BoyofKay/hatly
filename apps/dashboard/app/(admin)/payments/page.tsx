@@ -31,7 +31,7 @@ export default function PaymentsPage() {
   };
   return (
     <div>
-      <PageHeader title={t('Payments', 'المدفوعات')} subtitle={t('Every payment of every method. Manual transfers are verified on the Manual Transfer page.', 'كل المدفوعات بكل الطرق. تُراجع التحويلات اليدوية في صفحة التحويل اليدوي.')} actions={<><Link href="/manual-transfer" className="text-sm font-medium text-hatly-orangeDark hover:underline">{t('Verify manual transfers →', 'التحقق من التحويلات اليدوية ←')}</Link>{can('FINANCE_EXPORT') && <ExportButton report="S16" params={{ from, to, method: method || undefined, status: status || undefined }} />}</>} />
+      <PageHeader title={t('Payment Records', 'سجل المدفوعات')} subtitle={t('Every payment of every method. Manual transfers are verified on the Manual Transfer page.', 'كل المدفوعات بكل الطرق. تُراجع التحويلات اليدوية في صفحة التحويل اليدوي.')} actions={<><Link href="/manual-transfer" className="text-sm font-medium text-hatly-orangeDark hover:underline">{t('Verify manual transfers →', 'التحقق من التحويلات اليدوية ←')}</Link>{can('FINANCE_EXPORT') && <ExportButton report="S16" params={{ from, to, method: method || undefined, status: status || undefined }} />}</>} />
       <FilterBar>
         <DateRange from={from} to={to} onChange={(f, tt) => { setFrom(f); setTo(tt); reset(); }} />
         <div className="w-44"><LabeledSelect label={t('Method', 'الطريقة')} value={method} onChange={(e) => { setMethod(e.target.value); reset(); }}><option value="">{t('All', 'الكل')}</option>{['COD', 'WALLET', 'MANUAL_TRANSFER'].map((m) => <option key={m} value={m}>{methodWords(m, t)}</option>)}</LabeledSelect></div>

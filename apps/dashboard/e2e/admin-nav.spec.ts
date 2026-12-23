@@ -21,8 +21,10 @@ test.describe('Admin navigation', () => {
     { name: 'Vehicle Types', href: '/vehicle-types', section: 'Settings' },
     { name: 'Staff & permissions', href: '/users', section: 'Settings', sub: 'Users' },
     { name: 'Drivers', href: '/drivers', section: 'Settings', sub: 'Users' },
-    { name: 'Stores now', href: '/stores-now', section: 'Orders' },
-    { name: 'Control Tower', href: '/control-tower', section: 'Orders', more: true },
+    { name: 'By store', href: '/stores-now', section: 'Orders', sub: 'Operations Workspace' },
+    { name: 'Dispatch', href: '/control-tower', section: 'Orders', sub: 'Operations Workspace' },
+    { name: 'Outcome history', href: '/order-outcomes', section: 'Orders', sub: 'Order Outcomes' },
+    { name: 'Refund requests', href: '/refund-requests', section: 'Orders', sub: 'Order Outcomes' },
     { name: 'Alerts', href: '/alerts', section: 'Orders', more: true },
     { name: 'Drivers today', href: '/drivers-today', section: 'Delivery' },
     { name: 'Closing', href: '/settlement', section: 'Settlements' },
@@ -52,9 +54,9 @@ test.describe('Admin navigation', () => {
         // a tab with work waiting carries its count in its name ("Stores now 3")
         const tab = tabs.getByRole('link', { name: new RegExp(`^${link.name}( \\d+)?$`) });
         if (link.sub) {
-          await tabs.getByRole('link', { name: link.sub, exact: true }).click();
+          await tabs.getByRole('link', { name: new RegExp(`^${link.sub}( \\d+)?$`) }).click();
           const subTabs = page.getByRole('navigation', { name: 'Section sub-pages' });
-          await subTabs.getByRole('link', { name: link.name, exact: true }).click();
+          await subTabs.getByRole('link', { name: new RegExp(`^${link.name}( \\d+)?$`) }).click();
         } else {
           if (link.more) await tabs.getByTestId('section-tabs-more').click(); // stage 5: less-used pages sit under "More"
           await tab.click();

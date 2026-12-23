@@ -173,14 +173,13 @@ test.describe('Operations board', () => {
     await page.goto('/operations');
     await expect(page.getByTestId('operations-board')).toBeVisible();
     const other = page.getByTestId('board-other-work');
-    await expect(other.getByTestId('board-other-refunds')).toContainText('3');
-    await expect(other.getByTestId('board-other-refunds')).toHaveAttribute('href', '/refunds');
+    await expect(other.getByTestId('board-other-refunds')).toHaveCount(0);
     await expect(other.getByTestId('board-other-assign-errors')).toHaveAttribute('href', '/control-tower');
     await expect(page.getByTestId('operations-banner')).toHaveCount(0); // not twice on one screen
     // the Orders tab bar: the board first, with its count; the overlapping views under "More"
     const tabs = page.getByRole('navigation', { name: 'Section pages' });
     await expect(tabs.getByRole('link').first()).toHaveAttribute('href', '/operations');
-    await expect(tabs.getByRole('link', { name: /Operations board/ }).getByTestId('tab-count')).toHaveText('6');
+    await expect(tabs.getByRole('link', { name: /Operations Workspace/ }).getByTestId('tab-count')).toHaveText('3');
     await tabs.getByTestId('section-tabs-more').click();
     await expect(page.getByTestId('section-tabs-more-menu').getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
     await page.goto('/vendors');

@@ -21,13 +21,14 @@ export function matchesRefundSearch(r: RefundToSend, q: string, wallet: string):
  * Owner UAT 2026-11-28 (MT-01 points 7–9): one card per refund request. "Confirm refund" (the money was sent) asks to retype the exact amount;
  * "Confirm Refund" also notifies the customer (push); "Refund proof sent" (after the proof went out on WhatsApp) closes it. The ledger entry stays the obligation; only these two marks say the money left and the customer knows.
  */
-export function RefundRequests() {
+export function RefundRequests({ initialSearch = '' }: { initialSearch?: string } = {}) {
   const { t, money, dateTime } = useLang();
   const toast = useToast();
   const canMark = useAdminPermission(VERIFY_MANUAL_PAYMENTS);
   const [rows, setRows] = useState<RefundToSend[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(initialSearch);
+  useEffect(() => { if (initialSearch) setQ(initialSearch); }, [initialSearch]);
   const [confirming, setConfirming] = useState<RefundToSend | null>(null);
   const [typed, setTyped] = useState('');
   const [dialogError, setDialogError] = useState<string | null>(null);

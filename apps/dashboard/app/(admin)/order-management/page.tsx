@@ -251,7 +251,7 @@ function OrdersWorkspace() {
   return (
     <div className="max-w-[1400px]">
       <PageHeader
-        title={t('Orders', 'الطلبات')}
+        title={t('All Orders', 'كل الطلبات')}
         actions={
           <>
             {summary && (
