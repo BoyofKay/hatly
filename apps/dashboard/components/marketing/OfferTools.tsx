@@ -8,6 +8,8 @@ import { send, useApi } from '../../lib/ui/api';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useLang } from '../../lib/ui/lang';
 import { usePermissions } from '../../lib/ui/permissions';
+import type { OfferProductPrice } from '../../lib/api/admin-offers';
+import { OfferProductPrices, type PriceRows, allPriced, pricesFromRows, rowsFromPrices } from './OfferProductPrices';
 
 type EditableOffer = {
   id: string; name: string; nameAr?: string | null; endAt: string; startAt?: string; budgetCapMinor: number | null; totalAllocationLimit: number | null;
@@ -15,9 +17,9 @@ type EditableOffer = {
   buyQuantity?: number | null; getQuantity?: number | null; getDiscountPercent?: number | null; discountType?: 'PERCENTAGE' | 'FIXED' | null; discountValue?: number | null;
   minimumEligibleSubtotalMinor?: number | null; maximumDiscountMinor?: number | null; specialPriceMinor?: number | null; couponCode?: string | null;
   consumedUnitsCount?: number;
-  productIds?: string[]; categoryIds?: string[];
+  productIds?: string[]; categoryIds?: string[]; productPrices?: OfferProductPrice[];
 };
-type Pick = { id: string; name: string; nameAr?: string | null };
+type Pick = { id: string; name: string; nameAr?: string | null; priceMinor?: number | null };
 
 /**
  * Performance, clone and edit actions on each offer. Owner decision 2026-12-02: the offer itself is editable — discount, minimum order,
@@ -55,6 +57,8 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
   const used = (offer.consumedUnitsCount ?? 0) > 0;
   const [pickedProducts, setPickedProducts] = useState<string[]>(offer.productIds ?? []);
   const [pickedCategories, setPickedCategories] = useState<string[]>(offer.categoryIds ?? []);
+  const [priceRows, setPriceRows] = useState<PriceRows>(rowsFromPrices(offer.productPrices)); // PD-056
+  const isFlash = offer.mechanism === 'FLASH_SALE';
   const sameSet = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x));
   const toggle = (list: string[], set: (v: string[]) => void, id: string) => set(list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   const [cloneName, setCloneName] = useState(`${offer.name} (copy)`);
@@ -106,9 +110,18 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
         if (minOrder !== egp(offer.minimumEligibleSubtotalMinor)) { const v = money(minOrder, ['the minimum order', 'الحد الأدنى للطلب']); if (v === undefined) return; body.minimumEligibleSubtotalMinor = v ?? 0; }
         if (maxDiscount !== egp(offer.maximumDiscountMinor)) { const v = money(maxDiscount, ['the maximum discount', 'أقصى خصم']); if (v === undefined) return; if (v !== null) body.maximumDiscountMinor = v; }
         if (coupon !== (offer.couponCode ?? '')) body.couponCode = coupon || null;
-      } else if (specialPrice !== egp(offer.specialPriceMinor)) {
-        const v = money(specialPrice, ['the special price', 'السعر الخاص']); if (v === undefined || v === null) { if (v === null) setError(t('Enter the special price.', 'أدخل السعر الخاص.')); return; }
-        body.specialPriceMinor = v;
+      } else {
+        // PD-056: each product's own price / % off; the offer price may be left empty when every product has its own
+        const own = pricesFromRows(priceRows, pickedProducts, products);
+        if (!own.ok) { setError(t(own.error[0], own.error[1])); return; }
+        const everyPriced = pickedCategories.length === 0 && allPriced(priceRows, pickedProducts);
+        const key = (ps: OfferProductPrice[]) => JSON.stringify([...ps].sort((a, b) => a.productId.localeCompare(b.productId)));
+        if (key(own.prices) !== key(offer.productPrices ?? [])) body.productPrices = own.prices;
+        if (specialPrice !== egp(offer.specialPriceMinor)) {
+          const v = money(specialPrice, ['the offer price', 'سعر العرض']); if (v === undefined) return;
+          if (v === null && !everyPriced) { setError(t('Enter the offer price, or give every product its own price.', 'أدخل سعر العرض، أو حدّد لكل منتج سعره.')); return; }
+          body.specialPriceMinor = v;
+        }
       }
       if (!sameSet(pickedProducts, offer.productIds ?? [])) body.productIds = pickedProducts;
       if (!sameSet(pickedCategories, offer.categoryIds ?? [])) body.categoryIds = pickedCategories;
@@ -161,7 +174,7 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
               {used && <p className="text-xs text-gray-500">{t('The coupon stays fixed once used (customers already hold it) — clone the offer for a new code.', 'يبقى رمز القسيمة ثابتًا بعد الاستخدام (لدى العملاء) — انسخ العرض لرمز جديد.')}</p>}
             </>
           ) : (
-            <LabeledInput data-testid="offer-edit-special-price" label={t('Special price (EGP)', 'السعر الخاص (جنيه)')} inputMode="decimal" dir="ltr" value={specialPrice} onChange={(e) => setSpecialPrice(e.target.value)} />
+            <LabeledInput data-testid="offer-edit-special-price" label={pickedProducts.length > 0 ? t('Offer price (EGP) — for products without their own price', 'سعر العرض (جنيه) — للمنتجات التي ليس لها سعر خاص') : t('Special price (EGP)', 'السعر الخاص (جنيه)')} inputMode="decimal" dir="ltr" value={specialPrice} onChange={(e) => setSpecialPrice(e.target.value)} />
           )}
           <LabeledInput label={used ? t('Starts at (fixed: the offer has been used)', 'يبدأ في (ثابت: تم استخدام العرض)') : t('Starts at', 'يبدأ في')} type="datetime-local" value={startAt} disabled={used} onChange={(e) => setStartAt(e.target.value)} />
           <LabeledInput label={t('Ends at', 'ينتهي في')} type="datetime-local" value={endAt} onChange={(e) => setEndAt(e.target.value)} />
@@ -182,6 +195,7 @@ export function OfferTools({ offer, onChanged, weightLimits = false, products = 
               </div>
             </fieldset>
           )}
+          {isFlash && <OfferProductPrices productIds={pickedProducts} products={products} rows={priceRows} onChange={setPriceRows} />}
           <p className="text-xs text-gray-500">{t('Changes apply to new orders; past orders keep the discount they got. The kind of offer (discount or flash sale), percent-vs-fixed and the store stay — clone the offer for those.', 'التغييرات تسري على الطلبات الجديدة؛ الطلبات السابقة تحتفظ بخصمها. نوع العرض (خصم أو تخفيض سريع) ونسبة/مبلغ ثابت والمتجر تبقى كما هي — انسخ العرض لتغييرها.')}</p>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
         </div>

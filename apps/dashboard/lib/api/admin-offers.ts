@@ -40,6 +40,14 @@ export interface Offer {
   /** Backend-resolved targeting summary — empty arrays on both means branch-wide. */
   productIds: string[];
   categoryIds: string[];
+  /** PD-056: flash sale only — products with their own price after discount OR their own % off (others use specialPriceMinor). */
+  productPrices?: OfferProductPrice[];
+}
+
+export interface OfferProductPrice {
+  productId: string;
+  specialPriceMinor?: number;
+  discountPercent?: number;
 }
 
 export interface CreateOfferInput {
@@ -54,6 +62,7 @@ export interface CreateOfferInput {
   maximumDiscountMinor?: number;
   // FLASH_SALE only:
   specialPriceMinor?: number;
+  productPrices?: OfferProductPrice[];
   // BUY_X_GET_Y only:
   buyQuantity?: number;
   getQuantity?: number;
