@@ -1,6 +1,24 @@
-import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MaxLength } from 'class-validator';
+import { IsArray, IsDateString, IsEnum, IsInt, IsOptional, IsString, IsUUID, Matches, Max, Min, MaxLength, ValidateNested, ArrayMaxSize } from 'class-validator';
+import { Type } from 'class-transformer';
 import { DiscountType } from '../discount-type.enum';
 import { OfferFundedBy, OfferMechanism } from '../offer-mechanism.enum';
+
+/** PD-056: one product's own flash-sale price — EITHER the price after discount (minor units) OR a % off (1–99). */
+export class OfferProductPriceDto {
+  @IsUUID('4')
+  productId: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  specialPriceMinor?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(99)
+  discountPercent?: number;
+}
 
 /**
  * Offers - Final System. mechanism is now required and discriminates
@@ -80,6 +98,17 @@ export class CreateOfferDto {
   @IsArray()
   @IsUUID('4', { each: true })
   categoryIds?: string[];
+
+  /**
+   * PD-056, FLASH_SALE only: a product's own price after discount OR its own % off. Each must be one of `productIds`. Products not
+   * listed here (and products reached through categories) use the shared `specialPriceMinor`, which is then required.
+   */
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @ValidateNested({ each: true })
+  @Type(() => OfferProductPriceDto)
+  productPrices?: OfferProductPriceDto[];
 
   /** FLASH_SALE: per-single-order cap (still clamps). SUBTOTAL_DISCOUNT: unused (no per-item quantity concept). */
   @IsOptional()

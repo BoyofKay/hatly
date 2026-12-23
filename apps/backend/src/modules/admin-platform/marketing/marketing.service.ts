@@ -462,7 +462,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
            per_order_limit, per_customer_lifetime_limit, total_allocation_limit, budget_cap_minor, 0, 0, $4 FROM offers WHERE id = $1 RETURNING id`,
         [id, (input.name ?? `${o.name} (copy)`).slice(0, 150), code, actorId],
       );
-      await this.ds.query(`INSERT INTO offer_products (offer_id, product_id) SELECT $2, product_id FROM offer_products WHERE offer_id = $1`, [id, c.id]);
+      await this.ds.query(`INSERT INTO offer_products (offer_id, product_id, special_price_minor, discount_percent) SELECT $2, product_id, special_price_minor, discount_percent FROM offer_products WHERE offer_id = $1` /* PD-056: each product's own price is copied */, [id, c.id]);
       await this.ds.query(`INSERT INTO offer_categories (offer_id, category_id) SELECT $2, category_id FROM offer_categories WHERE offer_id = $1`, [id, c.id]).catch(() => undefined);
       return { id: c.id, active: false };
     } catch (e: any) {

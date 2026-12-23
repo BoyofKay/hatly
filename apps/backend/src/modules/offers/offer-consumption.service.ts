@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Offer } from './entities/offer.entity';
-import { OfferProduct } from './entities/offer-product.entity';
+import { OfferProduct, flashSalePriceFor } from './entities/offer-product.entity';
 import { OfferCategory } from './entities/offer-category.entity';
 import { OfferConsumption } from './entities/offer-consumption.entity';
 import { DiscountType } from './discount-type.enum';
@@ -35,6 +35,8 @@ export interface OfferItemPlan {
   discountPerUnitMinor: number;
   discountAmountMinor: number;
   originalUnitPriceMinor: number;
+  /** FLASH_SALE: the sale price used for THIS product (PD-056: its own price / % off, else the offer's shared price). */
+  specialPriceMinor?: number | null;
 }
 
 export interface OfferSegmentPlan {
@@ -196,12 +198,15 @@ export class OfferConsumptionService {
         mechanism: OfferMechanism.FLASH_SALE,
       });
       if (offers.length > 0) {
-        let best: { offer: Offer; discountPerUnitMinor: number } | null = null;
+        const own = await this.ownPricesFor(manager, item.productId);
+        let best: { offer: Offer; discountPerUnitMinor: number; specialPriceMinor: number | null } | null = null;
         for (const offer of offers) {
-          const discountPerUnitMinor = this.computeFlashSaleDiscountPerUnit(offer, item.basePriceMinor ?? item.unitPriceMinor);
+          const base = item.basePriceMinor ?? item.unitPriceMinor;
+          const specialPriceMinor = flashSalePriceFor(offer, own.get(offer.id), base);
+          const discountPerUnitMinor = this.computeFlashSaleDiscountPerUnit(specialPriceMinor, base);
           if (discountPerUnitMinor <= 0) continue;
           if (!best || discountPerUnitMinor > best.discountPerUnitMinor) {
-            best = { offer, discountPerUnitMinor };
+            best = { offer, discountPerUnitMinor, specialPriceMinor };
           }
         }
         if (best) {
@@ -211,9 +216,9 @@ export class OfferConsumptionService {
             flashSalePreviews.set(item.cartItemId, {
               offerId: best.offer.id,
               mechanism: OfferMechanism.FLASH_SALE,
-              specialPriceMinor: best.offer.specialPriceMinor ?? null,
+              specialPriceMinor: best.specialPriceMinor,
               discountType: DiscountType.FIXED,
-              discountValue: best.offer.specialPriceMinor ?? 0,
+              discountValue: best.specialPriceMinor ?? 0,
               discountedQuantity,
               discountAmountMinor: discountedQuantity * best.discountPerUnitMinor,
             });
@@ -306,7 +311,9 @@ export class OfferConsumptionService {
     // product" — these are built from two disjoint sets below, never
     // inferred from an empty per-product match result.
     const productIdsByOfferId = new Map<string, Set<string>>();
+    const ownByOfferProduct = new Map<string, OfferProduct>(); // PD-056: `${offerId}:${productId}` -> its own price / % off
     for (const row of offerProducts) {
+      ownByOfferProduct.set(`${row.offerId}:${row.productId}`, row);
       if (!productIdsByOfferId.has(row.offerId)) productIdsByOfferId.set(row.offerId, new Set());
       productIdsByOfferId.get(row.offerId)!.add(row.productId);
     }
@@ -334,23 +341,20 @@ export class OfferConsumptionService {
       // one match is sufficient — the customer only ever receives a
       // presence signal, never a computed amount, so there is no
       // "best" to choose between (decision explicitly not reopened).
-      const flashSaleMatches = matching.filter(
-        (o) =>
-          o.mechanism === OfferMechanism.FLASH_SALE &&
-          // Checkout discounts `max(0, unitPrice - specialPrice)`; with a price that is not below the product's there is none.
-          (product.priceMinor == null || (o.specialPriceMinor != null && o.specialPriceMinor < product.priceMinor)),
-      );
+      // PD-056: each product's sale price is its own price / % off in that offer, else the offer's shared price. A % off needs the
+      // product's price; a caller that does not pass it still learns there IS a flash sale (presence only, no price).
+      const flashSaleMatches = matching
+        .filter((o) => o.mechanism === OfferMechanism.FLASH_SALE)
+        .map((o) => ({ offer: o, price: flashSalePriceFor(o, ownByOfferProduct.get(`${o.id}:${product.productId}`), product.priceMinor) }))
+        // Checkout discounts `max(0, unitPrice - specialPrice)`; with a price that is not below the product's there is none.
+        .filter((m) => (product.priceMinor == null ? true : m.price != null && m.price < product.priceMinor));
       if (flashSaleMatches.length > 0) {
-        // unitPriceMinor isn't known at this layer (this method never
-        // needs a real customer price to answer "is there a special
-        // price" — the special price itself is fixed and doesn't
-        // depend on the normal price) — pick the lowest specialPriceMinor,
-        // the equivalent of "best offer" without needing a unit price.
-        const best = flashSaleMatches.reduce((a, b) => ((b.specialPriceMinor ?? Infinity) < (a.specialPriceMinor ?? Infinity) ? b : a));
+        // the lowest sale price is the best offer (the same choice checkout makes: the biggest discount)
+        const best = flashSaleMatches.reduce((a, b) => ((b.price ?? Infinity) < (a.price ?? Infinity) ? b : a));
         result.set(product.productId, {
           mechanism: OfferMechanism.FLASH_SALE,
-          specialPriceMinor: best.specialPriceMinor ?? undefined,
-          ...(best.perOrderLimit != null ? { perOrderLimit: best.perOrderLimit } : {}),
+          specialPriceMinor: best.price ?? undefined,
+          ...(best.offer.perOrderLimit != null ? { perOrderLimit: best.offer.perOrderLimit } : {}),
         });
         continue; // mutual exclusion — never also set SUBTOTAL_DISCOUNT for the same product
       }
@@ -422,12 +426,15 @@ export class OfferConsumptionService {
       const candidates = matching.map((o) => lockedOffers.get(o.id)).filter((o): o is Offer => !!o);
       if (candidates.length === 0) continue;
 
-      let best: { offer: Offer; discountPerUnitMinor: number } | null = null;
+      const own = await this.ownPricesFor(manager, item.productId);
+      let best: { offer: Offer; discountPerUnitMinor: number; specialPriceMinor: number | null } | null = null;
       for (const offer of candidates) {
-        const discountPerUnitMinor = this.computeFlashSaleDiscountPerUnit(offer, item.basePriceMinor ?? item.unitPriceMinor);
+        const base = item.basePriceMinor ?? item.unitPriceMinor;
+        const specialPriceMinor = flashSalePriceFor(offer, own.get(offer.id), base);
+        const discountPerUnitMinor = this.computeFlashSaleDiscountPerUnit(specialPriceMinor, base);
         if (discountPerUnitMinor <= 0) continue;
         if (!best || discountPerUnitMinor > best.discountPerUnitMinor) {
-          best = { offer, discountPerUnitMinor };
+          best = { offer, discountPerUnitMinor, specialPriceMinor };
         }
       }
       if (!best) continue;
@@ -476,6 +483,7 @@ export class OfferConsumptionService {
         discountPerUnitMinor: best.discountPerUnitMinor,
         discountAmountMinor: allowed * best.discountPerUnitMinor,
         originalUnitPriceMinor: item.unitPriceMinor,
+        specialPriceMinor: best.specialPriceMinor,
       });
     }
 
@@ -761,7 +769,7 @@ export class OfferConsumptionService {
           quantityConsumed: plan.discountedQuantity,
           discountAppliedMinor: plan.discountAmountMinor,
           originalUnitPriceMinorSnapshot: plan.originalUnitPriceMinor,
-          specialPriceMinorSnapshot: plan.offer.mechanism === OfferMechanism.FLASH_SALE ? plan.offer.specialPriceMinor : null,
+          specialPriceMinorSnapshot: plan.offer.mechanism === OfferMechanism.FLASH_SALE ? plan.specialPriceMinor ?? plan.offer.specialPriceMinor : null,
           storeShareMinor: storePartOf(plan.offer, plan.discountAmountMinor),
         }),
       );
@@ -1002,9 +1010,15 @@ export class OfferConsumptionService {
   }
 
   /** The special price replaces the product's BASE price only; options stay payable on top (see OfferCandidateItem.basePriceMinor). */
-  private computeFlashSaleDiscountPerUnit(offer: Offer, basePriceMinor: number): number {
-    if (offer.specialPriceMinor == null) return 0;
-    return Math.max(0, basePriceMinor - offer.specialPriceMinor);
+  private computeFlashSaleDiscountPerUnit(specialPriceMinor: number | null, basePriceMinor: number): number {
+    if (specialPriceMinor == null) return 0;
+    return Math.max(0, basePriceMinor - specialPriceMinor);
+  }
+
+  /** PD-056: this product's own price / % off in each offer that lists it (offer id -> row). One query. */
+  private async ownPricesFor(manager: EntityManager, productId: string): Promise<Map<string, OfferProduct>> {
+    const rows = await manager.find(OfferProduct, { where: { productId } });
+    return new Map(rows.filter((r) => r.specialPriceMinor != null || r.discountPercent != null).map((r) => [r.offerId, r]));
   }
 
   private computeSubtotalDiscount(offer: Offer, eligibleSubtotalMinor: number): number {
