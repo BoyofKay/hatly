@@ -13,7 +13,7 @@ const PAGES: string[] = [
   '/executive', '/alerts', '/order-management', '/exceptions', '/finance/ledger', '/finance/revenue', '/finance/receivables', '/finance/liabilities',
   '/finance/reconciliation', '/payments', '/refunds', '/settlements', '/reports', '/exports', '/media', '/reviews', '/wallet-adjustments',
   '/branches', '/catalog', '/inventory', '/fleet', '/growth', '/campaigns', '/broadcasts', '/audiences', '/system', '/system/metrics',
-  '/system/jobs', '/config', '/access/templates',
+  '/system/jobs', '/config', '/access/templates', '/analytics',
 ];
 
 async function settle(page: Page) {
