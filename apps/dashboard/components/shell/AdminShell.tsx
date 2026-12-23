@@ -142,7 +142,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => setOpen(false), [pathname]);
   // On a narrow screen the section's tabs scroll sideways; bring the current page's tab into view.
   useEffect(() => {
-    if (pathname.startsWith('/settings')) return;
+    if (pathname.startsWith('/settings') || ['/operations','/stores-now','/control-tower','/manual-transfer','/exceptions','/order-outcomes','/failed-deliveries','/refund-requests','/refunds','/order-management','/payments','/alerts','/inbox','/notification-setup'].some(p => pathname === p || pathname.startsWith(p + '/'))) return;
     document.querySelector('[data-testid="section-tabs"] [aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [pathname]);
   useEffect(() => {
@@ -241,9 +241,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
     : [];
   const moreTabs = here.group ? here.group.items.filter((i) => i.more && here.item?.href !== i.href) : [];
   const subItems = here.group && here.item?.sub ? here.group.items.filter((i) => i.sub?.id === here.item!.sub!.id) : [];
-  const subTabs = subItems.length > 1 ? (
-    <nav aria-label={t('Section sub-pages', 'صفحات فرعية')} data-testid="section-subtabs" className="-mt-4 mb-5">
-      <ul className={`flex gap-1 rounded-lg bg-gray-100 p-1 ${settingsTabs ? 'flex-wrap' : 'overflow-x-auto'}`}>
+  const ordersTabs = here.group?.id === 'orders';
+  const subTabs = subItems.length > 1 && pathname !== '/operations' ? (
+    <nav aria-label={t('Section sub-pages', 'صفحات فرعية')} data-testid="section-subtabs" className={ordersTabs ? "-mt-2 mb-3" : "-mt-4 mb-5"}>
+      <ul className={`flex gap-1 rounded-lg bg-gray-100 p-1 ${settingsTabs || ordersTabs ? 'flex-wrap' : 'overflow-x-auto'}`}>
         {subItems.map((i) => {
           const current = here.item?.href === i.href;
           return (
@@ -260,9 +261,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
     </nav>
   ) : null;
   const tabs = here.group && here.group.items.length > 1 ? (<>
-    <nav aria-label={t('Section pages', 'صفحات القسم')} data-testid="section-tabs" className="-mx-4 mb-5 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
-      <div className="flex items-end border-b border-gray-200">
-        <ul className={`flex min-w-0 flex-1 gap-1 ${settingsTabs ? 'flex-wrap' : 'overflow-x-auto'}`}>{mainTabs.map((i) => (i.sub ? subTab(i) : tabLink(i)))}</ul>
+    <nav aria-label={t('Section pages', 'صفحات القسم')} data-testid="section-tabs" className={ordersTabs ? "mb-3" : "-mx-4 mb-5 px-4 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8"}>
+      <div className={ordersTabs ? "flex flex-wrap items-end border-b border-gray-200" : "flex items-end border-b border-gray-200"}>
+        <ul className={`flex min-w-0 flex-1 gap-1 ${settingsTabs || ordersTabs ? 'flex-wrap' : 'overflow-x-auto'}`}>{mainTabs.map((i) => (i.sub ? subTab(i) : tabLink(i)))}</ul>
         {moreTabs.length > 0 && (
           <div className="relative shrink-0">
             <button type="button" aria-expanded={moreOpen} aria-haspopup="true" onClick={() => setMoreOpen((v) => !v)} data-testid="section-tabs-more"
@@ -327,9 +328,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <PasswordRequestsBanner />
         {/* The Control Tower and the Orders workspace show these same facts as their own queues, so the shell banner stays out of their way. */}
         {/* Stage 5: the Operations board shows these facts itself (its "Other work" strip), so the banner steps aside wherever the board is on screen. */}
-        {!boardShown && !['/control-tower', '/order-management'].some((p) => pathname === p) && <OperationsBanner facts={operations} />}
+        {!boardShown && !['/operations', '/control-tower', '/order-management', '/home', '/order-outcomes', '/failed-deliveries', '/refund-requests', '/refunds'].some((p) => pathname === p) && <OperationsBanner facts={operations} />}
         <OpsShellContext.Provider value={shellCtx}>
-          <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">{tabs}{children}</main>
+          <main className={ordersTabs ? "min-w-0 flex-1 p-3 sm:px-5 sm:py-3" : "min-w-0 flex-1 p-4 sm:p-6 lg:p-8"}>{tabs}{children}</main>
         </OpsShellContext.Provider>
       </div>
       <CommandPalette open={search} onClose={() => setSearch(false)} />

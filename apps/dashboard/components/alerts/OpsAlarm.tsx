@@ -15,6 +15,7 @@ import { OPS_ACTION, OPS_CATEGORY, age, alertActionWords, alertOpenWords, announ
 import { updateSegmentOnBehalf } from '../../lib/api/admin-operations';
 import { apiErrorMessage } from '../../lib/api/errors';
 import { useToast } from '../ui';
+import { PushSetupPrompt } from './PushSetupPrompt';
 
 /**
  * The Admin alarm: one per tab, mounted in the Admin shell.
@@ -235,6 +236,7 @@ export function OpsAlarmBar() {
   const { t, locale } = useLang();
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   if (!ctx || !ctx.enabled) return null;
   const now = Date.now();
   // Urgent first, then the newest — a just-arrived order is always on top; the full list (oldest included) is in the Notification Center.
@@ -279,37 +281,34 @@ export function OpsAlarmBar() {
     <section
       role={critical > 0 ? 'alert' : 'status'}
       data-testid="ops-alarm-bar"
-      className={`border-b px-3 py-2 sm:px-6 ${critical > 0 ? 'border-red-200 bg-red-50' : pending.length > 0 ? 'border-amber-200 bg-amber-50' : 'border-gray-200 bg-gray-50'}`}
+      className={`border-b px-3 py-1.5 sm:px-5 ${critical > 0 ? 'border-red-200 bg-red-50' : pending.length > 0 ? 'border-amber-200 bg-amber-50' : 'border-gray-200 bg-gray-50'}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className={`text-sm font-semibold ${critical > 0 ? 'text-red-800' : 'text-gray-800'}`}>
           {pending.length > 0
             ? critical > 0
-              ? t(`${critical} urgent alert${critical === 1 ? '' : 's'} need you`, `${critical} تنبيه عاجل بانتظارك`)
+              ? t(`${critical} urgent alert${critical === 1 ? ' needs' : 's need'} you`, `${critical} تنبيه عاجل بانتظارك`)
               : t(`${pending.length} alert${pending.length === 1 ? '' : 's'} to check`, `${pending.length} تنبيه للمتابعة`)
             : t('Alerts are not fully set up on this device', 'التنبيهات غير مكتملة الإعداد على هذا الجهاز')}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           {soundChip}
-          {ctx.pushRegistered === false && (
-            <Link href="/notification-setup" className="text-xs font-medium text-hatly-orangeDark underline" data-testid="ops-alarm-setup-link">
-              {t('Get alerts when this tab is closed', 'استلم التنبيهات والتبويب مغلق')}
-            </Link>
-          )}
+          {ctx.pushRegistered === false && <PushSetupPrompt ctx={ctx} />}
+          {pending.length > 0 && <button type="button" aria-expanded={expanded} data-testid="ops-alarm-expand" onClick={()=>setExpanded(v=>!v)} className="text-xs font-semibold text-gray-700 underline">{expanded?t('Less','أقل'):t('Details','التفاصيل')} {expanded?'▴':'▾'}</button>}
         </div>
       </div>
       {pending.length > 0 && (
-        <ul className="mt-2 space-y-1.5">
+        <ul className="mt-1 space-y-1">
           {/* Phones show the newest urgent alert only (the rest are one tap away); larger screens show three. */}
-          {pending.slice(0, 3).map((a, i) => (
-            <li key={a.id} data-testid={`ops-alarm-item-${a.id}`} className={`${i > 0 ? 'hidden sm:flex' : 'flex'} flex-col gap-2 rounded-lg px-3 py-2 sm:flex-row sm:items-center sm:gap-3 ${a.priority === 'CRITICAL' ? 'bg-white ring-1 ring-red-200' : 'bg-white ring-1 ring-amber-200'}`}>
+          {pending.slice(0, expanded ? 3 : 1).map((a) => (
+            <li key={a.id} data-testid={`ops-alarm-item-${a.id}`} className={`flex flex-col gap-1 rounded-md px-2 py-1.5 sm:flex-row sm:items-center sm:gap-2 ${a.priority === 'CRITICAL' ? 'bg-white ring-1 ring-red-200' : 'bg-white ring-1 ring-amber-200'}`}>
               <span className="flex min-w-0 flex-1 items-start gap-2 text-sm sm:min-w-[16rem]">
                 <span aria-hidden className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${a.priority === 'CRITICAL' ? 'animate-pulse bg-red-600' : 'bg-amber-500'}`} />
                 <span className="min-w-0">
                   <strong className="text-gray-900">{t(...OPS_CATEGORY[a.category])}</strong>
                   {a.orderNumber && <> · <bdi dir="ltr" className="whitespace-nowrap font-mono">{a.orderNumber}</bdi></>}
                   <span className="text-gray-500"> · <span className="whitespace-nowrap">{age(a.openedAt, now, locale)}</span> · {t(...(alertActionWords(a) ?? OPS_ACTION[a.category]))}</span>
-                  {a.also.length > 0 && <span className="block text-xs text-gray-600" data-testid="ops-alarm-also">{t('Also', 'أيضًا')}: {a.also.map((o) => t(...OPS_CATEGORY[o.category])).join(' · ')}</span>}
+                  {expanded && a.also.length > 0 && <span className="block text-xs text-gray-600" data-testid="ops-alarm-also">{t('Also', 'أيضًا')}: {a.also.map((o) => t(...OPS_CATEGORY[o.category])).join(' · ')}</span>}
                   {a.category === 'DRIVER_OFFLINE' && <span className="block text-xs text-red-700" data-testid="ops-alarm-driver-offline">{driverOfflineDetail(a.detail, now, locale)}</span>}
                 </span>
               </span>
@@ -329,13 +328,8 @@ export function OpsAlarmBar() {
               </span>
             </li>
           ))}
-          {pending.length > 1 && (
-            <li className={pending.length > 3 ? '' : 'sm:hidden'}>
-              <Link href="/inbox" className="text-xs font-medium text-red-800 underline" data-testid="ops-alarm-see-all">
-                <span className="sm:hidden">{t(`+${pending.length - 1} more — see all`, `+${pending.length - 1} أخرى — عرض الكل`)}</span>
-                <span className="hidden sm:inline">{t(`+${pending.length - 3} more — see all`, `+${pending.length - 3} أخرى — عرض الكل`)}</span>
-              </Link>
-            </li>
+          {pending.length > (expanded ? 3 : 1) && (
+            <li><Link href="/inbox" className="text-xs font-medium text-red-800 underline" data-testid="ops-alarm-see-all">{t(`+${pending.length-(expanded?3:1)} more — see all`, `+${pending.length-(expanded?3:1)} أخرى — عرض الكل`)}</Link></li>
           )}
         </ul>
       )}

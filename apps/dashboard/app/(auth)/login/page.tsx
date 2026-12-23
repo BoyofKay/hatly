@@ -77,7 +77,7 @@ function LoginForm() {
         router.push('/change-password'); // a temporary password set by a manager: choose your own first
       } else if (user.role === 'ADMIN' || user.role === 'SUPER_ADMIN') {
         // An admin the policy requires to have an authenticator is taken straight to enrolling it.
-        router.push(user.mfa.enrollmentRequired ? '/security' : '/home');
+        router.push(user.mfa.enrollmentRequired ? '/security' : '/home?start=1');
       } else if (user.role === 'VENDOR' || user.role === 'VENDOR_MANAGER') {
         router.push('/orders');
       } else {

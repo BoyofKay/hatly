@@ -24,7 +24,7 @@ import { ExternalKindBadge } from '../../../components/orders/ExternalKindBadge'
  *
  *  • Views group the orders by what needs doing (needs a driver · new · in preparation · with a driver · …). Every count is the backend's own
  *    (`GET admin/control-tower/summary`); a view with no honest count shows none.
- *  • "Needs attention" lists only real, non-zero facts and jumps straight to the list or page that resolves each.
+ *  • Queue presets sit under Filters; live-work attention belongs to the Operations Workspace.
  *  • Clicking a row opens the full order in a drawer — the list stays where it was, so working through a queue is a click, not a page load.
  *    A driver is assigned or reassigned from the row itself.
  *  • Keyboard: j/k (or ↑/↓) move, Enter opens, Esc closes, "/" searches. The list refreshes itself while the tab is visible.
@@ -211,23 +211,8 @@ function OrdersWorkspace() {
     return () => document.removeEventListener('keydown', onKey);
   }, [move, openId, rows, active]);
 
-  const attention = useMemo(() => {
-    if (!summary) return [];
-    const a = summary.attention;
-    const o = summary.operations;
-    const list: { key: string; n: number; en: string; ar: string; view?: ViewId; href?: string }[] = [
-      { key: 'needsDriver', n: a.awaitingAssignment, en: 'need a driver', ar: 'تحتاج سائقًا', view: 'needsDriver' },
-      { key: 'released', n: a.releasedAwaitingManualAssignment, en: 'released — nobody will pick them up automatically', ar: 'أُفرج عنها — لن يُسندها النظام تلقائيًا', view: 'needsDriver' },
-      { key: 'deadline', n: a.assignedPastAcceptDeadline, en: 'assigned and past the acceptance deadline', ar: 'مُسندة وتجاوزت مهلة القبول', view: 'withDriver' },
-      { key: 'vendorOverdue', n: o?.pendingAcceptanceOverdue ?? 0, en: 'vendor parts not accepted in time', ar: 'أجزاء لم يقبلها المورد في الوقت المناسب', view: 'pending' },
-      { key: 'prepOverdue', n: o?.preparationOverdue ?? 0, en: 'orders overdue in preparation', ar: 'طلبات متأخرة في التحضير', view: 'preparing' },
-      { key: 'failed', n: a.failedDeliveriesUnresolved, en: 'failed deliveries to resolve', ar: 'توصيلات فاشلة تحتاج حلًا', href: '/failed-deliveries' },
-    ];
-    return list.filter((x) => x.n > 0);
-  }, [summary]);
-
-  const moreActive = [payment, branch, from || to, pricing, externalOnly].filter(Boolean).length;
-  const anyFilter = moreActive + (q.trim() ? 1 : 0) + (view !== 'all' ? 1 : 0) + (rawStatus ? 1 : 0);
+  const moreActive = [payment, branch, from || to, pricing, externalOnly, view !== "all", rawStatus].filter(Boolean).length;
+  const anyFilter = moreActive + (q.trim() ? 1 : 0);
   const clearAll = () => { setRawStatus(''); setRawFulfillment(''); setQ(''); setView('all'); setPayment(''); setBranch(''); setFrom(''); setTo(''); setPricing(false); setExternalOnly(false); };
 
   const onAssigned = (outcome: { ok: boolean; message: string }) => {
@@ -250,7 +235,7 @@ function OrdersWorkspace() {
 
   return (
     <div className="max-w-[1400px]">
-      <PageHeader
+      <PageHeader compact
         title={t('All Orders', 'كل الطلبات')}
         actions={
           <>
@@ -265,41 +250,7 @@ function OrdersWorkspace() {
         }
       />
 
-      {attention.length > 0 && (
-        <section aria-label={t('Needs attention', 'يحتاج انتباهًا')} className="-mx-1 mb-3 flex gap-2 overflow-x-auto px-1 pb-1" data-testid="attention-strip">
-          {attention.map((a) => {
-            const body = (
-              <>
-                <span className="font-semibold tabular-nums">{a.n}</span> {t(a.en, a.ar)}
-              </>
-            );
-            const cls = 'inline-flex min-h-[36px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-3 text-xs text-amber-900 hover:bg-amber-100';
-            return a.href ? (
-              <Link key={a.key} href={a.href} className={cls} data-testid={`attention-${a.key}`}>{body}</Link>
-            ) : (
-              <button key={a.key} type="button" onClick={() => setView(a.view!)} className={cls} data-testid={`attention-${a.key}`}>{body}</button>
-            );
-          })}
-        </section>
-      )}
-
-      <div role="tablist" aria-label={t('Order views', 'عروض الطلبات')} className="-mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1" data-testid="order-views">
-        {VIEWS.map((v) => {
-          const n = summary && v.count ? v.count(summary) : null;
-          const on = v.id === view;
-          return (
-            <button
-              key={v.id} role="tab" aria-selected={on} onClick={() => setView(v.id)} data-testid={`view-${v.id}`}
-              className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition ${on ? 'bg-hatly-orange text-white shadow-sm' : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}
-            >
-              {t(v.en, v.ar)}
-              {n != null && <span className={`rounded-full px-1.5 text-xs tabular-nums ${on ? 'bg-white/25' : n > 0 && (v.id === 'needsDriver' || v.id === 'failed') ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-600'}`}>{n}</span>}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mb-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+      <div className="mb-2 rounded-lg border border-gray-200 bg-white p-2">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
             <input
@@ -314,6 +265,7 @@ function OrdersWorkspace() {
           </Button>
           {anyFilter > 0 && <Button type="button" variant="ghost" onClick={clearAll} className="min-h-[40px]">{t('Clear all', 'مسح الكل')}</Button>}
         </div>
+        {view !== 'all' && <p className="mt-1 flex items-center gap-2 text-xs text-gray-600" data-testid="active-order-view">{t('Order view','عرض الطلبات')}: <Badge tone="orange">{t(current.en,current.ar)}</Badge><button type="button" onClick={()=>setView('all')} aria-label={t('Remove order view','إزالة عرض الطلبات')} className="px-1 text-gray-500">✕</button></p>}
         {rawStatus && view === 'all' && (
           <p className="mt-2 flex items-center gap-2 text-xs text-gray-600" data-testid="raw-status-chip">
             {t('Status', 'الحالة')}: <Badge tone="orange">{label(ORDER_STATUS, rawStatus, t)}{rawFulfillment ? ` · ${rawFulfillment === 'PICKUP' ? t('Pickup', 'استلام') : t('Delivery', 'توصيل')}` : ''}</Badge>
@@ -322,6 +274,9 @@ function OrdersWorkspace() {
         )}
         {moreOpen && (
           <div className="mt-3 grid gap-3 border-t border-gray-100 pt-3 sm:grid-cols-2 lg:grid-cols-4" data-testid="orders-filters">
+            <LabeledSelect label={t('Order view', 'عرض الطلبات')} value={view} onChange={e=>{setRawStatus('');setRawFulfillment('');setView(e.target.value as ViewId);}} data-testid="order-view-filter">
+              {VIEWS.map(v=><option key={v.id} value={v.id} data-testid={`view-${v.id}`}>{t(v.en,v.ar)}{summary && v.count && v.count(summary)!=null ? ` (${v.count(summary)})`:''}</option>)}
+            </LabeledSelect>
             <LabeledSelect label={t('Payment method', 'طريقة الدفع')} value={payment} onChange={(e) => setPayment(e.target.value)}>
               <option value="">{t('Any', 'أي')}</option>
               {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{m.replace(/_/g, ' ')}</option>)}
@@ -357,7 +312,7 @@ function OrdersWorkspace() {
         ) : !items ? (
           <div className="space-y-2 p-4" aria-busy="true">{Array.from({ length: 7 }).map((_, i) => <Skeleton key={i} className="h-11 w-full" />)}</div>
         ) : rows.length === 0 ? (
-          <EmptyState
+          <EmptyState compact
             title={view === 'needsDriver' ? t('No order is waiting for a driver.', 'لا يوجد طلب ينتظر سائقًا.') : t('No orders match.', 'لا توجد طلبات مطابقة.')}
             hint={anyFilter > 0 ? t('Try another view, or clear the filters.', 'جرّب عرضًا آخر أو امسح الفلاتر.') : undefined}
             action={anyFilter > 0 ? <Button onClick={clearAll}>{t('Clear all', 'مسح الكل')}</Button> : undefined}

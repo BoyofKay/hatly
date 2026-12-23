@@ -11,14 +11,14 @@ test.describe('Operations board', () => {
   test.use({ storageState: SUPER_ADMIN_STORAGE_STATE });
   test.setTimeout(120_000);
 
-  test('operations staff land on the board; the overview is one tap away and the choice is remembered', async ({ page }) => {
-    await page.goto('/home');
+  test('operations staff land on the shared workspace; Home remains the analytics overview', async ({ page }) => {
+    await page.goto('/home?start=1');
+    await expect(page).toHaveURL(/\/operations$/);
     await expect(page.getByTestId('operations-board')).toBeVisible();
-    await page.getByTestId('home-mode-overview').click();
+    await page.goto('/home');
     await expect(page.getByTestId('admin-overview')).toBeVisible();
-    await page.reload();
-    await expect(page.getByTestId('admin-overview')).toBeVisible();
-    await page.getByTestId('home-mode-ops').click();
+    await expect(page.getByTestId('operations-board')).toHaveCount(0);
+    await page.getByTestId('home-open-workspace').click();
     await expect(page.getByTestId('operations-board')).toBeVisible();
   });
 
@@ -27,8 +27,7 @@ test.describe('Operations board', () => {
     const order = await placeNewOrder();
     try {
       await withAutomaticDispatch(false, async () => {
-        await page.goto('/home');
-        await page.getByTestId('home-mode-ops').click();
+        await page.goto('/operations');
         await page.getByTestId('board-search').fill(order.orderNumber);
         const row = page.getByTestId(`board-row-${order.orderNumber}`);
         await expect(row).toBeVisible({ timeout: 20_000 });
@@ -66,8 +65,7 @@ test.describe('Operations board', () => {
     try {
       await withAutomaticDispatch(false, async () => {
         for (let i = 0; i < 3; i++) orders.push(await placeReadyOrder());
-        await page.goto('/home');
-        await page.getByTestId('home-mode-ops').click();
+        await page.goto('/operations');
         await page.getByTestId('board-filter-NEEDS_DRIVER').click();
         for (const o of orders) {
           const row = page.getByTestId(`board-row-${o.orderNumber}`);
@@ -102,8 +100,7 @@ test.describe('Operations board', () => {
     try {
       await withAutomaticDispatch(false, async () => {
         order = await placeReadyOrder();
-        await page.goto('/home');
-        await page.getByTestId('home-mode-ops').click();
+        await page.goto('/operations');
         await page.getByTestId('board-search').fill(order.orderNumber);
         const row = page.getByTestId(`board-row-${order.orderNumber}`);
         await expect(row).toBeVisible({ timeout: 20_000 });
@@ -126,11 +123,10 @@ test.describe('Operations board', () => {
   test('Arabic: the board reads right-to-left with Arabic actions', async ({ page }) => {
     const order = await placeNewOrder();
     try {
-      await page.goto('/home');
+      await page.goto('/operations');
       await page.getByRole('button', { name: 'Switch to Arabic' }).click();
       await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-      await page.getByTestId('home-mode-ops').click();
-      await expect(page.getByRole('heading', { name: 'لوحة التشغيل' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'مساحة عمل العمليات' })).toBeVisible();
       await page.getByTestId('board-search').fill(order.orderNumber);
       const row = page.getByTestId(`board-row-${order.orderNumber}`);
       await expect(row).toBeVisible({ timeout: 20_000 });
@@ -145,8 +141,7 @@ test.describe('Operations board', () => {
   test('the board refuses nothing silently: an action the backend rejects shows its message and the board refreshes', async ({ page }) => {
     const order = await placeNewOrder();
     try {
-      await page.goto('/home');
-      await page.getByTestId('home-mode-ops').click();
+      await page.goto('/operations');
       await page.getByTestId('board-search').fill(order.orderNumber);
       const row = page.getByTestId(`board-row-${order.orderNumber}`);
       await expect(row).toBeVisible({ timeout: 20_000 });

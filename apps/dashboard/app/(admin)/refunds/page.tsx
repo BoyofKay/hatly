@@ -27,20 +27,23 @@ export default function RefundsPage() {
   const notCarriedOut = Array.isArray(failed.data) ? failed.data.filter((i: any) => i.stage === 'REFUND_NOT_CARRIED_OUT').length : 0;
   return (
     <div>
-      <PageHeader title={t('Refunds', 'المستردات')} subtitle={t('Recorded is an obligation; Sent means someone transferred the money and marked it. The two are never the same. Mark the refund as sent in Refund requests.', 'المسجل التزام؛ والمرسل يعني أن أحدهم حوّل المال وسجّل ذلك. هما ليسا الشيء نفسه. سجّل الإرسال في طلبات الاسترداد.')} actions={<Link href="/refund-requests" className="text-sm font-medium text-hatly-orangeDark hover:underline">{t('Refunds to send →', 'مستردات للإرسال ←')}</Link>} />
+      <PageHeader compact title={t('Refund records', 'سجل المستردات')} subtitle={t('Recorded means owed; sent means the transfer was confirmed.', 'المسجل التزام، والمرسل يعني تأكيد التحويل.')} />
       {notCarriedOut > 0 && (
         <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           {t(`${notCarriedOut} failed-delivery refund(s) were decided but not carried out yet, so they are not listed here. `, `${notCarriedOut} استرداد لتوصيل فاشل اتقرر ولسه ما اتنفذش، علشان كده مش ظاهر هنا. `)}
           <Link href="/failed-deliveries" className="font-semibold underline">{t('Open Failed Deliveries', 'افتح التوصيلات الفاشلة')}</Link>
         </p>
       )}
-      {sum && <div className="mb-4 grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-gray-200 bg-white p-4"><p className="text-xs text-gray-500">{t('Recorded, not yet sent', 'مسجل ولم يُرسل')}</p><p className="mt-1 text-xl font-semibold tabular-nums">{money(sum.toSendMinor)}</p></div><div className="rounded-xl border border-gray-200 bg-white p-4"><p className="text-xs text-gray-500">{t('Sent', 'المُرسَل')}</p><p className="mt-1 text-xl font-semibold tabular-nums">{money(sum.sentMinor)}</p></div></div>}
-      <FilterBar>
+      {sum && <div className="mb-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-600" data-testid="refund-record-totals">
+        <span>{t('Recorded, not yet sent', 'مسجل ولم يُرسل')}: <strong className="tabular-nums text-gray-900">{money(sum.toSendMinor)}</strong></span>
+        <span>{t('Sent', 'المُرسَل')}: <strong className="tabular-nums text-gray-900">{money(sum.sentMinor)}</strong></span>
+      </div>}
+      <FilterBar compact>
         <div className="w-48"><LabeledSelect label={t('State', 'الحالة')} value={state} onChange={(e) => { setState(e.target.value); reset(); }}><option value="ALL">{t('All', 'الكل')}</option><option value="TO_SEND">{t('To send', 'للإرسال')}</option><option value="SENT">{t('Sent', 'مرسلة')}</option></LabeledSelect></div>
         <DateRange from={from} to={to} onChange={(f, tt) => { setFrom(f); setTo(tt); reset(); }} />
       </FilterBar>
       <Card pad={false}>
-        <DataTable rows={first.data ? rows : undefined} rowKey={(r) => r.eventId} loading={first.loading} error={first.error} status={first.status} onRetry={first.reload} emptyTitle={t('No refunds', 'لا توجد مستردات')} columns={[
+        <DataTable compact rows={first.data ? rows : undefined} rowKey={(r) => r.eventId} loading={first.loading} error={first.error} status={first.status} onRetry={first.reload} emptyTitle={t('No refunds', 'لا توجد مستردات')} columns={[
           { key: 'at', header: t('Recorded (Cairo)', 'تاريخ التسجيل (القاهرة)'), cell: (r) => dateTime(r.recordedAt) },
           { key: 'o', header: t('Order', 'الطلب'), cell: (r) => <Link className="text-hatly-orangeDark hover:underline" href={`/order-search/${r.orderId}`}><bdi>{r.orderNumber}</bdi></Link> },
           { key: 's', header: t('State', 'الحالة'), cell: (r) => <StatusPill status={r.state === 'SENT' ? 'SENT' : 'PENDING'} label={r.state === 'SENT' ? t('Sent', 'مرسل') : t('To send', 'للإرسال')} /> },
