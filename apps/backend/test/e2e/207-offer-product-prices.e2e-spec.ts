@@ -57,6 +57,9 @@ describe('E2E — one offer, a different sale price per product (PD-056)', () =>
     // a price for a product that is not in the offer
     res = await offers('post', '', { ...base, specialPriceMinor: 2000, productPrices: [{ productId: mid.id, discountPercent: 10 }] });
     expect(res.body.error.details.code).toBe('OFFER_PRICE_PRODUCT_NOT_IN_OFFER');
+    // own prices on another kind of offer
+    res = await offers('post', '', { ...base, mechanism: 'SUBTOTAL_DISCOUNT', discountType: 'PERCENTAGE', discountValue: 1000, productPrices: [{ productId: big.id, discountPercent: 10 }] });
+    expect(res.body.error.details.code).toBe('UNEXPECTED_FLASH_SALE_FIELD');
     // a % above 99
     res = await offers('post', '', { ...base, specialPriceMinor: 2000, productPrices: [{ productId: big.id, discountPercent: 100 }] });
     expect(res.status).toBe(400);

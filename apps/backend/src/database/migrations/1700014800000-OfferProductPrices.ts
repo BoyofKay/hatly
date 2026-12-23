@@ -27,13 +27,17 @@ export class OfferProductPrices1700014800000 implements MigrationInterface {
   }
 
   public async down(q: QueryRunner): Promise<void> {
-    // Flash sales that rely only on per-product prices cannot exist under the old rule: they are switched off and given their lowest
-    // product price as the shared price (switched off, so no customer is charged it), then the old rule returns.
+    // Rollback: the per-product prices are about to be dropped, so no flash sale that used them may keep selling — every such offer
+    // is switched off (otherwise its products would fall back to the shared price, a discount the owner never set). Those with no
+    // shared price cannot exist under the old rule: they are also deleted (soft, so they cannot be switched back on), keeping a
+    // placeholder price only to satisfy the old check. Re-create them by hand after a rollback.
     await q.query(`
-      UPDATE "offers" o SET "is_active" = false,
-             "special_price_minor" = (SELECT min(p."special_price_minor") FROM "offer_products" p WHERE p."offer_id" = o."id")
-       WHERE o."mechanism" = 'FLASH_SALE' AND o."special_price_minor" IS NULL`);
-    await q.query(`UPDATE "offers" SET "special_price_minor" = 1, "is_active" = false WHERE "mechanism" = 'FLASH_SALE' AND "special_price_minor" IS NULL`);
+      UPDATE "offers" o SET "is_active" = false, "updated_at" = now()
+       WHERE o."mechanism" = 'FLASH_SALE'
+         AND EXISTS (SELECT 1 FROM "offer_products" p WHERE p."offer_id" = o."id" AND (p."special_price_minor" IS NOT NULL OR p."discount_percent" IS NOT NULL))`);
+    await q.query(`
+      UPDATE "offers" SET "is_active" = false, "deleted_at" = coalesce("deleted_at", now()), "special_price_minor" = 1
+       WHERE "mechanism" = 'FLASH_SALE' AND "special_price_minor" IS NULL`);
     await q.query(`ALTER TABLE "offers" DROP CONSTRAINT IF EXISTS "chk_offers_mechanism_fields"`);
     await q.query(`ALTER TABLE "offers" ADD CONSTRAINT "chk_offers_mechanism_fields" CHECK (
       ("mechanism" = 'SUBTOTAL_DISCOUNT' AND "discount_type" IS NOT NULL AND "discount_value" IS NOT NULL AND "special_price_minor" IS NULL AND "buy_quantity" IS NULL)

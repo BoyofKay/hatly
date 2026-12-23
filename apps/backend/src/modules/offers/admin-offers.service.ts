@@ -100,6 +100,8 @@ export class AdminOffersService {
     if (input.productIds !== undefined && input.productPrices === undefined) {
       merged.productPrices = (current.productPrices ?? []).filter((pp) => input.productIds!.includes(pp.productId));
     }
+    // own prices belong to flash sales only: switching an unused offer to another kind drops them
+    if (merged.mechanism !== OfferMechanism.FLASH_SALE && input.productPrices === undefined) merged.productPrices = undefined;
     // the shared price may be cleared (null) when every product has its own; stored as "none"
     if ((input as any).specialPriceMinor === null) merged.specialPriceMinor = undefined;
     // "no coupon" is sent as an empty string / null
@@ -291,6 +293,9 @@ export class AdminOffersService {
    * without validation."
    */
   private assertMechanismFieldsValid(dto: CreateOfferDto): void {
+    if (dto.mechanism !== OfferMechanism.FLASH_SALE && (dto.productPrices ?? []).length > 0) {
+      throw new BadRequestException({ message: 'Only a Flash Sale offer has a price for each product.', details: { code: 'UNEXPECTED_FLASH_SALE_FIELD' } });
+    }
     if ((dto.fundedBy ?? OfferFundedBy.STORE) === OfferFundedBy.SHARED && dto.storeSharePercent === undefined) {
       throw new BadRequestException({ message: 'A shared offer needs the store\'s percentage (1–99).', details: { code: 'MISSING_STORE_SHARE' } });
     }
