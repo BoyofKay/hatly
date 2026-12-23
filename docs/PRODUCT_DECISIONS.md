@@ -1150,6 +1150,13 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-057 — Owner decision of 2026-12-23: a message's link is chosen from lists, not pasted (APPROVED for QA; `iteration/2026-12-23-broadcast-link-picker`)
+- In **Messages → New broadcast / Edit draft**, the "Opens" box is replaced by **"When tapped, the message opens"**: Nothing, Home, **a store** (store — branch), **a category in a store**, **an item**, **a sector**, **all offers**, **Hatly** (buy from a place), **Wasaly** (deliver to a place), **my vouchers**, **my addresses**. Stores, categories and items are picked from lists with a search box (English or Arabic). Under it the panel says in words what the message will open; the broadcast page shows the same words instead of the code.
+- New links: `category/<branch>/<category>` (the store opens on that category), `offers`, `hatly`, `wasaly` (opens on "Deliver to a place"), `addresses`. Existing links keep working.
+- **Customer app 1.26.0+73** opens the new links. Older apps open a store, an item, a sector, Home and My vouchers; for the new kinds they show the message without a button.
+- The picker's lists need only the marketing permissions and return names and ids only.
+- Found while doing this: the Stores page's "Copy app link" copied the company id, not the branch id, so a store link copied there opened "not found". The owner asked to **remove the "Copy app link" buttons from the menus once the picker is accepted on QA**.
+
 ### PD-056 — Owner decision of 2026-12-23: one flash sale, a different price for each product (APPROVED; `iteration/2026-12-23-multi-product-offers`)
 - A **Flash sale** offer can cover **several products**, and each chosen product can have **its own price after discount** (EGP) **or its own % off** its normal price (1–99%). A product left on **"Offer price"** uses the offer's shared special price, as before.
 - **Store offers → New offer:** *Targeting → Specific products* is now a tick list (one or more products, each with its normal price). In a flash sale, a **"Price for each product"** box lists every ticked product with *Offer price / Price after discount / % off* and shows the result (e.g. "−20%" or "= 12.75"). The **Edit** window has the same box. The offer list shows each product's price.

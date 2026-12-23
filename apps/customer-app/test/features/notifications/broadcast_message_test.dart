@@ -53,6 +53,16 @@ void main() {
     expect(messageLinkRoute('inbox'), isNull);
     expect(messageLinkRoute('vendor/../../evil'), isNull);
     expect(messageLinkRoute('https://evil.example'), isNull);
+    // the link picker (owner 2026-12-23)
+    expect(messageLinkRoute('offers'), '/home/products/offers');
+    expect(messageLinkRoute('hatly'), '/hatly-service?entry=sector');
+    expect(messageLinkRoute('wasaly'), '/hatly-service?type=deliver');
+    expect(messageLinkRoute('addresses'), '/profile/addresses');
+    expect(messageLinkRoute('vouchers'), '/profile/vouchers');
+    expect(messageLinkRoute('category/$_vendor/$_id'), '/vendors/$_vendor?category=$_id');
+    expect(messageLinkRoute('category/$_vendor'), isNull);
+    expect(messageLinkRoute('category/$_vendor/../x'), isNull);
+    expect(messageLinkRoute('wallet'), isNull);
     expect(messageLinkRoute(null), isNull);
   });
 

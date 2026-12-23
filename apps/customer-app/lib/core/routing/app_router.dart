@@ -146,6 +146,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               : null;
           return HatlyServiceScreen(
             buyFromPlaceOnly: q['entry'] == 'sector' || q['entry'] == 'store',
+            // A message link to Wasaly opens on "Deliver to a place" (owner 2026-12-23).
+            deliverToPlaceFirst: q['type'] == 'deliver',
             initialPlaceName: q['place'],
             storeOrigin: storeOrigin,
           );
@@ -163,7 +165,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/vendors/:id',
         builder: (context, state) {
           final vendorId = state.pathParameters['id']!;
-          return VendorDetailsScreen(vendorId: vendorId);
+          // A message link can open the store on one of its categories (owner 2026-12-23).
+          final category = state.uri.queryParameters['category'];
+          return VendorDetailsScreen(
+              vendorId: vendorId, initialCategoryId: category);
         },
       ),
       // Category tap (Home / Explore / search) is vendor-first — see `categoryListingRoute()` — and
