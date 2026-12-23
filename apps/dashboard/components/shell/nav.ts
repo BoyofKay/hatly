@@ -51,7 +51,7 @@ export const NAV: NavGroup[] = [
   },
   {
     id: 'orders', en: 'Orders', ar: 'الطلبات', icon: 'clipboard', match: ['/order-search', '/dispatch'],
-    // Stage 5: the section opens on the Operations board (the daily work); views it already covers sit under "More".
+    // The section opens on the Operations Workspace; every top-level Orders destination is directly visible.
     items: [
       { href: '/operations', en: 'By order / driver', ar: 'حسب الطلب / المندوب', perms: P.orders, sub: WORKSPACE },
       { href: '/stores-now', en: 'By store', ar: 'حسب المتجر', perms: P.orders, sub: WORKSPACE },
@@ -64,9 +64,9 @@ export const NAV: NavGroup[] = [
       { href: '/refunds', en: 'Refund records', ar: 'سجل المستردات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'], sub: OUTCOMES },
       { href: '/order-management', en: 'All Orders', ar: 'كل الطلبات', perms: P.orders },
       { href: '/payments', en: 'Payment Records', ar: 'سجل المدفوعات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
-      { href: '/alerts', en: 'Alerts', ar: 'التنبيهات', perms: P.orders, more: true },
-      { href: '/inbox', en: 'Notifications', ar: 'الإشعارات', perms: P.orders, more: true },
-      { href: '/notification-setup', en: 'Notification setup', ar: 'إعداد الإشعارات', perms: P.orders, more: true },
+      { href: '/alerts', en: 'Alerts', ar: 'التنبيهات', perms: P.orders },
+      { href: '/inbox', en: 'Notifications', ar: 'الإشعارات', perms: P.orders },
+      { href: '/notification-setup', en: 'Notification setup', ar: 'إعداد الإشعارات', perms: P.orders },
     ],
   },
   {

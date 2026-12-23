@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { Async, Badge, Button, Card, ConfirmDialog, DataTable, FilterBar, KpiCard, LabeledInput, LabeledSelect, LabeledTextarea, Modal, PageHeader, Pagination, StatusPill, Tabs, useDebounced, usePaging, useToast } from '../../../components/ui';
+import { Async, Badge, Button, Card, ConfirmDialog, DataTable, FilterBar, LabeledInput, LabeledSelect, LabeledTextarea, Modal, PageHeader, Pagination, StatusPill, useDebounced, usePaging, useToast } from '../../../components/ui';
 import { send, useApi } from '../../../lib/ui/api';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { getCurrentUser } from '../../../lib/auth/session';
@@ -57,26 +57,30 @@ function ExceptionsQueue() {
   return (
     <div>
       {feedMode === 'legacy' && <p className="mb-2 text-xs text-gray-500" data-testid="exceptions-refresh-mode">{t('Refreshing every 20 seconds.', 'يتم التحديث كل 20 ثانية.')}</p>}
-      <PageHeader
+      <PageHeader compact
         title={t('Order exceptions', 'استثناءات الطلبات')}
         subtitle={t('Cases that need a person. For an unavailable product the customer either continues without it or cancels the whole order; with no answer, call the customer and record what they decided — silence is never consent.', 'حالات تحتاج إلى شخص. عند عدم توفر منتج، إما يكمل العميل بدونه أو يلغي الطلب كاملًا؛ وعند عدم الرد اتصل بالعميل وسجّل قراره — الصمت لا يُعد موافقة.')}
       />
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-7">
-        <KpiCard label={t('Open', 'مفتوحة')} value={num(sm?.open ?? 0)} />
-        <KpiCard label={t('Awaiting customer', 'بانتظار العميل')} value={num(sm?.awaitingCustomer ?? 0)} />
-        <KpiCard label={t('Awaiting Operations', 'بانتظار العمليات')} value={num(sm?.awaitingOperations ?? 0)} tone={sm?.awaitingOperations ? 'bad' : 'neutral'} />
-        <KpiCard label={t('Escalated', 'مُصعَّدة')} value={num(sm?.escalated ?? 0)} tone={sm?.escalated ? 'bad' : 'neutral'} />
-        <KpiCard label={t('Unassigned', 'غير معيّنة')} value={num(sm?.unassigned ?? 0)} />
-        <KpiCard label={t('Needs a person (isolated)', 'تحتاج إلى شخص (معزولة)')} value={num(sm?.isolated ?? 0)} tone={sm?.isolated ? 'bad' : 'neutral'} />
-        <KpiCard label={t('Oldest open', 'الأقدم مفتوحة')} value={sm?.open ? ageText(sm.oldestOpenSeconds) : '—'} />
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600" data-testid="exception-summary">
+        <span><b className="text-gray-900">{sm ? num(sm.open) : '—'}</b> {t('open cases', 'حالات مفتوحة')}</span>
+        <span className={sm?.unassigned ? 'text-red-700' : ''}><b>{sm ? num(sm.unassigned) : '—'}</b> {t('unassigned', 'غير معيّنة')}</span>
+        <span>{t('Oldest open', 'الأقدم مفتوحة')}: <b>{sm?.open ? ageText(sm.oldestOpenSeconds) : '—'}</b></span>
       </div>
-      <Tabs tabs={TABS.map((id) => ({ id, label: { ACTIVE: t('Active', 'النشطة'), ISOLATED: t('Needs review', 'تحتاج مراجعة'), AWAITING_CUSTOMER: t('Awaiting customer', 'بانتظار العميل'), AWAITING_OPERATIONS: t('Awaiting Operations', 'بانتظار العمليات'), ESCALATED: t('Escalated', 'مُصعَّدة'), RESOLVED: t('Closed', 'المغلقة') }[id] }))} value={tab} onChange={setTab} />
-      <FilterBar onClear={() => { setQ(''); setAssigned(''); }}>
-        <div className="w-60"><LabeledInput label={t('Order number or customer', 'رقم الطلب أو العميل')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <div className="w-48"><LabeledSelect label={t('Assigned to', 'المسؤول')} value={assigned} onChange={(e) => setAssigned(e.target.value)}><option value="">{t('Anyone', 'أي شخص')}</option><option value="me">{t('Me', 'أنا')}</option><option value="none">{t('Nobody', 'لا أحد')}</option></LabeledSelect></div>
+      <div className="mb-2 flex flex-wrap gap-1.5" role="tablist" aria-label={t('Case status', 'حالة الاستثناء')}>
+        {TABS.map((id) => {
+          const label = { ACTIVE: t('Active', 'النشطة'), ISOLATED: t('Needs review', 'تحتاج مراجعة'), AWAITING_CUSTOMER: t('Awaiting customer', 'بانتظار العميل'), AWAITING_OPERATIONS: t('Awaiting Operations', 'بانتظار العمليات'), ESCALATED: t('Escalated', 'مُصعَّدة'), RESOLVED: t('Closed', 'المغلقة') }[id];
+          const count = { ACTIVE: undefined, ISOLATED: sm?.isolated, AWAITING_CUSTOMER: sm?.awaitingCustomer, AWAITING_OPERATIONS: sm?.awaitingOperations, ESCALATED: sm?.escalated, RESOLVED: undefined }[id];
+          return <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} data-testid={`exception-tab-${id}`} className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border px-2.5 text-sm font-medium ${tab === id ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+            {label}{count != null && <span className={`rounded px-1.5 text-xs tabular-nums ${tab === id ? 'bg-white/20' : count > 0 && id !== 'AWAITING_CUSTOMER' ? 'bg-red-50 text-red-700' : 'bg-gray-100 text-gray-600'}`}>{num(count)}</span>}
+          </button>;
+        })}
+      </div>
+      <FilterBar compact onClear={() => { setQ(''); setAssigned(''); }}>
+        <div className="w-full sm:w-60"><LabeledInput label={t('Order number or customer', 'رقم الطلب أو العميل')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="w-full sm:w-48"><LabeledSelect label={t('Assigned to', 'المسؤول')} value={assigned} onChange={(e) => setAssigned(e.target.value)}><option value="">{t('Anyone', 'أي شخص')}</option><option value="me">{t('Me', 'أنا')}</option><option value="none">{t('Nobody', 'لا أحد')}</option></LabeledSelect></div>
       </FilterBar>
       <Card pad={false}>
-        <DataTable rows={list.data} rowKey={(r: any) => r.id} loading={list.loading} error={list.error} status={list.status} onRetry={list.reload} emptyTitle={t('No cases here', 'لا توجد حالات')} columns={[
+        <DataTable compact rows={list.data} rowKey={(r: any) => r.id} loading={list.loading} error={list.error} status={list.status} onRetry={list.reload} emptyTitle={t('No cases here', 'لا توجد حالات')} columns={[
           { key: 'age', header: t('Age', 'العمر'), cell: (r: any) => <span className={r.ageSeconds > 3600 && r.status !== 'RESOLVED' ? 'font-medium text-red-700' : ''}>{ageText(r.ageSeconds)}</span> },
           { key: 'o', header: t('Order', 'الطلب'), cell: (r: any) => <button className="font-medium text-hatly-orangeDark hover:underline" onClick={() => setOpenId(r.id)}>{r.order.orderNumber}</button> },
           { key: 'c', header: t('Customer', 'العميل'), cell: (r: any) => <bdi>{r.customer.name}</bdi> },

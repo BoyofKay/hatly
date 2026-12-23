@@ -22,7 +22,7 @@ export function OperationsFactsCard({ facts }: { facts: OperationsFacts }) {
     </li>
   );
   return (
-    <section className="rounded-xl border bg-white p-4 md:col-span-3 border-gray-200 shadow-sm" data-testid="ct-operations">
+    <section className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2" data-testid="ct-operations">
       <h2 className="font-medium">
         {t('opCtTitle')} — {t('opCtActionRequired')}: <b data-testid="ct-action-required">{facts.actionRequired}</b>
       </h2>
@@ -31,9 +31,9 @@ export function OperationsFactsCard({ facts }: { facts: OperationsFacts }) {
         {row('ct-pending-overdue', t('opCtPendingOverdue', { minutes: facts.pendingAcceptanceAlertMinutes }), facts.pendingAcceptanceOverdue, facts.pendingAcceptanceOverdue > 0)}
         {row('ct-prep-overdue', t('opCtPrepOverdue'), facts.preparationOverdue, facts.preparationOverdue > 0)}
         {row('ct-partial', t('opCtPartial'), facts.partiallyRejectedActiveOrders, false)}
-        {row('ct-refunds-to-send', t('opCtRefundsToSend'), facts.refundsToSend, facts.refundsToSend > 0, '/manual-transfer')}
+        {row('ct-refunds-to-send', t('opCtRefundsToSend'), facts.refundsToSend, facts.refundsToSend > 0, '/refund-requests')}
       </ul>
-      <h3 className="mt-3 text-xs font-medium uppercase text-gray-500">{t('opCtOpenAlerts')}</h3>
+      <h3 className="mt-2 text-xs font-medium uppercase text-gray-500">{t('opCtOpenAlerts')}</h3>
       <ul className="mt-1 grid gap-1 text-sm md:grid-cols-2">
         {DISPATCH_ALERT_REASONS.map((reason) =>
           row(`ct-alert-count-${reason}`, t(`opReason_${reason}` as MessageKey), facts.openDispatchAlerts[reason], facts.openDispatchAlerts[reason] > 0),

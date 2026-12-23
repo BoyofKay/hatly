@@ -57,7 +57,7 @@ test.describe('Staff alerts, isolated cases and live updates', () => {
       const page = await ctx.newPage();
       try {
         await page.goto('/exceptions');
-        await page.getByRole('tab', { name: 'Needs review' }).click();
+        await page.getByRole('tab', { name: /^Needs review/ }).click();
         await page.getByLabel('Order number or customer').fill(detail.orderNumber);
         const row = page.getByRole('row').filter({ hasText: detail.orderNumber });
         await expect(row).toContainText('Nothing changed — needs a person');

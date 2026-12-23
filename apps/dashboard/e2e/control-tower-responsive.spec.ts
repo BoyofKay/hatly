@@ -109,13 +109,14 @@ test.describe('Control Tower — responsive layouts', () => {
     }
   });
 
-  test('desktop 1440px: the operational table, KPI strip and no cards', async ({ browser }) => {
+  test('desktop 1440px: the operational table, compact status strip and no cards', async ({ browser }) => {
     const order = await placeReadyOrder(); // with no deliveries the page shows its empty state instead of the table
     const ctx = await browser.newContext({ storageState: SUPER_ADMIN_STORAGE_STATE, viewport: { width: 1440, height: 900 } });
     const page = await ctx.newPage();
     try {
       await page.goto('/control-tower');
-      await expect(page.getByTestId('ct-kpis')).toBeVisible();
+      await expect(page.getByTestId('ct-kpis')).toHaveCount(0);
+      await expect(page.getByTestId('ct-urgent')).toBeVisible();
       await expect(page.getByTestId('ct-table')).toBeVisible();
       await expect(page.getByTestId('ct-cards')).toHaveCount(0);
       expect(await noOverflow(page)).toBeLessThanOrEqual(1);

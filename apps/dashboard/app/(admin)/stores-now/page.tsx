@@ -77,28 +77,18 @@ export default function StoresNowPage() {
   const btn = 'min-h-[40px] rounded-lg px-3 text-sm font-semibold disabled:opacity-50';
 
   return (
-    <div className="space-y-4">
-      <PageHeader title={t('Stores now', 'المتاجر الآن')} subtitle={t('Stores with orders to handle, the late ones first. Call the store or act for it from here.', 'المتاجر التي لديها طلبات الآن، المتأخر أولًا. اتصل بالمتجر أو نفّذ الخطوة نيابة عنه من هنا.')} />
-
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <div className={`rounded-xl border p-3 ${sum.late ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'}`} data-testid="sn-sum-late">
-          <p className="text-xs text-gray-600">{t(`Not accepted after ${res.data?.acceptAlertMinutes ?? 5} min`, `لم تُقبل بعد ${res.data?.acceptAlertMinutes ?? 5} دقائق`)}</p>
-          <p className={`text-2xl font-bold ${sum.late ? 'text-red-700' : 'text-gray-900'}`}>{sum.late}</p>
-        </div>
-        <div className="rounded-xl border border-gray-200 bg-white p-3" data-testid="sn-sum-waiting">
-          <p className="text-xs text-gray-600">{t('Waiting for the store to accept', 'بانتظار قبول المتجر')}</p>
-          <p className="text-2xl font-bold text-gray-900">{sum.waiting}</p>
-        </div>
-        <div className={`rounded-xl border p-3 ${sum.latePrep ? 'border-amber-200 bg-amber-50' : 'border-gray-200 bg-white'}`} data-testid="sn-sum-late-prep">
-          <p className="text-xs text-gray-600">{t('Preparation past the expected time', 'تحضير تجاوز الوقت المتوقع')}</p>
-          <p className={`text-2xl font-bold ${sum.latePrep ? 'text-amber-800' : 'text-gray-900'}`}>{sum.latePrep}</p>
-        </div>
+    <div className="space-y-2">
+      <PageHeader compact title={t('Stores now', 'المتاجر الآن')} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-600" data-testid="sn-summary">
+        <span data-testid="sn-sum-late" className={sum.late ? 'font-semibold text-red-700' : ''}><b className="tabular-nums">{res.data ? sum.late : '—'}</b> {t(`not accepted after ${res.data?.acceptAlertMinutes ?? 5} min`, `لم تُقبل بعد ${res.data?.acceptAlertMinutes ?? 5} دقائق`)}</span>
+        <span data-testid="sn-sum-waiting"><b className="tabular-nums text-gray-900">{res.data ? sum.waiting : '—'}</b> {t('awaiting acceptance', 'بانتظار القبول')}</span>
+        <span data-testid="sn-sum-late-prep" className={sum.latePrep ? 'font-semibold text-amber-800' : ''}><b className="tabular-nums">{res.data ? sum.latePrep : '—'}</b> {t('late preparation', 'تحضير متأخر')}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         {(['action', 'all'] as const).map((f) => (
           <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)} data-testid={`sn-filter-${f}`}
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full border px-3.5 text-sm font-medium ${filter === f ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-lg border px-3 text-sm font-medium ${filter === f ? 'border-gray-900 bg-gray-900 text-white' : 'border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
             {f === 'action' ? t('Needs action', 'يحتاج إجراء') : t('All stores with orders', 'كل المتاجر التي لديها طلبات')}
             <span className={`rounded-full px-2 text-xs ${filter === f ? 'bg-white/20' : 'bg-gray-100'}`}>{f === 'action' ? stores.filter(needsAction).length : stores.length}</span>
           </button>
@@ -111,18 +101,18 @@ export default function StoresNowPage() {
       {res.error && <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">{t('Could not refresh. Retrying…', 'تعذّر التحديث. جارٍ إعادة المحاولة…')}</p>}
       {!res.data && res.loading && <p className="py-10 text-center text-sm text-gray-500">{t('Loading…', 'جارٍ التحميل…')}</p>}
       {res.data && shown.length === 0 && (
-        <p className="rounded-xl bg-green-50 px-4 py-8 text-center text-sm font-medium text-green-800" data-testid="sn-empty">
+        <p className="rounded-xl bg-green-50 px-4 py-4 text-center text-sm font-medium text-green-800" data-testid="sn-empty">
           ✓ {filter === 'action' ? t('No store needs action right now.', 'لا يوجد متجر يحتاج إجراء الآن.') : t('No store has an open order.', 'لا يوجد متجر لديه طلب مفتوح.')}
         </p>
       )}
 
-      <ul className="space-y-3">
+      <ul className="space-y-2">
         {shown.map((s) => {
           const late = s.counts.lateAccept > 0;
           return (
             <li key={s.branchId} className={`overflow-hidden rounded-xl border bg-white shadow-sm ${late ? 'border-red-300' : 'border-gray-200'}`} data-testid={`sn-store-${s.branchId}`}>
-              <div className="flex flex-wrap items-start gap-3 border-b border-gray-100 p-3">
-                <div className="min-w-[12rem] flex-1">
+              <div className="flex flex-wrap items-start gap-2 border-b border-gray-100 px-3 py-2">
+                <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2">
                     <bdi className="text-base font-bold text-gray-900">{name(s)}</bdi>
                     <span className="text-sm text-gray-500"><bdi>{s.branchName}</bdi></span>
@@ -153,7 +143,7 @@ export default function StoresNowPage() {
                   const mins = minutesSince(p.status === 'PENDING' ? p.createdAt : p.expectedReadyAt, now);
                   return (
                     <li key={p.segmentId} className="flex flex-wrap items-center gap-2 px-3 py-2" data-testid={`sn-part-${p.segmentId}`} data-status={p.status}>
-                      <span className="min-w-[10rem] flex-1 text-sm">
+                      <span className="min-w-0 flex-1 text-sm">
                         <Link href={`/order-management?order=${p.orderId}`} className="font-mono font-bold text-gray-900 hover:underline"><bdi>{p.orderNumber}</bdi></Link>
                         <span className="ms-2 text-xs text-gray-600">{t(...STATUS[p.status])}</span>
                         {p.lateAccept && <span className="ms-2 text-xs font-semibold text-red-700" data-testid="sn-late">{t(`waiting ${mins} min`, `منتظر ${mins} د`)}</span>}

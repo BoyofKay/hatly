@@ -328,7 +328,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <PasswordRequestsBanner />
         {/* The Control Tower and the Orders workspace show these same facts as their own queues, so the shell banner stays out of their way. */}
         {/* Stage 5: the Operations board shows these facts itself (its "Other work" strip), so the banner steps aside wherever the board is on screen. */}
-        {!boardShown && !['/operations', '/control-tower', '/order-management', '/home', '/order-outcomes', '/failed-deliveries', '/refund-requests', '/refunds'].some((p) => pathname === p) && <OperationsBanner facts={operations} />}
+        {!boardShown && !['/operations', '/control-tower', '/stores-now', '/manual-transfer', '/exceptions', '/order-management', '/home', '/order-outcomes', '/failed-deliveries', '/refund-requests', '/refunds'].some((p) => pathname === p) && <OperationsBanner facts={operations} />}
         <OpsShellContext.Provider value={shellCtx}>
           <main className={ordersTabs ? "min-w-0 flex-1 p-3 sm:px-5 sm:py-3" : "min-w-0 flex-1 p-4 sm:p-6 lg:p-8"}>{tabs}{children}</main>
         </OpsShellContext.Provider>
