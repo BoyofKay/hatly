@@ -1,3 +1,3 @@
-# QA-only Order Planned Revamp PR #158 candidate e4281db77d2d3b17438539f9c25af88a2934f724 2026-12-23
-ACTION=qa-update
-ARG=
+# 2026-12-23 read-only journey events check after customer 1.25.0 on Play
+ACTION=events-report
+ARG=prod 7
