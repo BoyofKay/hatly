@@ -25,17 +25,14 @@ async function claimedTransferOrder(): Promise<{ id: string; orderNumber: string
 test.describe('Admin UX release — admin', () => {
   test.use({ storageState: SUPER_ADMIN_STORAGE_STATE });
 
-  test('Home: "Needs your action now" shows the transfers to verify and opens the review page in one click', async ({ page }) => {
+  test('Home links to the Workspace; the dedicated transfer verification queue remains reachable', async ({ page }) => {
     await claimedTransferOrder();
     await page.goto('/home');
-    await page.getByTestId('home-mode-overview').click(); // operations staff land on the board; the overview is one tap away
-    const panel = page.getByTestId('action-center');
-    await expect(panel).toBeVisible();
-    const tile = panel.getByTestId('action-transfers');
-    await expect(tile).toBeVisible();
-    await tile.click();
+    await expect(page.getByTestId('admin-overview')).toBeVisible();
+    await expect(page.getByTestId('action-transfers')).toHaveCount(0);
+    await page.getByTestId('home-open-workspace').click();
+    await page.getByTestId('workspace-queue-rail').getByRole('link', { name: 'Transfer verification' }).click();
     await expect(page).toHaveURL(/\/manual-transfer$/);
-    await expect(page.getByTestId('section-tabs').getByTestId('tab-count').first()).toBeVisible();
   });
 
   test('Transfer review names the order and customer; approving confirms with the amount and order number; the order leaves the list', async ({ page }) => {

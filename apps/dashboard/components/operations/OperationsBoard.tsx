@@ -4,7 +4,6 @@ import { listStaffAlerts } from '../../lib/api/staff-notifications';
 import { unreadByOrder } from '../../lib/notifications/group-by-order';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
 import { useApi } from '../../lib/ui/api';
 import { useChangeFeed } from '../../lib/changes/use-change-feed';
 import { fetchAdminChanges } from '../../lib/api/changes';
@@ -86,43 +85,35 @@ export function OperationsBoard() {
   );
 }
 
-/**
- * Stage 5 (2026-11-14): work that is NOT a row on the board, in one strip above it — so the board is the one place to look. Each chip opens the
- * page that resolves it. The orders the board already lists (new, not accepted, needs a driver, late, driver offline…) are not repeated here;
- * the shell banner, which listed them too, steps aside while the board is on screen. Counts are the backend's own (VIEW_ORDERS reads).
- */
-function OtherWork() {
+/** Dedicated workflows are different from the board's live-order filters. Case/alert counts are all-system counts. */
+function OperationalViews() {
   const { t } = useLang();
+  const { can } = usePermissions();
   const facts = useShellFacts();
   const exceptions = useApi<any>('/admin/order-exceptions/summary', undefined, { refreshInterval: 30_000 });
   const alerts = useApi<any[]>('/admin/alerts', undefined, { refreshInterval: 60_000 });
   const ex = exceptions.data;
   const openAlerts = (alerts.data ?? []).filter((a) => !a.acknowledged).length;
-  const chips: Array<{ id: string; n: number; en: string; ar: string; href: string; strong?: boolean }> = [
-    { id: 'exceptions', n: ex?.awaitingOperations ?? 0, en: 'order issues waiting for Operations', ar: 'مشكلة طلب بانتظار العمليات', href: '/exceptions', strong: true },
-    { id: 'escalated', n: ex?.escalated ?? 0, en: 'escalated to a supervisor', ar: 'مُصعَّدة لمشرف', href: '/exceptions', strong: true },
-    { id: 'assign-errors', n: facts?.openDispatchAlerts?.ASSIGNMENT_ERROR ?? 0, en: 'automatic assignment errors', ar: 'خطأ في الإسناد التلقائي', href: '/control-tower', strong: true },
-    { id: 'alerts', n: openAlerts, en: 'alerts (stock, integrations…)', ar: 'تنبيه (المخزون، التكاملات…)', href: '/alerts' },
-  ].filter((c) => c.n > 0);
-  if (chips.length === 0) return null;
-  return (
-    <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-2" data-testid="board-other-work">
-      <span className="px-1 text-xs font-semibold text-gray-600">{t('Also waiting:', 'أيضًا بانتظارك:')}</span>
-      {chips.map((c) => (
-        <Link key={c.id} href={c.href} data-testid={`board-other-${c.id}`}
-          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full border px-3 text-xs font-medium ${c.strong ? 'border-red-200 bg-red-50 text-red-800 hover:bg-red-100' : 'border-gray-200 bg-gray-50 text-gray-800 hover:bg-gray-100'}`}>
-          <span className="font-bold">{c.n}</span> {t(c.en, c.ar)}
-        </Link>
-      ))}
-    </div>
-  );
+  const assignments = facts?.openDispatchAlerts?.ASSIGNMENT_ERROR ?? 0;
+  const linkCls = 'flex min-h-[32px] items-center justify-between gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-100';
+  return <div className="flex flex-wrap items-center gap-x-1 lg:block lg:border-t lg:border-gray-200 lg:pt-2" data-testid="board-other-work">
+    <p className="hidden lg:block px-2 pb-1 text-xs font-semibold text-gray-500">{t('Dedicated views','عروض متخصصة')}</p>
+    <Link href="/stores-now" className={linkCls}>{t('Store overview','نظرة المتاجر')}</Link>
+    <Link href="/control-tower" className={linkCls} data-testid="board-other-assign-errors">
+      <span>{t('Driver control tower','مركز متابعة المندوبين')}{assignments > 0 && <span className="block text-red-700">{t('Assignment errors','أخطاء الإسناد')}: {assignments}</span>}</span>
+    </Link>
+    {can('VERIFY_MANUAL_PAYMENTS') && <Link href="/manual-transfer" className={linkCls}>{t('Transfer verification','التحقق من التحويل')}</Link>}
+    <Link href="/exceptions" className={linkCls} data-testid="board-other-exceptions">
+      <span>{t('Exception cases','حالات الاستثناء')}{ex && <span className={`block text-[11px] leading-snug ${(ex.awaitingOperations ?? 0) > 0 || (ex.escalated ?? 0)>0 ? "text-red-700" : "text-gray-500"}`}>{t('Awaiting operations','بانتظار العمليات')}: {ex.awaitingOperations ?? 0}{(ex.escalated ?? 0) > 0 && <> · {t('Escalated','مُصعَّدة')}: {ex.escalated}</>}</span>}</span>
+    </Link>
+    {openAlerts > 0 && <Link href="/alerts" className={linkCls} data-testid="board-other-alerts"><span>{t('System alerts','تنبيهات النظام')}</span><span className="rounded bg-amber-100 px-1.5 text-amber-900">{openAlerts}</span></Link>}
+  </div>;
 }
 
 function Board() {
   useBoardShown();
   const { t, money, locale, dateTime } = useLang();
   const ar = locale === 'ar';
-  const home = usePathname() === '/home';
   const { can } = usePermissions();
   const toast = useToast();
   const canStore = can('MANAGE_ORDER_FULFILMENT');
@@ -237,37 +228,28 @@ function Board() {
 
   return (
     <div data-testid="operations-board">
-      <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="workload-summary">
-        {(['urgent','VERIFY_TRANSFER','DISPATCH','EXCEPTIONS'] as WorkspaceQueue[]).map(key=>{
-          const f=FILTERS.find(x=>x.id===key)!; const n=counts[key]??0;
-          return <button key={key} type="button" onClick={()=>setFilter(key)} aria-pressed={filter===key} className={`rounded-xl border bg-white p-3 text-start transition-colors ${filter===key?'border-hatly-orange ring-1 ring-hatly-orange/30':'border-gray-200 hover:border-gray-400'}`}>
-            <span className="block text-xs font-medium text-gray-600">{t(f.en,f.ar)}</span><span className={`mt-1 block text-2xl font-semibold tabular-nums ${n>0&&(key==='urgent'||key==='EXCEPTIONS')?'text-red-700':'text-gray-900'}`}>{board.data?n:'—'}</span>
-          </button>
-        })}
-      </div>
-      <OtherWork />
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[190px_minmax(0,1fr)]">
-      <aside className="rounded-xl border border-gray-200 bg-white p-2 lg:sticky lg:top-3" data-testid="workspace-queue-rail">
-        <h2 className="px-2 py-2 text-xs font-semibold text-gray-600">{t('Work queues','قوائم العمل')}</h2>
-        <div className="grid grid-cols-2 gap-1 lg:grid-cols-1">
+      <div className="grid grid-cols-1 items-start gap-3 lg:grid-cols-[175px_minmax(0,1fr)]">
+      <aside className="min-w-0 rounded-lg border border-gray-200 bg-white p-2" data-testid="workspace-queue-rail">
+        <div className="flex items-center gap-2 lg:hidden">
+          <label htmlFor="mobile-work-queue" className="shrink-0 text-xs font-semibold text-gray-600">{t('Queue','قائمة العمل')}</label>
+          <select id="mobile-work-queue" data-testid="mobile-work-queue" className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-2 text-sm" value={filter} onChange={e=>setFilter(e.target.value as WorkspaceQueue)}>
+            {FILTERS.map(f=><option key={f.id} value={f.id}>{f.id==='EXCEPTIONS'?t('Orders with issues','طلبات بها مشكلات'):t(f.en,f.ar)} ({board.data?counts[f.id]??0:'—'})</option>)}
+          </select>
+        </div>
+        <h2 className="hidden lg:block px-2 pb-1 text-xs font-semibold text-gray-600">{t('Work queues','قوائم العمل')}</h2>
+        <div className="hidden lg:grid gap-0.5">
         {FILTERS.map(f=>{
           const n=counts[f.id]??0;const on=filter===f.id;
-          return <button key={f.id} type="button" data-testid={`board-filter-${f.id}`} aria-pressed={on} onClick={()=>setFilter(f.id)} className={`flex min-h-10 items-center justify-between gap-2 rounded-lg px-2 py-2 text-start text-xs font-medium ${on?'bg-orange-50 text-hatly-orangeDark ring-1 ring-inset ring-orange-200':'text-gray-800 hover:bg-gray-100'}`}><span>{t(f.en,f.ar)}</span><span className={`tabular-nums rounded px-1.5 py-0.5 font-semibold ${f.id==='urgent'&&n>0?'bg-red-100 text-red-800':'bg-gray-100 text-gray-700'}`}>{board.data?n:'—'}</span></button>
+          return <button key={f.id} type="button" data-testid={`board-filter-${f.id}`} aria-pressed={on} onClick={()=>setFilter(f.id)} className={`flex min-h-8 items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-xs font-medium ${on?'bg-orange-50 text-hatly-orangeDark ring-1 ring-inset ring-orange-200':'text-gray-800 hover:bg-gray-100'}`}><span>{f.id==='EXCEPTIONS'?t('Orders with issues','طلبات بها مشكلات'):t(f.en,f.ar)}</span><span className={`tabular-nums rounded px-1.5 py-0.5 font-semibold ${f.id==='urgent'&&n>0?'bg-red-100 text-red-800':'bg-gray-100 text-gray-700'}`}>{board.data?n:'—'}</span></button>
         })}
         </div>
-        <div className="mt-3 border-t border-gray-200 pt-2 space-y-1"><p className="px-2 py-1 text-xs text-gray-600 font-semibold">{t('Operational views','عروض العمليات')}</p>
-          <Link href="/stores-now" className="block rounded-md px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100">{t('Store overview','نظرة المتاجر')}</Link>
-          <Link href="/control-tower" className="block rounded-md px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100">{t('Driver control tower','مركز متابعة المندوبين')}</Link>
-          {can('VERIFY_MANUAL_PAYMENTS')&&<Link href="/manual-transfer" className="block rounded-md px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100">{t('Full transfer queue','كل التحويلات')}</Link>}
-          <Link href="/exceptions" className="block rounded-md px-2 py-2 text-xs font-medium text-gray-700 hover:bg-gray-100">{t('Full exception queue','كل الاستثناءات')}</Link>
-          {home&&<><Link href="/order-outcomes" className="block px-2 py-2 text-xs font-medium text-gray-700">{t('Order Outcomes','نتائج الطلبات')}</Link><Link href="/order-management" className="block px-2 py-2 text-xs font-medium text-gray-700">{t('All Orders','كل الطلبات')}</Link></>}
-        </div>
+        <div className="mt-1"><OperationalViews /></div>
       </aside>
       <section className="min-w-0" aria-label={t('Active work','العمل النشط')}>
-      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white p-2">
         <div className="min-w-0 flex-1"><h2 className="font-semibold text-gray-900">{t(FILTERS.find(f=>f.id===filter)!.en,FILTERS.find(f=>f.id===filter)!.ar)}</h2><p className="text-xs text-gray-600">{board.data ? t(`${shown.length} matching orders`,`${shown.length} طلب مطابق`) : t('Loading orders…','جاري تحميل الطلبات…')}</p></div>
         <div className="flex rounded-lg border p-0.5 text-xs">{(['order','driver'] as const).map(p=><button key={p} type="button" aria-pressed={perspective===p} onClick={()=>setPerspective(p)} className={`rounded-md px-3 py-2 ${perspective===p?'bg-gray-900 text-white':'text-gray-700 hover:bg-gray-100'}`}>{p==='order'?t('By order','حسب الطلب'):t('By driver','حسب المندوب')}</button>)}</div>
-        <input value={q} onChange={e=>setQ(e.target.value)} data-testid="board-search" aria-label={t('Search active orders','بحث الطلبات النشطة')} placeholder={t('Order, store or driver','رقم الطلب أو المتجر أو المندوب')} className="min-h-10 min-w-0 flex-1 rounded-lg border border-gray-300 px-3 text-sm sm:flex-none sm:w-56"/>
+        <input value={q} onChange={e=>setQ(e.target.value)} data-testid="board-search" aria-label={t('Search active orders','بحث الطلبات النشطة')} placeholder={t('Order, store or driver','رقم الطلب أو المتجر أو المندوب')} className="min-h-9 min-w-[10rem] flex-1 rounded-md border border-gray-300 px-2.5 text-sm"/>
         {canExternal && <button type="button" onClick={()=>setExternalOpen(true)} data-testid="board-new-external" className="min-h-10 rounded-lg bg-hatly-orange px-3 text-sm font-semibold text-white hover:bg-hatly-orangeDark">{t('+ New external / direct order','+ طلب خارجي / مباشر جديد')}</button>}
       </div>
       {canExternal && (
@@ -300,7 +282,7 @@ function Board() {
           return (
             <li key={o.id} className="rounded-xl border border-gray-200 bg-white" data-testid={`board-row-${o.orderNumber}`} data-reason={o.reason}>
               {perspective === 'driver' && (index === 0 || shown[index - 1].driver?.id !== o.driver?.id) && <div className="border-b bg-gray-50 px-5 py-2 text-xs font-bold text-gray-700">{o.driver?.name ?? t('Unassigned / no driver', 'غير مسند / بدون مندوب')}</div>}
-              <div className="border-b border-gray-100 px-4 py-3">
+              <div className="border-b border-gray-100 px-3 py-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     {canAssign && o.reason === 'NEEDS_DRIVER' && (
@@ -330,19 +312,19 @@ function Board() {
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(235px,1.3fr)]">
-                <div className="min-w-0 px-4 py-3 md:border-e border-gray-100">
+                <div className="min-w-0 px-3 py-2 md:border-e border-gray-100">
                   <p className="text-xs font-semibold text-gray-600">{t('Stores / preparation','المتاجر / التحضير')}</p>
-                  <ul className="mt-2 space-y-2">{o.segments.map((g:any)=><li key={g.id} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0 font-medium"><bdi>{storeName(g)}</bdi></span><span className={`shrink-0 text-xs font-medium ${g.status==='CANCELLED'?'text-red-700':g.status==='PENDING'?'text-amber-800':g.status==='READY_FOR_PICKUP'?'text-emerald-800':'text-gray-600'}`}>{t(...(SEG_STATUS[g.status]??[g.status,g.status]))}</span></li>)}</ul>
+                  <ul className="mt-1 space-y-1">{o.segments.map((g:any)=><li key={g.id} className="flex items-start justify-between gap-2 text-sm"><span className="min-w-0 font-medium"><bdi>{storeName(g)}</bdi></span><span className={`shrink-0 text-xs font-medium ${g.status==='CANCELLED'?'text-red-700':g.status==='PENDING'?'text-amber-800':g.status==='READY_FOR_PICKUP'?'text-emerald-800':'text-gray-600'}`}>{t(...(SEG_STATUS[g.status]??[g.status,g.status]))}</span></li>)}</ul>
                   <button type="button" onClick={()=>setDetail({id:o.id,tab:'items'})} className="mt-2 text-xs font-medium text-hatly-orangeDark hover:underline">{t('View items & requests','عرض الأصناف والطلبات')}</button>
                 </div>
-                <div className="min-w-0 border-t md:border-t-0 xl:border-e border-gray-100 px-4 py-3">
+                <div className="min-w-0 border-t md:border-t-0 xl:border-e border-gray-100 px-3 py-2">
                   <p className="text-xs font-semibold text-gray-600">{t('Payment & delivery','الدفع والتوصيل')}</p>
                   <p className="mt-2 text-sm font-semibold tabular-nums">{o.totalMinor!=null?money(o.totalMinor):t('Price pending','السعر معلق')}</p><p className="text-xs text-gray-700">{label(PAYMENT_METHOD,o.paymentMethod,t)}{o.paymentStatus&&<> · {label(PAYMENT_STATUS,o.paymentStatus,t)}</>}</p>
                   {o.amountDueMinor!=null&&<p className="mt-1 text-xs text-gray-600">{t('Amount due','المبلغ المستحق')}: {money(o.amountDueMinor)}</p>}
                   <p className="mt-2 text-xs text-gray-600">{o.fulfillmentType==='PICKUP'?t('Customer pickup','استلام العميل'):<bdi>{o.area??t('Delivery','توصيل')}</bdi>}</p>
                   {o.fulfillmentType!=='PICKUP'&&<p className={`mt-1 text-sm font-medium ${!o.driver||!o.driver.online?'text-amber-900':'text-gray-800'}`}>{o.driver?<><bdi>{o.driver.name}</bdi>{!o.driver.online&&<> · {t('offline','غير متصل')}</>}</>:t('No driver assigned','لم يتم إسناد مندوب')}</p>}
                 </div>
-                <div className="min-w-0 bg-gray-50/80 border-t xl:border-t-0 md:col-span-2 xl:col-span-1 px-4 py-3 flex flex-col gap-2">
+                <div className="min-w-0 bg-gray-50/80 border-t xl:border-t-0 md:col-span-2 xl:col-span-1 px-3 py-2 flex flex-col gap-2">
                   <p className="text-xs font-semibold text-gray-600">{t('Next actions','الإجراءات التالية')}</p>
                   {o.exceptions?.map((e:any)=><button key={e.id} type="button" onClick={()=>setExceptionId(e.id)} className="min-h-10 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-start text-sm font-semibold text-red-800">{t('Resolve exception','معالجة الاستثناء')} · {e.priority==='HIGH'?t('High','عالي'):t('Normal','عادي')}</button>)}
                   {o.addressReview&&<button type="button" onClick={()=>setDetail({id:o.id,tab:'delivery'})} className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">{t('Review corrected address / location','مراجعة العنوان / الموقع')}</button>}
@@ -365,7 +347,7 @@ function Board() {
                   ) : (
                     live.filter((g: any) => g.groupType !== 'AD_HOC_SERVICE' && ['PENDING', 'CONFIRMED', 'PREPARING'].includes(g.status)).map((g: any) => (
                       <div key={g.id} className="flex flex-wrap items-center gap-2" data-testid={`board-seg-${g.id}`}>
-                        <span className="min-w-0 flex-1 truncate text-sm"><bdi className="font-medium">{storeName(g)}</bdi> <span className="text-xs text-gray-500">· {t(...(SEG_STATUS[g.status] ?? [g.status, g.status]))}</span></span>
+                        <span className="basis-full min-w-0 break-words text-sm"><bdi className="font-medium">{storeName(g)}</bdi> <span className="text-xs text-gray-500">· {t(...(SEG_STATUS[g.status] ?? [g.status, g.status]))}</span></span>
                         {canStore && g.status === 'PENDING' && (
                           <>
                             <button type="button" disabled={busy !== null} data-testid="board-accept-prepare"

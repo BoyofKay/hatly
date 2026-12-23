@@ -75,7 +75,8 @@ test.describe('Admin — Control Tower', () => {
     await expect(page).toHaveURL(/\/order-management\?status=ASSIGNED_TO_DRIVER/);
     expect(new URL(request.url()).searchParams.get('statuses')).toBe('ASSIGNED_TO_DRIVER');
     await expect(page.getByTestId('raw-status-chip')).toContainText('Assigned');
-    await expect(page.getByTestId('view-all')).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('button',{name:'Filters',exact:false}).click();
+    await expect(page.getByTestId('order-view-filter')).toHaveValue('all');
     const rows = page.locator('[data-testid^="order-row-"]');
     const n = await rows.count();
     for (let i = 0; i < Math.min(n, 5); i++) await expect(rows.nth(i)).toContainText(/Assigned|Picked up|On the way/);
@@ -90,7 +91,7 @@ test.describe('Admin — Control Tower', () => {
     await expect(page).toHaveURL(/\/order-management\?view=readyPickup/);
     const params = new URL(request.url()).searchParams;
     expect([params.get('statuses'), params.get('fulfillmentType')]).toEqual(['READY_FOR_PICKUP', 'PICKUP']);
-    await expect(page.getByTestId('view-readyPickup')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('active-order-view')).toContainText('Ready for pickup');
     const cards = page.locator('[data-testid^="order-row-"]');
     const n = await cards.count();
     for (let i = 0; i < Math.min(n, 5); i++) await expect(cards.nth(i)).toContainText('Pickup');

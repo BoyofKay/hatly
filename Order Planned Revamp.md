@@ -127,3 +127,15 @@ The prior iteration was rejected because existing cards, audit events and detail
 - Acceptance: both desktop English and mobile Arabic RTL browser UI regression with synthetic fixtures, checking content placement, collapsed fees, independent lifecycle states, current corrected address, discounts, special/removed items and absence of audit events in Overview. Real-backend flow/UAT remains separate and required for owner acceptance. QA only, existing data preserved; no Production/mobile release.
 
 Corrective source is developed in a single new iteration from latest main following AGENTS.md. First iteration remains rejected until owner visually accepts the corrected candidate.
+
+## 11. Owner-approved UI consolidation and density — 2026-12-23
+
+The owner accepted the corrected workflow direction in QA, then identified duplicative controls and excess white space. Preserve §10 detail workflow, prices, requests, corrections, fees, audit separation and all existing operational mutations; this iteration changes information architecture and presentation only.
+
+- Workspace uses one counted queue rail. Remove the large duplicate workload cards and redundant Workspace subnavigation on the board itself. Keep dedicated stores, driver control tower, transfer verification and full exception case links together, with system alert and assignment-error facts inline. Active orders with issues and global exception case counts remain distinct.
+- Desktop queue rail is compact; mobile uses a single selectable queue with counts plus specialized links. Preserve the existing order/driver perspective, search, direct-order creation, all row actions and bulk dispatch.
+- Outcomes retains its subnav; remove duplicated action links on history. Replace large failed delivery, refund request and refund ledger metric cards with inline counts/amounts. Compact empty states and filter bars only on affected pages.
+- All Orders: move every existing queue preset into Filters, retain URL deep links, raw status, search, export and all existing filters. Show active preset even when the filter panel closes. Do not repeat live attention strips.
+- Home renders the analytics overview only; authorized operations users enter the shared Workspace after sign-in, Home remains directly reachable. Preserve non-order catalog/store pending approvals in a small strip. Keep non-operations role landing rules and permission checks.
+- Consolidate device setup into the compact global alarm area (direct enable, setup/test, Later); keep the first urgent alert's immediate actions, expandable additional alerts and all alarm/acknowledgment semantics. Orders navigation wraps without horizontal scrollbar; More retains existing items. No other application changes.
+- QA gate: unchanged original order-detail regression, compact Workspace, outcomes, all register filters, Home routing, mobile RTL, alarm expansion in real Chromium with fictional API fixtures; no live QA writes. Owner's authenticated UAT remains mandatory. QA-only `qa-update` retains QA data. No Production or mobile.

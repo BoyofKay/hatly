@@ -129,10 +129,10 @@ test.describe('Enterprise Admin — landing and resilient navigation', () => {
     await page.getByLabel('Phone number').fill(SUPER_ADMIN_PHONE);
     await page.getByLabel('Password').fill(SUPER_ADMIN_PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page).toHaveURL(/\/home$/);
+    await expect(page).toHaveURL(/\/operations$/);
     // since the Operations board (stage 1) an operations admin lands on the board; the overview is one tap away
     await expect(page.getByTestId('operations-board')).toBeVisible();
-    await page.getByTestId('home-mode-overview').click();
+    await page.goto('/home');
     await expect(page.getByRole('heading', { level: 1 }).first()).toHaveText('Welcome to your dashboard');
   });
 
