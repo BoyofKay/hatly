@@ -2,6 +2,7 @@ import '../../../core/network/api_client.dart';
 import '../../products/domain/product.dart';
 import '../../vendors/domain/opening_hours.dart';
 import '../../vendors/domain/vendor_branch_summary.dart';
+import '../../../core/analytics/app_events.dart';
 
 /// Customer Search. Lean, dedicated result types — deliberately NOT
 /// the full `Vendor`/`Product` domain models, which carry fields
@@ -180,6 +181,10 @@ class SearchApi {
           ),
         );
       },
-    );
+    ).then((results) {
+      // Journey events: only the number of results, never the words searched.
+      AppEvents.instance.log('search', props: {'results': results.vendors.total + results.products.total});
+      return results;
+    });
   }
 }

@@ -58,6 +58,11 @@ export const ADDED_FOREIGN_KEYS: ExpectedForeignKey[] = [
  */
 export const INTENTIONALLY_UNCONSTRAINED: Array<{ ref: string; reason: string }> = [
   {
+    ref: 'app_events.session_id',
+    reason:
+      'A random id the customer app makes for one app visit (1700014700000-AppEvents, PD-055). It groups journey events for Insights and refers to no table: there is no sessions table, and the app makes a new one on launch and after 30 minutes away.',
+  },
+  {
     ref: 'demo_seed_records.entity_id',
     reason:
       'Polymorphic pointer (SECTOR / VENDOR / BRANCH / PRODUCT / … — the type is in entity_type) into the table the demo importer wrote to. A single FK cannot express that; the table is traceability metadata only (1700006300000-DemoSeedRecords), written by the demo importer script and never by the application, and a demo record that was later hard-deleted by an admin is simply reported as missing, never a dangling reference the app follows.',

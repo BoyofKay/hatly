@@ -1150,6 +1150,12 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-055 — Owner decisions of 2026-12-23: Insights, journey events on Hatly's own server, crash reports (APPROVED; `iteration/2026-12-23-insights`, `iteration/2026-12-23-journey-events`)
+- **Insights** is its own admin section, just before Reports (`/analytics`; VIEW_REPORTS; money only with VIEW_FINANCIALS). All dashboards of the analytics plan: ordering funnel per service, weekly retention, orders vs drivers on shift by weekday × hour, neighborhoods, customer segments, abandoned carts, and (from customer app 1.25.0) the app journey and the screens where visits end.
+- **Journey events stay on Hatly's own server** (not Firebase Analytics or PostHog). Only a fixed list of events with ids and whole numbers is stored, never typed text; kept 120 days; at most 100,000 stored per hour. Analytics only: no business rule reads them.
+- **Firebase Crashlytics** in the customer (1.25.0+71) and driver (1.9.0+43) apps: free; no user id; phone numbers and e-mails blanked from error text. The privacy page and the Play Data safety worksheet list both.
+- **Screen recordings / tap heatmaps (Microsoft Clarity): later**, only if the journey shows a screen where many customers leave and the reason is unclear.
+
 ### PD-054 — Owner decision of 2026-12-22: vouchers no longer need a verified phone; one per phone stays (APPROVED; `iteration/2026-12-22-vouchers-no-verification`)
 - **Retired for vouchers:** a voucher (discount or Hatly credit, welcome and every-customer vouchers included) pays without a verified phone (SMS code, Operations call or a delivered order). Reason (owner): it blocked real customers and adds little protection; delivery-fee vouchers can only be turned into value by placing and paying for real orders. To revisit when a voucher pays for the order's items.
 - **Kept:** one voucher per customer and **per phone** (device id), the pool, budget, expiry and per-order maximum.

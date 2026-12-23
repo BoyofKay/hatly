@@ -1,6 +1,7 @@
 import '../../../core/network/api_client.dart';
 import '../domain/checkout_quote.dart';
 import '../domain/wasaly_consent.dart';
+import '../../../core/analytics/app_events.dart';
 
 /// What the customer has chosen so far. The server turns this into the authoritative quote; nothing here is a price.
 class CheckoutRequest {
@@ -58,7 +59,14 @@ class CheckoutApi {
   Future<CheckoutQuote> quote(CheckoutRequest request) {
     return _client.request(
       (dio) => dio.post('/checkout/quote', data: request.toJson()),
-      (data) => CheckoutQuote.fromJson(data['data'] as Map<String, dynamic>),
+      (data) {
+        final quote = CheckoutQuote.fromJson(data['data'] as Map<String, dynamic>);
+        final fee = quote.summary?.deliveryFeeMinor;
+        if (fee != null) {
+          AppEvents.instance.log('delivery_fee_shown', props: {'feeMinor': fee, 'subtotalMinor': quote.summary?.subtotalMinor});
+        }
+        return quote;
+      },
     );
   }
 }

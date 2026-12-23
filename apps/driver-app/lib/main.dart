@@ -13,6 +13,8 @@ import 'features/auth/presentation/auth_state_provider.dart';
 import 'core/routing/app_router.dart';
 import 'core/theme/hatly_theme.dart';
 import 'shared_widgets/driver_global_header.dart';
+import 'dart:async';
+import 'core/error/crash_reports.dart';
 
 /// Separate entry point from the customer app, per the client's
 /// explicit correction: two independent Flutter applications, not one
@@ -29,6 +31,8 @@ void main() {
   // G-22: every uncaught error (framework, platform, async) ends in ErrorReporting.sink. The fail-fast check above stays outside the zone.
   ErrorReporting.runGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Crash reports (owner 2026-12-23): started without waiting, so the first screen is never delayed.
+    unawaited(CrashReports.start(app: 'driver-android', environment: kApiBaseUrl.contains('api-sales') ? 'qa' : 'production'));
     runApp(const ProviderScope(child: HatlyDriverApp()));
   });
 }
