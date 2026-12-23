@@ -220,7 +220,7 @@ test('dedicated views share compact navigation, counts and real action entry poi
  await page.getByTestId('ct-tools-toggle').click();
  await expect(page.getByRole('button',{name:'Save this view'})).toBeVisible();
  await expect(page.getByRole('button',{name:'Export visible rows (CSV)'})).toBeVisible();
- await page.getByTestId('section-subtabs').getByRole('link',{name:'Transfer verification',exact:true}).click();
+ await page.getByTestId('section-subtabs').getByRole('link',{name:/^Transfer verification/}).click();
  const transfer=page.getByTestId('transfer-HT-100145');
  await expect(transfer).toContainText('200.00');
  await expect(transfer.getByTestId('transfer-rest')).toContainText('45.00');
