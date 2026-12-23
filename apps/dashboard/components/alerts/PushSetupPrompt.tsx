@@ -1,8 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useLang } from '../../lib/ui/lang';
+import { NotificationSetupButton } from './NotificationSetupPanel';
 import { deviceSupport, enablePush, permissionState } from '../../lib/alerts/push-client';
 
 const LATER_KEY = 'hatly_push_prompt_later_until';
@@ -34,7 +34,7 @@ export function PushSetupPrompt({ ctx }: { ctx: { enabled: boolean; pushRegister
   }, []);
 
   if (!ctx.enabled || ctx.pushRegistered !== false) return null;
-  if (hidden) return <Link href="/notification-setup" className="text-xs font-medium text-hatly-orangeDark underline" data-testid="ops-alarm-setup-link">{t('Notification setup','إعداد الإشعارات')}</Link>;
+  if (hidden) return <NotificationSetupButton className="text-xs font-medium text-hatly-orangeDark underline" />;
 
   const enable = async () => {
     setBusy(true);
@@ -71,7 +71,7 @@ export function PushSetupPrompt({ ctx }: { ctx: { enabled: boolean; pushRegister
           {t('Turn on notifications', 'تفعيل الإشعارات')}
         </button>
       )}
-      <Link href="/notification-setup" className="font-medium text-hatly-orangeDark underline" data-testid="ops-alarm-setup-link">{t('Setup and test', 'الإعداد والتجربة')}</Link>
+      <NotificationSetupButton label={t('Setup and test', 'الإعداد والتجربة')} />
       <button type="button" onClick={later} className="text-gray-600 underline" data-testid="push-setup-later">{t('Later', 'لاحقًا')}</button>
       {message && <p role="status" className="mt-2 text-xs text-gray-800" data-testid="push-setup-message">{message}</p>}
     </div>

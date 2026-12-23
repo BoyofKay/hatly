@@ -7,6 +7,7 @@ import { useLang } from '../../lib/ui/lang';
 import { OpsAlert } from '../../lib/api/ops-alerts';
 import { OPS_ACTION, OPS_CATEGORY, OPS_RESOLUTION, age, alertActionWords, alertOpenWords, announceOpenOrder, driverOfflineDetail } from '../../lib/alerts/words';
 import { AcceptForStore, useOpsAlarm } from './OpsAlarm';
+import { NotificationSetupButton } from './NotificationSetupPanel';
 import { groupAlertsByOrder } from '../../lib/alerts/group';
 import { hatlyLabel } from '../../lib/staff/hatly-label';
 
@@ -26,8 +27,8 @@ export function OpsAlertsPanel() {
   const now = Date.now();
 
   return (
-    <section className="mb-6 rounded-2xl border border-gray-100 bg-white p-4 shadow-sm" data-testid="ops-alerts-panel" aria-labelledby="ops-alerts-title">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <section className="mb-2 rounded-2xl border border-gray-100 bg-white p-3 shadow-sm" data-testid="ops-alerts-panel" aria-labelledby="ops-alerts-title">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h2 id="ops-alerts-title" className="text-base font-semibold text-gray-900">{t('Operations alerts', 'تنبيهات العمليات')}</h2>
         <div className="flex items-center gap-3 text-xs">
           <div role="tablist" className="inline-flex rounded-lg border border-gray-200 p-0.5">
@@ -37,12 +38,12 @@ export function OpsAlertsPanel() {
               </button>
             ))}
           </div>
-          <Link href="/notification-setup" className="font-medium text-hatly-orangeDark underline">{t('Notification setup', 'إعداد الإشعارات')}</Link>
+          <NotificationSetupButton />
         </div>
       </div>
       {ctx.error && view === 'open' && <p role="alert" className="mb-2 text-xs text-amber-800">{t('Could not refresh alerts. Retrying…', 'تعذّر تحديث التنبيهات. جارٍ إعادة المحاولة…')}</p>}
       {rows.length === 0 ? (
-        <p className="rounded-xl bg-green-50 px-4 py-3 text-sm text-green-800" data-testid="ops-alerts-empty">✓ {view === 'open' ? t('No open alerts.', 'لا توجد تنبيهات مفتوحة.') : t('No alerts in the last 7 days.', 'لا تنبيهات في آخر 7 أيام.')}</p>
+        <p className="rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800" data-testid="ops-alerts-empty">✓ {view === 'open' ? t('No open alerts.', 'لا توجد تنبيهات مفتوحة.') : t('No alerts in the last 7 days.', 'لا تنبيهات في آخر 7 أيام.')}</p>
       ) : (
         <ul className="divide-y divide-gray-100">
           {rows.map((a) => {

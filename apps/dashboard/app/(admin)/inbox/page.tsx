@@ -2,6 +2,7 @@
 
 import { NotificationCenter } from '../../../components/notifications/NotificationCenter';
 import { OpsAlertsPanel } from '../../../components/alerts/OpsAlertsPanel';
+import { NotificationSetupButton } from '../../../components/alerts/NotificationSetupPanel';
 import { fetchAdminChanges } from '../../../lib/api/changes';
 import { adminHref } from '../../../lib/notifications/wording';
 import { usePermissions } from '../../../lib/ui/permissions';
@@ -12,7 +13,7 @@ export default function AdminInboxPage() {
   return (
     <>
       <OpsAlertsPanel />
-      <NotificationCenter hrefFor={(a) => adminHref(a, can)} changes={(since) => fetchAdminChanges('orders,exceptions', since)} />
+      <NotificationCenter hrefFor={(a) => adminHref(a, can)} changes={(since) => fetchAdminChanges('orders,exceptions', since)} setup={<NotificationSetupButton testId="notification-settings-setup-link" />} />
     </>
   );
 }

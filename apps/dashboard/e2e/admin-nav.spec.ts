@@ -27,7 +27,6 @@ test.describe('Admin navigation', () => {
     { name: 'Refund requests', href: '/refund-requests', section: 'Orders', sub: 'Order Outcomes' },
     { name: 'Alerts', href: '/alerts', section: 'Orders' },
     { name: 'Notifications', href: '/inbox', section: 'Orders' },
-    { name: 'Notification setup', href: '/notification-setup', section: 'Orders' },
     { name: 'Drivers today', href: '/drivers-today', section: 'Delivery' },
     { name: 'Closing', href: '/settlement', section: 'Settlements' },
     { name: 'Statements by period', href: '/settlement-statements', section: 'Settlements' },

@@ -66,7 +66,6 @@ export const NAV: NavGroup[] = [
       { href: '/payments', en: 'Payment Records', ar: 'سجل المدفوعات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
       { href: '/alerts', en: 'Alerts', ar: 'التنبيهات', perms: P.orders },
       { href: '/inbox', en: 'Notifications', ar: 'الإشعارات', perms: P.orders },
-      { href: '/notification-setup', en: 'Notification setup', ar: 'إعداد الإشعارات', perms: P.orders },
     ],
   },
   {
