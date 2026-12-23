@@ -1,5 +1,5 @@
 /** Read-only presentation of the existing operations board; never grants eligibility for a mutation. */
-export type WorkspaceQueue = 'urgent' | 'all' | 'NEW' | 'PRICE' | 'VERIFY_TRANSFER' | 'STORES' | 'NEEDS_DRIVER' | 'PREPARING' | 'WITH_DRIVER' | 'EXCEPTIONS';
+export type WorkspaceQueue = 'urgent' | 'all' | 'NEW' | 'PRICE' | 'VERIFY_TRANSFER' | 'STORES' | 'DISPATCH' | 'NEEDS_DRIVER' | 'PREPARING' | 'WITH_DRIVER' | 'EXCEPTIONS';
 export interface WorkspaceRow {
   id: string;
   status: string;
@@ -33,6 +33,7 @@ export function matchesWorkspaceQueue(row: WorkspaceRow, queue: WorkspaceQueue):
     case 'VERIFY_TRANSFER': return transfer;
     case 'STORES': return stores;
     // This precise filter also powers the legacy bulk-assignment selection; do not include ineligible rows.
+    case 'DISPATCH': return dispatch;
     case 'NEEDS_DRIVER': return row.reason === 'NEEDS_DRIVER';
     case 'PREPARING': return ['PREPARING', 'PREPARATION_LATE'].includes(row.reason) || row.segments.some(s => ['CONFIRMED', 'PREPARING'].includes(s.status));
     case 'WITH_DRIVER': return ['ASSIGNED_TO_DRIVER', 'PICKED_UP', 'ON_THE_WAY'].includes(row.status) || row.fulfillmentType === 'PICKUP' && row.status === 'READY_FOR_PICKUP';

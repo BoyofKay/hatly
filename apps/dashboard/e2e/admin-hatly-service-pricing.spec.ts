@@ -37,8 +37,9 @@ test.describe('Admin Orders — Hatly Service pricing', () => {
   const shared = async () => (sharedPending ??= await placePendingHatlyOrder(customer, ['Shared pending request']));
 
   async function openOrder(page: Page, orderId: string) {
-    await page.goto(`/order-search/${orderId}`);
+    await page.goto(`/order-search/${orderId}?section=items`);
     await expect(page.getByTestId('order-totals')).toBeVisible();
+    await page.getByTestId('order-fees-breakdown').locator('summary').click();
   }
   const confirmRequests = (page: Page) => {
     const bodies: unknown[] = [];

@@ -446,7 +446,7 @@ function OrdersWorkspace() {
       </div>
 
       <Drawer
-        open={!!openId} onClose={() => setOpenId(null)} title={t('Order', 'الطلب')} testId="order-drawer"
+        open={!!openId} onClose={() => setOpenId(null)} title={t('Order', 'الطلب')} testId="order-drawer" widthClass="sm:max-w-[1100px]"
         header={
           <div className="flex items-center gap-2">
             <p className="min-w-0 flex-1 truncate text-sm font-semibold text-gray-900">{openOrder ? <bdi>{openOrder.orderNumber}</bdi> : t('Order', 'الطلب')}</p>

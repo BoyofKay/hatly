@@ -65,7 +65,7 @@ export default function OrderOutcomesPage() {
         ]}/>
         {result && <Pagination page={result.meta.page} total={result.meta.total} limit={result.meta.limit} onPage={setPage}/>}
       </Card>
-      <Drawer open={Boolean(openId)} onClose={() => { setOpenId(null); setRefresh(v => v + 1); }} title={t('Order details', 'تفاصيل الطلب')} testId="outcome-order-drawer">
+      <Drawer open={Boolean(openId)} onClose={() => { setOpenId(null); setRefresh(v => v + 1); }} title={t('Order details', 'تفاصيل الطلب')} testId="outcome-order-drawer" widthClass="sm:max-w-[1100px]">
         {openId && <OrderDetailView orderId={openId} embedded key={openId}/>}
       </Drawer>
     </>}
