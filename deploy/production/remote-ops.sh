@@ -15,6 +15,7 @@
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
 #   remote-ops.sh voucher-check "<qa|prod> [last4]"  (READ-ONLY: live vouchers' settings, holders, credit used; one customer's credit and orders)
+#   remote-ops.sh events-report "<qa|prod> [days]"   (READ-ONLY: customer app journey events — totals, builds, event names, detail keys, screens; counts only)
 #   remote-ops.sh push-report "<qa|prod> [last4]"  (READ-ONLY: why a push did or did not reach phones; counts and error codes only, 2026-12-22)
 #   remote-ops.sh super-admin "<qa|prod> show" | "<qa|prod> promote <last4>" | "<qa|prod> demote <last4>"  (second super admin, owner 2026-12-12)
 #                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
@@ -234,6 +235,47 @@ SQL
     $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
     echo
     $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
+  events-report)
+    # READ-ONLY (owner 2026-12-23, PD-055): are the customer app's journey events arriving, from which builds, and with only the allowed
+    # details? Counts only — no customer, session or order ids leave the server. Default window 7 days (1–30).
+    read -r env days extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    days="${days:-7}"
+    [[ "$days" =~ ^[0-9]{1,2}$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 30 ] || { echo "second word, if given, must be 1 to 30 days"; exit 2; }
+    ev() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    W="e.occurred_at > now() - interval '$days days'"
+    step "totals, last $days days ($env)"
+    ev -c "SELECT count(*) AS events, count(DISTINCT e.session_id) AS visits, count(DISTINCT e.customer_id) AS signed_in_customers,
+                  count(*) FILTER (WHERE e.customer_id IS NULL) AS guest_events, min(e.occurred_at)::timestamp(0) AS first_event, max(e.occurred_at)::timestamp(0) AS last_event,
+                  max(e.received_at)::timestamp(0) AS last_received, (SELECT count(*) FROM app_events) AS rows_in_table,
+                  pg_size_pretty(pg_total_relation_size('app_events')) AS table_size
+             FROM app_events e WHERE $W" </dev/null
+    step "by app build"
+    ev -c "SELECT coalesce(e.app, '(none)') AS app, count(*) AS events, count(DISTINCT e.session_id) AS visits, max(e.occurred_at)::timestamp(0) AS last_event
+             FROM app_events e WHERE $W GROUP BY 1 ORDER BY 2 DESC" </dev/null
+    step "by event"
+    ev -c "SELECT e.name, count(*) AS events, count(DISTINCT e.session_id) AS visits, count(*) FILTER (WHERE e.props IS NOT NULL) AS with_details,
+                  count(*) FILTER (WHERE e.screen IS NOT NULL) AS with_screen
+             FROM app_events e WHERE $W GROUP BY 1 ORDER BY 2 DESC" </dev/null
+    step "detail keys stored (only ids, whole numbers and short codes are allowed)"
+    ev -c "SELECT e.name, k.key, jsonb_typeof(e.props -> k.key) AS kind, count(*) AS n
+             FROM app_events e, jsonb_object_keys(e.props) AS k(key) WHERE $W AND e.props IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 2" </dev/null
+    step "codes seen (app_open source, order payment method)"
+    ev -c "SELECT e.name, e.props ->> 'source' AS source, e.props ->> 'method' AS method, count(*) AS n
+             FROM app_events e WHERE $W AND (e.props ? 'source' OR e.props ? 'method') GROUP BY 1, 2, 3 ORDER BY 4 DESC" </dev/null
+    step "screens (route patterns)"
+    ev -c "SELECT e.screen, count(*) AS views, count(DISTINCT e.session_id) AS visits FROM app_events e
+            WHERE $W AND e.name = 'screen_view' GROUP BY 1 ORDER BY 3 DESC LIMIT 40" </dev/null
+    step "orders placed in the app vs order_placed events, by app build (should match for builds that send events)"
+    ev -c "SELECT coalesce(o.client_app, '(none)') AS client_app, count(*) AS orders,
+                  count(*) FILTER (WHERE EXISTS (SELECT 1 FROM app_events e WHERE e.name = 'order_placed' AND e.props ->> 'orderId' = o.id::text)) AS with_event
+             FROM orders o WHERE o.created_at > now() - interval '$days days' AND o.external_kind IS NULL GROUP BY 1 ORDER BY 2 DESC" </dev/null
     ;;
   voucher-check)
     # READ-ONLY (owner 2026-12-22, "the voucher does not work at checkout"): the live voucher deals' rules, who holds them (verified or
