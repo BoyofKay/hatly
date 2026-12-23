@@ -1,0 +1,84 @@
+action=events-report arg=prod 2 commit=02ce85930ca3867a8f6e389dc2025c11a8991778 run=51447838508 started=2026-12-23T21:58:42Z
+
+==== totals, last 2 days (prod)  (21:58:44 UTC)
+ events | visits | signed_in_customers | guest_events |     first_event     |     last_event      |    last_received    | rows_in_table | table_size 
+--------+--------+---------------------+--------------+---------------------+---------------------+---------------------+---------------+------------
+    266 |     47 |                  16 |           46 | 2026-12-23 11:21:55 | 2026-12-23 21:06:33 | 2026-12-23 21:06:36 |           266 | 152 kB
+(1 row)
+
+
+==== by app build  (21:58:45 UTC)
+         app         | events | visits |     last_event      
+---------------------+--------+--------+---------------------
+ customer-android/71 |    221 |     45 | 2026-12-23 21:06:33
+ customer-ios/72     |     45 |      2 | 2026-12-23 18:16:30
+(2 rows)
+
+
+==== by event  (21:58:45 UTC)
+        name        | events | visits | with_details | with_screen 
+--------------------+--------+--------+--------------+-------------
+ screen_view        |    154 |     46 |            0 |         154
+ app_open           |     47 |     47 |           47 |           0
+ delivery_fee_shown |     41 |      7 |           41 |           0
+ add_to_cart        |     17 |      8 |           17 |           0
+ checkout_view      |      3 |      1 |            0 |           3
+ order_placed       |      2 |      2 |            2 |           0
+ search             |      2 |      2 |            2 |           0
+(7 rows)
+
+
+==== detail keys stored (only ids, whole numbers and short codes are allowed)  (21:58:45 UTC)
+        name        |      key      |  kind  | n  
+--------------------+---------------+--------+----
+ add_to_cart        | productId     | string | 17
+ add_to_cart        | quantity      | number | 17
+ app_open           | source        | string | 47
+ delivery_fee_shown | feeMinor      | number | 41
+ delivery_fee_shown | subtotalMinor | number | 41
+ order_placed       | method        | string |  2
+ order_placed       | orderId       | string |  2
+ search             | results       | number |  2
+(8 rows)
+
+
+==== codes seen (app_open source, order payment method)  (21:58:45 UTC)
+     name     | source | method | n  
+--------------+--------+--------+----
+ app_open     | cold   |        | 45
+ order_placed |        | COD    |  2
+ app_open     | resume |        |  2
+(3 rows)
+
+
+==== screens (route patterns)  (21:58:45 UTC)
+      screen       | views | visits 
+-------------------+-------+--------
+ /tab/home         |    79 |     46
+ /tab/profile      |    26 |     16
+ /tab/orders       |    10 |     10
+ /tab/explore      |    11 |      9
+ /tab/favorites    |     2 |      2
+ /hatly-service    |     2 |      2
+ /cart             |     7 |      2
+ /vendors          |     2 |      1
+ /checkout         |     3 |      1
+ /favorites        |     3 |      1
+ /notifications    |     6 |      1
+ /phone            |     1 |      1
+ /profile/vouchers |     1 |      1
+ /search           |     1 |      1
+(14 rows)
+
+
+==== orders placed in the app vs order_placed events, by app build (should match for builds that send events)  (21:58:45 UTC)
+     client_app      | orders | with_event 
+---------------------+--------+------------
+ customer-android/64 |     29 |          0
+ customer-ios/60     |     13 |          0
+ customer-android/71 |      2 |          2
+(3 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
