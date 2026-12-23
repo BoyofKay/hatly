@@ -28,6 +28,7 @@ import { I18nProvider, useI18n } from '../../../lib/i18n/i18n';
 import { MessageKey } from '../../../lib/i18n/messages';
 import { DispatchAction } from '../../../components/operations/DispatchAction';
 import { OperationsFactsCard } from '../../../components/operations/OperationsFactsCard';
+import { useWorkspaceContentWidth } from '../../../components/operations/WorkspaceLayout';
 
 const PAGE_SIZE = 20;
 const COMPACT_PAGE_SIZE = 10;
@@ -108,8 +109,11 @@ function ControlTowerScreen() {
   const { t, locale } = useI18n();
   const tt = useLang().t;
   const isMobile = useIsMobile();
-  // Phones AND tablets read the orders as cards (the 8-column table needs a desktop-width screen); the summary layouts differ at the phone breakpoint.
-  const isCompact = useMediaQuery('(max-width: 1023px)');
+  // With the persistent Workspace rail, a desktop viewport may still leave a narrow content pane.
+  const contentWidth = useWorkspaceContentWidth();
+  const narrowViewport = useMediaQuery('(max-width: 1023px)');
+  const isCompact = narrowViewport || (contentWidth != null && contentWidth < 920);
+  const twoCards = contentWidth == null ? !narrowViewport : contentWidth >= 700;
   const pageSize = isCompact ? COMPACT_PAGE_SIZE : PAGE_SIZE;
   const [alertsAll, setAlertsAll] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -123,6 +127,7 @@ function ControlTowerScreen() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  useEffect(() => setPage(1), [pageSize]);
   const [releasedOnly, setReleasedOnly] = useState(false);
   const [deliveries, setDeliveries] = useState<Paged<ControlTowerDeliveryRow> | null>(null);
   const [deliveriesError, setDeliveriesError] = useState<string | null>(null);
@@ -502,7 +507,7 @@ function ControlTowerScreen() {
 
         {/* PHONE: one card per order — the most important facts first, the main action one tap away. */}
         {isCompact && deliveries && deliveries.data.length > 0 && (
-          <ul className={`grid gap-2.5 p-3 md:grid-cols-2  ${loadingDeliveries ? 'opacity-60' : ''}`} data-testid="ct-cards" aria-busy={loadingDeliveries}>
+          <ul className={`grid gap-2.5 p-3 ${twoCards ? 'grid-cols-2' : 'grid-cols-1'} ${loadingDeliveries ? 'opacity-60' : ''}`} data-testid="ct-cards" aria-busy={loadingDeliveries}>
             {deliveries.data.map((row) => (
               <li key={row.orderId} data-testid={`ct-row-${row.orderNumber}`} className={`rounded-xl border bg-white p-3 shadow-sm ${row.released || row.openDispatchAlert ? 'border-amber-300' : 'border-gray-200'}`}>
                 <div className="flex items-start justify-between gap-2">
@@ -563,7 +568,7 @@ function ControlTowerScreen() {
                       </td>
                     )}
                     <td className="px-3 py-2">
-                      <Link href={`/order-management?order=${row.orderId}`} className="font-medium text-hatly-orangeDark hover:underline" dir="ltr">{row.orderNumber}</Link>
+                      <Link href={`/order-management?order=${row.orderId}`} className="whitespace-nowrap font-medium text-hatly-orangeDark hover:underline" dir="ltr">{row.orderNumber}</Link>
                     </td>
                     <td className="px-3 py-2">
                       <span data-testid="ct-row-status">{row.status.replace(/_/g, ' ')}</span>

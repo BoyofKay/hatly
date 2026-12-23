@@ -16,6 +16,7 @@ import { hatlyLabel } from '../../../lib/staff/hatly-label';
 const TABS = ['ACTIVE', 'ISOLATED', 'AWAITING_CUSTOMER', 'AWAITING_OPERATIONS', 'ESCALATED', 'RESOLVED'] as const;
 
 import { REQUIRED, ISOLATION, CasePanel } from '../../../components/operations/ExceptionCasePanel';
+import { useWorkspaceContentWidth } from '../../../components/operations/WorkspaceLayout';
 
 /** `useSearchParams` (alert deep links) needs a Suspense boundary in a statically built page. */
 export default function ExceptionsPage() {
@@ -28,6 +29,7 @@ export default function ExceptionsPage() {
 
 function ExceptionsQueue() {
   const { t, num, money, dateTime, locale } = useLang();
+  const contentWidth = useWorkspaceContentWidth();
   const { can } = usePermissions();
   const [tab, setTab] = useState<string>('ACTIVE');
   const [q, setQ] = useState('');
@@ -80,9 +82,9 @@ function ExceptionsQueue() {
         <div className="w-full sm:w-48"><LabeledSelect label={t('Assigned to', 'المسؤول')} value={assigned} onChange={(e) => setAssigned(e.target.value)}><option value="">{t('Anyone', 'أي شخص')}</option><option value="me">{t('Me', 'أنا')}</option><option value="none">{t('Nobody', 'لا أحد')}</option></LabeledSelect></div>
       </FilterBar>
       <Card pad={false}>
-        <DataTable compact rows={list.data} rowKey={(r: any) => r.id} loading={list.loading} error={list.error} status={list.status} onRetry={list.reload} emptyTitle={t('No cases here', 'لا توجد حالات')} columns={[
+        <DataTable compact forceCards={contentWidth != null && contentWidth < 880} rows={list.data} rowKey={(r: any) => r.id} loading={list.loading} error={list.error} status={list.status} onRetry={list.reload} emptyTitle={t('No cases here', 'لا توجد حالات')} columns={[
           { key: 'age', header: t('Age', 'العمر'), cell: (r: any) => <span className={r.ageSeconds > 3600 && r.status !== 'RESOLVED' ? 'font-medium text-red-700' : ''}>{ageText(r.ageSeconds)}</span> },
-          { key: 'o', header: t('Order', 'الطلب'), cell: (r: any) => <button className="font-medium text-hatly-orangeDark hover:underline" onClick={() => setOpenId(r.id)}>{r.order.orderNumber}</button> },
+          { key: 'o', header: t('Order', 'الطلب'), cell: (r: any) => <button className="whitespace-nowrap font-medium text-hatly-orangeDark hover:underline" onClick={() => setOpenId(r.id)}>{r.order.orderNumber}</button> },
           { key: 'c', header: t('Customer', 'العميل'), cell: (r: any) => <bdi>{r.customer.name}</bdi> },
           { key: 'v', header: t('Vendor', 'المورد'), cell: (r: any) => <bdi>{r.vendor ?? '—'}</bdi> },
           { key: 'i', header: t('Items', 'المنتجات'), align: 'end', cell: (r: any) => num(r.itemCount) },
