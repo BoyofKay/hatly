@@ -71,9 +71,9 @@ export function Button({
 
 /* ------------------------------------------------------------------ layout */
 
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+export function PageHeader({ title, subtitle, actions, compact = false }: { title: string; subtitle?: string; actions?: ReactNode; compact?: boolean }) {
   return (
-    <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+    <div className={`flex flex-wrap items-start justify-between ${compact ? "mb-2 gap-2" : "mb-5 gap-3"}`}>
       <div className="min-w-0">
         <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{title}</h1>
         {subtitle && <p className="mt-1 max-w-3xl text-sm text-gray-500">{subtitle}</p>}
@@ -146,10 +146,10 @@ export function LabeledTextarea({ label, hint, error, ...props }: { label: strin
 
 /* ------------------------------------------------------------------ states */
 
-export function EmptyState({ title, hint, action }: { title: string; hint?: string; action?: ReactNode }) {
+export function EmptyState({ title, hint, action, compact = false }: { title: string; hint?: string; action?: ReactNode; compact?: boolean }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 px-6 py-12 text-center">
-      <div aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400">∅</div>
+    <div className={`flex flex-col items-center justify-center gap-2 text-center ${compact ? "px-3 py-5" : "px-6 py-12"}`}>
+      {!compact && <div aria-hidden className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-100 text-gray-400">∅</div>}
       <p className="text-sm font-medium text-gray-700">{title}</p>
       {hint && <p className="max-w-md text-xs text-gray-500">{hint}</p>}
       {action}
@@ -279,8 +279,9 @@ export interface Column<T> {
  * Server-paginated table. ≥ md: a real <table> (horizontal scroll when needed). < md: one card per row, every column labelled.
  * Loading shows skeleton rows, errors show a retry, an empty result is explicit (never a blank panel).
  */
-export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard, rowProps }: {
+export function DataTable<T>({ columns, rows, rowKey, loading, error, status, onRetry, emptyTitle, emptyHint, onRowClick, footer, renderCard, rowProps, compact = false }: {
   columns: Column<T>[]; rows: T[] | undefined; rowKey: (r: T) => string; loading?: boolean; error?: string | null; status?: number | null; onRetry?: () => void; emptyTitle?: string; emptyHint?: string; onRowClick?: (r: T) => void; footer?: ReactNode;
+  compact?: boolean;
   /** Phone layout: a purpose-built compact card per row instead of one labelled line per column. */
   renderCard?: (r: T) => ReactNode;
   /** Extra row attributes (e.g. drag to sort from `useDragSort().rowProps`); its className is added to the row's own. */
@@ -289,7 +290,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, error, status, on
   const { t } = useLang();
   if (error && !rows) return <ErrorState message={error} status={status} onRetry={onRetry} />;
   if (loading && !rows) return <div className="space-y-2 p-4" aria-busy="true">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>;
-  if (!rows || rows.length === 0) return <EmptyState title={emptyTitle ?? t('No results', 'لا توجد نتائج')} hint={emptyHint ?? t('Try changing or clearing the filters.', 'جرّب تغيير الفلاتر أو مسحها.')} />;
+  if (!rows || rows.length === 0) return <EmptyState compact={compact} title={emptyTitle ?? t('No results', 'لا توجد نتائج')} hint={emptyHint ?? t('Try changing or clearing the filters.', 'جرّب تغيير الفلاتر أو مسحها.')} />;
   return (
     <div className={loading ? 'opacity-60 transition-opacity' : ''}>
       <div className="hidden overflow-x-auto md:block">
@@ -445,10 +446,10 @@ export function useToast() {
 
 /* ------------------------------------------------------------------ filter helpers */
 
-export function FilterBar({ children, onClear }: { children: ReactNode; onClear?: () => void }) {
+export function FilterBar({ children, onClear, compact = false }: { children: ReactNode; onClear?: () => void; compact?: boolean }) {
   const { t } = useLang();
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+    <div className={`flex flex-wrap items-end border border-gray-200 bg-white ${compact ? "mb-2 gap-2 rounded-lg p-2" : "mb-4 gap-3 rounded-xl p-3 shadow-sm"}`}>
       {children}
       {onClear && <Button variant="ghost" size="sm" onClick={onClear}>{t('Clear filters', 'مسح الفلاتر')}</Button>}
     </div>

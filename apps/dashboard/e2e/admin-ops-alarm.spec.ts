@@ -149,7 +149,7 @@ test.describe('Admin alarm', () => {
     await page.goto('/home');
     const prompt = page.getByTestId('push-setup-prompt');
     await expect(prompt).toBeVisible({ timeout: 20_000 });
-    await expect(prompt).toContainText('will not alert you when Hatly is closed');
+    await expect(prompt).toContainText('Closed-tab alerts off');
     await prompt.getByTestId('push-setup-later').click();
     await expect(prompt).toHaveCount(0);
     await page.reload();

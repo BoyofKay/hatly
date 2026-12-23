@@ -42,7 +42,7 @@ function ChangePasswordForm() {
     try {
       await changeMyPassword(current, next);
       const role = getCurrentUser()?.role;
-      router.replace(role === 'VENDOR' || role === 'VENDOR_MANAGER' ? '/orders' : '/home');
+      router.replace(role === 'VENDOR' || role === 'VENDOR_MANAGER' ? '/orders' : '/home?start=1');
     } catch (err) {
       setError(apiErrorMessage(err, t('Could not change the password.', 'تعذّر تغيير كلمة المرور.')));
       setBusy(false);

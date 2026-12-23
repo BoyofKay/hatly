@@ -8,8 +8,8 @@ import { useLang } from '../../../lib/ui/lang';
 export default function OperationsPage() {
   const { t } = useLang();
   return (
-    <div className="space-y-4">
-      <PageHeader title={t('Operations Workspace', 'مساحة عمل العمليات')} subtitle={t('What needs doing now, most urgent first. The next step is on each order.', 'ما يحتاج إجراء الآن، الأهم أولًا. الخطوة التالية على كل طلب.')} />
+    <div>
+      <PageHeader title={t('Operations Workspace', 'مساحة عمل العمليات')} compact />
       <OperationsBoard />
     </div>
   );

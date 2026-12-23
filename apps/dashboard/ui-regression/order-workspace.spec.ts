@@ -18,7 +18,7 @@ const detail:AdminOrderDetail={
 const correction={id:'correction-1',reason:'Historic correction reason',actorName:'Historic actor',createdAt:at,oldZone:{name:'Previous village',nameAr:'القرية السابقة'},newZone:{name:'Example Village',nameAr:'قرية تجريبية'},oldLine1:'Old address',newLine1:'Corrected address — Sample Street',pinRemoved:false,oldFeeMinor:2000,newFeeMinor:1500,oldFeeDiscountMinor:0,newFeeDiscountMinor:0,oldTotalMinor:25000,newTotalMinor:24500,customerStep:'NOTICE',refundedMinor:0};
 const boardRow={id,orderNumber:detail.orderNumber,status:detail.status,reason:'VERIFY_TRANSFER',priceHold:'AWAITING_CUSTOMER',unverifiedTransfer:true,createdAt:at,area:'Example Village',fulfillmentType:'DELIVERY',paymentMethod:'MANUAL_TRANSFER',paymentStatus:'UNDER_REVIEW',totalMinor:24500,amountDueMinor:24500,segments:[{id:'s1',vendorName:'Sample Restaurant',vendorNameAr:'مطعم تجريبي',status:'PREPARING',groupType:'VENDOR'}],driver:{id:'driver-1',name:'Sample Driver',online:true},exceptions:[{id:'exception-1',status:'AWAITING_OPERATIONS',type:'ITEM_UNAVAILABLE',priority:'HIGH'}],openDispatchAlerts:[],addressReview:false};
 const openCase={id:'exception-1',order:{id,orderNumber:detail.orderNumber},status:'AWAITING_OPERATIONS',type:'ITEM_UNAVAILABLE',priority:'HIGH',summary:'Unavailable item — follow up',vendor:'Sample Restaurant',itemCount:1};
-async function mock(page:Page,locale='en'){
+async function mock(page:Page,locale='en',withAlerts=false){
   await page.addInitScript(({locale})=>{
     localStorage.setItem('hatly_dashboard_user',JSON.stringify({sub:'sample-admin',role:'ADMIN',phone:'00000000000',fullName:'Test operator'}));
     localStorage.setItem('hatly_dashboard_locale',locale);
@@ -35,20 +35,39 @@ async function mock(page:Page,locale='en'){
     else if(p===`/admin/orders/${id}/timeline`)data=[{ref:'unique-history',kind:'FINANCIAL',title:'Historic ledger event',at,amountMinor:500}];
     else if(p===`/admin/orders/${id}/capabilities`)data={adminCanCancel:false,adminCanFailDelivery:false};
     else if(p==='/admin/order-exceptions')data=[openCase];
-    else if(p==='/admin/order-exceptions/summary')data={awaitingOperations:1,escalated:0};
+    else if(p==='/admin/order-exceptions/summary')data={awaitingOperations:3,escalated:1};
     else if(p==='/admin/operations/board')data={items:[boardRow],totalLive:1};
+    else if(p==='/admin/control-tower/summary')data={automaticDispatchEnabled:true,ordersByStatus:{PREPARING:1,DELIVERED:1},attention:{awaitingAssignment:0,readyForCustomerPickup:0,failedDeliveriesUnresolved:0},operations:{actionRequired:1,transfersToVerify:1,refundsToSend:0,refundRequestsOpen:0,openDispatchAlerts:{ASSIGNMENT_ERROR:1},pendingAcceptanceOverdue:0,preparationOverdue:0}};
+    else if(p==='/admin/orders') {
+      const u=new URL(route.request().url());
+      const sample={id,orderNumber:detail.orderNumber,status:'PREPARING',createdAt:at,totalMinor:24500,paymentMethod:'MANUAL_TRANSFER',paymentStatus:'UNDER_REVIEW',fulfillmentType:'DELIVERY',customer:detail.customer,segmentCount:1,hasPendingHatlyServicePricing:false,vendorNames:['Sample Restaurant']};
+      data=u.searchParams.get('statuses')?.includes('DELIVERED')?[{...sample,status:'DELIVERED',paymentStatus:'PAID'}]:[sample];
+    }
+    else if(p==='/admin/refunds')data={items:[{eventId:'r1',orderId:id,orderNumber:detail.orderNumber,state:'SENT',recordedAt:at,sentAt:at,amountMinor:28250}],summary:{toSendMinor:0,sentMinor:28250},nextCursor:null};
+    else if(p==='/admin/alerts')data=[{id:'system-alert',acknowledged:false}];
+    else if(p==='/admin/ops-alerts' && withAlerts) data=['a1','a2'].map((aid,i)=>({id:aid,category:'NEW_ORDER',priority:'CRITICAL',orderId:i?id:'fictional-other',orderNumber:i?detail.orderNumber:'HT-100146',detail:null,openedAt:at,acknowledgedAt:null,acknowledgedBy:null,resolvedAt:null,resolution:null,pushRounds:0,href:'/order-management?order='+id}));
     else if(p==='/staff/notifications/unread-count')data={unreadCount:0};
     else if(p.includes('/changes'))data={items:[],cursor:at,hasMore:false};
     else if(p.includes('summary'))data={};
-    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data,meta:{total:Array.isArray(data)?data.length:1,unreadCount:0}})});
+    await route.fulfill({status:200,headers,contentType:'application/json',body:JSON.stringify({data,meta:{total:Array.isArray(data)?data.length:1,page:1,limit:25,unreadCount:0}})});
   });
 }
 test('rendered board and order summary: hierarchy, parallel stages, current prices, fees, separated history',async({page},testInfo)=>{
  await mock(page); await page.goto('/operations');
  await expect(page.getByTestId('workspace-queue-rail')).toBeVisible();
+ await expect(page.getByTestId('workload-summary')).toHaveCount(0);
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
+ await expect(page.getByTestId('board-other-exceptions')).toContainText('Awaiting operations: 3');
+ await expect(page.getByTestId('board-other-exceptions')).toContainText('Escalated: 1');
+ await expect(page.getByTestId('board-filter-EXCEPTIONS')).toContainText('1');
+ await expect(page.getByTestId('board-filter-VERIFY_TRANSFER')).toContainText('1');
  const row=page.getByTestId('board-row-HT-100145');
  await expect(row).toContainText('Sample Restaurant'); await expect(row).toContainText('Sample Driver');
  await expect(row.getByTestId('board-verify-transfer')).toBeVisible();
+ expect((await row.boundingBox())!.y).toBeLessThan(400);
+ await page.getByTestId('board-filter-VERIFY_TRANSFER').click();
+ await expect(row).toBeVisible();
+ await page.getByTestId('board-filter-urgent').click();
  await page.screenshot({path:testInfo.outputPath('workspace.png'),fullPage:true});
  await row.getByRole('button',{name:'Open order workspace'}).click();
  const drawer=page.getByTestId('workspace-order-drawer');
@@ -97,4 +116,71 @@ test('Arabic mobile: current content and action rail fit; audit stays separated'
  await expect(page.getByTestId('od-timeline')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
  await page.screenshot({path:testInfo.outputPath('order-detail-ar-mobile.png'),fullPage:true});
+});
+
+test('compact outcomes and master order register: workflows and order presets are reachable without duplicate controls',async({page},testInfo)=>{
+ await mock(page);
+ await page.goto('/order-outcomes');
+ await expect(page.getByTestId('section-subtabs').getByRole('link',{name:'Failed Deliveries'})).toBeVisible();
+ await expect(page.getByRole('link',{name:'Resolve failed deliveries'})).toHaveCount(0);
+ await expect(page.getByRole('link',{name:'Refund requests & proof'})).toHaveCount(0);
+ await expect(page.getByRole('cell',{name:'Delivered',exact:true})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('outcomes.png'),fullPage:true});
+ await page.getByTestId('section-subtabs').getByRole('link',{name:'Failed Deliveries'}).click();
+ const failed=page.getByTestId('failed-delivery-summary');
+ await expect(failed).toContainText('Waiting for a decision: 0');
+ await expect(page.getByText('No unresolved failed deliveries.')).toBeVisible();
+ expect((await page.getByText('No unresolved failed deliveries.').boundingBox())!.y).toBeLessThan(500);
+ await page.screenshot({path:testInfo.outputPath('failed-deliveries.png'),fullPage:true});
+ await page.getByTestId('section-subtabs').getByRole('link',{name:'Refund requests'}).click();
+ await expect(page.getByTestId('refund-requests-count-value')).toHaveText('0');
+ await expect(page.getByText('No refund requests awaiting.')).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('refund-requests.png'),fullPage:true});
+ await page.getByTestId('section-subtabs').getByRole('link',{name:'Refund records'}).click();
+ await expect(page.getByTestId('refund-record-totals')).toContainText('282.50');
+ await page.screenshot({path:testInfo.outputPath('refund-records.png'),fullPage:true});
+ await page.getByRole('link',{name:'All Orders',exact:true}).click();
+ await expect(page.getByTestId('orders-table')).toBeVisible();
+ await expect(page.getByTestId('order-views')).toHaveCount(0);
+ await expect(page.getByTestId('attention-strip')).toHaveCount(0);
+ await expect(page.getByTestId('order-view-filter')).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('all-orders.png'),fullPage:true});
+ await page.getByRole('button',{name:'Filters',exact:true}).click();
+ await expect(page.getByTestId('order-view-filter').locator('option')).toHaveCount(10);
+ await page.getByTestId('order-view-filter').selectOption('preparing');
+ await expect(page).toHaveURL(/view=preparing/);
+ await expect(page.getByTestId('active-order-view')).toContainText('In preparation');
+ await page.getByRole('button',{name:/Filters/}).click();
+ await expect(page.getByTestId('active-order-view')).toBeVisible();
+});
+test('Home is analytics and explicit post-login entry opens only Workspace; mobile RTL queue and compact nav fit',async({page},testInfo)=>{
+ await mock(page,'ar');
+ await page.setViewportSize({width:390,height:844});
+ await page.goto('/home');
+ await expect(page.getByTestId('admin-overview')).toBeVisible();
+ await expect(page.getByTestId('operations-board')).toHaveCount(0);
+ await expect(page.getByTestId('home-open-workspace')).toBeVisible();
+ await page.goto('/home?start=1');
+ await expect(page).toHaveURL(/\/operations$/);
+ await expect(page.getByTestId('mobile-work-queue')).toBeVisible();
+ await page.getByTestId('mobile-work-queue').selectOption('VERIFY_TRANSFER');
+ const row=page.getByTestId('board-row-HT-100145');
+ await expect(row.getByTestId('board-verify-transfer')).toBeVisible();
+ await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth)).toBeLessThanOrEqual(1);
+ await page.screenshot({path:testInfo.outputPath('workspace-ar-mobile.png'),fullPage:true});
+});
+
+test('compact alarm retains first immediate action, expandable additional alerts and device setup',async({page},testInfo)=>{
+ await mock(page,'en',true); await page.goto('/operations');
+ const bar=page.getByTestId('ops-alarm-bar');
+ await expect(bar).toContainText('2 urgent alerts need you');
+ await expect(bar.locator('[data-testid^="ops-alarm-item-"]')).toHaveCount(1);
+ await expect(bar.getByTestId('ops-alarm-open')).toBeVisible();
+ await expect(bar.getByTestId('ops-alarm-ack')).toBeVisible();
+ await bar.getByTestId('ops-alarm-expand').click();
+ await expect(bar.locator('[data-testid^="ops-alarm-item-"]')).toHaveCount(2);
+ await bar.getByTestId('ops-alarm-expand').click();
+ await expect(bar.locator('[data-testid^="ops-alarm-item-"]')).toHaveCount(1);
+ await page.screenshot({path:testInfo.outputPath('workspace-compact-alarm.png'),fullPage:true});
 });

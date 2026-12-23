@@ -8,7 +8,7 @@ import { useAdminPermission } from '../../lib/auth/use-admin-permission';
 import { parseEgpToMinor } from '../../lib/money';
 import { useLang } from '../../lib/ui/lang';
 import { walletWords } from '../orders/PaymentPill';
-import { Button, Card, EmptyState, ErrorState, KpiCard, LabeledInput, Modal, Skeleton, useToast } from '../ui';
+import { Button, Card, EmptyState, ErrorState, LabeledInput, Modal, Skeleton, useToast } from '../ui';
 
 /** Matches the search box: order number, wallet (app name or code) or customer phone. */
 export function matchesRefundSearch(r: RefundToSend, q: string, wallet: string): boolean {
@@ -102,16 +102,16 @@ export function RefundRequests({ initialSearch = '' }: { initialSearch?: string 
 
   return (
     <div data-testid="refund-requests">
-      <div className="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem),1fr] sm:items-end">
-        <KpiCard label={t('Refund requests awaiting', 'طلبات استرداد معلّقة')} value={rows ? rows.length : '—'} tone={rows && rows.length > 0 ? 'bad' : 'neutral'} testId="refund-requests-count" />
-        <LabeledInput label={t('Search', 'بحث')} placeholder={t('Order number, wallet or customer phone', 'رقم الطلب أو المحفظة أو هاتف العميل')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="refund-search" />
+      <div className="mb-2 flex flex-wrap items-end gap-3">
+        <p className="py-2 text-sm text-gray-700" data-testid="refund-requests-count">{t('Refund requests awaiting', 'طلبات استرداد معلّقة')}: <strong className="tabular-nums" data-testid="refund-requests-count-value">{rows ? rows.length : '—'}</strong></p>
+        <div className="min-w-0 flex-1 basis-64"><LabeledInput label={t('Search', 'بحث')} placeholder={t('Order number, wallet or customer phone', 'رقم الطلب أو المحفظة أو هاتف العميل')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="refund-search" /></div>
       </div>
       {error && !rows ? (
         <ErrorState message={error} onRetry={load} />
       ) : !rows ? (
         <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <Skeleton key={i} className="h-32" />)}</div>
       ) : shown.length === 0 ? (
-        <Card><EmptyState title={q ? t('No refund request matches.', 'لا يوجد طلب استرداد مطابق.') : t('No refund requests awaiting.', 'لا توجد طلبات استرداد معلّقة.')} /></Card>
+        <Card pad={false}><EmptyState compact title={q ? t('No refund request matches.', 'لا يوجد طلب استرداد مطابق.') : t('No refund requests awaiting.', 'لا توجد طلبات استرداد معلّقة.')} /></Card>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {shown.map((r) => (

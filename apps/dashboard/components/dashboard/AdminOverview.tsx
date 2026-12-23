@@ -12,7 +12,6 @@ import { getCurrentUser } from '../../lib/auth/session';
 import { ago } from '../../lib/ui/time';
 import { ORDER_STATUS, label } from '../../lib/admin/labels';
 import { ActionCenter } from './ActionCenter';
-import { PushSetupPrompt } from '../alerts/PushSetupPrompt';
 
 /**
  * The Admin Home, laid out as the approved reference (`docs/transformation/reference/admin-vendor-reference.jpg`): a welcome line, four KPI cards
@@ -67,14 +66,13 @@ export function AdminOverview() {
   const periodWords = preset === 'today' ? t('today', 'اليوم') : preset === '7' ? t('in the last 7 days', 'خلال آخر 7 أيام') : t('in the last 30 days', 'خلال آخر 30 يومًا');
 
   return (
-    <div className="space-y-5" data-testid="admin-overview">
-      <PageHeader
+    <div className="space-y-3" data-testid="admin-overview">
+      <PageHeader compact
         title={t('Welcome to your dashboard', 'مرحباً بك في لوحة التحكم')}
         subtitle={user?.fullName ? t(`Here is a quick look at the platform, ${user.fullName}.`, `إليك نظرة سريعة على أداء المنصة يا ${user.fullName}.`) : t('Here is a quick look at the platform.', 'إليك نظرة سريعة على أداء المنصة.')}
-        actions={reports ? <div className="-mb-4"><Tabs tabs={PRESETS.map((x) => ({ id: x.id, label: t(x.en, x.ar) }))} value={preset} onChange={setPreset} /></div> : undefined}
+        actions={<>{can('VIEW_ORDERS') && <Link href="/operations" data-testid="home-open-workspace" className="rounded-md border border-gray-200 px-3 py-2 text-xs font-medium text-hatly-orangeDark hover:bg-orange-50">{t('Open Operations Workspace','فتح مساحة عمل العمليات')}</Link>}{reports && <Tabs tabs={PRESETS.map((x) => ({ id: x.id, label: t(x.en, x.ar) }))} value={preset} onChange={setPreset} />}</>}
       />
 
-      <PushSetupPrompt />
       <ActionCenter />
 
       {reports && (

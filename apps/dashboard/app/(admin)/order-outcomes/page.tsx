@@ -38,15 +38,10 @@ export default function OrderOutcomesPage() {
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [canView, page, query, status, from, to, refresh, t]);
-  return <div className="space-y-4">
-    <PageHeader title={t('Order Outcomes', 'نتائج الطلبات')} subtitle={t('Completed, cancelled and failed orders. Financial follow-up is separate from order completion.', 'الطلبات المكتملة والملغاة والتوصيلات الفاشلة. المتابعة المالية منفصلة عن اكتمال الطلب.')} />
+  return <div className="space-y-2">
+    <PageHeader title={t('Order Outcomes', 'نتائج الطلبات')} compact />
     {loaded && !canView ? <p role="alert">{t('You do not have permission to view orders.', 'ليست لديك صلاحية عرض الطلبات.')}</p> : <>
-      <div className="flex flex-wrap gap-2">
-        {can('MANAGE_ORDER_ISSUES') && <Link className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-hatly-orangeDark" href="/failed-deliveries">{t('Resolve failed deliveries', 'معالجة التوصيلات الفاشلة')}</Link>}
-        {can('VERIFY_MANUAL_PAYMENTS') && <Link className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-hatly-orangeDark" href="/refund-requests">{t('Refund requests & proof', 'طلبات وإثباتات الاسترداد')}</Link>}
-        {can('VERIFY_MANUAL_PAYMENTS','VIEW_FINANCIALS') && <Link className="rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-semibold text-hatly-orangeDark" href="/refunds">{t('Refund records', 'سجل المستردات')}</Link>}
-      </div>
-      <FilterBar>
+      <FilterBar compact>
         <LabeledInput label={t('Search', 'بحث')} value={q} onChange={e => setQ(e.target.value)} />
         <LabeledSelect label={t('Outcome', 'النتيجة')} value={status} onChange={e => setStatus(e.target.value)}>
           <option value="ALL">{t('All outcomes', 'كل النتائج')}</option>{OUTCOMES.map(v => <option key={v} value={v}>{label(ORDER_STATUS, v, t)}</option>)}
@@ -54,7 +49,7 @@ export default function OrderOutcomesPage() {
         <DateRange from={from} to={to} onChange={(f, tt) => { setFrom(f); setTo(tt); }} />
       </FilterBar>
       <Card pad={false}>
-        <DataTable rows={result?.data} rowKey={r => r.id} loading={loading} error={error} onRetry={() => setRefresh(v => v + 1)} emptyTitle={t('No matching outcomes', 'لا توجد نتائج مطابقة')} columns={[
+        <DataTable compact rows={result?.data} rowKey={r => r.id} loading={loading} error={error} onRetry={() => setRefresh(v => v + 1)} emptyTitle={t('No matching outcomes', 'لا توجد نتائج مطابقة')} columns={[
           { key:'order', header:t('Order','الطلب'), cell:r=><button className="font-mono font-semibold text-hatly-orangeDark hover:underline" onClick={()=>setOpenId(r.id)}><bdi>{r.orderNumber}</bdi></button> },
           { key:'status', header:t('Outcome','النتيجة'), cell:r=><StatusPill status={r.status} label={label(ORDER_STATUS,r.status,t)} /> },
           { key:'at', header:t('Created','تاريخ الإنشاء'), cell:r=>dateTime(r.createdAt) },

@@ -7,7 +7,7 @@ import { FailedDeliveryQueueItem, listFailedDeliveryQueue } from '../../../lib/a
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../../lib/admin/labels';
 import { useLang } from '../../../lib/ui/lang';
-import { Button, Card, Column, DataTable, inputCls, KpiCard, PageHeader, StatusPill } from '../../../components/ui';
+import { Button, Card, Column, DataTable, inputCls, PageHeader, StatusPill } from '../../../components/ui';
 
 /**
  * Failed Deliveries — the queue of delivery attempts that failed and are not finished. Consumes `GET admin/orders/failed-deliveries`; a case leaves
@@ -75,21 +75,19 @@ export default function FailedDeliveriesPage() {
   return (
     <div className="max-w-6xl">
       <PageHeader
-        title={t('Failed Deliveries', 'التوصيلات الفاشلة')}
+        compact title={t('Failed Deliveries', 'التوصيلات الفاشلة')}
         subtitle={t('Delivery attempts that failed and still need a decision: refund or resolve without a refund.', 'محاولات توصيل فشلت وما زالت تحتاج قرارًا: استرداد أو معالجة بدون استرداد.')}
         actions={<Button onClick={refresh} loading={loading}>{t('Refresh', 'تحديث')}</Button>}
       />
-      {items && (
-        <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
-          <KpiCard label={t('Waiting for a decision', 'بانتظار قرار')} value={items.filter((i) => i.stage !== 'REFUND_NOT_CARRIED_OUT').length} tone={items.length > 0 ? 'bad' : 'good'} hint={items.length === 0 ? t('All clear', 'لا شيء معلّق') : undefined} />
-          <KpiCard label={t('Refund not carried out', 'استرداد لم يُنفَّذ')} value={items.filter((i) => i.stage === 'REFUND_NOT_CARRIED_OUT').length} tone={items.some((i) => i.stage === 'REFUND_NOT_CARRIED_OUT') ? 'bad' : 'good'} />
-        </div>
-      )}
-      <div className="mb-3">
-        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search order, customer, driver or reason', 'ابحث برقم الطلب أو العميل أو السائق أو السبب')} aria-label={t('Search failed deliveries', 'البحث في التوصيلات الفاشلة')} className={`${inputCls} min-h-[44px] sm:min-h-0 sm:max-w-md`} />
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+        {items && <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-700" data-testid="failed-delivery-summary">
+          <span>{t('Waiting for a decision', 'بانتظار قرار')}: <strong className="tabular-nums">{items.filter(i=>i.stage !== 'REFUND_NOT_CARRIED_OUT').length}</strong></span>
+          <span>{t('Refund not carried out', 'استرداد لم يُنفَّذ')}: <strong className="tabular-nums">{items.filter(i=>i.stage === 'REFUND_NOT_CARRIED_OUT').length}</strong></span>
+        </div>}
+        <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('Search order, customer, driver or reason', 'ابحث برقم الطلب أو العميل أو السائق أو السبب')} aria-label={t('Search failed deliveries', 'البحث في التوصيلات الفاشلة')} className={`${inputCls} min-w-0 flex-1 basis-64`} />
       </div>
       <Card pad={false}>
-        <DataTable
+        <DataTable compact
           columns={columns}
           rows={items ? rows : undefined}
           rowKey={(i) => i.orderId}

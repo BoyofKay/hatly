@@ -16,6 +16,7 @@ test.describe('Admin — Orders workspace', () => {
         await page.goto('/order-management?view=needsDriver');
         const summary = await adminApi().get('/admin/control-tower/summary');
         const awaiting = summary.data.data.attention.awaitingAssignment as number;
+        await page.getByRole('button', {name: 'Filters', exact: false}).click();
         await expect(page.getByTestId('view-needsDriver')).toContainText(String(awaiting));
 
         const row = page.getByTestId(`order-row-${order.orderNumber}`);
@@ -62,7 +63,7 @@ test.describe('Admin — Orders workspace', () => {
         expect(page.url().split('?')[0]).toBe(startUrl.split('?')[0]);
 
         // …and in "With a driver" the row names the driver
-        await page.getByTestId('view-withDriver').click();
+        await page.getByTestId('order-view-filter').selectOption('withDriver');
         await expect(page.getByTestId(`order-row-${order.orderNumber}`)).toContainText(driver.fullName);
       } finally {
         await takeOffline(driver);
@@ -133,6 +134,7 @@ test.describe('Admin — Orders workspace', () => {
     await page.goto('/order-management');
     await page.getByRole('button', { name: 'Switch to Arabic' }).click();
     await expect(page.locator('[dir="rtl"]').first()).toBeVisible();
+    await page.getByRole('button', {name: 'الفلاتر', exact: false}).click();
     await expect(page.getByTestId('view-needsDriver')).toContainText('تحتاج سائقًا');
     await expect(page.getByRole('heading', { name: 'كل الطلبات' })).toBeVisible();
     await page.locator('[data-testid^="order-row-"]').first().click();
@@ -153,7 +155,8 @@ test.describe('Admin — Orders workspace', () => {
     // Dispatch belongs to active Operations Workspace rather than a disconnected page.
     await expect(tabs.getByRole('link', { name: 'Control Tower', exact: true })).toHaveCount(0);
     await tabs.getByRole('link', { name: /Operations Workspace/ }).click();
-    await expect(page.getByRole('navigation', { name: 'Section sub-pages' }).getByRole('link', { name: 'Dispatch', exact: true })).toHaveAttribute('href', '/control-tower');
+    await expect(page.getByTestId('section-subtabs')).toHaveCount(0);
+    await expect(page.getByTestId('workspace-queue-rail').getByRole('link', { name: /Driver control tower/ })).toHaveAttribute('href', '/control-tower');
     await expect(page.getByRole('link', { name: 'Order Search', exact: true })).toHaveCount(0);
     // another section opens its first page, and the tab bar follows it
     await page.getByTestId('nav-section-customers').click();
