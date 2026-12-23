@@ -44,7 +44,7 @@ function stepText(step: AddressCorrectionResult['customerStep'], tl: Tl): string
  * PD-051 (owner 2026-12-17): "Correct address" on the order page — only for staff with CORRECT_ORDER_ADDRESS, only before pickup. The
  * system recalculates the delivery fee and its deal for the new neighborhood; Operations see the result before saving.
  */
-export function AddressCorrectionCard({ detail, onChanged }: { detail: AdminOrderDetail; onChanged: () => Promise<void> | void }) {
+export function AddressCorrectionCard({ detail, onChanged, mode = 'all' }: { detail: AdminOrderDetail; onChanged: () => Promise<void> | void; mode?: 'all' | 'current' | 'history' }) {
   const { t: tl, money, dateTime, locale } = useLang();
   const canCorrect = useAdminPermission(CORRECT_ORDER_ADDRESS) === true;
   const [history, setHistory] = useState<AddressCorrectionRecord[]>([]);
@@ -52,10 +52,10 @@ export function AddressCorrectionCard({ detail, onChanged }: { detail: AdminOrde
 
   const loadHistory = useCallback(() => {
     listAddressCorrections(detail.id).then(setHistory).catch(() => setHistory([]));
-  }, [detail.id]);
+  }, [detail.id, detail.updatedAt]);
   useEffect(() => { loadHistory(); }, [loadHistory]);
 
-  const eligible = canCorrect && !detail.externalKind && detail.fulfillmentType !== 'PICKUP' && ADDRESS_CORRECTABLE_STATUSES.includes(detail.status) && !!detail.deliveryAddress;
+  const eligible = mode !== 'history' && canCorrect && !detail.externalKind && detail.fulfillmentType !== 'PICKUP' && ADDRESS_CORRECTABLE_STATUSES.includes(detail.status) && !!detail.deliveryAddress;
   if (!eligible && history.length === 0) return null;
 
   const arrow = locale === 'ar' ? '←' : '→';
@@ -65,10 +65,10 @@ export function AddressCorrectionCard({ detail, onChanged }: { detail: AdminOrde
   return (
     <div className="rounded-xl border border-gray-200 bg-white p-3 text-sm" data-testid="order-address-correction">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-medium text-gray-900">{tl('Delivery address corrections', 'تصحيحات عنوان التوصيل')}</p>
+        <p className="font-medium text-gray-900">{mode==='current' ? tl('Current address correction','تصحيح العنوان الحالي') : tl('Delivery address corrections', 'تصحيحات عنوان التوصيل')}</p>
         {eligible && <Button size="sm" onClick={() => setOpen(true)} data-testid="address-correction-open">{tl('Correct address', 'تصحيح العنوان')}</Button>}
       </div>
-      {history.length === 0 ? (
+      {mode==='current' ? (history.length>0 && <p className="mt-2 rounded-md bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800" data-testid="address-corrected-current">{tl('Address corrected — current address and totals are shown above.','تم تصحيح العنوان — العنوان والإجمالي الحاليان موضحان أعلاه.')}</p>) : history.length === 0 ? (
         <p className="mt-1 text-xs text-gray-500">{tl('Not corrected. If the address is in another neighborhood, correct it here before pickup: the fee and its deal are recalculated.', 'لم يُصحَّح. إذا كان العنوان في منطقة أخرى صحّحه هنا قبل الاستلام: تُعاد حساب الرسوم والعرض.')}</p>
       ) : (
         <ul className="mt-2 space-y-2" data-testid="address-correction-history">

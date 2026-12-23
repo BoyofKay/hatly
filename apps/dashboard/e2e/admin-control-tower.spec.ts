@@ -201,14 +201,17 @@ test.describe('Admin — Control Tower', () => {
       await expect(row.getByTestId('ct-row-driver')).toContainText('No driver'); // never the released driver
       await row.getByRole('link', { name: order.orderNumber }).click();
 
+      await page.getByRole('tab', { name: 'Activity / audit' }).click();
+      await expect(page.getByTestId('od-timeline')).toContainText('Ready for pickup');
+      await page.getByRole('tab', { name: 'Delivery / collection' }).click();
       const ops = page.getByTestId('order-operations');
       await expect(ops).toBeVisible();
-      await expect(page.getByTestId('od-timeline')).toContainText('Ready for pickup');
       await ops.getByTestId('dispatch-driver-select').selectOption(driverB.id);
       const [res] = await Promise.all([page.waitForResponse((r) => ASSIGN_URL.test(r.url())), ops.getByTestId('dispatch-submit').click()]);
       expect(res.status()).toBe(201);
       await expect(page.getByTestId('od-flash')).toHaveText(`${order.orderNumber} assigned to ${driverB.fullName}.`);
       await expect(ops.getByTestId('dispatch-submit')).toHaveText('Reassign'); // the page re-read the order: now assigned
+      await page.getByRole('tab', {name:'Activity / audit'}).click();
       await expect(page.getByTestId('od-timeline').locator('li').last()).toContainText('Assigned to driver');
     } finally {
       await cancelTestOrder(order);

@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23 • **Product:** Hatly • **Target:** QA Admin panel only  
 **Baseline:** main `e908508e2815acc9e2bf81e20f7e0f9c66203b1f`  
-**Status:** Planned — implementation and QA evidence must be recorded separately; this document is not proof of deployment.
+**Status:** First QA implementation (PR #158) technically released but rejected by the owner. Corrective frontend iteration: actual workflow, information hierarchy, and action-oriented workspace; owner acceptance pending.
 
 ## 1. Purpose and non-negotiable principles
 
@@ -112,3 +112,18 @@ One shared OrderDetailView for drawer and full page. Prioritize a compact order 
 - Production: not authorized.
 
 **Instruction for the next coding agent:** read this file, AGENTS.md, CLAUDE.md, current PRODUCT_DECISIONS and current handoff/runbooks, then inspect the actual branch and changed files. Use the checklist as the delivery contract; preserve business rules and QA data, and report evidence rather than assuming that proposed actions already exist. If another agent has begun work, inspect its commits and continue the same iteration instead of starting a competing implementation.
+
+
+## 10. Corrective design contract — owner feedback 2026-12-23
+
+The prior iteration was rejected because existing cards, audit events and details were merely redistributed into tabs. The following is mandatory, not optional polish:
+
+- An actual order-workflow header, derived from the persisted order, payment, price, store-part, assignment, delivery and outcome facts. Pricing/store work and dispatch can be concurrent; apply the real lifecycle rather than invent a common sequential state. A failed/cancelled order does not imply prior steps completed. Pickup never implies a driver.
+- One working overview with the ordered items and customer requests, store states, **current corrected destination**, actual entered/custom prices (including zero), recorded line discounts and actual weighted quantities. Highlight missing/removed/cancelled items distinctly and indicate not charged; direct active exception handling from the same screen.
+- An always reachable action/contact panel showing independently relevant next tasks, not a duplicate history feed. Use existing permission-checked transfer approval, item pricing, store/dispatch and exception components; the UI must not add mutations or alter eligibility.
+- Total and amount due visible, **fees and discounts in a collapsed chevron disclosure**; per-route calculation also a disclosure. Use persisted gross, discount and actual/final values; presentation of the recorded item offer is not allocation of an order-level discount. Never guess customer payable amounts.
+- Current business facts in working tabs; audit history, financial events, historical segment statuses, dispatch attempts and address-correction history only in Activity/audit. Notes are separate. No legacy "show everything" rule for Overview.
+- Workspace: visible task queue with live counts, search, store progress, payment/delivery facts and next actions in distinct regions; work directly from each row. Do not hide simultaneous blockers or introduce a second order state machine.
+- Acceptance: both desktop English and mobile Arabic RTL browser UI regression with synthetic fixtures, checking content placement, collapsed fees, independent lifecycle states, current corrected address, discounts, special/removed items and absence of audit events in Overview. Real-backend flow/UAT remains separate and required for owner acceptance. QA only, existing data preserved; no Production/mobile release.
+
+Corrective source is developed in a single new iteration from latest main following AGENTS.md. First iteration remains rejected until owner visually accepts the corrected candidate.

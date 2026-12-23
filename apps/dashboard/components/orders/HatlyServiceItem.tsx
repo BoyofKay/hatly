@@ -47,7 +47,7 @@ export function HatlyServiceRoute({ service, detail }: { service: AdminHatlyServ
             <dd data-testid="hatly-route-neighbourhood">{deliveryAreaLabel(detail.deliveryAddress, locale)}</dd>
           </>
         )}
-        {service.feeCalculation && <FeeCalculation c={service.feeCalculation} />}
+        {service.feeCalculation && <div className="col-span-2"><details className="group mt-2 rounded-md border border-gray-200 p-2" data-testid="route-fee-breakdown"><summary className="flex cursor-pointer list-none justify-between gap-2 font-medium text-sm text-hatly-orangeDark [&::-webkit-details-marker]:hidden">{locale==='ar'?'تفصيل رسوم التوصيل':'Delivery fee breakdown'}<svg className="h-4 w-4 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m6 9 6 6 6-6"/></svg></summary><dl className="mt-2 grid grid-cols-[auto,1fr] gap-x-2 text-sm"><FeeCalculation c={service.feeCalculation}/></dl></details></div>}
       </dl>
     );
   }
@@ -145,6 +145,7 @@ export function HatlyServiceItem({
   return (
     <div className="mt-2 rounded border border-gray-200 p-3" data-testid={`hatly-item-${item.id}`} data-price-status={item.priceStatus ?? ''}>
       <p className="font-medium">{item.freeTextDescription ?? t('hsNoDescription')}</p>
+      {item.notes?.trim() && <p className="mt-1 rounded bg-red-50 px-2 py-1 text-xs font-semibold text-red-800"><bdi>{item.notes}</bdi></p>}
       <p className="text-xs text-gray-500">
         {t('hsQuantity')}: {item.quantity}
       </p>

@@ -1,3 +1,3 @@
-# 2026-12-23 read-only journey events check after customer 1.25.0 on Play
-ACTION=events-report
-ARG=prod 7
+# QA-only corrected Order Workspace PR #161 candidate 4f659ee03d23ee3387594d1489093bbc353a2601 2026-12-23
+ACTION=qa-update
+ARG=

@@ -12,7 +12,7 @@ const AD_HOC = 'AD_HOC_SERVICE';
  * a browser-computed total. While any Hatly Service price is PENDING the backend leaves the total null and this shows
  * "Pending price confirmation" instead of a number that could be mistaken for final.
  */
-export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
+export function OrderTotals({ detail, collapsible = false }: { detail: AdminOrderDetail; collapsible?: boolean }) {
   const { t, locale } = useI18n();
   const money = (minor: number) => `${formatMinor(minor)} ${t('currency')}`;
 
@@ -38,9 +38,7 @@ export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
     </div>
   );
 
-  return (
-    <div className="rounded-xl border bg-white p-4 text-sm border-gray-200 shadow-sm" data-testid="order-totals" data-total-pending={totalPending ? 'true' : 'false'}>
-      <h2 className="font-medium">{t('totalsTitle')}</h2>
+  const breakdown = (
       <dl className="mt-2 space-y-1">
         {vendorSegments.length > 0 && row(t('totalsVendorItems'), money(sumSegments(vendorSegments)), 'totals-vendor')}
         {hatlySegments.length > 0 &&
@@ -79,6 +77,16 @@ export function OrderTotals({ detail }: { detail: AdminOrderDetail }) {
           'totals-amount-due',
         )}
       </dl>
+  );
+  return (
+    <div className="rounded-xl border bg-white p-3 text-sm border-gray-200" data-testid="order-totals" data-total-pending={totalPending ? 'true' : 'false'}>
+      <h2 className="font-semibold">{t('totalsTitle')}</h2>
+      {collapsible ? <>
+        <div className="mt-3 flex items-baseline justify-between gap-2"><span className="text-gray-600">{t('totalsTotal')}</span><span className="text-lg font-semibold tabular-nums" data-testid="current-order-total">{totalPending?t('totalsPending'):detail.totalMinor!=null?money(detail.totalMinor):t('dash')}</span></div>
+        <div className="mt-1 flex items-baseline justify-between gap-2"><span className="text-gray-600">{t('totalsAmountDue')}</span><span className="font-semibold tabular-nums">{totalPending?t('totalsPending'):detail.amountDueMinor!=null?money(detail.amountDueMinor):t('dash')}</span></div>
+        {detail.discountMinor>0&&<p className="mt-1 text-emerald-800 text-xs">{t('totalsDiscount')}: −{money(detail.discountMinor)}</p>}
+        <details className="group mt-3 border-t pt-2" data-testid="order-fees-breakdown"><summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-1 text-sm font-medium text-hatly-orangeDark [&::-webkit-details-marker]:hidden">{locale==='ar'?'تفاصيل الرسوم والخصومات':'Fees & discount breakdown'}<svg className="h-4 w-4 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="m6 9 6 6 6-6"/></svg></summary>{breakdown}</details>
+      </> : breakdown}
       {totalPending && <p className="mt-2 text-xs text-amber-800">{t('totalsPendingNote')}</p>}
     </div>
   );
