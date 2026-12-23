@@ -171,12 +171,12 @@ test.describe('Operations board', () => {
     await expect(other.getByTestId('board-other-refunds')).toHaveCount(0);
     await expect(other.getByTestId('board-other-assign-errors')).toHaveAttribute('href', '/control-tower');
     await expect(page.getByTestId('operations-banner')).toHaveCount(0); // not twice on one screen
-    // the Orders tab bar: the board first, with its count; the overlapping views under "More"
+    // the Orders tab bar: the board first, with its count; all top-level tabs directly visible
     const tabs = page.getByRole('navigation', { name: 'Section pages' });
     await expect(tabs.getByRole('link').first()).toHaveAttribute('href', '/operations');
     await expect(tabs.getByRole('link', { name: /Operations Workspace/ }).getByTestId('tab-count')).toHaveText('3');
-    await tabs.getByTestId('section-tabs-more').click();
-    await expect(page.getByTestId('section-tabs-more-menu').getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
+    await expect(tabs.getByTestId('section-tabs-more')).toHaveCount(0);
+    await expect(tabs.getByRole('link', { name: 'Alerts', exact: true })).toBeVisible();
     await page.goto('/vendors');
     await expect(page.getByTestId('operations-banner')).toBeVisible();
   });

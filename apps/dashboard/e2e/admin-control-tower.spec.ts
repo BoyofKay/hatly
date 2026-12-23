@@ -56,6 +56,7 @@ test.describe('Admin — Control Tower', () => {
     await openTower(page);
     await expect(page.getByTestId('ct-auto-dispatch')).toContainText('Automatic dispatch');
     await expect(page.getByTestId('ct-drivers')).toBeVisible(); // SUPER_ADMIN may see drivers
+    await page.getByTestId('ct-operational-details-toggle').click();
     await expect(page.getByTestId('ct-by-status')).toContainText('READY FOR PICKUP');
     const [summary] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/admin/control-tower/summary') && r.ok()),
@@ -67,6 +68,7 @@ test.describe('Admin — Control Tower', () => {
 
   test('a status count opens the Orders workspace already filtered to that status (filtered by the backend)', async ({ page }) => {
     await openTower(page);
+    await page.getByTestId('ct-operational-details-toggle').click();
     const [request] = await Promise.all([
       page.waitForRequest((r) => /\/admin\/orders\?/.test(r.url())),
       page.getByTestId('ct-status-ASSIGNED_TO_DRIVER').click(),

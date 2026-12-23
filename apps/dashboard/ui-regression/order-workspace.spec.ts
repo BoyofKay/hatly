@@ -29,15 +29,19 @@ async function mock(page:Page,locale='en',withAlerts=false){
     const headers={'access-control-allow-origin':'http://127.0.0.1:3137','access-control-allow-credentials':'true','access-control-allow-methods':'GET,POST,PATCH,OPTIONS','access-control-allow-headers':'content-type,x-csrf-token'};
     if(route.request().method()==='OPTIONS'){await route.fulfill({status:204,headers});return;}
     let data:any=[];
-    if(p==='/admin/me/permissions')data={role:'ADMIN',permissions:['VIEW_ORDERS','MANAGE_ORDER_FULFILMENT','MANAGE_ORDER_ISSUES','MANAGE_HATLY_SERVICE_PRICING','VERIFY_MANUAL_PAYMENTS','ASSIGN_REASSIGN_ORDERS','CORRECT_ORDER_ADDRESS']};
+    if(p==='/admin/me/permissions')data={role:'ADMIN',permissions:['VIEW_ORDERS','MANAGE_ORDER_FULFILMENT','MANAGE_ORDER_ISSUES','MANAGE_HATLY_SERVICE_PRICING','VERIFY_MANUAL_PAYMENTS','ASSIGN_REASSIGN_ORDERS','CORRECT_ORDER_ADDRESS','VIEW_FINANCIALS']};
     else if(p===`/admin/orders/${id}`)data=detail;
     else if(p===`/admin/orders/${id}/address-corrections`)data=[correction];
     else if(p===`/admin/orders/${id}/timeline`)data=[{ref:'unique-history',kind:'FINANCIAL',title:'Historic ledger event',at,amountMinor:500}];
     else if(p===`/admin/orders/${id}/capabilities`)data={adminCanCancel:false,adminCanFailDelivery:false};
-    else if(p==='/admin/order-exceptions')data=[openCase];
-    else if(p==='/admin/order-exceptions/summary')data={awaitingOperations:3,escalated:1};
+    else if(p==='/admin/order-exceptions')data=[{...openCase,customer:{name:'Sample Customer'},ageSeconds:1200,requiredAction:'REVIEW'}];
+    else if(p==='/admin/order-exceptions/summary')data={open:5,awaitingCustomer:1,awaitingOperations:3,escalated:1,unassigned:3,isolated:1,oldestOpenSeconds:3600};
     else if(p==='/admin/operations/board')data={items:[boardRow],totalLive:1};
-    else if(p==='/admin/control-tower/summary')data={automaticDispatchEnabled:true,ordersByStatus:{PREPARING:1,DELIVERED:1},attention:{awaitingAssignment:0,readyForCustomerPickup:0,failedDeliveriesUnresolved:0},operations:{actionRequired:1,transfersToVerify:1,refundsToSend:0,refundRequestsOpen:0,openDispatchAlerts:{ASSIGNMENT_ERROR:1},pendingAcceptanceOverdue:0,preparationOverdue:0}};
+    else if(p==='/admin/control-tower/summary')data={generatedAt:at,automaticDispatchEnabled:true,ordersByStatus:{PREPARING:1,DELIVERED:1},attention:{awaitingAssignment:1,awaitingWithOpenNoDriverAlert:1,awaitingWithoutAlert:0,releasedAwaitingManualAssignment:0,assignedPastAcceptDeadline:0,readyForCustomerPickup:0,failedDeliveriesUnresolved:0},operations:{actionRequired:1,transfersToVerify:1,refundsToSend:0,refundRequestsOpen:0,openDispatchAlerts:{ASSIGNMENT_ERROR:1,NO_ELIGIBLE_DRIVER:0,AUTO_ASSIGN_DISABLED:0,DRIVER_NOT_RESPONDING:0,ACKNOWLEDGEMENT_OVERDUE:0},pendingAcceptanceAlertMinutes:5,pendingAcceptance:1,pendingAcceptanceOverdue:1,preparationOverdue:0,partiallyRejectedActiveOrders:0},drivers:{approved:1,onlineAndAvailable:1,onlineBusy:0,offline:0,pendingVerification:0}};
+    else if(p==='/admin/operations/stores-now')data={stores:[{branchId:'b1',branchName:'Sample Branch',vendorName:'Sample Restaurant',vendorNameAr:'مطعم تجريبي',isOpen:true,acceptanceMode:'HATLY',contacts:[{name:'Sample owner',phone:'00000000002',role:'OWNER'}],counts:{notAccepted:1,lateAccept:1,preparing:0,latePreparation:0,ready:0},oldestWaitingAt:at,parts:[{segmentId:'s1',status:'PENDING',createdAt:at,expectedReadyAt:null,orderId:id,orderNumber:detail.orderNumber,fulfillmentType:'DELIVERY',unverifiedTransfer:false,lateAccept:true,latePreparation:false}]}],acceptAlertMinutes:5,truncated:false,totalParts:1};
+    else if(p==='/admin/control-tower/deliveries')data=[{orderId:id,orderNumber:detail.orderNumber,status:'READY_FOR_PICKUP',statusSince:at,createdAt:at,deliveryAddress:detail.deliveryAddress,hasPendingHatlyServicePricing:false,driver:null,assignedAt:null,acceptDeadlineAt:null,acceptDeadlinePassed:false,reassignmentCount:0,openDispatchAlert:null,released:null}];
+    else if(p==='/admin/control-tower/drivers')data=[{id:'driver-1',fullName:'Sample Driver',phone:'00000000001',isOnline:true,isAvailable:true,verificationStatus:'APPROVED',vehicleTypeName:'Bike',lastLocationAt:null,activeDelivery:null}];
+    else if(p==='/admin/manual-transfer-payments')data=[{id:'p1',orderId:id,method:'MANUAL_TRANSFER',status:'UNDER_REVIEW',amountMinor:24500,receivedMinor:4500,claimedAt:at,verifiedByUserId:null,verifiedAt:null,rejectionReason:null,orderNumber:detail.orderNumber,orderTotalMinor:24500,customerName:'Sample Customer',customerPhone:'00000000000',electronicPaymentMethod:'INSTAPAY',hatlyNumber:'00000000003'}];
     else if(p==='/admin/orders') {
       const u=new URL(route.request().url());
       const sample={id,orderNumber:detail.orderNumber,status:'PREPARING',createdAt:at,totalMinor:24500,paymentMethod:'MANUAL_TRANSFER',paymentStatus:'UNDER_REVIEW',fulfillmentType:'DELIVERY',customer:detail.customer,segmentCount:1,hasPendingHatlyServicePricing:false,vendorNames:['Sample Restaurant']};
@@ -183,4 +187,67 @@ test('compact alarm retains first immediate action, expandable additional alerts
  await bar.getByTestId('ops-alarm-expand').click();
  await expect(bar.locator('[data-testid^="ops-alarm-item-"]')).toHaveCount(1);
  await page.screenshot({path:testInfo.outputPath('workspace-compact-alarm.png'),fullPage:true});
+});
+
+
+test('dedicated views share compact navigation, counts and real action entry points',async({page},testInfo)=>{
+ await mock(page,'en',true); await page.goto('/operations');
+ const nav=page.getByTestId('section-tabs');
+ for(const name of ['Operations Workspace','Order Outcomes','All Orders','Payment Records','Alerts','Notifications','Notification setup']) await expect(nav.getByRole('link',{name:new RegExp('^'+name)})).toBeVisible();
+ await expect(nav.getByTestId('section-tabs-more')).toHaveCount(0);
+ const rail=page.getByTestId('workspace-queue-rail');
+ await rail.getByRole('link',{name:'Store overview'}).click();
+ await expect(page).toHaveURL(/stores-now$/);
+ await expect(page.getByTestId('operations-banner')).toHaveCount(0);
+ await expect(page.getByTestId('ops-alarm-bar')).toBeVisible();
+ await expect(page.getByTestId('sn-summary')).toContainText('1 not accepted after 5 min');
+ await expect(page.getByTestId('sn-part-s1').getByRole('button',{name:'Accept & start preparing'})).toBeVisible();
+ await expect(page.getByTestId('sn-call')).toBeVisible();
+ expect((await page.getByTestId('sn-summary').boundingBox())!.height).toBeLessThan(60);
+ await page.screenshot({path:testInfo.outputPath('specialized-stores.png'),fullPage:true});
+ await page.getByTestId('section-subtabs').getByRole('link',{name:'Dispatch',exact:true}).click();
+ await expect(page.getByTestId('ct-urgent')).toBeVisible();
+ await expect(page.getByTestId('ct-kpis')).toHaveCount(0);
+ await expect(page.getByTestId('ct-operations')).toHaveCount(0);
+ await expect(page.getByTestId('ct-urgent')).toContainText('Waiting for a driver');
+ await expect(page.getByTestId('ct-row-HT-100145')).toBeVisible();
+ expect((await page.getByTestId('ct-row-HT-100145').boundingBox())!.y).toBeLessThan(650);
+ await page.screenshot({path:testInfo.outputPath('specialized-dispatch.png'),fullPage:true});
+ await page.getByTestId('ct-operational-details-toggle').click();
+ await expect(page.getByTestId('ct-operations')).toBeVisible();
+ await expect(page.getByTestId('ct-refunds-to-send').getByRole('link')).toHaveAttribute('href','/refund-requests');
+ await page.getByTestId('ct-operational-details-toggle').click();
+ await page.getByTestId('ct-tools-toggle').click();
+ await expect(page.getByRole('button',{name:'Save this view'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Export visible rows (CSV)'})).toBeVisible();
+ await page.getByTestId('section-subtabs').getByRole('link',{name:/^Transfer verification/}).click();
+ const transfer=page.getByTestId('transfer-HT-100145');
+ await expect(transfer).toContainText('200.00');
+ await expect(transfer.getByTestId('transfer-rest')).toContainText('45.00');
+ await expect(transfer.getByRole('button',{name:'Approve',exact:true})).toBeVisible();
+ await expect(transfer.getByRole('button',{name:'Reject',exact:true})).toBeVisible();
+ await expect(page.getByTestId('operations-banner')).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('specialized-transfers.png'),fullPage:true});
+ await transfer.getByRole('button',{name:'Approve',exact:true}).click();
+ await expect(page.getByRole('dialog')).toContainText('Confirm Hatly received');
+ await page.getByRole('dialog').getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByTestId('section-subtabs').getByRole('link',{name:'Exceptions',exact:true}).click();
+ await expect(page.getByTestId('exception-tab-AWAITING_OPERATIONS')).toContainText('3');
+ await page.getByTestId('exception-tab-AWAITING_OPERATIONS').click();
+ await expect(page.getByTestId('exception-tab-AWAITING_OPERATIONS')).toHaveAttribute('aria-selected','true');
+ await expect(page.getByRole('button',{name:'Open',exact:true})).toBeVisible();
+ await expect(page.getByTestId('operations-banner')).toHaveCount(0);
+ await page.screenshot({path:testInfo.outputPath('specialized-exceptions.png'),fullPage:true});
+});
+test('Arabic phone dedicated views wrap without page overflow; actions stay visible',async({page},testInfo)=>{
+ await page.setViewportSize({width:390,height:844}); await mock(page,'ar');
+ for(const [path, tid] of [['stores-now','sn-part-s1'],['control-tower','ct-row-HT-100145'],['manual-transfer','transfer-HT-100145'],['exceptions','exception-tab-AWAITING_OPERATIONS']]){
+   await page.goto('/'+path);
+   await expect(page.getByTestId(tid)).toBeVisible();
+   await expect(page.locator('html')).toHaveAttribute('dir','rtl');
+   await expect(page.getByTestId('section-tabs-more')).toHaveCount(0);
+   await expect(page.getByTestId('operations-banner')).toHaveCount(0);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth-window.innerWidth),path).toBeLessThanOrEqual(1);
+   await page.screenshot({path:testInfo.outputPath(path+'-ar-mobile.png'),fullPage:true});
+ }
 });
