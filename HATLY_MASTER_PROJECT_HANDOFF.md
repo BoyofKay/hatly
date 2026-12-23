@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 17:25 UTC — QA-only dedicated Orders views consolidation (PR #163)
+- Main: `73fee8f9f03eae39aa84b77b2121aee47e035e35`; previous QA release `20261223T163213Z-a8e908966e1a`. Candidate: compact Stores now, Control Tower, manual transfer verification, exception queue; direct visible Orders tabs including Alerts, Notifications, Notification setup. Duplicate global operations banner removed on those views; urgent alarm kept. Expand secondary Control Tower facts/tools, preserve operational actions. No business logic, production/mobile, or DB schema changes.
+- Verification: dashboard TypeScript and build PASS; unit 111/111; PR CI 51392828679, main CI 51393317119 and hosted Chromium UI 51392829091 PASS (7/7, fictional data; English desktop, Arabic phone). Screenshot artifact 17686968263 visually reviewed. Narrow mobile store-contact labels can wrap more than desired; no horizontal page overflow. Owner authenticated UAT outstanding; no real order actions were submitted in QA.
+- QA: `qa-update`, request commit `2a14c4a50e37aa1f5780a624334432e3d89c3a3e`, run 51393478480, release **`20261223T172319Z-5306469d93be`**. Logs confirmed QA data KEPT (uploads, queues, sign-ins untouched), no pending migrations, API healthy with environment qa, dashboard 307; production API 200/admin 307. QA rollback reference: prior release above (no schema changes). Production not authorized; no APK/AAB builds.
+
 ### 2026-12-23 10:40 UTC — PRODUCTION RELEASE of main `ff10a83e` (owner: "Deploy and build"; PR #154 Insights, PR #155 journey events + Crashlytics, PD-055)
 - QA first: run 51297732572 (Insights, release `20261223T092710Z-e4e26b24eb1e`), run 51306907777 (journey events, release `20261223T101454Z-82eef7fa0b29`; live event accepted).
 - Production: run 51311180842, release **`20261223T103712Z-aa9fbc7832d1`**, backup `hatly-prod-20261223T103913Z.dump` + uploads backup (off-site backup still not configured). Migration applied: `1700014700000-AppEvents` (additive). Health 200; `POST /app-events` answers 202.
