@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 17:46 UTC — persistent Order Workspace navigation (QA only; PR #164; ChatGPT)
+- Owner approved a single persistent vertical rail across the order board, store overview, driver control tower, transfer verification and exception cases; no second horizontal Workspace navigation. Shared read-only queue feed, active views and route/query selection; permission-aware mobile grouped select; actual content-width adaptations preserve the action controls. Top-level Orders tabs and Outcomes sub-navigation remain.
+- Main `c467f7800dafe7fa331430a134cbd474d87db5e4`; PR CI 51396853581 and rendered UI 51396853467 (9/9) succeeded; main CI 51397727435 succeeded; dashboard typecheck, 111/111 unit tests, build and diff check passed. Browser fixtures are synthetic; desktop and Arabic mobile screenshots reviewed. No operational business rules, API mutations, or permission semantics changed.
+- QA run 51397796008: release `20261223T174407Z-d8e01e2b7a6f`, previous `20261223T172319Z-5306469d93be`; QA data kept, no migrations pending, QA readiness OK and dashboard 307. Production readiness 200/admin 307; no production deploy or mobile builds.
+- Owner UAT pending: https://sales.hatly.dev/operations — all five views, back/forward navigation, visible actions and counts. Details and QA evidence in `Order Planned Revamp.md` §13.
+
 ### 2026-12-23 10:40 UTC — PRODUCTION RELEASE of main `ff10a83e` (owner: "Deploy and build"; PR #154 Insights, PR #155 journey events + Crashlytics, PD-055)
 - QA first: run 51297732572 (Insights, release `20261223T092710Z-e4e26b24eb1e`), run 51306907777 (journey events, release `20261223T101454Z-82eef7fa0b29`; live event accepted).
 - Production: run 51311180842, release **`20261223T103712Z-aa9fbc7832d1`**, backup `hatly-prod-20261223T103913Z.dump` + uploads backup (off-site backup still not configured). Migration applied: `1700014700000-AppEvents` (additive). Health 200; `POST /app-events` answers 202.
