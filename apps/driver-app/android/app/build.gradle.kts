@@ -19,6 +19,8 @@ val googleServices = file("google-services.json")
 val firebaseKnowsQa = googleServices.exists() && googleServices.readText().contains("\"com.hatly.driver.qa\"")
 if (googleServices.exists() && (!hatlyQa || firebaseKnowsQa)) {
     apply(plugin = "com.google.gms.google-services")
+    // Crash reports (owner 2026-12-23): Crashlytics needs its build id, added by its plugin; only where Firebase is configured.
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // Release signing (M5 Batch 3). The upload/release keystore is NEVER in the repository: android/key.properties (git-ignored; see

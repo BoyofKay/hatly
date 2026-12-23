@@ -204,4 +204,52 @@ export class InsightsService {
       stores: rows.map((x) => ({ branchId: x.branch_id ?? null, name: x.name ?? null, nameAr: x.name_ar ?? null, carts: n(x.carts), valueMinor: financial ? n(x.value) : null })),
     };
   }
+
+  /**
+   * Phase 2 (owner 2026-12-23): the customer app's journey, from its own events (app_events). For each step, how many app visits
+   * (sessions) reached it in the range: a visit counts once per step. Empty until apps that send events are out.
+   */
+  async journey(from?: string, to?: string) {
+    const r = range(from, to);
+    const w: string[] = []; const p: unknown[] = [];
+    addCairoRange(w, p, 'e.occurred_at', r.from, r.to);
+    const steps = ['app_open', 'store_view', 'product_view', 'add_to_cart', 'checkout_view', 'delivery_fee_shown', 'order_placed'];
+    const [t] = await this.ds.query(
+      `SELECT count(DISTINCT e.session_id)::int AS sessions, count(DISTINCT e.session_id) FILTER (WHERE e.app LIKE 'customer-ios%')::int AS ios,
+              count(DISTINCT e.session_id) FILTER (WHERE e.app LIKE 'customer-android%')::int AS android, count(DISTINCT e.customer_id)::int AS customers
+         FROM app_events e WHERE ${w.join(' AND ')}`,
+      p,
+    );
+    p.push(steps);
+    const rows: any[] = await this.ds.query(
+      `SELECT e.name, count(DISTINCT e.session_id)::int AS sessions
+         FROM app_events e WHERE ${w.join(' AND ')} AND e.name = ANY($${p.length}) GROUP BY e.name`,
+      p,
+    );
+    const by = new Map(rows.map((x) => [x.name, x]));
+    const total = n(t?.sessions);
+    return {
+      ...r,
+      sessions: total, iosSessions: n(t?.ios), androidSessions: n(t?.android), signedInCustomers: n(t?.customers),
+      steps: steps.map((name) => ({ step: name, sessions: n(by.get(name)?.sessions), pctOfVisits: pct(n(by.get(name)?.sessions), total) })),
+    };
+  }
+
+  /** Per screen: views, visits that saw it, and how often it was the LAST screen of a visit that placed no order ("left here"). */
+  async screens(from?: string, to?: string) {
+    const r = range(from, to);
+    const w: string[] = [`e.name = 'screen_view'`, 'e.screen IS NOT NULL']; const p: unknown[] = [];
+    addCairoRange(w, p, 'e.occurred_at', r.from, r.to);
+    const rows: any[] = await this.ds.query(
+      `WITH v AS (SELECT e.session_id, e.screen,
+                         row_number() OVER (PARTITION BY e.session_id ORDER BY e.occurred_at DESC, e.id DESC) AS rn
+                    FROM app_events e WHERE ${w.join(' AND ')}),
+            ordered AS (SELECT DISTINCT o.session_id FROM app_events o WHERE o.name = 'order_placed' AND o.session_id IN (SELECT session_id FROM v))
+       SELECT v.screen, count(*)::int AS views, count(DISTINCT v.session_id)::int AS sessions,
+              count(*) FILTER (WHERE v.rn = 1 AND NOT EXISTS (SELECT 1 FROM ordered x WHERE x.session_id = v.session_id))::int AS exits
+         FROM v GROUP BY v.screen ORDER BY sessions DESC LIMIT 60`,
+      p,
+    );
+    return { ...r, screens: rows.map((x) => ({ screen: x.screen, views: n(x.views), sessions: n(x.sessions), leftHere: n(x.exits), leftHerePct: pct(n(x.exits), n(x.sessions)) })) };
+  }
 }

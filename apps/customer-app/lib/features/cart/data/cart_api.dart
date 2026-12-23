@@ -3,6 +3,7 @@ import '../domain/cart.dart';
 import '../domain/cart_compatibility.dart';
 import '../../hatly_service/domain/route_endpoint.dart';
 import '../domain/delivery_fee_quote.dart';
+import '../../../core/analytics/app_events.dart';
 
 /// Calls the real `/cart` endpoints (cart.controller.ts) — every
 /// method corresponds to exactly one backend route, and none of them
@@ -60,7 +61,11 @@ class CartApi {
             'requestedWeightGrams': requestedWeightGrams,
         },
       ),
-      (data) => Cart.fromJson(data['data'] as Map<String, dynamic>),
+      (data) {
+        final cart = Cart.fromJson(data['data'] as Map<String, dynamic>);
+        AppEvents.instance.log('add_to_cart', props: {'productId': productId, 'quantity': quantity});
+        return cart;
+      },
     );
   }
 

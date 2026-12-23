@@ -50,4 +50,16 @@ export class InsightsController {
   async abandonedCarts(@CurrentUser() user: AuthenticatedUser) {
     return { data: await this.insights.abandonedCarts(await this.permissions.actorHolds(user, Permission.VIEW_FINANCIALS)) };
   }
+
+  @Get('journey')
+  @RequiresPermission(Permission.VIEW_REPORTS)
+  async journey(@Query('from') from?: string, @Query('to') to?: string) {
+    return { data: await this.insights.journey(from, to) };
+  }
+
+  @Get('screens')
+  @RequiresPermission(Permission.VIEW_REPORTS)
+  async screens(@Query('from') from?: string, @Query('to') to?: string) {
+    return { data: await this.insights.screens(from, to) };
+  }
 }
