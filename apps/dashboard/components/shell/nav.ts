@@ -39,6 +39,9 @@ const P = {
   media: ['MEDIA_VIEW', 'MANAGE_MEDIA', 'MANAGE_CATALOG', 'MANAGE_VENDORS', 'MANAGE_MARKETPLACE_SECTORS', 'MANAGE_HOME_BANNERS'],
 };
 
+const WORKSPACE = { id: 'workspace', en: 'Operations Workspace', ar: 'مساحة عمل العمليات' };
+const OUTCOMES = { id: 'outcomes', en: 'Order Outcomes', ar: 'نتائج الطلبات' };
+
 const USERS = { id: 'users', en: 'Users', ar: 'المستخدمون' };
 
 export const NAV: NavGroup[] = [
@@ -50,15 +53,17 @@ export const NAV: NavGroup[] = [
     id: 'orders', en: 'Orders', ar: 'الطلبات', icon: 'clipboard', match: ['/order-search', '/dispatch'],
     // Stage 5: the section opens on the Operations board (the daily work); views it already covers sit under "More".
     items: [
-      { href: '/operations', en: 'Operations board', ar: 'لوحة التشغيل', perms: P.orders },
-      { href: '/stores-now', en: 'Stores now', ar: 'المتاجر الآن', perms: P.orders },
-      { href: '/order-management', en: 'Orders', ar: 'الطلبات', perms: P.orders },
-      { href: '/exceptions', en: 'Exceptions', ar: 'الاستثناءات', perms: P.orders },
-      { href: '/failed-deliveries', en: 'Failed Deliveries', ar: 'التوصيلات الفاشلة', perms: ['MANAGE_ORDER_ISSUES'] },
-      { href: '/manual-transfer', en: 'Manual Transfer', ar: 'التحويل اليدوي', perms: ['VERIFY_MANUAL_PAYMENTS'] },
-      { href: '/refunds', en: 'Refunds', ar: 'المستردات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
-      { href: '/payments', en: 'Payments', ar: 'المدفوعات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
-      { href: '/control-tower', en: 'Control Tower', ar: 'برج التحكم', perms: P.orders, more: true },
+      { href: '/operations', en: 'By order / driver', ar: 'حسب الطلب / المندوب', perms: P.orders, sub: WORKSPACE },
+      { href: '/stores-now', en: 'By store', ar: 'حسب المتجر', perms: P.orders, sub: WORKSPACE },
+      { href: '/control-tower', en: 'Dispatch', ar: 'الإسناد', perms: P.orders, sub: WORKSPACE },
+      { href: '/manual-transfer', en: 'Transfer verification', ar: 'التحقق من التحويل', perms: ['VERIFY_MANUAL_PAYMENTS'], sub: WORKSPACE },
+      { href: '/exceptions', en: 'Exceptions', ar: 'الاستثناءات', perms: P.orders, sub: WORKSPACE },
+      { href: '/order-outcomes', en: 'Outcome history', ar: 'سجل النتائج', perms: P.orders, sub: OUTCOMES },
+      { href: '/failed-deliveries', en: 'Failed Deliveries', ar: 'التوصيلات الفاشلة', perms: ['MANAGE_ORDER_ISSUES'], sub: OUTCOMES },
+      { href: '/refund-requests', en: 'Refund requests', ar: 'طلبات الاسترداد', perms: ['VERIFY_MANUAL_PAYMENTS'], sub: OUTCOMES },
+      { href: '/refunds', en: 'Refund records', ar: 'سجل المستردات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'], sub: OUTCOMES },
+      { href: '/order-management', en: 'All Orders', ar: 'كل الطلبات', perms: P.orders },
+      { href: '/payments', en: 'Payment Records', ar: 'سجل المدفوعات', perms: ['VERIFY_MANUAL_PAYMENTS', 'VIEW_FINANCIALS'] },
       { href: '/alerts', en: 'Alerts', ar: 'التنبيهات', perms: P.orders, more: true },
       { href: '/inbox', en: 'Notifications', ar: 'الإشعارات', perms: P.orders, more: true },
       { href: '/notification-setup', en: 'Notification setup', ar: 'إعداد الإشعارات', perms: P.orders, more: true },

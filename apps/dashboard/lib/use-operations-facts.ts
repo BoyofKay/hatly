@@ -22,7 +22,7 @@ export function useOperationsFacts(): OperationsFacts | null {
     inFlight.current = true;
     try {
       const summary = await getControlTowerSummary();
-      setFacts(summary.operations ?? null);
+      setFacts(summary.operations ? { ...summary.operations, failedDeliveriesUnresolved: summary.attention.failedDeliveriesUnresolved } : null);
     } catch {
       /* keep the last facts */
     } finally {

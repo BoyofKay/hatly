@@ -15,7 +15,7 @@ import { DispatchDriver, listDispatchDrivers } from '../../lib/api/admin-control
 import { DispatchAction } from '../../components/operations/DispatchAction';
 import { markOrderCollected } from '../../lib/api/order-collection';
 import { deliveryAddressText, deliveryAreaLabel } from '../../lib/delivery-address';
-import { Badge, Card, ErrorState, Skeleton, StatusPill } from '../../components/ui';
+import { Badge, Card, ErrorState, Skeleton, StatusPill, Tabs } from '../../components/ui';
 import { FINANCIAL_DIRECTION, FINANCIAL_EVENT_TYPE, FULFILLMENT, ORDER_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, label } from '../../lib/admin/labels';
 import { useLang } from '../../lib/ui/lang';
 import { HatlyPlacesControl, HatlyServiceItem, HatlyServiceRoute } from '../../components/orders/HatlyServiceItem';
@@ -52,7 +52,8 @@ import { AddressCorrectionCard } from './AddressCorrectionCard';
  * re-read from the backend; the totals shown are the backend's, never computed here.
  */
 /** The order workspace body: the SAME view is the full page (`/order-search/:id`) and the drawer opened from the Orders workspace. */
-export function OrderDetailView({ orderId, embedded = false, onClose }: { orderId: string; embedded?: boolean; onClose?: () => void }) {
+export type OrderDetailSection = 'overview' | 'items' | 'delivery' | 'payments' | 'issues' | 'notes' | 'activity';
+export function OrderDetailView({ orderId, embedded = false, onClose, initialSection }: { orderId: string; embedded?: boolean; onClose?: () => void; initialSection?: OrderDetailSection }) {
   // Owner request 2026-11-27: the order is the one place for its updates — opening it clears its unread notifications.
   useEffect(() => {
     listStaffAlerts(100)
@@ -61,17 +62,24 @@ export function OrderDetailView({ orderId, embedded = false, onClose }: { orderI
   }, [orderId]);
   return (
     <I18nProvider>
-      <OrderDetailScreen orderId={orderId} embedded={embedded} onClose={onClose} />
+      <OrderDetailScreen orderId={orderId} embedded={embedded} onClose={onClose} initialSection={initialSection} />
     </I18nProvider>
   );
 }
 
-function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; embedded: boolean; onClose?: () => void }) {
+function OrderDetailScreen({ orderId, embedded, onClose, initialSection }: { orderId: string; embedded: boolean; onClose?: () => void; initialSection?: OrderDetailSection }) {
   const { t, locale } = useI18n();
   const { t: tl, money, dateTime } = useLang();
   const canConfirmPrices = useAdminPermission(MANAGE_HATLY_SERVICE_PRICING);
   const canFulfil = useAdminPermission('MANAGE_ORDER_FULFILMENT') === true;
   const canIssues = useAdminPermission('MANAGE_ORDER_ISSUES') === true;
+  const [section, setSection] = useState<OrderDetailSection>(initialSection ?? 'overview');
+  useEffect(() => {
+    if (initialSection) return;
+    const raw = new URLSearchParams(window.location.search).get('section');
+    if (raw && ['overview', 'items', 'delivery', 'payments', 'issues', 'notes', 'activity'].includes(raw)) setSection(raw as OrderDetailSection);
+  }, [initialSection]);
+  const show = (...sections: OrderDetailSection[]) => section === 'overview' || sections.includes(section);
   const [priceBusy, setPriceBusy] = useState<'accept' | 'decline' | null>(null);
   const [priceError, setPriceError] = useState<string | null>(null);
 
@@ -129,16 +137,26 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             <Badge tone={detail.fulfillmentType === 'PICKUP' ? 'blue' : 'gray'}>{label(FULFILLMENT, detail.fulfillmentType, tl)}</Badge>
             <ExternalKindBadge kind={detail.externalKind} />
             {pendingHatlyCount > 0 && <Badge tone="amber">{t('priceBadge')}</Badge>}
+            {detail.totalMinor != null && <span className="font-semibold text-gray-900">{money(detail.totalMinor)}</span>}
             <span>{t('detailCreated')}: {dateTime(detail.createdAt)}</span>
           </p>
         </div>
         {embedded && (
-          <Link href={`/order-search/${detail.id}`} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50" data-testid="order-open-full">
+          <Link href={`/order-search/${detail.id}?section=${section}`} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50" data-testid="order-open-full">
             {tl('Open full page', 'فتح الصفحة الكاملة')} <span aria-hidden className="rtl:rotate-180">↗</span>
           </Link>
         )}
       </div>
 
+      <Tabs value={section} onChange={(id) => setSection(id as OrderDetailSection)} tabs={[
+        { id: 'overview', label: tl('Overview', 'نظرة عامة') },
+        { id: 'items', label: tl('Items & stores', 'الأصناف والمتاجر') },
+        { id: 'delivery', label: tl('Delivery / collection', 'التوصيل / الاستلام') },
+        { id: 'payments', label: tl('Payments & refunds', 'المدفوعات والمستردات') },
+        { id: 'issues', label: tl('Issues', 'المشكلات') },
+        { id: 'notes', label: tl('Notes', 'الملاحظات') },
+        { id: 'activity', label: tl('Activity', 'النشاط') },
+      ]} />
       {(detail.cancellationReason || detail.failureReason) && (
         <div role="note" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">
           {detail.cancellationReason && <p><span className="font-medium">{t('detailCancellationReason')}:</span> {tl(...cancellationReasonWords(detail.cancellationReason)!)}{detail.cancelledByName ? ` (${hatlyLabel(detail.cancelledByName, locale)})` : detail.cancelledByRole ? ` (${tl(...actorRoleWords(detail.cancelledByRole)!)})` : ''}</p>}
@@ -146,11 +164,11 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
         </div>
       )}
 
-      <div className={embedded ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-3"}>
-        <div className={embedded ? "space-y-4" : "space-y-4 lg:col-span-2"}>
-          <OperationsPanel detail={detail} onChanged={refresh} />
+      <div className={embedded || section !== 'overview' ? "grid grid-cols-1 gap-4" : "grid grid-cols-1 gap-4 lg:grid-cols-3"}>
+        <div className={embedded || section !== 'overview' ? "space-y-4" : "space-y-4 lg:col-span-2"}>
+          {show('delivery', 'activity') && <OperationsPanel detail={detail} onChanged={refresh} />}
 
-          {detail.segments.some((segment) => segment.groupType !== 'AD_HOC_SERVICE') && (
+          {show('items') && detail.segments.some((segment) => segment.groupType !== 'AD_HOC_SERVICE') && (
             <Card title={t('opSegmentsTitle')}>
               <div data-testid="order-vendor-parts">
                 <p className="text-xs text-gray-500">{t('opSegmentsHint')}</p>
@@ -163,7 +181,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </Card>
           )}
 
-          {detail.externalKind && detail.externalDetails && (
+          {show('items', 'delivery') && detail.externalKind && detail.externalDetails && (
             <Card title={detail.externalKind === 'EXTERNAL' ? tl('External order — what Operations entered', 'طلب خارجي — ما أدخله فريق العمليات') : tl('Direct order — what Operations entered', 'طلب مباشر — ما أدخله فريق العمليات')}>
               <dl className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-testid="external-order-details">
                 <div><dt className="text-xs text-gray-500">{tl('Pickup', 'الاستلام')}</dt><dd><bdi>{(locale === 'ar' ? detail.externalDetails.pickup.textAr || detail.externalDetails.pickup.text : detail.externalDetails.pickup.text) || '—'}</bdi></dd></div>
@@ -177,15 +195,15 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </Card>
           )}
 
-          <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />
+          {show('delivery', 'notes') && <DriverNoteCard orderId={detail.id} initial={detail.operationsNoteForDriver ?? null} />}
 
-          {detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
+          {show('delivery','issues') && detail.wasalyConsent && <WasalyConsentCard consent={detail.wasalyConsent} />}
 
-          {detail.addressCheck && detail.addressCheck.flags.length > 0 && <AddressCheckCard check={detail.addressCheck} />}
+          {show('delivery','issues') && detail.addressCheck && detail.addressCheck.flags.length > 0 && <AddressCheckCard check={detail.addressCheck} />}
 
-          <AddressCorrectionCard detail={detail} onChanged={refresh} />
+          {show('delivery','issues') && <AddressCorrectionCard detail={detail} onChanged={refresh} />}
 
-          {detail.priceConfirmation && (
+          {show('items', 'issues') && detail.priceConfirmation && (
             <div
               className={`rounded-xl border p-3 text-sm ${detail.priceConfirmation.status === 'ACCEPTED' ? 'border-green-200 bg-green-50 text-green-800' : 'border-amber-200 bg-amber-50 text-amber-900'}`}
               data-testid="order-price-confirmation"
@@ -234,7 +252,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </div>
           )}
 
-          {detail.priceNotice && (
+          {show('items', 'issues') && detail.priceNotice && (
             <div
               className={`rounded-xl border p-3 text-sm ${detail.priceNotice.status === 'PRICING' ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-green-200 bg-green-50 text-green-800'}`}
               data-testid="order-price-notice"
@@ -248,7 +266,7 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
             </div>
           )}
 
-          <Card title={t('detailItems')}>
+          {show('items') && <Card title={t('detailItems')}>
             {hasHatlyService && (
               <p className={`mb-2 text-xs ${pendingHatlyCount > 0 ? 'font-medium text-amber-800' : 'text-gray-500'}`} data-testid="hatly-pending-summary">
                 {pendingHatlyCount > 0 ? (detail.status === 'DELIVERED' ? t('hsDeliveredNoPrice') : t('hsPendingCount', { count: pendingHatlyCount })) : t('hsAllConfirmed')}
@@ -334,9 +352,9 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                 </div>
               ))}
             </div>
-          </Card>
+          </Card>}
 
-          <Card title={t('detailFinancialEvents')}>
+          {show('payments') && <Card title={t('detailFinancialEvents')}>
             {detail.financialEvents.length === 0 ? (
               <p className="text-sm text-gray-500">{t('detailNone')}</p>
             ) : (
@@ -358,11 +376,11 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                 })}
               </p>
             )}
-          </Card>
+          </Card>}
         </div>
 
         <aside className="space-y-4">
-          <Card title={t('detailCustomer')}>
+          {show('delivery', 'payments', 'issues') && <Card title={t('detailCustomer')}>
             <dl className="space-y-2 text-sm">
               <Fact label={t('detailCustomer')}>{detail.customer?.fullName ?? detail.customerId}{detail.customer?.phone && <span dir="ltr" className="ms-2 text-gray-500">{detail.customer.phone}</span>}</Fact>
               {/* UAT 2026-11-29: a Hatly / Wasally order goes by its route (shown with the request), not the customer's saved address. */}
@@ -389,11 +407,11 @@ function OrderDetailScreen({ orderId, embedded, onClose }: { orderId: string; em
                 </Fact>
               )}
             </dl>
-          </Card>
-          {detail.payment && <TransferShortfallPanel orderId={detail.id} payment={detail.payment} onChanged={refresh} />}
-          <OrderTotals detail={detail} />
-          {detail.refundSummary && <RefundSummaryCard summary={detail.refundSummary} />}
-          <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} />
+          </Card>}
+          {show('payments') && detail.payment && <TransferShortfallPanel orderId={detail.id} payment={detail.payment} onChanged={refresh} />}
+          {show('payments') && <OrderTotals detail={detail} />}
+          {show('payments') && detail.refundSummary && <RefundSummaryCard summary={detail.refundSummary} />}
+          {show('issues','notes','activity') && <OrderExtrasPanel orderId={detail.id} status={detail.status} onChanged={refresh} section={section === 'overview' ? 'all' : section as 'issues' | 'notes' | 'activity'} />}
         </aside>
       </div>
     </div>

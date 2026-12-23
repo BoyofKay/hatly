@@ -134,7 +134,7 @@ test.describe('Admin — Orders workspace', () => {
     await page.getByRole('button', { name: 'Switch to Arabic' }).click();
     await expect(page.locator('[dir="rtl"]').first()).toBeVisible();
     await expect(page.getByTestId('view-needsDriver')).toContainText('تحتاج سائقًا');
-    await expect(page.getByRole('heading', { name: 'الطلبات' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'كل الطلبات' })).toBeVisible();
     await page.locator('[data-testid^="order-row-"]').first().click();
     const box = (await page.getByTestId('order-drawer').boundingBox())!;
     expect(box.x).toBeLessThanOrEqual(1); // anchored to the left edge in RTL
@@ -149,11 +149,11 @@ test.describe('Admin — Orders workspace', () => {
     await expect(orders).toHaveAttribute('aria-current', 'page');
     await expect(orders).toHaveAttribute('href', '/operations'); // stage 5: the section opens on the Operations board
     const tabs = page.getByRole('navigation', { name: 'Section pages' });
-    await expect(tabs.getByRole('link', { name: 'Orders', exact: true })).toHaveAttribute('aria-current', 'page');
-    // stage 5: the Control Tower is one click away under "More"
+    await expect(tabs.getByRole('link', { name: 'All Orders', exact: true })).toHaveAttribute('aria-current', 'page');
+    // Dispatch belongs to active Operations Workspace rather than a disconnected page.
     await expect(tabs.getByRole('link', { name: 'Control Tower', exact: true })).toHaveCount(0);
-    await tabs.getByTestId('section-tabs-more').click();
-    await expect(tabs.getByRole('link', { name: 'Control Tower', exact: true })).toHaveAttribute('href', '/control-tower');
+    await tabs.getByRole('link', { name: /Operations Workspace/ }).click();
+    await expect(page.getByRole('navigation', { name: 'Section sub-pages' }).getByRole('link', { name: 'Dispatch', exact: true })).toHaveAttribute('href', '/control-tower');
     await expect(page.getByRole('link', { name: 'Order Search', exact: true })).toHaveCount(0);
     // another section opens its first page, and the tab bar follows it
     await page.getByTestId('nav-section-customers').click();

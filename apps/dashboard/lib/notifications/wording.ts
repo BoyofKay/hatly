@@ -64,10 +64,10 @@ export const noteText = (a: StaffAlert, locale: 'en' | 'ar'): string | null => (
  */
 export function adminHref(a: StaffAlert, can: (...perms: string[]) => boolean): string | null {
   if (a.exceptionId) return `/exceptions?case=${a.exceptionId}`;
-  if (a.category === 'OPS_FAILED_DELIVERY' && can('MANAGE_ORDER_ISSUES')) return '/failed-deliveries';
+  if (a.category === 'OPS_FAILED_DELIVERY' && can('MANAGE_ORDER_ISSUES')) return a.orderId ? `/failed-deliveries/${a.orderId}` : '/failed-deliveries';
   if (a.category === 'OPS_BRANCH_CHANGE_REQUEST' && can('MANAGE_VENDORS')) return '/branch-requests';
   if (a.category === 'OPS_PRODUCT_REVIEW' && (can('MANAGE_CATALOG') || can('CATALOG_VIEW'))) return '/product-requests';
-  if (a.category === 'OPS_TRANSFER_TO_VERIFY' && can('VERIFY_MANUAL_PAYMENTS')) return '/manual-transfer';
+  if (a.category === 'OPS_TRANSFER_TO_VERIFY' && can('VERIFY_MANUAL_PAYMENTS')) return a.orderNumber ? `/manual-transfer?order=${encodeURIComponent(a.orderNumber)}` : '/manual-transfer';
   return a.orderId ? `/order-management?order=${a.orderId}` : null;
 }
 

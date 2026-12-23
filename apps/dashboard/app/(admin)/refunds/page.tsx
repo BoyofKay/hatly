@@ -27,7 +27,7 @@ export default function RefundsPage() {
   const notCarriedOut = Array.isArray(failed.data) ? failed.data.filter((i: any) => i.stage === 'REFUND_NOT_CARRIED_OUT').length : 0;
   return (
     <div>
-      <PageHeader title={t('Refunds', 'المستردات')} subtitle={t('Recorded is an obligation; Sent means someone transferred the money and marked it. The two are never the same. Mark a refund as sent on the Manual Transfer page.', 'المسجل التزام؛ والمرسل يعني أن أحدهم حوّل المال وسجّل ذلك. هما ليسا الشيء نفسه. سجّل الإرسال في صفحة التحويل اليدوي.')} actions={<Link href="/manual-transfer" className="text-sm font-medium text-hatly-orangeDark hover:underline">{t('Refunds to send →', 'مستردات للإرسال ←')}</Link>} />
+      <PageHeader title={t('Refunds', 'المستردات')} subtitle={t('Recorded is an obligation; Sent means someone transferred the money and marked it. The two are never the same. Mark the refund as sent in Refund requests.', 'المسجل التزام؛ والمرسل يعني أن أحدهم حوّل المال وسجّل ذلك. هما ليسا الشيء نفسه. سجّل الإرسال في طلبات الاسترداد.')} actions={<Link href="/refund-requests" className="text-sm font-medium text-hatly-orangeDark hover:underline">{t('Refunds to send →', 'مستردات للإرسال ←')}</Link>} />
       {notCarriedOut > 0 && (
         <p role="alert" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
           {t(`${notCarriedOut} failed-delivery refund(s) were decided but not carried out yet, so they are not listed here. `, `${notCarriedOut} استرداد لتوصيل فاشل اتقرر ولسه ما اتنفذش، علشان كده مش ظاهر هنا. `)}

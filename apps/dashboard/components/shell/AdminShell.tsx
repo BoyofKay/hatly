@@ -192,10 +192,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   // Work waiting behind a tab, shown on the tab itself so nobody has to open each page to find it (counts are the backend's own).
   const tabCounts: Record<string, number | undefined> = {
-    '/operations': operations?.actionRequired,
+    '/operations': operations ? Math.max(0, operations.actionRequired - operations.refundsToSend) + (operations.transfersToVerify ?? 0) : undefined,
     '/stores-now': operations?.pendingAcceptanceOverdue,
-    // Owner UAT 2026-11-29: transfers to verify + refund requests still open (the page's two sub-tabs).
-    '/manual-transfer': operations ? (operations.transfersToVerify ?? 0) + (operations.refundRequestsOpen ?? 0) : undefined,
+    '/manual-transfer': operations?.transfersToVerify,
+    '/refund-requests': operations?.refundRequestsOpen,
+    '/order-outcomes': operations ? (perms.can('VERIFY_MANUAL_PAYMENTS') ? operations.refundRequestsOpen ?? operations.refundsToSend : 0) + (perms.can('MANAGE_ORDER_ISSUES') ? operations.failedDeliveriesUnresolved ?? 0 : 0) : undefined,
+    '/failed-deliveries': operations?.failedDeliveriesUnresolved,
     '/refunds': operations?.refundsToSend,
   };
 
@@ -222,6 +224,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Link href={i.href} aria-current={current ? 'page' : undefined} data-testid={`section-sub-${i.sub!.id}`}
           className={`-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium ${current ? 'border-hatly-orange text-hatly-orangeDark' : 'border-transparent text-gray-500 hover:border-gray-300 hover:text-gray-800'}`}>
           {t(i.sub!.en, i.sub!.ar)}
+          <TabCount n={tabCounts[i.href]} />
         </Link>
       </li>
     );
@@ -248,6 +251,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Link href={i.href} aria-current={current ? 'page' : undefined}
                 className={`flex whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium ${current ? 'bg-white text-hatly-orangeDark shadow-sm' : 'text-gray-600 hover:text-gray-900'}`}>
                 {t(i.en, i.ar)}
+                {i.href !== '/order-outcomes' && <TabCount n={tabCounts[i.href]} />}
               </Link>
             </li>
           );
