@@ -27,6 +27,8 @@ export default function InsightsPage() {
   const [to, setTo] = useState(cairoDate(0));
   const funnel = useApi<any>('/admin/insights/funnel', { from, to });
   const heat = useApi<any>('/admin/insights/heatmap', { from, to });
+  const journey = useApi<any>('/admin/insights/journey', { from, to });
+  const screens = useApi<any>('/admin/insights/screens', { from, to });
   const zones = useApi<any>('/admin/insights/zones', { from, to });
   const cohorts = useApi<any[]>('/admin/insights/cohorts', { weeks: 12 });
   const segments = useApi<any>('/admin/insights/segments');
@@ -69,11 +71,22 @@ export default function InsightsPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-gray-500">{t('Steps before the cart (app opened, store and item views, fee shown) need the app events of phase 2.', 'الخطوات قبل السلة (فتح التطبيق، مشاهدة المتاجر والمنتجات، عرض رسوم التوصيل) تحتاج أحداث التطبيق في المرحلة الثانية.')}</p>
+              <p className="text-xs text-gray-500">{t('Steps before the cart (app opened, stores and items viewed, delivery fee seen) are in "Customer app journey" below.', 'الخطوات قبل السلة (فتح التطبيق، مشاهدة المتاجر والمنتجات، رؤية رسوم التوصيل) في «رحلة العميل في التطبيق» بالأسفل.')}</p>
             </div>
           )}
         </Async>
       </Card>
+
+      <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card title={t('Customer app journey (app visits)', 'رحلة العميل في التطبيق (الزيارات)')}>
+          <Async state={journey} rows={4}>{journey.data && <Journey d={journey.data} />}</Async>
+        </Card>
+        <Card title={t('Where visits end without an order', 'أين تنتهي الزيارات بدون طلب')}>
+          <Async state={screens} empty={screens.data && screens.data.screens.length === 0} emptyTitle={t('No app visits recorded yet', 'لا توجد زيارات مسجّلة بعد')} rows={4}>
+            {screens.data && <Screens rows={screens.data.screens} />}
+          </Async>
+        </Card>
+      </div>
 
       <Card title={t('Orders and drivers on shift, by weekday and hour', 'الطلبات والسائقون في الوردية، حسب اليوم والساعة')} className="mb-4">
         <Async state={heat} rows={4}>{heat.data && <Heatmap cells={heat.data.cells} />}</Async>
@@ -231,6 +244,72 @@ function Abandoned({ d }: { d: any }) {
         </table>
       )}
       <p className="text-xs text-gray-500">{t('Customers who added items and did not order. A store with many left carts may have a price, menu or delivery-fee problem.', 'عملاء أضافوا منتجات ولم يطلبوا. المتجر بسلال متروكة كثيرة قد تكون لديه مشكلة في السعر أو القائمة أو رسوم التوصيل.')}</p>
+    </div>
+  );
+}
+
+const STEPS: Record<string, [string, string]> = {
+  app_open: ['Opened the app', 'فتح التطبيق'],
+  store_view: ['Opened a store', 'فتح متجرًا'],
+  product_view: ['Opened an item', 'فتح منتجًا'],
+  add_to_cart: ['Added to cart', 'أضاف إلى السلة'],
+  checkout_view: ['Opened checkout', 'فتح إتمام الطلب'],
+  delivery_fee_shown: ['Saw the delivery fee', 'رأى رسوم التوصيل'],
+  order_placed: ['Placed an order', 'أرسل طلبًا'],
+};
+
+/** Route patterns from the customer app, in plain words. Unknown ones show as they are. */
+const SCREENS: Record<string, [string, string]> = {
+  '/tab/home': ['Home', 'الرئيسية'], '/tab/explore': ['Explore', 'استكشف'], '/tab/orders': ['My orders', 'طلباتي'],
+  '/tab/favorites': ['Favorites', 'المفضلة'], '/tab/profile': ['Profile', 'الحساب'], '/search': ['Search', 'البحث'],
+  '/vendors': ['Store list', 'قائمة المتاجر'], '/vendors/:id': ['Store page', 'صفحة المتجر'], '/products/:id': ['Item page', 'صفحة المنتج'],
+  '/catalog-products/:id': ['Item (all stores)', 'المنتج (كل المتاجر)'], '/cart': ['Cart', 'السلة'], '/checkout': ['Checkout', 'إتمام الطلب'],
+  '/checkout/address': ['Checkout address', 'عنوان الطلب'], '/hatly-service': ['Hatly / Wasaly request', 'طلب هاتلي / وصّلي'],
+  '/phone': ['Sign in (phone)', 'تسجيل الدخول (الهاتف)'], '/otp': ['Sign in (code)', 'تسجيل الدخول (الرمز)'],
+  '/orders/:id': ['Order details', 'تفاصيل الطلب'], '/orders/:id/tracking': ['Order tracking', 'تتبع الطلب'],
+  '/checkout/success/:orderId': ['Order placed', 'تم الطلب'], '/notifications': ['Notifications', 'الإشعارات'],
+  '/home/products/:kind': ['Home product list', 'قائمة منتجات الرئيسية'], '/profile/vouchers': ['My vouchers', 'قسائمي'],
+};
+
+function Journey({ d }: { d: any }) {
+  const { t, num } = useLang();
+  if (d.sessions === 0) {
+    return <p className="text-sm text-gray-500">{t('No app visits recorded yet. They start with customer app 1.25.0 (Android build 71 and the next iPhone build).', 'لا توجد زيارات مسجّلة بعد. تبدأ مع تطبيق العميل 1.25.0 (أندرويد 71 وإصدار الآيفون القادم).')}</p>;
+  }
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-gray-500">{t(`${num(d.sessions)} visits (Android ${num(d.androidSessions)}, iPhone ${num(d.iosSessions)}) by ${num(d.signedInCustomers)} signed-in customers and guests.`, `${num(d.sessions)} زيارة (أندرويد ${num(d.androidSessions)}، آيفون ${num(d.iosSessions)}) من ${num(d.signedInCustomers)} عميل مسجّل وزوار.`)}</p>
+      {d.steps.map((s: any) => (
+        <div key={s.step}>
+          <div className="flex justify-between text-sm"><span>{t(...(STEPS[s.step] ?? [s.step, s.step]))}</span><span>{num(s.sessions)} <span className="text-xs text-gray-500">{s.pctOfVisits == null ? '' : `${s.pctOfVisits}%`}</span></span></div>
+          <div className="h-2 rounded bg-gray-100"><div className="h-2 rounded bg-hatly-orange" style={{ width: `${Math.min(100, s.pctOfVisits ?? 0)}%` }} /></div>
+        </div>
+      ))}
+      <p className="text-xs text-gray-500">{t('A visit is one use of the app (a new one after 30 minutes away). Each step counts the visits that reached it.', 'الزيارة هي استخدام واحد للتطبيق (زيارة جديدة بعد 30 دقيقة من الغياب). كل خطوة تعدّ الزيارات التي وصلت إليها.')}</p>
+    </div>
+  );
+}
+
+function Screens({ rows }: { rows: any[] }) {
+  const { t, num } = useLang();
+  const sorted = [...rows].sort((a, b) => b.leftHere - a.leftHere);
+  return (
+    <div className="max-h-[420px] overflow-auto">
+      <table className="w-full text-sm">
+        <thead><tr className="border-b text-xs text-gray-500">
+          <th className="py-2 text-start">{t('Screen', 'الشاشة')}</th><th className="text-start">{t('Visits', 'الزيارات')}</th>
+          <th className="text-start">{t('Left here', 'غادروا هنا')}</th><th className="text-start">{t('Share', 'النسبة')}</th>
+        </tr></thead>
+        <tbody>
+          {sorted.map((r) => (
+            <tr key={r.screen} className="border-b">
+              <td className="py-1.5">{SCREENS[r.screen] ? t(...SCREENS[r.screen]) : <span dir="ltr" className="font-mono text-xs">{r.screen}</span>}</td>
+              <td>{num(r.sessions)}</td><td>{num(r.leftHere)}</td><td>{r.leftHerePct == null ? '—' : `${r.leftHerePct}%`}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-xs text-gray-500">{t('"Left here" = the last screen of a visit that placed no order. A high share on a store, item or checkout screen is worth a look.', '«غادروا هنا» = آخر شاشة في زيارة لم ينتج عنها طلب. النسبة العالية في صفحة متجر أو منتج أو إتمام الطلب تستحق المراجعة.')}</p>
     </div>
   );
 }

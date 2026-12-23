@@ -1,3 +1,4 @@
+import { AppEventsModule } from './modules/app-events/app-events.module';
 import { CustomerAppChannelGuard } from './modules/business-config/customer-app-channel.guard';
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
@@ -242,6 +243,7 @@ import { ProductRating } from './modules/ratings/entities/product-rating.entity'
     FavoritesModule,
     OffersModule,
     PromotionsModule,
+    AppEventsModule,
     SectorsModule,
     AddressesModule,
     ServiceAreasModule,

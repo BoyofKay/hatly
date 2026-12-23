@@ -6,6 +6,7 @@ import '../domain/order_tracking.dart';
 import '../domain/item_unavailability.dart';
 import '../../checkout/data/checkout_api.dart';
 import '../../checkout/domain/wasaly_consent.dart';
+import '../../../core/analytics/app_events.dart';
 
 /// Calls the real `/orders` endpoints implemented in this same phase
 /// (orders.controller.ts / customer-orders.service.ts) — every method
@@ -127,6 +128,7 @@ class OrdersApi {
       (dio) => dio.post('/orders', data: request.toJson(includeToken: true)),
       (data) {
         final order = data['data'] as Map<String, dynamic>;
+        AppEvents.instance.log('order_placed', props: {'orderId': order['id'], 'method': order['paymentMethod']});
         return CreatedOrderResult(
           id: order['id'] as String,
           orderNumber: order['orderNumber'] as String,

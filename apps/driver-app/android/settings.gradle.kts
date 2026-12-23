@@ -23,6 +23,8 @@ plugins {
     id("org.jetbrains.kotlin.android") version "2.4.0" apply false
     // Firebase (push). Only APPLIED by app/build.gradle.kts when android/app/google-services.json exists — see docs/launch/RELEASE_SIGNING_AND_FIREBASE.md.
     id("com.google.gms.google-services") version "4.5.0" apply false
+    // Crash reports (owner 2026-12-23): applied with google-services only, by app/build.gradle.kts.
+    id("com.google.firebase.crashlytics") version "3.0.8" apply false
 }
 
 include(":app")

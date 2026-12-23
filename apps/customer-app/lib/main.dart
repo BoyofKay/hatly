@@ -25,6 +25,9 @@ import 'shared_widgets/home_hero_artwork.dart';
 import 'features/home/data/home_banners_providers.dart';
 import 'features/home/presentation/widgets/home_search_entry.dart';
 import 'features/shell/presentation/shell_tab_provider.dart';
+import 'core/analytics/app_events_provider.dart';
+import 'dart:async';
+import 'core/error/crash_reports.dart';
 
 /// Customer Push Notifications — background state. Runs in a separate
 /// background isolate with NO access to this app's Riverpod
@@ -55,6 +58,8 @@ Future<void> main() async {
 Future<void> _start() async {
   WidgetsFlutterBinding.ensureInitialized();
   AppIdentity.build(); // read once, early, so requests carry the app channel header (never awaited)
+  // Crash reports (owner 2026-12-23): started without waiting, so the first screen is never delayed.
+  unawaited(CrashReports.start(app: AppIdentity.channel, environment: kApiBaseUrl.contains('api-sales') ? 'qa' : 'production'));
   try {
     // Must be registered before runApp() per firebase_messaging's own
     // contract. Wrapped defensively — same "never block app startup"
@@ -91,6 +96,7 @@ class HatlyCustomerApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
+    ref.watch(appEventsProvider); // owner 2026-12-23: journey events (core/analytics/app_events.dart)
     final banners = ref.watch(homeBannersProvider).valueOrNull ?? const [];
     final shellTab = ref.watch(shellTabIndexProvider);
     final homeScrolled = ref.watch(homeHeroScrolledProvider);

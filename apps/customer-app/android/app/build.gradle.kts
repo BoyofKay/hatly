@@ -19,6 +19,8 @@ val googleServices = file("google-services.json")
 val firebaseKnowsQa = googleServices.exists() && googleServices.readText().contains("\"dev.hatly.customer.qa\"")
 if (googleServices.exists() && (!hatlyQa || firebaseKnowsQa)) {
     apply(plugin = "com.google.gms.google-services")
+    // Crash reports (owner 2026-12-23): Crashlytics needs its build id, added by its plugin; only where Firebase is configured.
+    apply(plugin = "com.google.firebase.crashlytics")
 }
 
 // The Google Maps SDK key (production-readiness slice — see docs/PRODUCT_DECISIONS.md "Google Maps key architecture").
