@@ -1,6 +1,6 @@
 /**
  * The Admin navigation, as in the approved reference (`docs/transformation/reference/admin-vendor-reference.jpg`): flat sections in the
- * sidebar (owner order 2026-11-22: Home, Orders, Delivery, Customers, Settlements, Stores, Products, Offers, Reports, Settings); each section's pages are tabs at the top
+ * sidebar (owner order 2026-11-22: Home, Orders, Delivery, Customers, Settlements, Stores, Products, Offers, Insights, Reports, Settings); each section's pages are tabs at the top
  * of the page, so every existing page stays one click away. `perms` = the admin needs ANY of them to SEE the link (a UX filter only — the backend
  * enforces every route); a section shows when at least one of its pages does, and opens its first visible page. `match` adds address prefixes
  * that belong to the section without being a tab (detail pages). Labels are English/Arabic pairs; existing page link names are kept.
@@ -138,6 +138,13 @@ export const NAV: NavGroup[] = [
       { href: '/audiences', en: 'Audiences', ar: 'الجمهور', perms: P.marketing },
       { href: '/campaigns', en: 'Campaigns', ar: 'الحملات', perms: P.marketing },
       { href: '/growth', en: 'Growth', ar: 'النمو', perms: P.marketing },
+    ],
+  },
+  {
+    // Owner 2026-12-23: analytics plan phase 1, a section of its own just before Reports.
+    id: 'insights', en: 'Insights', ar: 'التحليلات', icon: 'trend',
+    items: [
+      { href: '/analytics', en: 'Insights', ar: 'التحليلات', perms: ['VIEW_REPORTS'] },
     ],
   },
   {

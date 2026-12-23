@@ -36,7 +36,7 @@ test.describe('Admin navigation', () => {
   test('the sidebar is in the owner\'s order', async ({ page }) => {
     await page.goto('/home');
     const names = await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('link').allInnerTexts();
-    const order = ['Home', 'Orders', 'Delivery', 'Customers', 'Settlements', 'Stores', 'Products', 'Offers', 'Reports', 'Settings'];
+    const order = ['Home', 'Orders', 'Delivery', 'Customers', 'Settlements', 'Stores', 'Products', 'Offers', 'Insights', 'Reports', 'Settings'];
     const seen = names.map((n) => n.trim().replace(/\s*\d+$/, '')).filter((n) => order.includes(n));
     expect(seen).toEqual(order);
   });
