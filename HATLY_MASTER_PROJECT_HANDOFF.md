@@ -52,6 +52,14 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 21:56 UTC — PRODUCTION RELEASE of main `ab32c2e8` (owner: "push the order revamp to the prod now and any other updates on the QA")
+- Contents: Order revamp / Operations Workspace (#158, #161–#164), events-report ops action (#159), customer app route-tracking fix (#160), per-product flash-sale prices (#165, already live since 20:12), broadcast link picker (#168, PD-057), release records (#166, #167). Approved version: main `ab32c2e8` (the `approved-2026-12-23` tag could not be pushed from the agent session; create it from this SHA if wanted).
+- Production: ops run 51446675882 (ops commit `8f2d110e`), backup `hatly-prod-20261223T215515Z.dump` (restore drill OK; off-site backup still not configured). Pending migrations: 0. Backend errors after the switch: 0; health 200.
+- Rollback target: `20261223T200912Z-47ea3f1aac55` (no migrations in this release).
+- App builds from `ab32c2e8`: customer **1.26.0+73** — QA run 51438281053 (`customer-qa-v1.26.0-b73`), Production run 51446806710 (`customer-app-v1.26.0-b73`: aab + apk, Firebase + Crashlytics), iOS provider archive run 51446811913 (`hatly-ios-provider-1.26.0+73`; the `INTERNAL-dsyms` artifact is not for the provider). Driver app unchanged (1.9.0+43).
+- Insights journey check (events-report run 51447838508): 42 of 44 app orders in 2 days came from old builds (Android 64, iOS 60) that send no events; Android 1.25.0 (71) does not report store / item screens (fixed from 1.25.1). Numbers fill in as customers update.
+- Owner to do: upload 1.26.0+73 to Play, then ask to raise the minimum customer app version (planned 2026-12-24); send the iOS 1.26.0 package to the provider; return the repository to private; after UAT of the link picker, ask to remove the menus' "Copy app link" buttons (the Stores one copies the company id and opens "not found").
+
 ### 2026-12-23 20:12 UTC — PRODUCTION RELEASE of branch `iteration/2026-12-23-multi-product-offers` `422ea875` WITHOUT the QA order revamp (owner: "deploy it to the production without deploying the other order revamp in the QA"; PR #165, PD-056)
 - What: one flash-sale offer for several products, each with its own price after discount or its own % off; admin New offer / Edit get a product tick list and a "Price for each product" box (EN/AR). Server-only for customers.
 - Source: the branch was made from `ff10a83e` (the previous Production release) so Production did **not** receive the order revamp (#158, #161–#164) that is on `main` / QA. PR #165 merged into `main` as `abee32b0` for QA and future releases. Deployed with `production-ops.yml` workflow_dispatch on that branch.
