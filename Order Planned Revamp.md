@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-23 • **Product:** Hatly • **Target:** QA Admin panel only  
 **Baseline:** main `e908508e2815acc9e2bf81e20f7e0f9c66203b1f`  
-**Status:** Planned — implementation and QA evidence must be recorded separately; this document is not proof of deployment.
+**Status:** Implemented and deployed to QA on 2026-12-23 (technical release checks passed; owner UAT pending). See §9 for evidence and outstanding acceptance verification.
 
 ## 1. Purpose and non-negotiable principles
 
@@ -106,8 +106,8 @@ One shared OrderDetailView for drawer and full page. Prioritize a compact order 
 - Implementation candidate: active Workspace queue filters (including independent pricing, transfer, store, dispatch, and exception facts), driver perspective, shared direct transfer/exception dialogs, shared order-detail tabs and drawer, grouped Workspace/Outcomes/All Orders/Payment Records navigation, terminal outcome history, separate failed-delivery and refund-request/record views. Existing legacy routes retained. Backend changes are read-only; no migration or financial/transition changes.
 - Implementation choices: keep the existing store and Control Tower views as Workspace subpages rather than rewrite them; keep All Orders' existing advanced filters/actions; Overview retains the complete detail for compatibility, other tabs focus the same shared data and actions. Customer contact/PII remains in the authorized existing detail/transfer/exception views, not a new broad board data field. Use existing transfer verification evidence/context only (no new bank-proof storage). The board's bounded counts represent visible active records; outcome counts are open work records, not distinct orders.
 - Local verification: dashboard and backend typecheck PASS; dashboard unit 108/108 PASS; backend unit 2743/2743 PASS. Existing dashboard build passed during development; final build/checks recorded with candidate. Added focused queue unit and real-HTTP E2E regression; updated navigation tests to reflect the revised IA. Full isolated DB/Playwright E2E execution and owner visual/RTL workflow UAT still required; this environment has no local PostgreSQL/Redis test services. No production release or changed live data.
-- PR / checks: pending.
-- QA workflow / release: pending.
+- PR / checks: [#158](https://github.com/BoyofKay/hatly/pull/158) merged once to main at `e4281db77d2d3b17438539f9c25af88a2934f724`. [CI run 51355391583](https://github.com/BoyofKay/hatly/actions/runs/51355391583) PASS: backend typecheck/unit/build, dashboard typecheck/unit, PostgreSQL/Redis integration. Local final backend/dashboard builds and backend lint PASS; no mobile jobs required. Advisory backend HTTP E2E and authenticated browser/RTL UAT were not run.
+- QA workflow / release: [51356107192](https://github.com/BoyofKay/hatly/actions/runs/51356107192) PASS at 14:31 UTC; QA-only `qa-update` from request commit `45f09f03356af67945b76c6817bf8401bb235d91` pinned to merged source. Release `20261223T142817Z-f73415321ff9`; QA health reported OK and exact release/environment; QA dashboard returned 307 (redirect), Production API 200 and admin 307 (read-only checks). QA data/uploads/queues/sign-ins kept, QA snapshot `sales-20261223T142828Z.dump`, no pending migrations. QA dashboard: https://sales.hatly.dev/. Existing flows require owner UAT; no authenticated UI smoke test was performed.
 - Owner UAT: pending.
 - Production: not authorized.
 

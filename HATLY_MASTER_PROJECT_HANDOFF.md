@@ -52,6 +52,12 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 14:31 UTC — QA ONLY: Order Planned Revamp (PR #158; owner requested one iteration)
+- Specification committed first: [Order Planned Revamp.md](Order%20Planned%20Revamp.md) (`247f19a7`); implementation merged at `e4281db77d2d3b17438539f9c25af88a2934f724`. Active dispatch, transfer verification, store fulfilment and exceptions in Operations Workspace; failed deliveries/refunds under Order Outcomes; All Orders and Payment Records retained. Shared detail/actions and legacy routes; no new order or financial transitions.
+- CI [51355391583](https://github.com/BoyofKay/hatly/actions/runs/51355391583) PASS (backend/dashboard checks + PostgreSQL/Redis integration); local backend 2,743 and dashboard 108 unit tests passed, typecheck/build and backend lint passed. Advisory HTTP E2E and authenticated visual/RTL UAT not executed.
+- QA [51356107192](https://github.com/BoyofKay/hatly/actions/runs/51356107192) PASS: `ACTION=qa-update`, request commit `45f09f03356af67945b76c6817bf8401bb235d91`, deployed QA release **`20261223T142817Z-f73415321ff9`**. API reported OK with exact QA release; dashboard 307 (redirect), Production health/API 200 and admin 307 (read-only). QA data/uploads/queues/sign-ins preserved, snapshot `sales-20261223T142828Z.dump` and uploads snapshot; no migrations pending. Recovery: use the pre-update QA snapshot and prior QA image/release after confirming exact rollback target; Production untouched.
+- [QA admin](https://sales.hatly.dev/) ready for owner UAT using plan §7; no authenticated visual acceptance yet. No mobile artifacts, Production deploy, approval tag or data refresh. Return repo to normal private visibility when no other authorized jobs are running.
+
 ### 2026-12-23 10:40 UTC — PRODUCTION RELEASE of main `ff10a83e` (owner: "Deploy and build"; PR #154 Insights, PR #155 journey events + Crashlytics, PD-055)
 - QA first: run 51297732572 (Insights, release `20261223T092710Z-e4e26b24eb1e`), run 51306907777 (journey events, release `20261223T101454Z-82eef7fa0b29`; live event accepted).
 - Production: run 51311180842, release **`20261223T103712Z-aa9fbc7832d1`**, backup `hatly-prod-20261223T103913Z.dump` + uploads backup (off-site backup still not configured). Migration applied: `1700014700000-AppEvents` (additive). Health 200; `POST /app-events` answers 202.
