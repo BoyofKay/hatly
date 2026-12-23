@@ -18,6 +18,7 @@ import {
 } from '../../../lib/api/admin-offers';
 import { apiErrorMessage } from '../../../lib/api/errors';
 import { OfferTools } from '../../../components/marketing/OfferTools';
+import { OfferProductPrices, type PriceRows, allPriced, pricesFromRows } from '../../../components/marketing/OfferProductPrices';
 import { useLang } from '../../../lib/ui/lang';
 import { usePermissions } from '../../../lib/ui/permissions';
 
@@ -60,7 +61,8 @@ export default function AdminOffersPage() {
   const [startAt, setStartAt] = useState('');
   const [endAt, setEndAt] = useState('');
   const [targetingMode, setTargetingMode] = useState<'BRANCH_WIDE' | 'PRODUCT' | 'CATEGORY'>('BRANCH_WIDE');
-  const [targetProductId, setTargetProductId] = useState('');
+  const [targetProductIds, setTargetProductIds] = useState<string[]>([]);
+  const [priceRows, setPriceRows] = useState<PriceRows>({}); // PD-056: each product's own sale price / % off
   const [targetCategoryId, setTargetCategoryId] = useState('');
   const [perCustomerLifetimeLimit, setPerCustomerLifetimeLimit] = useState('');
   const [totalAllocationLimit, setTotalAllocationLimit] = useState('');
@@ -112,7 +114,8 @@ export default function AdminOffersPage() {
     setStartAt('');
     setEndAt('');
     setTargetingMode('BRANCH_WIDE');
-    setTargetProductId('');
+    setTargetProductIds([]);
+    setPriceRows({});
     setTargetCategoryId('');
     setPerCustomerLifetimeLimit('');
     setTotalAllocationLimit('');
@@ -123,7 +126,7 @@ export default function AdminOffersPage() {
   // Offer limits count pieces, or GRAMS for products sold by weight. Work out which applies from the targeted products so the admin types
   // pieces or kg (with decimals) — never grams. A mix of both cannot share one limit number.
   const targeted = (products ?? []).filter((p) =>
-    targetingMode === 'PRODUCT' ? p.id === targetProductId : targetingMode === 'CATEGORY' ? p.categoryId === targetCategoryId : true,
+    targetingMode === 'PRODUCT' ? targetProductIds.includes(p.id) : targetingMode === 'CATEGORY' ? p.categoryId === targetCategoryId : true,
   );
   const limitUnit: 'PIECE' | 'WEIGHT' | 'MIXED' = targeted.length > 0 && targeted.every((p) => p.pricingUnit === 'WEIGHT') ? 'WEIGHT' : targeted.some((p) => p.pricingUnit === 'WEIGHT') ? 'MIXED' : 'PIECE';
   const limitLabel = limitUnit === 'WEIGHT' ? '(kg, e.g. 0.5 or 3.5)' : limitUnit === 'MIXED' ? '(pieces — items sold by weight need their own offer)' : '(pieces)';
@@ -144,6 +147,14 @@ export default function AdminOffersPage() {
       setCreateError(limitUnit === 'WEIGHT' ? tl("Enter the limits in kg, e.g. 0.5, 1 or 3.5 (up to 3 decimals).", "أدخل الحدود بالكيلوجرام، مثل 0.5 أو 1 أو 3.5 (حتى 3 منازل عشرية).") : tl("Enter the limits as whole numbers of pieces.", "أدخل الحدود كعدد صحيح من القطع."));
       return;
     }
+    if (targetingMode === 'PRODUCT' && targetProductIds.length === 0) {
+      setCreateError(tl('Tick at least one product.', 'اختر منتجًا واحدًا على الأقل.'));
+      return;
+    }
+    const pickedForPrices = mechanism === 'FLASH_SALE' && targetingMode === 'PRODUCT' ? targetProductIds : [];
+    const own = pricesFromRows(priceRows, pickedForPrices, products ?? []);
+    if (!own.ok) { setCreateError(tl(own.error[0], own.error[1])); return; }
+    const everyProductPriced = allPriced(priceRows, pickedForPrices);
     setIsCreating(true);
     setCreateError(null);
     try {
@@ -154,7 +165,7 @@ export default function AdminOffersPage() {
         mechanism,
         startAt: new Date(startAt).toISOString(),
         endAt: new Date(endAt).toISOString(),
-        productIds: targetingMode === 'PRODUCT' && targetProductId ? [targetProductId] : undefined,
+        productIds: targetingMode === 'PRODUCT' && targetProductIds.length > 0 ? targetProductIds : undefined,
         categoryIds: targetingMode === 'CATEGORY' && targetCategoryId ? [targetCategoryId] : undefined,
         perCustomerLifetimeLimit: toLimit(perCustomerLifetimeLimit) ?? undefined,
         totalAllocationLimit: toLimit(totalAllocationLimit) ?? undefined,
@@ -172,7 +183,10 @@ export default function AdminOffersPage() {
         input.getQuantity = Number(getQuantity);
         input.getDiscountPercent = Number(getDiscountPercent);
       } else {
-        input.specialPriceMinor = Math.round(Number(specialPrice) * 100);
+        // PD-056: the offer price is for the products without their own; not needed when every product has its own
+        if (specialPrice.trim()) input.specialPriceMinor = Math.round(Number(specialPrice) * 100);
+        else if (!everyProductPriced) { setCreateError(tl('Enter the offer price, or give every product its own price.', 'أدخل سعر العرض، أو حدّد لكل منتج سعره.')); return; }
+        if (own.prices.length > 0) input.productPrices = own.prices;
       }
 
       await createOffer(input);
@@ -205,8 +219,10 @@ export default function AdminOffersPage() {
 
   function targetingSummary(offer: Offer): string {
     if (offer.productIds.length > 0) {
-      const p = products?.find((pr) => pr.id === offer.productIds[0]);
-      return tl(`Product: ${p?.name ?? offer.productIds[0]}`, `المنتج: ${p?.nameAr || p?.name || offer.productIds[0]}`);
+      const names = offer.productIds.map((id) => products?.find((pr) => pr.id === id));
+      const en = names.map((p, i) => p?.name ?? offer.productIds[i]).join(', ');
+      const ar = names.map((p, i) => p?.nameAr || p?.name || offer.productIds[i]).join('، ');
+      return offer.productIds.length === 1 ? tl(`Product: ${en}`, `المنتج: ${ar}`) : tl(`Products: ${en}`, `المنتجات: ${ar}`);
     }
     if (offer.categoryIds.length > 0) {
       const c = categories?.find((cat) => cat.id === offer.categoryIds[0]);
@@ -231,6 +247,16 @@ export default function AdminOffersPage() {
       const value =
         offer.discountType === 'PERCENTAGE' ? `${((offer.discountValue ?? 0) / 100).toFixed(0)}%` : formatMinor(offer.discountValue);
       return tl(`${value} off eligible products`, `خصم ${value} على المنتجات المؤهلة`);
+    }
+    const own = offer.productPrices ?? [];
+    if (own.length > 0) {
+      const shown = own.map((pp) => {
+        const p = products?.find((pr) => pr.id === pp.productId);
+        const v = pp.specialPriceMinor != null ? formatMinor(pp.specialPriceMinor) : `-${pp.discountPercent}%`;
+        return { en: `${p?.name ?? '…'} ${v}`, ar: `${p?.nameAr || p?.name || '…'} ${v}` };
+      });
+      const rest = offer.specialPriceMinor != null ? tl(`; others ${formatMinor(offer.specialPriceMinor)}`, `؛ الباقي ${formatMinor(offer.specialPriceMinor)}`) : '';
+      return tl(`Special prices: ${shown.map((x) => x.en).join(', ')}`, `أسعار خاصة: ${shown.map((x) => x.ar).join('، ')}`) + rest;
     }
     return tl(`Special Price ${formatMinor(offer.specialPriceMinor)}`, `السعر الخاص ${formatMinor(offer.specialPriceMinor)}`);
   }
@@ -332,23 +358,24 @@ export default function AdminOffersPage() {
                   className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
                 >
                   <option value="BRANCH_WIDE">{tl("Branch-wide (applies to every product)", "الفرع بالكامل (يشمل كل المنتجات)")}</option>
-                  <option value="PRODUCT">{tl("Specific Product", "منتج محدد")}</option>
+                  <option value="PRODUCT">{tl("Specific products", "منتجات محددة")}</option>
                   <option value="CATEGORY">{tl("Specific Category", "قسم محدد")}</option>
                 </select>
                 {targetingMode === 'PRODUCT' && (
-                  <select
-                    value={targetProductId}
-                    onChange={(e) => setTargetProductId(e.target.value)}
-                    required
-                    className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
-                  >
-                    <option value="">{tl("Select a product…", "اختر منتجًا…")}</option>
+                  <div className="mt-1 max-h-56 space-y-1 overflow-y-auto rounded-lg border border-gray-300 bg-white p-2 text-sm" data-testid="offer-target-products">
+                    {(products ?? []).length === 0 && <p className="text-xs text-gray-500">{tl('This branch has no products.', 'لا توجد منتجات في هذا الفرع.')}</p>}
                     {products?.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name}
-                      </option>
+                      <label key={p.id} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={targetProductIds.includes(p.id)}
+                          onChange={() => setTargetProductIds((ids) => (ids.includes(p.id) ? ids.filter((x) => x !== p.id) : [...ids, p.id]))}
+                        />
+                        <span className="min-w-0 truncate">{p.name}{p.nameAr ? <span className="text-gray-500"> · <bdi dir="rtl">{p.nameAr}</bdi></span> : null}</span>
+                        <bdi dir="ltr" className="ms-auto text-xs text-gray-500">{formatMinor(p.priceMinor)}</bdi>
+                      </label>
                     ))}
-                  </select>
+                  </div>
                 )}
                 {targetingMode === 'CATEGORY' && (
                   <select
@@ -439,16 +466,26 @@ export default function AdminOffersPage() {
                       </p>
                     </div>
                   ) : (
-                  <div>
-                    <label className="block text-sm font-medium">{tl("Special Price (EGP)", "السعر الخاص (ج.م)")}</label>
-                    <input
-                      type="number"
-                      value={specialPrice}
-                      onChange={(e) => setSpecialPrice(e.target.value)}
-                      required
-                      min="0"
-                      className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
-                    />
+                  <div className="space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium">
+                        {targetingMode === 'PRODUCT' && targetProductIds.length > 0
+                          ? tl('Offer price (EGP) — for products without their own price', 'سعر العرض (ج.م) — للمنتجات التي ليس لها سعر خاص')
+                          : tl("Special Price (EGP)", "السعر الخاص (ج.م)")}
+                      </label>
+                      <input
+                        type="number"
+                        value={specialPrice}
+                        onChange={(e) => setSpecialPrice(e.target.value)}
+                        required={!(targetingMode === 'PRODUCT' && allPriced(priceRows, targetProductIds))}
+                        min="0"
+                        step="0.01"
+                        className="mt-1 w-full min-h-[40px] rounded-lg border px-3 py-1.5 text-sm border-gray-300 bg-white shadow-sm focus:border-hatly-orange focus:outline-none focus:ring-2 focus:ring-hatly-orange/30 disabled:bg-gray-100"
+                      />
+                    </div>
+                    {targetingMode === 'PRODUCT' && (
+                      <OfferProductPrices productIds={targetProductIds} products={products ?? []} rows={priceRows} onChange={setPriceRows} />
+                    )}
                   </div>
                   )}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { DataSource, EntityManager, In } from 'typeorm';
 import { Offer } from './entities/offer.entity';
 import { OfferProduct } from './entities/offer-product.entity';
+import type { OfferProductPriceDto } from './dto/create-offer.dto';
 import { OfferCategory } from './entities/offer-category.entity';
 import { Product } from '../products/entities/product.entity';
 import { ProductCategory } from '../products/entities/product-category.entity';
@@ -27,6 +28,9 @@ import { CreateOfferDto } from './dto/create-offer.dto';
  * same time) by resolving the new offer's target product set and
  * checking for any overlapping active offer of the OPPOSITE mechanism.
  */
+/** An offer with its targets and (PD-056) each product's own flash-sale price or % off. */
+export type OfferView = Offer & { productIds: string[]; categoryIds: string[]; productPrices: OfferProductPriceDto[] };
+
 @Injectable()
 export class AdminOffersService {
   constructor(private readonly dataSource: DataSource) {}
@@ -41,7 +45,7 @@ export class AdminOffersService {
    * excluded. Before its first use everything can change; once used, the kind of offer (mechanism), percent-vs-fixed and the store stay
    * (that would be a different offer — clone it), and everything else applies to future orders only (each order keeps its own discount).
    */
-  async updateRules(id: string, input: Partial<CreateOfferDto>): Promise<Offer & { productIds: string[]; categoryIds: string[] }> {
+  async updateRules(id: string, input: Partial<CreateOfferDto>): Promise<OfferView> {
     const current = await this.getOne(id);
     // Checked inside the save transaction with the offer row locked, so a checkout cannot record the first use in between.
     const guard = async (m: EntityManager) => {
@@ -89,8 +93,15 @@ export class AdminOffersService {
       getDiscountPercent: current.getDiscountPercent ?? undefined,
       productIds: current.productIds,
       categoryIds: current.categoryIds,
+      productPrices: current.productPrices,
       ...Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)),
     } as CreateOfferDto;
+    // PD-056: a product taken out of the offer loses its own price (unless the edit sends the prices itself)
+    if (input.productIds !== undefined && input.productPrices === undefined) {
+      merged.productPrices = (current.productPrices ?? []).filter((pp) => input.productIds!.includes(pp.productId));
+    }
+    // the shared price may be cleared (null) when every product has its own; stored as "none"
+    if ((input as any).specialPriceMinor === null) merged.specialPriceMinor = undefined;
     // "no coupon" is sent as an empty string / null
     if ((input as any).couponCode === null || (input as any).couponCode === '') merged.couponCode = undefined;
     // switching away from SHARED drops the store's percentage
@@ -128,6 +139,16 @@ export class AdminOffersService {
             message: 'One or more targeted Products do not belong to this Vendor Branch.',
             details: { code: 'PRODUCT_BRANCH_MISMATCH' },
           });
+        }
+        // PD-056: a product's own sale price must be below its price, or the customer would see no discount.
+        for (const own of dto.productPrices ?? []) {
+          const product = products.find((p) => p.id === own.productId);
+          if (own.specialPriceMinor != null && product && product.priceMinor != null && own.specialPriceMinor >= Number(product.priceMinor)) {
+            throw new BadRequestException({
+              message: `The price after discount for "${product.name}" must be below its price (${Number(product.priceMinor) / 100}).`,
+              details: { code: 'OFFER_PRICE_NOT_BELOW_PRODUCT_PRICE', productId: product.id },
+            });
+          }
         }
       }
       if (categoryIds.length > 0) {
@@ -216,7 +237,7 @@ export class AdminOffersService {
           discountValue: dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT ? dto.discountValue : null,
           minimumEligibleSubtotalMinor: dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT ? dto.minimumEligibleSubtotalMinor ?? null : null,
           maximumDiscountMinor: dto.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT ? dto.maximumDiscountMinor ?? null : null,
-          specialPriceMinor: dto.mechanism === OfferMechanism.FLASH_SALE ? dto.specialPriceMinor : null,
+          specialPriceMinor: dto.mechanism === OfferMechanism.FLASH_SALE ? dto.specialPriceMinor ?? null : null, // PD-056: may be none
           buyQuantity: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.buyQuantity : null,
           getQuantity: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.getQuantity : null,
           getDiscountPercent: dto.mechanism === OfferMechanism.BUY_X_GET_Y ? dto.getDiscountPercent : null,
@@ -242,8 +263,18 @@ export class AdminOffersService {
         offer = await manager.save(Offer, manager.create(Offer, fields));
       }
 
+      const ownPrices = new Map((dto.mechanism === OfferMechanism.FLASH_SALE ? dto.productPrices ?? [] : []).map((p) => [p.productId, p]));
       for (const productId of productIds) {
-        await manager.save(OfferProduct, manager.create(OfferProduct, { offerId: offer.id, productId }));
+        const own = ownPrices.get(productId);
+        await manager.save(
+          OfferProduct,
+          manager.create(OfferProduct, {
+            offerId: offer.id,
+            productId,
+            specialPriceMinor: own?.specialPriceMinor ?? null,
+            discountPercent: own?.specialPriceMinor != null ? null : own?.discountPercent ?? null,
+          }),
+        );
       }
       for (const categoryId of categoryIds) {
         await manager.save(OfferCategory, manager.create(OfferCategory, { offerId: offer.id, productCategoryId: categoryId }));
@@ -301,9 +332,13 @@ export class AdminOffersService {
         });
       }
     } else if (dto.mechanism === OfferMechanism.FLASH_SALE) {
-      if (dto.specialPriceMinor === undefined) {
+      // PD-056: the shared special price may be left out only when EVERY product of the offer has its own price or % off (and the
+      // offer reaches no products through categories or the whole store, which would have no price).
+      const own = this.assertProductPricesValid(dto);
+      const everyProductPriced = (dto.productIds ?? []).length > 0 && (dto.categoryIds ?? []).length === 0 && (dto.productIds ?? []).every((id) => own.has(id));
+      if (dto.specialPriceMinor == null && !everyProductPriced) {
         throw new BadRequestException({
-          message: 'A Flash Sale offer requires specialPriceMinor.',
+          message: 'A Flash Sale offer needs a price after discount: one for all products, or one (or a % off) for each chosen product.',
           details: { code: 'MISSING_FLASH_SALE_FIELDS' },
         });
       }
@@ -319,6 +354,25 @@ export class AdminOffersService {
         });
       }
     }
+  }
+
+  /** PD-056: each own price is for one of the offer's chosen products, once, with exactly one of a price or a % off. */
+  private assertProductPricesValid(dto: CreateOfferDto): Map<string, OfferProductPriceDto> {
+    const own = new Map<string, OfferProductPriceDto>();
+    const chosen = new Set(dto.productIds ?? []);
+    for (const p of dto.productPrices ?? []) {
+      if (!chosen.has(p.productId)) {
+        throw new BadRequestException({ message: 'A product price was given for a product that is not in the offer.', details: { code: 'OFFER_PRICE_PRODUCT_NOT_IN_OFFER', productId: p.productId } });
+      }
+      if (own.has(p.productId)) {
+        throw new BadRequestException({ message: 'A product has two prices in this offer.', details: { code: 'OFFER_PRICE_DUPLICATE', productId: p.productId } });
+      }
+      if ((p.specialPriceMinor == null) === (p.discountPercent == null)) {
+        throw new BadRequestException({ message: 'Give each product either a price after discount or a % off (not both).', details: { code: 'OFFER_PRICE_ONE_OF', productId: p.productId } });
+      }
+      own.set(p.productId, p);
+    }
+    return own;
   }
 
   /** Raw targeting-row presence for an existing offer — used to determine "branch-wide" unambiguously, never inferred from a resolved product list's length. */
@@ -368,7 +422,7 @@ export class AdminOffersService {
    * OfferProduct/OfferCategory join rows into plain id arrays for
    * display.
    */
-  async listForBranch(vendorBranchId?: string): Promise<Array<Offer & { productIds: string[]; categoryIds: string[] }>> {
+  async listForBranch(vendorBranchId?: string): Promise<OfferView[]> {
     const offers = await this.dataSource.getRepository(Offer).find({
       where: vendorBranchId ? { vendorBranchId } : {},
       order: { createdAt: 'DESC' },
@@ -376,7 +430,7 @@ export class AdminOffersService {
     return Promise.all(offers.map((offer) => this.withTargeting(offer)));
   }
 
-  async getOne(id: string): Promise<Offer & { productIds: string[]; categoryIds: string[] }> {
+  async getOne(id: string): Promise<OfferView> {
     const offer = await this.dataSource.getRepository(Offer).findOne({ where: { id } });
     if (!offer) {
       throw new NotFoundException('Offer not found.');
@@ -384,7 +438,7 @@ export class AdminOffersService {
     return this.withTargeting(offer);
   }
 
-  private async withTargeting(offer: Offer): Promise<Offer & { productIds: string[]; categoryIds: string[] }> {
+  private async withTargeting(offer: Offer): Promise<OfferView> {
     const [products, categories] = await Promise.all([
       this.dataSource.getRepository(OfferProduct).find({ where: { offerId: offer.id } }),
       this.dataSource.getRepository(OfferCategory).find({ where: { offerId: offer.id } }),
@@ -393,6 +447,12 @@ export class AdminOffersService {
       ...offer,
       productIds: products.map((p) => p.productId),
       categoryIds: categories.map((c) => c.productCategoryId),
+      productPrices: products
+        .filter((p) => p.specialPriceMinor != null || p.discountPercent != null)
+        .map((p) => ({
+          productId: p.productId,
+          ...(p.specialPriceMinor != null ? { specialPriceMinor: Number(p.specialPriceMinor) } : { discountPercent: p.discountPercent! }),
+        })),
     };
   }
 

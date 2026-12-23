@@ -494,7 +494,7 @@ export class OrderCreationService {
             offerDiscountTypeSnapshot: offerPlan?.offer.discountType ?? null,
             offerDiscountValueSnapshot: offerPlan?.offer.discountValue ?? null,
             offerDiscountAmountMinor: offerPlan?.discountAmountMinor ?? null,
-            offerSpecialPriceMinorSnapshot: offerPlan?.offer.specialPriceMinor ?? null,
+            offerSpecialPriceMinorSnapshot: offerPlan ? (offerPlan.specialPriceMinor ?? offerPlan.offer.specialPriceMinor ?? null) : null, // PD-056: this product's own sale price
             offerMechanismSnapshot: offerPlan ? offerPlan.offer.mechanism : null,
           }),
         );
