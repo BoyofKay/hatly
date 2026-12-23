@@ -5,6 +5,7 @@ import '../../features/shell/presentation/shell_tab_provider.dart';
 import '../network/providers.dart';
 import '../routing/app_router.dart';
 import 'app_events.dart';
+import 'top_route.dart';
 
 const _tabNames = {
   ShellTab.home: 'home',
@@ -26,14 +27,12 @@ final appEventsProvider = Provider<AppEvents>((ref) {
 
   void report() {
     try {
-      final config = router.routerDelegate.currentConfiguration;
-      if (config.isEmpty) return;
-      final pattern = config.fullPath;
-      if (pattern == '/splash') return;
-      if (pattern == '/') {
+      final top = topRoute(router.routerDelegate.currentConfiguration);
+      if (top == null || top.pattern == '/splash') return;
+      if (top.pattern == '/') {
         events.screen('/tab/${_tabNames[ref.read(shellTabIndexProvider)] ?? 'home'}');
       } else {
-        events.screen(pattern, params: config.pathParameters);
+        events.screen(top.pattern, params: top.params);
       }
     } catch (_) {
       // analytics must never disturb navigation
