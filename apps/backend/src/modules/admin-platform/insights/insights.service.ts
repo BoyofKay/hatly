@@ -48,7 +48,7 @@ export class InsightsService {
               count(*) FILTER (WHERE status IN ('DELIVERED', 'COLLECTED'))::int AS delivered,
               count(*) FILTER (WHERE status = 'CANCELLED')::int AS cancelled,
               count(*) FILTER (WHERE status IN ('DELIVERED', 'COLLECTED') AND EXISTS (
-                SELECT 1 FROM orders x WHERE x.customer_id = o.customer_id AND x.external_kind IS NULL AND x.id <> o.id
+                SELECT 1 FROM orders x WHERE x.customer_id = o.customer_id AND x.external_kind IS NULL AND x.id <> o.id AND x.status <> 'CANCELLED'
                    AND x.created_at > o.created_at AND x.created_at <= o.created_at + interval '30 days'))::int AS reordered
          FROM o GROUP BY ROLLUP (service)`,
       p,
@@ -107,15 +107,17 @@ export class InsightsService {
          FROM orders o WHERE ${w.join(' AND ')} GROUP BY 1, 2`,
       p,
     );
-    // Drivers on shift: for every hour of the range, how many shifts overlapped it; then the average per weekday × hour.
+    // Drivers on shift: each shift is spread over the hours it touched (one pass over the shifts), then averaged per weekday × hour.
     const drivers: any[] = await this.ds.query(
-      `WITH h AS (SELECT gs AS starts FROM generate_series(($1::date)::timestamp AT TIME ZONE '${TZ}', (($2::date + 1)::timestamp AT TIME ZONE '${TZ}') - interval '1 hour', interval '1 hour') gs
-                   WHERE gs <= now()),
-            per AS (SELECT h.starts, (SELECT count(DISTINCT s.driver_id) FROM driver_shifts s
-                                        WHERE s.started_at < h.starts + interval '1 hour' AND coalesce(s.ended_at, now()) > h.starts) AS n FROM h)
-       SELECT extract(isodow FROM starts AT TIME ZONE '${TZ}')::int AS dow, extract(hour FROM starts AT TIME ZONE '${TZ}')::int AS hour,
-              round(avg(n)::numeric, 1)::float AS drivers
-         FROM per GROUP BY 1, 2`,
+      `WITH b AS (SELECT ($1::date)::timestamp AT TIME ZONE '${TZ}' AS lo, least(now(), (($2::date + 1)::timestamp AT TIME ZONE '${TZ}')) AS hi),
+            h AS (SELECT gs AS starts FROM b, generate_series(date_trunc('hour', b.lo), b.hi - interval '1 second', interval '1 hour') gs),
+            s AS (SELECT s.driver_id, greatest(s.started_at, b.lo) AS a, least(coalesce(s.ended_at, now()), b.hi) AS z
+                    FROM driver_shifts s, b WHERE s.started_at < b.hi AND coalesce(s.ended_at, now()) > b.lo),
+            on_shift AS (SELECT gs AS starts, count(DISTINCT s.driver_id) AS n
+                           FROM s, generate_series(date_trunc('hour', s.a), s.z - interval '1 microsecond', interval '1 hour') gs GROUP BY gs)
+       SELECT extract(isodow FROM h.starts AT TIME ZONE '${TZ}')::int AS dow, extract(hour FROM h.starts AT TIME ZONE '${TZ}')::int AS hour,
+              round(avg(coalesce(o.n, 0))::numeric, 1)::float AS drivers
+         FROM h LEFT JOIN on_shift o ON o.starts = h.starts GROUP BY 1, 2`,
       [r.from, r.to],
     );
     const key = (d: number, h: number) => `${d}-${h}`;
@@ -136,7 +138,7 @@ export class InsightsService {
     const rows: any[] = await this.ds.query(
       `SELECT z.id, z.name, z.name_ar, z.city, z.city_ar, count(*)::int AS orders, count(DISTINCT o.customer_id)::int AS customers,
               count(*) FILTER (WHERE o.status = 'CANCELLED')::int AS cancelled, count(*) FILTER (WHERE ${DONE})::int AS delivered,
-              round(avg(o.delivery_fee_minor))::bigint AS avg_fee
+              round(avg(o.delivery_fee_minor) FILTER (WHERE ${DONE}))::bigint AS avg_fee
          FROM orders o LEFT JOIN delivery_zones z ON z.id::text = o.delivery_address_snapshot->>'deliveryZoneId'
         WHERE ${w.join(' AND ')}
         GROUP BY z.id, z.name, z.name_ar, z.city, z.city_ar ORDER BY orders DESC LIMIT 200`,

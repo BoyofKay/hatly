@@ -71,7 +71,17 @@ describe('E2E — Insights dashboards', () => {
   });
 
   it('heatmap: 7 × 24 cells with orders and drivers on shift', async () => {
+    // a 3-hour shift 8 days ago (Cairo 10:00–13:00): that weekday shows 1 driver at 10, 11 and 12, none at 13
+    const d = await s.driver({ lat: 30.42, lng: 31.56 });
+    await world.ds.query(
+      `INSERT INTO driver_shifts (driver_id, started_at, ended_at) VALUES ($1, (((now() AT TIME ZONE 'Africa/Cairo')::date - 8)::timestamp + interval '10 hours') AT TIME ZONE 'Africa/Cairo', (((now() AT TIME ZONE 'Africa/Cairo')::date - 8)::timestamp + interval '13 hours') AT TIME ZONE 'Africa/Cairo')`,
+      [d.driverId],
+    );
+    const [{ dow }] = await world.ds.query(`SELECT extract(isodow FROM (now() AT TIME ZONE 'Africa/Cairo')::date - 8)::int AS dow`);
     const h = expectData<any>(await get('/admin/insights/heatmap'));
+    const at = (hour: number) => h.cells.find((c: any) => c.weekday === dow && c.hour === hour).driversOnShift;
+    expect(at(10)).toBeGreaterThanOrEqual(0.2); // averaged over the weeks in the range: at least 1 of ~5 such hours
+    expect(at(12)).toBe(at(10));
     expect(h.cells).toHaveLength(168);
     expect(h.cells.reduce((t: number, c: any) => t + c.orders, 0)).toBeGreaterThanOrEqual(1);
     expect(h.cells[0]).toEqual(expect.objectContaining({ weekday: 1, hour: 0, driversOnShift: expect.any(Number) }));

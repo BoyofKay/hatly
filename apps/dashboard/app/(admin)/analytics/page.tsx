@@ -52,7 +52,7 @@ export default function InsightsPage() {
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <thead><tr className="border-b text-start text-xs text-gray-500">
-                    <th className="py-2 text-start">{t('Service', 'الخدمة')}</th><th className="text-start">{t('Placed', 'طلبات')}</th><th className="text-start">{t('Accepted by store', 'قبلها المتجر')}</th>
+                    <th className="py-2 text-start">{t('Service', 'الخدمة')}</th><th className="text-start">{t('Placed', 'طلبات')}</th><th className="text-start">{t('Accepted', 'تم قبوله')}</th>
                     <th className="text-start">{t('Delivered', 'تم التوصيل')}</th><th className="text-start">{t('Cancelled', 'ملغاة')}</th><th className="text-start">{t('Ordered again in 30 days', 'طلبوا مرة أخرى خلال 30 يومًا')}</th>
                   </tr></thead>
                   <tbody>
@@ -190,7 +190,7 @@ function Zones({ rows }: { rows: any[] }) {
       <table className="w-full text-sm">
         <thead><tr className="border-b text-xs text-gray-500">
           <th className="py-2 text-start">{t('Neighborhood', 'الحي')}</th><th className="text-start">{t('Orders', 'الطلبات')}</th><th className="text-start">{t('Customers', 'العملاء')}</th>
-          <th className="text-start">{t('Cancelled', 'ملغاة')}</th>{showFee && <th className="text-start">{t('Avg. fee', 'متوسط الرسوم')}</th>}
+          <th className="text-start">{t('Cancelled', 'ملغاة')}</th>{showFee && <th className="text-start">{t('Avg. fee (delivered)', 'متوسط الرسوم (المسلّمة)')}</th>}
         </tr></thead>
         <tbody>
           {rows.map((r) => (
