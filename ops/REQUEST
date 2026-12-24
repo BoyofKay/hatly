@@ -1,3 +1,3 @@
-# qa-update for PR 176 (main 106390e2)
-ACTION=qa-update
+# Production: PD-058, PR 173-176 (offers page, auto messages, checkout polish, promo limit 10), owner approved 2026-12-24
+ACTION=deploy
 ARG=
