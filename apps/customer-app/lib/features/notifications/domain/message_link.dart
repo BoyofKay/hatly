@@ -20,13 +20,16 @@ String? messageLinkRoute(String? link) {
       return '/hatly-service?type=deliver'; // Wasaly: deliver to a place
     case 'addresses':
       return '/profile/addresses';
+    case 'cart':
+      return '/cart'; // a cart reminder (PD-059)
   }
   const uuid =
       r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
   // A store's menu opened on one of its categories: category/<branch id>/<category id>.
   final c = RegExp('^category/($uuid)/($uuid)\$').firstMatch(v);
   if (c != null) return '/vendors/${c.group(1)}?category=${c.group(2)}';
-  final m = RegExp('^(order|vendor|sector|offer|product)/($uuid)\$').firstMatch(v);
+  final m =
+      RegExp('^(order|vendor|sector|offer|product)/($uuid)\$').firstMatch(v);
   if (m == null) return null;
   final id = m.group(2)!;
   switch (m.group(1)) {

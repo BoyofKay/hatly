@@ -24,10 +24,8 @@ class CheckoutDeliverySection extends StatelessWidget {
     final p = context.palette;
     final isPickup = quote.fulfillment?.isPickup ?? false;
     final feeMinor = delivery.feeMinor;
-    final hasDetails = delivery.hasBreakdown ||
-        delivery.hatlyService != null ||
-        (delivery.pricedByZone && delivery.deliveryZone != null) ||
-        quote.vendors.any((v) => v.name != null);
+    final hasDetails = quote.vendors.any((v) => v.name != null);
+    final feeDiscountMinor = quote.deliveryFeeDiscountMinor;
 
     return HatlySection(
       title: isPickup
@@ -76,52 +74,39 @@ class CheckoutDeliverySection extends StatelessWidget {
                                 style: context.type.small))
                         // Flexible: a Hatly Service charge can be a large number (e.g. 1,105.85) and, at large text sizes on a narrow
                         // screen, an unconstrained fee next to its label overflowed the row.
-                        : Flexible(
-                            child: LtrText(formatMinorUnits(feeMinor, context),
-                                key: const Key('checkout-delivery-fee'),
-                                style: context.type.body
-                                    .copyWith(fontWeight: FontWeight.w600)),
-                          ),
+                        : feeDiscountMinor > 0
+                            // Same as the totals: the old fee crossed out, the discounted fee in green.
+                            ? Wrap(
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: HatlySpacing.xs,
+                                children: [
+                                  LtrText(
+                                      formatMinorUnits(
+                                          feeMinor + feeDiscountMinor, context),
+                                      key: const Key(
+                                          'checkout-delivery-fee-was-top'),
+                                      style: context.type.caption.copyWith(
+                                          decoration:
+                                              TextDecoration.lineThrough)),
+                                  LtrText(formatMinorUnits(feeMinor, context),
+                                      key: const Key('checkout-delivery-fee'),
+                                      style: context.type.body.copyWith(
+                                          color: p.success,
+                                          fontWeight: FontWeight.w700)),
+                                ],
+                              )
+                            : Flexible(
+                                child: LtrText(
+                                    formatMinorUnits(feeMinor, context),
+                                    key: const Key('checkout-delivery-fee'),
+                                    style: context.type.body
+                                        .copyWith(fontWeight: FontWeight.w600)),
+                              ),
                 ],
               ),
             ),
             children: [
-              // PD-009: say where the fee comes from — the selected area (no map pin needed). The customer sees the FINAL fee the
-              // server calculated (above); the zone fee × multiplier it is derived from stays inside the pricing logic and is never
-              // shown as a formula.
-              if (delivery.pricedByZone && delivery.deliveryZone != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      l10n.checkoutDeliveryZonePricing(delivery.deliveryZone!
-                          .areaLabel(
-                              Localizations.localeOf(context).languageCode ==
-                                  'ar')),
-                      key: const Key('checkout-delivery-zone'),
-                      style: context.type.small,
-                    ),
-                  ),
-                ),
-              if (delivery.hasBreakdown) ...[
-                _row(context, l10n.checkoutBreakdownBase,
-                    delivery.baseFeeMinor!),
-                if ((delivery.additionalVendorChargeMinor ?? 0) > 0)
-                  _row(
-                      context,
-                      l10n.checkoutBreakdownAdditionalVendors(
-                          delivery.vendorCount - 1),
-                      delivery.additionalVendorChargeMinor!),
-                if (delivery.distanceMeters != null)
-                  HatlyKeyValueRow(
-                    label: l10n.checkoutBreakdownDistance,
-                    value: l10n.checkoutDistanceKm(
-                        (delivery.distanceMeters! / 1000).toStringAsFixed(1)),
-                    padding: const EdgeInsets.symmetric(vertical: 2),
-                    style: context.type.small,
-                  ),
-              ],
+              // Owner 2026-12-24: the customer sees only the delivery fee and its discount — no base fee, distance or area formula.
               if (quote.vendors.any((v) => v.name != null)) ...[
                 const SizedBox(height: HatlySpacing.sm),
                 Align(
@@ -147,12 +132,4 @@ class CheckoutDeliverySection extends StatelessWidget {
       ),
     );
   }
-
-  Widget _row(BuildContext context, String label, int amountMinor) =>
-      HatlyKeyValueRow(
-        label: label,
-        value: formatMinorUnits(amountMinor, context),
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        style: context.type.small,
-      );
 }

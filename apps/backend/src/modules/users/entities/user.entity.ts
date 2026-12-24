@@ -60,6 +60,10 @@ export class User extends BaseEntity {
   @Column({ name: 'preferred_language', type: 'varchar', length: 5, default: 'ar' })
   preferredLanguage: 'ar' | 'en';
 
+  /** PD-059: the customer turned "Offers & reminders" off — no automatic messages and no broadcast pushes (order updates unaffected). */
+  @Column({ name: 'marketing_push_opt_out', type: 'boolean', default: false, select: false })
+  marketingPushOptOut: boolean;
+
   /** PD-039: one of the two system customers that External / Direct orders belong to — never signs in, never listed as a customer. */
   @Column({ name: 'is_system_account', type: 'boolean', default: false })
   isSystemAccount: boolean;

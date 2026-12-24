@@ -92,6 +92,8 @@ export interface ActiveOfferSummary {
   offerId?: string;
   nameAr?: string | null;
   name?: string;
+  /** PD-060 (owner 2026-12-24): when the offer ends (ISO-8601), for the Offers page's "Ending soon" row. Additive. */
+  endAt?: string;
 }
 
 /** PD-027: the part of a discount the store pays, by the offer's "who pays" (STORE: all of it; SHARED: its percentage; HATLY: none). */
@@ -354,6 +356,7 @@ export class OfferConsumptionService {
         result.set(product.productId, {
           mechanism: OfferMechanism.FLASH_SALE,
           specialPriceMinor: best.price ?? undefined,
+          endAt: best.offer.endAt.toISOString(),
           ...(best.offer.perOrderLimit != null ? { perOrderLimit: best.offer.perOrderLimit } : {}),
         });
         continue; // mutual exclusion — never also set SUBTOTAL_DISCOUNT for the same product
@@ -369,6 +372,7 @@ export class OfferConsumptionService {
           buyQuantity: bxgy.buyQuantity ?? undefined,
           getQuantity: bxgy.getQuantity ?? undefined,
           getDiscountPercent: bxgy.getDiscountPercent ?? undefined,
+          endAt: bxgy.endAt.toISOString(),
           ...(bxgy.perOrderLimit != null ? { perOrderLimit: bxgy.perOrderLimit } : {}),
         });
         continue;
@@ -376,7 +380,7 @@ export class OfferConsumptionService {
 
       const subtotalMatch = matching.find((o) => o.mechanism === OfferMechanism.SUBTOTAL_DISCOUNT);
       if (subtotalMatch) {
-        result.set(product.productId, { mechanism: OfferMechanism.SUBTOTAL_DISCOUNT });
+        result.set(product.productId, { mechanism: OfferMechanism.SUBTOTAL_DISCOUNT, endAt: subtotalMatch.endAt.toISOString() });
       }
     }
 

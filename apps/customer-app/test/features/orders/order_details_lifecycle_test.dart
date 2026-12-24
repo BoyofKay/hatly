@@ -110,18 +110,13 @@ void main() {
     });
 
     testWidgets(
-        'the delivery breakdown is the FROZEN one: base + additional vendors + distance — opened from the price summary',
+        'owner 2026-12-24: only the delivery fee total — no base fee, extra-store or distance lines and no breakdown link',
         (tester) async {
       await _pump(tester, FakeOrdersReadApi());
+      expect(find.byKey(const Key('order-fee-breakdown-toggle')), findsNothing);
       expect(find.byKey(const Key('order-delivery-breakdown')), findsNothing);
-      await tester
-          .ensureVisible(find.byKey(const Key('order-fee-breakdown-toggle')));
-      await tester.tap(find.byKey(const Key('order-fee-breakdown-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.text('10 ج.م'), findsOneWidget);
-      expect(find.text('5 ج.م'), findsOneWidget);
-      expect(find.text('3.4 كم'), findsOneWidget);
-      expect(find.text('متاجر إضافية (1)'), findsOneWidget);
+      expect(find.text('3.4 كم'), findsNothing);
+      expect(find.text('متاجر إضافية (1)'), findsNothing);
     });
 
     testWidgets(
@@ -171,7 +166,7 @@ void main() {
     });
 
     testWidgets(
-        'a Hatly request from a place: the delivery address card, no route; extra places in the same fee breakdown (PD-046)',
+        'a Hatly request from a place: the delivery address card, no route; the fee total only (PD-046, owner 2026-12-24)',
         (tester) async {
       Map<String, dynamic> end(String source, double lat) => {
             'latitude': lat,
@@ -199,13 +194,8 @@ void main() {
       expect(find.byKey(const Key('order-route')), findsNothing);
       expect(find.byKey(const Key('order-address')), findsOneWidget);
       expect(find.text('نقطة افتراضية لخدمة هاتلي'), findsNothing);
-      await tester
-          .ensureVisible(find.byKey(const Key('order-fee-breakdown-toggle')));
-      await tester.tap(find.byKey(const Key('order-fee-breakdown-toggle')));
-      await tester.pumpAndSettle();
-      expect(find.text('أماكن إضافية (2)'), findsOneWidget);
-      expect(find.text('متاجر إضافية (2)'), findsNothing);
-      expect(find.text('2.6 كم'), findsOneWidget);
+      expect(find.byKey(const Key('order-fee-breakdown-toggle')), findsNothing);
+      expect(find.text('2.6 كم'), findsNothing);
     });
 
     testWidgets('a pickup order has no address card and no delivery breakdown',

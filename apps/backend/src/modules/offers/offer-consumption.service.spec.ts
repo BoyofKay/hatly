@@ -811,7 +811,7 @@ describe('OfferConsumptionService.resolveActiveOffersForProducts — Customer Pr
       vendorBranchId: 'branch-1',
       products: [{ productId: 'product-1', categoryId: 'category-1' }],
     });
-    expect(result.get('product-1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 2000 });
+    expect(result.get('product-1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 2000, endAt: expect.any(String) });
   });
 
   it('resolves a SUBTOTAL_DISCOUNT presence-only signal — no discountType/discountValue leaked', async () => {
@@ -824,7 +824,7 @@ describe('OfferConsumptionService.resolveActiveOffersForProducts — Customer Pr
       vendorBranchId: 'branch-1',
       products: [{ productId: 'product-1', categoryId: 'category-1' }],
     });
-    expect(result.get('product-1')).toEqual({ mechanism: 'SUBTOTAL_DISCOUNT' });
+    expect(result.get('product-1')).toEqual({ mechanism: 'SUBTOTAL_DISCOUNT', endAt: expect.any(String) });
   });
 
   it('CRITICAL: branch-wide offer (no targeting rows) matches every product in the branch', async () => {
@@ -948,7 +948,7 @@ describe('OfferConsumptionService.resolveActiveOffersForProducts — display fol
       vendorBranchId: 'branch-1',
       products: [{ productId: 'p1', categoryId: 'c1', priceMinor: 11000, pricingUnit: PricingUnit.PIECE }],
     });
-    expect(result.get('p1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 9000, perOrderLimit: 2 });
+    expect(result.get('p1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 9000, perOrderLimit: 2, endAt: expect.any(String) });
   });
 
   it('no per-order cap: the field is omitted (an unlimited special price)', async () => {
@@ -957,7 +957,7 @@ describe('OfferConsumptionService.resolveActiveOffersForProducts — display fol
       vendorBranchId: 'branch-1',
       products: [{ productId: 'p1', categoryId: 'c1', priceMinor: 11000, pricingUnit: PricingUnit.PIECE }],
     });
-    expect(result.get('p1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 9000 });
+    expect(result.get('p1')).toEqual({ mechanism: 'FLASH_SALE', specialPriceMinor: 9000, endAt: expect.any(String) });
   });
 
   it.each([

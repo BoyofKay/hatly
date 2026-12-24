@@ -4,15 +4,15 @@ import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/localization/locale_provider.dart';
 import '../../../core/theme/hatly_theme.dart';
 import '../../../shared_widgets/hatly_surface.dart';
+import '../../notifications/data/auto_messages_api.dart';
 import 'widgets/delete_account_section.dart';
 import 'widgets/password_change_section.dart';
 import 'widgets/theme_mode_selector.dart';
 
 /// Settings (reference board): the app's real, device-level and account
 /// settings in one place — language (Arabic RTL / English LTR, persisted),
-/// appearance, password, and account deletion. Notification preferences,
-/// share and rate are not offered: the backend has no notification-preference
-/// API and there is no store link to share yet, so nothing is faked here.
+/// appearance, "Offers & reminders" (PD-059), password, and account deletion.
+/// Share and rate are not offered: there is no store link to share yet.
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
@@ -31,6 +31,9 @@ class SettingsScreen extends ConsumerWidget {
             const _LanguageSelector(),
             const SizedBox(height: HatlySpacing.md),
             const ThemeModeSelector(),
+            const SizedBox(height: HatlySpacing.lg),
+            _SectionTitle(l10n.settingsNotificationsSection),
+            const _OffersAndRemindersSwitch(),
             const SizedBox(height: HatlySpacing.lg),
             _SectionTitle(l10n.settingsPasswordSection),
             const PasswordChangeSection(),
@@ -96,6 +99,63 @@ class _LanguageSelector extends ConsumerWidget {
                 ref.read(localeProvider.notifier).setLocale(Locale(s.first)),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// PD-059: the customer's own switch for automatic messages and offers (cart reminders, voucher ending, new offers, ...). Order updates
+/// always arrive. Off also stops broadcast notifications (the message still lands in the app's message list).
+class _OffersAndRemindersSwitch extends ConsumerStatefulWidget {
+  const _OffersAndRemindersSwitch();
+
+  @override
+  ConsumerState<_OffersAndRemindersSwitch> createState() =>
+      _OffersAndRemindersSwitchState();
+}
+
+class _OffersAndRemindersSwitchState
+    extends ConsumerState<_OffersAndRemindersSwitch> {
+  bool? _value;
+  bool _saving = false;
+
+  Future<void> _set(bool on) async {
+    final l10n = AppLocalizations.of(context);
+    final before = _value;
+    setState(() {
+      _value = on;
+      _saving = true;
+    });
+    try {
+      final saved =
+          await ref.read(autoMessagesApiProvider).setOffersAndReminders(on);
+      if (mounted) setState(() => _value = saved);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _value = before);
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(l10n.settingsOffersRemindersFailed)));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final loaded = ref.watch(offersAndRemindersProvider);
+    final value = _value ?? loaded.valueOrNull;
+    return HatlySurface(
+      child: SwitchListTile.adaptive(
+        key: const Key('settings-offers-reminders'),
+        contentPadding: EdgeInsets.zero,
+        title: Text(l10n.settingsOffersReminders),
+        subtitle: Text(l10n.settingsOffersRemindersHint,
+            style:
+                context.type.small.copyWith(color: context.palette.textMuted)),
+        value: value ?? true,
+        onChanged: (value == null || _saving) ? null : _set,
       ),
     );
   }

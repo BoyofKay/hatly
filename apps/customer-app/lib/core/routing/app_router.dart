@@ -34,6 +34,8 @@ import '../../features/hatly_service/domain/store_hatly_route.dart';
 import '../../features/profile/presentation/settings_screen.dart';
 import '../../features/wallet/presentation/wallet_screen.dart';
 import '../../features/loyalty/presentation/loyalty_screen.dart';
+import '../../features/home/domain/home_content.dart';
+import '../../features/offers/presentation/offers_page_screen.dart';
 import '../../features/promotions/presentation/vouchers_screen.dart';
 
 /// Route table for the customer app.
@@ -125,9 +127,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/home/products/:kind',
         builder: (context, state) {
           final kind = homeSectionKindFromSlug(state.pathParameters['kind']);
-          return kind == null
-              ? const HomeSectionUnknown()
-              : HomeSectionProductsScreen(kind: kind);
+          if (kind == null) return const HomeSectionUnknown();
+          // PD-060 (owner 2026-12-24): the redesigned Offers page (no banners; grouped by store).
+          if (kind == HomeSectionKind.offers) return const OffersPageScreen();
+          return HomeSectionProductsScreen(kind: kind);
         },
       ),
       GoRoute(path: '/cart', builder: (context, state) => const CartScreen()),

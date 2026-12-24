@@ -986,9 +986,6 @@ class _PricingCard extends StatefulWidget {
 }
 
 class _PricingCardState extends State<_PricingCard> {
-  /// UAT 2026-11-28: the delivery fee breakdown opens under the delivery fee line, on request.
-  bool _showBreakdown = false;
-
   OrderDetails get order => widget.order;
 
   @override
@@ -1020,28 +1017,7 @@ class _PricingCardState extends State<_PricingCard> {
                   label: l10n.deliveryFee,
                   value: formatMinorUnits(order.deliveryFeeMinor!, context),
                   ltrValue: true),
-              if (order.deliveryBreakdown != null)
-                Align(
-                  alignment: AlignmentDirectional.centerStart,
-                  child: InkWell(
-                    key: const Key('order-fee-breakdown-toggle'),
-                    onTap: () =>
-                        setState(() => _showBreakdown = !_showBreakdown),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Text(
-                        _showBreakdown
-                            ? l10n.orderHideFeeBreakdown
-                            : l10n.orderShowFeeBreakdown,
-                        style: context.type.caption.copyWith(
-                            color: p.link,
-                            decoration: TextDecoration.underline),
-                      ),
-                    ),
-                  ),
-                ),
-              if (_showBreakdown && order.deliveryBreakdown != null)
-                _DeliveryBreakdownLines(order: order),
+              // Owner 2026-12-24: the delivery fee total only — no base fee, extra-store or distance lines.
             ],
             if (discount > 0)
               OrderInfoRow(
@@ -1077,51 +1053,6 @@ class _PricingCardState extends State<_PricingCard> {
                   bold: true),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// The delivery fee exactly as it was frozen when the order was placed — later changes to fee settings never rewrite it. Shown inside
-/// the price summary when the customer opens it (UAT 2026-11-28).
-class _DeliveryBreakdownLines extends StatelessWidget {
-  const _DeliveryBreakdownLines({required this.order});
-
-  final OrderDetails order;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final b = order.deliveryBreakdown!;
-    return Padding(
-      padding: const EdgeInsetsDirectional.only(
-          start: HatlySpacing.md, bottom: HatlySpacing.xs),
-      child: Column(
-        key: const Key('order-delivery-breakdown'),
-        children: [
-          OrderInfoRow(
-              label: l10n.checkoutBreakdownBase,
-              value: formatMinorUnits(b.baseFeeMinor, context),
-              ltrValue: true,
-              color: context.palette.textMuted),
-          if (b.additionalVendorChargeMinor > 0)
-            OrderInfoRow(
-                // PD-046: a Hatly request's extra places, in the same line as a store order's extra stores.
-                label: b.countsPlaces
-                    ? l10n.checkoutBreakdownAdditionalPlaces(b.vendorCount - 1)
-                    : l10n.checkoutBreakdownAdditionalVendors(
-                        b.vendorCount - 1),
-                value: formatMinorUnits(b.additionalVendorChargeMinor, context),
-                ltrValue: true,
-                color: context.palette.textMuted),
-          if (b.distanceMeters != null)
-            OrderInfoRow(
-                label: l10n.checkoutBreakdownDistance,
-                value: l10n.checkoutDistanceKm(
-                    (b.distanceMeters! / 1000).toStringAsFixed(1)),
-                ltrValue: true,
-                color: context.palette.textMuted),
-        ],
       ),
     );
   }
@@ -1196,7 +1127,10 @@ class _PaymentCard extends StatelessWidget {
                   value: formatMinorUnits(payment!.transferPaidMinor, context),
                   ltrValue: true,
                   color: p.success),
-            if (due != null && (wallet > 0 || credit > 0 || (payment?.transferPaidMinor ?? 0) > 0))
+            if (due != null &&
+                (wallet > 0 ||
+                    credit > 0 ||
+                    (payment?.transferPaidMinor ?? 0) > 0))
               OrderInfoRow(
                   label: l10n.checkoutAmountDue,
                   value: formatMinorUnits(due, context),
