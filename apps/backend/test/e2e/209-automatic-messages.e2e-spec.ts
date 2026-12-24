@@ -64,13 +64,15 @@ describe('E2E — automatic messages (PD-059)', () => {
     const o = expectData<any>(await admin('get', ''));
     expect(o.rules.map((r: any) => r.key)).toEqual(['RATING', 'CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE']);
     expect(o.rules.every((r: any) => r.enabled === false)).toBe(true);
-    expect(o.settings).toEqual(expect.objectContaining({ dailyPromoLimit: 1, paused: false }));
+    expect(o.settings).toEqual(expect.objectContaining({ dailyPromoLimit: 1, paused: false })); // the test setup sets 1; the season migration sets 10 (owner 2026-12-24)
     expect((await admin('patch', '/rules/CART_1', { deepLink: 'https://evil.example' })).status).toBe(400);
     expect((await admin('patch', '/rules/CART_1', { imageUrl: 'http://not-https.example/a.png' })).status).toBe(400);
     expect((await admin('patch', '/rules/CART_1', { delayMinutes: 0 })).status).toBe(400);
     expect((await admin('patch', '/rules/CART_1', { titleEn: '' })).status).toBe(400);
     expect((await admin('patch', '/rules/NOPE', { enabled: true })).status).toBe(404);
-    expect((await admin('patch', '/settings', { dailyPromoLimit: 9 })).status).toBe(400);
+    expect((await admin('patch', '/settings', { dailyPromoLimit: 11 })).status).toBe(400);
+    expectData(await admin('patch', '/settings', { dailyPromoLimit: 10 }));
+    await world.ds.query(`UPDATE auto_message_settings SET daily_promo_limit = 1`);
     const r = expectData<any>(await admin('patch', '/rules/CART_1', { imageUrl: 'https://cdn.example/cart.png', delayMinutes: 30 }));
     expect(r).toEqual(expect.objectContaining({ key: 'CART_1', imageUrl: 'https://cdn.example/cart.png', delayMinutes: 30, enabled: false }));
     const outsider = await s.admin([Permission.VIEW_ORDERS]);
