@@ -56,7 +56,11 @@ class _Repo implements ProductRepository {
           String vendorBranchId) async =>
       [
         for (var s = 0; s < sectionCount; s++)
-          ProductCategoryInfo(id: 'c$s', name: 'Section $s', nameAr: 'قسم $s'),
+          ProductCategoryInfo(
+              id: 'c$s',
+              name: 'Section $s',
+              nameAr: 'قسم $s',
+              isOffers: s == 0),
       ];
 
   @override
@@ -140,6 +144,21 @@ void main() {
     expect(storeUsesCategoryTiles('TILES', 0), isFalse);
     expect(storeUsesCategoryTiles('SOMETHING_NEW', 9), isTrue,
         reason: 'an unknown value behaves like AUTO');
+  });
+
+  testWidgets(
+      'owner 2026-12-24: the store\'s Offers section carries the offer tag on its chip and on its tile',
+      (tester) async {
+    await _open(tester, view: 'CHIPS', sections: 3);
+    expect(find.byKey(const Key('category-chip-offer-c0')), findsOneWidget);
+    expect(find.byKey(const Key('category-chip-offer-c1')), findsNothing);
+  });
+
+  testWidgets('owner 2026-12-24: the Offers tile carries the offer tag',
+      (tester) async {
+    await _open(tester, view: 'TILES', sections: 3);
+    expect(find.byKey(const Key('category-offer-tag-c0')), findsOneWidget);
+    expect(find.byKey(const Key('category-offer-tag-c1')), findsNothing);
   });
 
   testWidgets(
@@ -243,7 +262,8 @@ void main() {
             of: find.byKey(const Key('category-tile-all-text')),
             matching: find.text('See All Items')),
         findsOneWidget);
-    await tester.tap(find.byKey(const Key('category-tile-$kAllItemsSelection')));
+    await tester
+        .tap(find.byKey(const Key('category-tile-$kAllItemsSelection')));
     await tester.pumpAndSettle();
     expect(repo.requestedCategories.last, isNull);
     expect(find.text('Item of section 0'), findsOneWidget);

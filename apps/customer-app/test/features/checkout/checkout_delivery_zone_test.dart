@@ -8,7 +8,7 @@ import 'package:hatly_customer/features/checkout/data/checkout_controller.dart';
 import 'package:hatly_customer/features/checkout/domain/checkout_quote.dart';
 import 'package:hatly_customer/features/checkout/presentation/checkout_error_messages.dart';
 import 'package:hatly_customer/features/checkout/presentation/widgets/checkout_address_section.dart';
-import 'package:hatly_customer/features/checkout/presentation/widgets/checkout_delivery_section.dart';
+import 'package:hatly_customer/features/checkout/presentation/widgets/checkout_summary_section.dart';
 import 'package:hatly_customer/features/orders/data/orders_providers.dart';
 import 'package:hatly_customer/features/orders/domain/order_details.dart';
 import 'package:hatly_customer/features/orders/presentation/order_details_screen.dart';
@@ -288,14 +288,14 @@ void main() {
         'owner 2026-12-24: the delivery box shows only the fee — no area pricing line, no distance',
         (tester) async {
       await tester.pumpWidget(hatlyTestApp(SingleChildScrollView(
-          child: CheckoutDeliverySection(
+          child: CheckoutTotals(
+              deliveryOnly: false,
+              smsVerify: false,
               quote: CheckoutQuote.fromJson(_zoneQuote())))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')),
-          warnIfMissed: false);
-      await tester.pumpAndSettle();
       expect(find.byKey(const Key('checkout-delivery-zone')), findsNothing);
-      expect(find.byKey(const Key('checkout-delivery-fee')), findsOneWidget);
+      expect(find.byKey(const Key('checkout-summary-delivery-fee')),
+          findsOneWidget);
       expect(find.textContaining('كم'), findsNothing,
           reason: 'no distance line');
     });
@@ -305,16 +305,18 @@ void main() {
         (tester) async {
       final json = _zoneQuote(fee: 1000)..['deliveryFeeDiscountMinor'] = 800;
       await tester.pumpWidget(hatlyTestApp(SingleChildScrollView(
-          child:
-              CheckoutDeliverySection(quote: CheckoutQuote.fromJson(json)))));
+          child: CheckoutTotals(
+              deliveryOnly: false,
+              smsVerify: false,
+              quote: CheckoutQuote.fromJson(json)))));
       await tester.pumpAndSettle();
       final was = tester.widget<Text>(find.descendant(
-          of: find.byKey(const Key('checkout-delivery-fee-was-top')),
+          of: find.byKey(const Key('checkout-delivery-fee-was')),
           matching: find.byType(Text)));
       expect(was.style?.decoration, TextDecoration.lineThrough);
       expect(was.data, contains('18'));
       final now = tester.widget<Text>(find.descendant(
-          of: find.byKey(const Key('checkout-delivery-fee')),
+          of: find.byKey(const Key('checkout-summary-delivery-fee')),
           matching: find.byType(Text)));
       expect(now.data, contains('10'));
       expect(now.style?.decoration, isNot(TextDecoration.lineThrough));
@@ -354,7 +356,9 @@ void main() {
             CheckoutAddressSection(
                 quote: CheckoutQuote.fromJson(hatlyQuote(withPin: withPin)),
                 onPickAddress: () {}),
-            CheckoutDeliverySection(
+            CheckoutTotals(
+                deliveryOnly: false,
+                smsVerify: false,
                 quote: CheckoutQuote.fromJson(hatlyQuote(withPin: withPin))),
           ]),
         )));
@@ -362,9 +366,6 @@ void main() {
         expect(find.byKey(const Key('checkout-address-error')), findsNothing);
         expect(find.textContaining('22.50'), findsWidgets,
             reason: 'the server\'s final fee');
-        await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')),
-            warnIfMissed: false);
-        await tester.pumpAndSettle();
         // the formula (zone fee × multiplier) is business logic: it is not displayed anywhere
         expect(
             find.byKey(const Key('checkout-hatly-service-fee')), findsNothing);
@@ -383,15 +384,15 @@ void main() {
         (tester) async {
       await tester.pumpWidget(hatlyTestApp(
         SingleChildScrollView(
-            child: CheckoutDeliverySection(
+            child: CheckoutTotals(
+                deliveryOnly: false,
+                smsVerify: false,
                 quote: CheckoutQuote.fromJson(
                     hatlyQuote(withPin: false, zoneFee: 2500)))),
         locale: const Locale('en'),
       ));
       await tester.pumpAndSettle();
       expect(find.textContaining('37.50'), findsWidgets);
-      await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')));
-      await tester.pumpAndSettle();
       expect(find.textContaining("Your area's delivery fee"), findsNothing);
       expect(find.textContaining('×'), findsNothing);
       expect(find.textContaining('25 EGP'), findsNothing,

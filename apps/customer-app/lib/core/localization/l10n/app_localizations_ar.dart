@@ -2765,6 +2765,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get offersNoMatch => 'لا توجد عروض مطابقة لبحثك.';
 
   @override
+  String get checkoutEtaUnknown => 'الوقت غير معروف';
+
+  @override
   String get settingsAccountSection => 'الحساب';
 
   @override

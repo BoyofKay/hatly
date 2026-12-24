@@ -13,7 +13,8 @@ class ProductCategoryInfo {
       required this.name,
       this.nameAr,
       this.tileImageUrl,
-      this.hasItems = true});
+      this.hasItems = true,
+      this.isOffers = false});
 
   final String id;
   final String name;
@@ -24,6 +25,9 @@ class ProductCategoryInfo {
 
   /// PD-036: the section has items the customer can see; an empty section never becomes a tile (nor counts towards AUTO).
   final bool hasItems;
+
+  /// The store marked this section as its "Offers" section: it and every item in it carry the offer tag (owner 2026-12-24).
+  final bool isOffers;
 }
 
 /// PD-036: the selection behind the "All items" tile — the whole menu, without leaving the store's sections mode.

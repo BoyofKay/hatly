@@ -19,7 +19,8 @@ import { UploadsService } from '../../uploads/uploads.service';
  * automatic is sent in quiet hours (Cairo); due messages wait, and a cart reminder that is too late by then is dropped. A customer who
  * turned "Offers & reminders" off gets none. Each customer gets a message at most once per rule and subject (unique index).
  */
-export const AUTO_RULE_KEYS = ['CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE', 'RATING'] as const;
+// The owner's priority order (2026-12-24): the rating popup first, as in the admin list.
+export const AUTO_RULE_KEYS = ['RATING', 'CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE'] as const;
 export type AutoRuleKey = (typeof AUTO_RULE_KEYS)[number];
 const PUSH_RULES: AutoRuleKey[] = ['CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE'];
 const PROMO_RULES = `('FAVOURITE_OFFER','NEVER_ORDERED','IDLE')`;

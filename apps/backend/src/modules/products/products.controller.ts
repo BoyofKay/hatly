@@ -123,13 +123,18 @@ export class ProductsController {
 
     // Customer Product-Level Offers Display. ONE batch resolution for
     // the whole page — CONFIRMED never a per-product Offer query.
-    const offersByProductId = await this.offerConsumptionService.resolveActiveOffersForProducts({
-      vendorBranchId: branchId,
-      products: result.data.map((p) => ({ productId: p.id, categoryId: p.categoryId, priceMinor: p.priceMinor, pricingUnit: p.pricingUnit })),
-    });
+    const [offersByProductId, offersCategories] = await Promise.all([
+      this.offerConsumptionService.resolveActiveOffersForProducts({
+        vendorBranchId: branchId,
+        products: result.data.map((p) => ({ productId: p.id, categoryId: p.categoryId, priceMinor: p.priceMinor, pricingUnit: p.pricingUnit })),
+      }),
+      this.productsService.offersCategoryIds(branchId),
+    ]);
     const data = result.data.map((product) => ({
       ...product,
       activeOffer: offersByProductId.get(product.id) ?? null,
+      // Owner 2026-12-24: an item in the store's "Offers" section carries the offer tag too.
+      inOffersCategory: offersCategories.has(product.categoryId),
     }));
 
     return { data, meta: { page: result.page, limit: result.limit, total: result.total } };
@@ -144,6 +149,14 @@ export class ProductsController {
       products: [{ productId: product.id, categoryId: product.categoryId, priceMinor: product.priceMinor, pricingUnit: product.pricingUnit }],
     });
     const extras = await this.productsService.getPublicExtras(product);
-    return { data: { ...product, activeOffer: offersByProductId.get(product.id) ?? null, ...extras } };
+    const offersCategories = await this.productsService.offersCategoryIds(product.vendorBranchId);
+    return {
+      data: {
+        ...product,
+        activeOffer: offersByProductId.get(product.id) ?? null,
+        inOffersCategory: offersCategories.has(product.categoryId),
+        ...extras,
+      },
+    };
   }
 }
