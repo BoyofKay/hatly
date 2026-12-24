@@ -112,13 +112,16 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expect(inbox[0].titleAr).toBe('عنوان');
       expect(expectData<any>(await get(c, '/customer/inbox/unread-count')).unread).toBeGreaterThanOrEqual(1);
 
-      // a second broadcast the same day to the same customer is skipped by the per-customer cap (default 1/day)
+      // a second broadcast the same day to the same customer is skipped by the per-customer cap: the admin's "Promotional messages a day"
+      // (owner 2026-12-25), here 1
+      await world.ds.query(`UPDATE auto_message_settings SET daily_promo_limit = 1 WHERE id = 1`);
       const b2 = await mk('Second');
       expectData(await post(both, `/admin/broadcasts/${b2.id}/submit`), 201);
       expectData(await post(reviewer, `/admin/broadcasts/${b2.id}/approve`), 201);
       for (let i = 0; i < 40; i++) { done = expectData<any>(await get(both, `/admin/broadcasts/${b2.id}`)); if (done.status === 'COMPLETED') break; await sleep(250); }
       expect(done.stats.skipped).toBeGreaterThanOrEqual(1);
       expect(expectData<any[]>(await get(c, '/customer/inbox')).filter((m) => m.titleEn === 'Second')).toHaveLength(0);
+
 
       // inbox isolation + read state
       const stranger = await s.customer('Stranger');
@@ -127,6 +130,14 @@ describe('E2E — Marketing, system, configuration, directory', () => {
       expect((await post(stranger, `/customer/inbox/${mine.id}/read`)).status).toBe(404);
       expectData(await post(c, `/customer/inbox/${mine.id}/read`), 200);
       expect(expectData<any>(await get(c, '/customer/inbox/unread-count')).unread).toBe(0);
+      // raised to 3 (the season): a third broadcast the same day reaches the customer
+      await world.ds.query(`UPDATE auto_message_settings SET daily_promo_limit = 3 WHERE id = 1`);
+      const b3 = await mk('Third');
+      expectData(await post(both, `/admin/broadcasts/${b3.id}/submit`), 201);
+      expectData(await post(reviewer, `/admin/broadcasts/${b3.id}/approve`), 201);
+      for (let i = 0; i < 40; i++) { done = expectData<any>(await get(both, `/admin/broadcasts/${b3.id}`)); if (done.status === 'COMPLETED') break; await sleep(250); }
+      expect(expectData<any[]>(await get(c, '/customer/inbox')).filter((m) => m.titleEn === 'Third')).toHaveLength(1);
+      await world.ds.query(`UPDATE auto_message_settings SET daily_promo_limit = 1 WHERE id = 1`);
       expect((await get(c, '/admin/broadcasts')).status).toBe(403);
     });
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { resolveMediaUrl } from '@/lib/media-url';
 import { useRef, useState } from 'react';
 import { Badge, Button, Card, LabeledInput, LabeledSelect, LabeledTextarea, Modal, PageHeader } from '../../../components/ui';
 import { LinkPicker } from '../../../components/marketing/LinkPicker';
@@ -113,7 +114,7 @@ export default function AutoMessagesPage() {
             const info = INFO[r.key];
             return (
               <li key={r.key} className="flex flex-wrap items-center gap-3 px-4 py-3" data-testid={`auto-rule-${r.key}`}>
-                {r.imageUrl ? <img src={r.imageUrl} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <div className="h-10 w-10 rounded-lg bg-gray-100" />}
+                {r.imageUrl ? <img src={resolveMediaUrl(r.imageUrl)} alt="" className="h-10 w-10 rounded-lg object-cover" /> : <div className="h-10 w-10 rounded-lg bg-gray-100" />}
                 <div className="min-w-[14rem] flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{t(info?.en ?? r.key, info?.ar ?? r.key)}</span>
@@ -212,7 +213,7 @@ function RuleEditor({ rule, push, unit, unitText, title, onClose, onSaved }: { r
             <div className="sm:col-span-2">
               <div className="mb-1 text-sm font-medium text-gray-700">{t('Picture in the notification (JPEG, PNG or WebP up to 5 MB — saved as a JPEG every phone shows; wide 2:1 looks best)', 'صورة في الإشعار (JPEG أو PNG أو WebP حتى ٥ ميجابايت — تُحفظ JPEG تظهر على كل الهواتف؛ العريضة ٢:١ أفضل)')}</div>
               <div className="flex flex-wrap items-center gap-2">
-                {f.imageUrl && <img src={f.imageUrl} alt="" className="h-16 rounded-lg object-cover" />}
+                {f.imageUrl && <img src={resolveMediaUrl(f.imageUrl)} alt="" className="h-16 rounded-lg object-cover" />}
                 <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ''; }} />
                 <Button size="sm" onClick={() => file.current?.click()} loading={busy}>{f.imageUrl ? t('Change picture', 'تغيير الصورة') : t('Add picture', 'إضافة صورة')}</Button>
                 {f.imageUrl && <Button size="sm" variant="ghost" onClick={() => void removeImage()}>{t('Remove', 'إزالة')}</Button>}

@@ -7,7 +7,7 @@ import * as request from 'supertest';
 import { bootWorld, World } from './support/world';
 import { Actor, Scenario, VendorFixture, expectData } from './support/actors';
 import { Permission } from '../../src/modules/permissions/permission.enum';
-import { AutoMessagesService, inQuiet } from '../../src/modules/admin-platform/auto-messages/auto-messages.service';
+import { AutoMessagesService, inQuiet, notificationImageUrl } from '../../src/modules/admin-platform/auto-messages/auto-messages.service';
 
 describe('E2E — automatic messages (PD-059)', () => {
   let world: World;
@@ -189,5 +189,14 @@ describe('E2E — automatic messages (PD-059)', () => {
     expect(expectData<any>(await post().attach('image', png, { filename: 'a.png', contentType: 'image/png' }), 201).imageUrl).toMatch(/\.jpg$/);
     expect((await post().attach('image', Buffer.from('not an image'), { filename: 'a.gif', contentType: 'image/gif' })).status).toBe(400);
     expect((await post().attach('image', Buffer.from('<html>pretending</html>'), { filename: 'a.webp', contentType: 'image/webp' })).status).toBe(400);
+  });
+
+  it('a stored picture becomes a full https address for the phone (owner 2026-12-25: the picture did not show)', () => {
+    expect(notificationImageUrl('/uploads/files/a.jpg', { PROD_PUBLIC_API_URL: 'https://api.hatly.dev/api/v1' })).toBe('https://api.hatly.dev/uploads/files/a.jpg');
+    expect(notificationImageUrl('/uploads/files/a.jpg', { STAGING_PUBLIC_API_URL: 'https://api-qa.example.dev/api/v1' })).toBe('https://api-qa.example.dev/uploads/files/a.jpg');
+    expect(notificationImageUrl('https://cdn.example/a.jpg', {})).toBe('https://cdn.example/a.jpg');
+    expect(notificationImageUrl('/uploads/files/a.jpg', {})).toBeNull();
+    expect(notificationImageUrl('/uploads/files/a.jpg', { PUBLIC_API_URL: 'http://localhost:3000/api/v1' })).toBeNull();
+    expect(notificationImageUrl(null, {})).toBeNull();
   });
 });
