@@ -22,7 +22,11 @@ export class UploadsService {
    * (kept in the signature for the callers/contract; it can no longer influence what is stored or where). Nothing reaches the
    * storage provider unless it is a valid image.
    */
-  async upload(base64Content: string, _filename: string, uploadedByUserId: string): Promise<Upload> {
+  /**
+   * `format: 'jpeg'` (notification pictures, owner 2026-12-24): stored as a JPEG — every phone shows a JPEG in a notification, WebP is not
+   * shown everywhere. Transparent areas become white. If the picture cannot be converted it is refused rather than stored as something else.
+   */
+  async upload(base64Content: string, _filename: string, uploadedByUserId: string, options: { format?: 'webp' | 'jpeg' } = {}): Promise<Upload> {
     let decoded: ReturnType<typeof decodeBase64Image>;
     try {
       decoded = decodeBase64Image(base64Content);
@@ -35,6 +39,24 @@ export class UploadsService {
     // Owner decision 2026-11-28: customer and driver photos are stored compressed — WebP, at most 1280 px on the long edge,
     // orientation applied, all metadata (GPS, camera) removed. Typically 3–5× smaller than what the phone sends.
     let stored = { base64: decoded.base64, extension: decoded.image.extension as string };
+    if (options.format === 'jpeg') {
+      let out: Buffer;
+      try {
+        out = await sharp(Buffer.from(decoded.base64, 'base64'), { limitInputPixels: 60_000_000 })
+          .rotate()
+          .resize({ width: 1280, height: 1280, fit: 'inside', withoutEnlargement: true })
+          .flatten({ background: '#ffffff' })
+          .jpeg({ quality: 82, mozjpeg: true })
+          .toBuffer();
+      } catch {
+        throw new BadRequestException({ message: 'This picture could not be read. Use a JPEG, PNG or WebP picture.', details: { code: 'UNSUPPORTED_IMAGE_TYPE' } });
+      }
+      if (out.length > 1024 * 1024) {
+        throw new BadRequestException({ message: 'The picture is still over 1 MB after compressing. Use a smaller picture.', details: { code: 'IMAGE_TOO_LARGE' } });
+      }
+      const { url } = await this.uploadProvider.store({ base64Content: out.toString('base64'), filename: 'upload.jpg' });
+      return this.repo.save(this.repo.create({ url, uploadedByUserId }));
+    }
     try {
       const out = await sharp(Buffer.from(decoded.base64, 'base64'), { limitInputPixels: 60_000_000 })
         .rotate()
