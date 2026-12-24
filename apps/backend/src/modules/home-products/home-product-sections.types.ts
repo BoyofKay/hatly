@@ -59,3 +59,30 @@ export interface HomeProductSectionsResponse {
   /** Always the requested sections, in Home order. */
   sections: HomeSectionResult[];
 }
+
+/** PD-060: a store-wide deal ("10% off orders over 200") shown on the store's card on the Offers page. */
+export interface OffersPageDeal {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  discountType: string;
+  discountValue: number;
+  minimumSubtotalMinor: number | null;
+  maximumDiscountMinor: number | null;
+  endAt: string;
+}
+
+export interface OffersPageStore extends MarketplaceVendorView {
+  sectorId: string | null;
+  deals: OffersPageDeal[];
+  offerCount: number;
+}
+
+/** PD-060 (owner 2026-12-24): `GET /home/offers-page`. Items are grouped by the app under their store (`vendorBranchId`). */
+export interface OffersPageResponse {
+  generatedAt: string;
+  scope: { deliveryZoneId: string | null };
+  sectors: Array<{ id: string; name: string; nameAr: string | null }>;
+  stores: OffersPageStore[];
+  products: HomeProductView[];
+}

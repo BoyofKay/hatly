@@ -503,4 +503,28 @@ describe('E2E — Home product sections aggregation', () => {
       expect(ofC1(fullList.body)).toBe(4);
     });
   });
+
+  describe('PD-060 — the Offers page', () => {
+    it('lists every offer item with its store, each store with its sector and store-wide deals, no banners; cached', async () => {
+      await clearHomeCache();
+      const first = await get('/home/offers-page');
+      expect(first.headers['x-home-cache']).toBe('MISS');
+      const page = expectData<any>(first);
+      expect(Object.keys(page).sort()).toEqual(['generatedAt', 'products', 'scope', 'sectors', 'stores']);
+      // the flash sale item and the store-wide deal's items are there, each item's store is in the stores list
+      expect(page.products.map((x: any) => x.id)).toContain(p['a2-2'].id);
+      const storeIds = new Set(page.stores.map((x: any) => x.id));
+      for (const item of page.products) expect(storeIds.has(item.vendorBranchId)).toBe(true);
+      const flash = page.products.find((x: any) => x.id === p['a2-2'].id);
+      expect(flash.activeOffer).toEqual(expect.objectContaining({ mechanism: 'FLASH_SALE', endAt: expect.any(String) }));
+      const b1 = page.stores.find((x: any) => x.id === v.b1.branchId);
+      expect(b1.deals).toEqual([expect.objectContaining({ name: 'Ten', discountType: 'PERCENTAGE', discountValue: 1000, endAt: expect.any(String) })]);
+      expect(b1.offerCount).toBeGreaterThanOrEqual(1);
+      expect(b1.sectorId).toEqual(expect.any(String));
+      expect(page.sectors.map((x: any) => x.id)).toContain(b1.sectorId);
+      // a store with no offer is not on the page
+      expect(page.stores.every((x: any) => x.offerCount > 0)).toBe(true);
+      expect((await get('/home/offers-page')).headers['x-home-cache']).toBe('HIT');
+    });
+  });
 });

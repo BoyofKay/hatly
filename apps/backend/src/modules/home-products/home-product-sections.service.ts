@@ -1,3 +1,4 @@
+import type { OffersPageDeal, OffersPageResponse, OffersPageStore } from './home-product-sections.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { MarketplaceVendorsService, MarketplaceVendorView } from '../sectors/marketplace-vendors.service';
@@ -145,6 +146,64 @@ export class HomeProductSectionsService {
 
     const outcome: CacheOutcome = sources.includes('BYPASS') ? 'BYPASS' : sources.every((s) => s === 'CACHE') ? 'HIT' : 'MISS';
     return { response: this.assemble(params.deliveryZoneId, sourcesValue, results), cache: outcome };
+  }
+
+  /**
+   * PD-060 (owner 2026-12-24): the Offers page. Every offer item (the full Offers row: discounts, special prices, Buy X get Y and the
+   * stores' Offers sections), the stores they belong to plus stores whose only offer is store-wide ("10% over 200"), each with its
+   * sector and store-wide deals. No banners (owner). Public and the same for everyone in a zone: cached with the Home's epoch.
+   */
+  async offersPage(deliveryZoneId?: string): Promise<{ value: OffersPageResponse; cache: CacheOutcome }> {
+    const key = `home:offers-page:v1:e${await this.cache.epoch()}:${deliveryZoneId ?? 'all'}`;
+    const resolved = await this.cache.getOrCompute<OffersPageResponse>(key, async () => {
+      const [{ response }, stores] = await Promise.all([
+        this.getSections({ sections: ['OFFERS'], full: true, deliveryZoneId }),
+        this.marketplaceVendorsService.listAllVisible(deliveryZoneId),
+      ]);
+      const section = response.sections[0];
+      if (!section || section.status !== 'OK') throw new Error('offers section unavailable');
+      const products = section.products;
+      const branchIds = stores.map((v) => v.id);
+      const deals: Array<any> = branchIds.length === 0 ? [] : await this.dataSource.query(
+        `SELECT o.id, o.vendor_branch_id, o.name, o.name_ar, o.discount_type, o.discount_value, o.minimum_eligible_subtotal_minor,
+                o.maximum_discount_minor, o.end_at
+           FROM offers o
+          WHERE o.vendor_branch_id = ANY($1::uuid[]) AND o.mechanism = 'SUBTOTAL_DISCOUNT' AND o.is_active AND o.deleted_at IS NULL
+            AND o.coupon_code IS NULL AND o.audience_id IS NULL AND o.start_at <= now() AND o.end_at > now()
+            AND (o.total_allocation_limit IS NULL OR o.consumed_units_count < o.total_allocation_limit)
+          ORDER BY o.end_at`,
+        [branchIds],
+      );
+      const sectorRows: Array<{ id: string; sector_id: string | null }> = branchIds.length === 0 ? [] : await this.dataSource.query(
+        `SELECT id, marketplace_sector_id AS sector_id FROM vendor_branches WHERE id = ANY($1::uuid[])`, [branchIds],
+      );
+      const sectorOf = new Map(sectorRows.map((r) => [r.id, r.sector_id]));
+      const dealsOf = new Map<string, OffersPageDeal[]>();
+      for (const d of deals) {
+        const list = dealsOf.get(d.vendor_branch_id) ?? [];
+        list.push({
+          id: d.id, name: d.name, nameAr: d.name_ar, discountType: d.discount_type, discountValue: Number(d.discount_value),
+          minimumSubtotalMinor: d.minimum_eligible_subtotal_minor == null ? null : Number(d.minimum_eligible_subtotal_minor),
+          maximumDiscountMinor: d.maximum_discount_minor == null ? null : Number(d.maximum_discount_minor),
+          endAt: new Date(d.end_at).toISOString(),
+        });
+        dealsOf.set(d.vendor_branch_id, list);
+      }
+      const itemCount = new Map<string, number>();
+      for (const p of products) itemCount.set(p.vendorBranchId, (itemCount.get(p.vendorBranchId) ?? 0) + 1);
+      const pageStores: OffersPageStore[] = stores
+        .filter((v) => itemCount.has(v.id) || dealsOf.has(v.id))
+        .map(({ recommendedOrder: _o, createdAt: _c, ...view }) => ({
+          ...view, sectorId: sectorOf.get(view.id) ?? null, deals: dealsOf.get(view.id) ?? [], offerCount: (itemCount.get(view.id) ?? 0) + (dealsOf.get(view.id)?.length ?? 0),
+        }));
+      const sectorIds = [...new Set(pageStores.map((v) => v.sectorId).filter((x): x is string => !!x))];
+      const sectors = sectorIds.length === 0 ? [] : await this.dataSource.query(
+        `SELECT id, name, name_ar AS "nameAr" FROM marketplace_sectors WHERE id = ANY($1::uuid[]) AND is_active AND deleted_at IS NULL ORDER BY sort_order, name`,
+        [sectorIds],
+      );
+      return { generatedAt: new Date().toISOString(), scope: { deliveryZoneId: deliveryZoneId ?? null }, sectors, stores: pageStores, products };
+    });
+    return { value: resolved.value, cache: resolved.source === 'CACHE' ? 'HIT' : resolved.source === 'BYPASS' ? 'BYPASS' : 'MISS' };
   }
 
   private assemble(zoneId: string | undefined, sources: Sources, sections: HomeSectionResult[]): HomeProductSectionsResponse {
