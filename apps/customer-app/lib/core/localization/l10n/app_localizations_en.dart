@@ -2719,6 +2719,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notificationChannelOrders => 'Order updates';
 
   @override
+  String get offersSearchHint => 'Search offers…';
+
+  @override
+  String get offersAll => 'All';
+
+  @override
+  String get offersVouchersTitle => 'Your vouchers & deals';
+
+  @override
+  String get offersEndingSoon => 'Ending soon';
+
+  @override
+  String offersEndsInHours(int hours) {
+    return 'Ends in $hours h';
+  }
+
+  @override
+  String offersEndsInMinutes(int minutes) {
+    return 'Ends in $minutes min';
+  }
+
+  @override
+  String get offersByStore => 'Offers by store';
+
+  @override
+  String get offersSortRecommended => 'Recommended';
+
+  @override
+  String get offersSortRating => 'Top rated';
+
+  @override
+  String get offersSortDiscount => 'Biggest discount';
+
+  @override
+  String get offersSortNewest => 'Newest';
+
+  @override
+  String offersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count offers',
+      one: '1 offer',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offersStoreOpen => 'Open';
+
+  @override
+  String get offersStoreClosed => 'Closed now';
+
+  @override
+  String get offersSeeStore => 'See the store';
+
+  @override
+  String offersStoreDealOver(String value, String amount) {
+    return '$value on orders over $amount';
+  }
+
+  @override
+  String offersStoreDealAny(String value) {
+    return '$value on your order';
+  }
+
+  @override
+  String get offersEmpty => 'No offers right now. Check back soon!';
+
+  @override
+  String get offersNoMatch => 'No offers match your search.';
+
+  @override
   String get settingsAccountSection => 'Account';
 
   @override

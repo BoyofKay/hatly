@@ -122,9 +122,13 @@ class ActiveOffer {
       this.perOrderLimit,
       this.buyQuantity,
       this.getQuantity,
-      this.getDiscountPercent});
+      this.getDiscountPercent,
+      this.endAt});
 
   final String mechanism;
+
+  /// PD-060: when the offer ends (null from an older server) — the Offers page's "Ending soon" row.
+  final DateTime? endAt;
   final int? specialPriceMinor;
 
   /// FLASH_SALE only: at most this many units per order get the special price (the rest cost the normal price, exactly as
@@ -149,6 +153,7 @@ class ActiveOffer {
       buyQuantity: (json['buyQuantity'] as num?)?.toInt(),
       getQuantity: (json['getQuantity'] as num?)?.toInt(),
       getDiscountPercent: (json['getDiscountPercent'] as num?)?.toInt(),
+      endAt: DateTime.tryParse(json['endAt'] as String? ?? '')?.toLocal(),
     );
   }
 }
