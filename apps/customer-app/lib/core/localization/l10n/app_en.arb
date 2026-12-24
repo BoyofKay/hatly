@@ -1347,6 +1347,7 @@
   "offersStoreDealAny": "{value} on your order",
   "offersEmpty": "No offers right now. Check back soon!",
   "offersNoMatch": "No offers match your search.",
+  "checkoutEtaUnknown": "Time unknown",
   "settingsAccountSection": "Account",
   "settingsAppSection": "App",
   "searchFilterVendors": "Stores only",

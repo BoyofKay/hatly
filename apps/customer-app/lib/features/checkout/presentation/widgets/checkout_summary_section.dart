@@ -6,21 +6,54 @@ import '../../../../shared_widgets/hatly_key_value_row.dart';
 import '../../../../shared_widgets/hatly_surface.dart';
 import '../../../../shared_widgets/ltr_text.dart';
 import '../../../cart/domain/cart.dart';
+import '../../../orders/presentation/order_eta_text.dart';
 import '../../domain/checkout_quote.dart';
 
 /// What is being bought, grouped by vendor, from the cart the server already holds. Read-only: no price is computed here —
 /// a line shows the cart's own line total, or the honest "pending" text when the price is not known yet.
 class CheckoutItemsSummary extends StatelessWidget {
-  const CheckoutItemsSummary({super.key, required this.cart});
+  const CheckoutItemsSummary({super.key, required this.cart, this.eta});
 
   final Cart cart;
+
+  /// Owner 2026-12-24: the expected delivery (or pickup) time, next to the "Order summary" title; "Time unknown" when there is none.
+  final QuoteEta? eta;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     if (cart.groups.isEmpty) return const SizedBox.shrink();
+    final e = eta;
+    final etaText = e == null
+        ? null
+        : (e.available && e.rangeMinMinutes != null)
+            ? quoteEtaLabel(context, e)
+            : l10n.checkoutEtaUnknown;
     return HatlySection(
       title: l10n.checkoutOrderSummary,
+      trailing: etaText == null
+          ? null
+          : ConstrainedBox(
+              // fits next to the title at any text size (long Arabic ranges are cut, never overflow)
+              constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.schedule,
+                      size: 16, color: context.palette.textMuted),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(etaText,
+                        key: const Key('checkout-eta'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: context.type.small
+                            .copyWith(fontWeight: FontWeight.w600)),
+                  ),
+                ],
+              ),
+            ),
       child: Column(
         children: [
           for (final group in cart.groups)

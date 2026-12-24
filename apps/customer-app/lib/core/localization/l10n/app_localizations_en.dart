@@ -2792,6 +2792,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offersNoMatch => 'No offers match your search.';
 
   @override
+  String get checkoutEtaUnknown => 'Time unknown';
+
+  @override
   String get settingsAccountSection => 'Account';
 
   @override

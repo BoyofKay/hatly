@@ -102,6 +102,7 @@ Product _product({
   int? quantity,
   String? description,
   ActiveOffer? offer,
+  bool inOffersCategory = false,
 }) =>
     Product(
       id: id,
@@ -118,6 +119,7 @@ Product _product({
       quantity: quantity,
       options: options,
       activeOffer: offer,
+      inOffersCategory: inOffersCategory,
       catalogProductId: catalogId,
       vendor: vendor,
     );
@@ -206,6 +208,21 @@ Future<void> _tapAdd(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+      'owner 2026-12-24: an item of the store\'s Offers section shows the offer tag on its page',
+      (tester) async {
+    _phone(tester);
+    await _open(
+        tester,
+        _app(_product(inOffersCategory: true),
+            cartApi: _FakeCartApi(), visited: <String>[], location: '/home'));
+    GoRouter.of(tester.element(find.byType(Scaffold).first))
+        .push('/products/listing-1');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(
+        find.byKey(const Key('product-offers-category-tag')), findsOneWidget);
+  });
+
   testWidgets(
       'opened from Home (best sellers / offers): adding takes the customer to THAT product\'s store page, and back returns to Home',
       (tester) async {

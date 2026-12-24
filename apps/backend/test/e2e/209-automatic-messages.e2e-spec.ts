@@ -62,7 +62,7 @@ describe('E2E — automatic messages (PD-059)', () => {
 
   it('admin: every message starts off; text, timing, picture and link are checked; marketing permission only', async () => {
     const o = expectData<any>(await admin('get', ''));
-    expect(o.rules.map((r: any) => r.key)).toEqual(['CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE', 'RATING']);
+    expect(o.rules.map((r: any) => r.key)).toEqual(['RATING', 'CART_1', 'VOUCHER_ENDING', 'CART_2', 'FAVOURITE_OFFER', 'NEVER_ORDERED', 'IDLE']);
     expect(o.rules.every((r: any) => r.enabled === false)).toBe(true);
     expect(o.settings).toEqual(expect.objectContaining({ dailyPromoLimit: 1, paused: false }));
     expect((await admin('patch', '/rules/CART_1', { deepLink: 'https://evil.example' })).status).toBe(400);

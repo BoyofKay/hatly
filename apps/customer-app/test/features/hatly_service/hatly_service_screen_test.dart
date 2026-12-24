@@ -639,7 +639,8 @@ void main() {
 
       // the delivery address (the From) is changed to the same place as the To
       await _chooseSaved(tester, origin: true, id: 'addr-shop');
-      expect(find.byKey(const Key('hatly-service-route-error')), findsOneWidget);
+      expect(
+          find.byKey(const Key('hatly-service-route-error')), findsOneWidget);
       expect(find.text('مكان الاستلام والتوصيل واحد. اختر مكانًا مختلفًا.'),
           findsOneWidget);
       expect(_canContinue(tester), isFalse);
@@ -724,44 +725,34 @@ void main() {
     });
 
     testWidgets(
-        'the review step repeats the route for Wasaly; a Hatly request from a place shows none',
+        'owner 2026-12-24: there is no review step — "Add to cart" on the form adds the request and opens the cart',
         (tester) async {
       _tallViewport(tester);
+      final cartApi = _FakeCartApi();
       await tester.pumpWidget(_app(
-          cartApi: _FakeCartApi(),
+          cartApi: cartApi,
           uploadsApi: _FakeUploadsApi(),
           defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
+      expect(
+          find.byKey(const Key('hatly-service-add-to-cart')), findsOneWidget);
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
       await _settle(tester);
       expect(find.byKey(const Key('hatly-service-review-route')), findsNothing);
-
-      await tester.tap(find.byKey(const Key('hatly-service-edit')));
-      await _settle(tester);
-      await tester
-          .ensureVisible(find.byKey(const Key('hatly-service-type-deliver')));
-      await tester.tap(find.byKey(const Key('hatly-service-type-deliver')));
-      await _settle(tester);
-      await _chooseDefaultDestination(tester);
-      await tester.ensureVisible(_continueButton());
-      await tester.tap(_continueButton());
-      await _settle(tester);
-      expect(
-          find.byKey(const Key('hatly-service-review-route')), findsOneWidget);
-      expect(_label(tester, 'route-destination-label'), _defaultName);
+      expect(cartApi.addAdHocCalls, hasLength(1));
     });
   });
 
-  group('a store with no items (owner 2026-12-05): like the store bubble, no From/To questions', () {
-    const store = RouteEndpoint(
-        latitude: 30.61, longitude: 31.49, label: 'فرن الناصية');
+  group(
+      'a store with no items (owner 2026-12-05): like the store bubble, no From/To questions',
+      () {
+    const store =
+        RouteEndpoint(latitude: 30.61, longitude: 31.49, label: 'فرن الناصية');
     Future<void> submit(WidgetTester tester) async {
       await tester.ensureVisible(_continueButton());
-      await tester.tap(_continueButton()); // -> review
-      await _settle(tester);
-      await tester.tap(find.byType(ElevatedButton).first); // add to cart
+      await tester.tap(_continueButton()); // add to cart (no review step)
       await _settle(tester);
     }
 
@@ -816,9 +807,7 @@ void main() {
       _tallViewport(tester);
       final cartApi = _FakeCartApi();
       await tester.pumpWidget(_app(
-          cartApi: cartApi,
-          uploadsApi: _FakeUploadsApi(),
-          storeOrigin: store));
+          cartApi: cartApi, uploadsApi: _FakeUploadsApi(), storeOrigin: store));
       await _settle(tester);
       await tester.enterText(
           find.byKey(const Key('hatly-service-description')), 'عيش بلدي');
@@ -875,9 +864,7 @@ void main() {
   group('submission payload', () {
     Future<void> submit(WidgetTester tester) async {
       await tester.ensureVisible(_continueButton());
-      await tester.tap(_continueButton()); // -> review
-      await _settle(tester);
-      await tester.tap(find.byType(ElevatedButton).first); // add to cart
+      await tester.tap(_continueButton()); // add to cart (no review step)
       await _settle(tester);
     }
 
@@ -925,7 +912,8 @@ void main() {
 
       expect(cartApi.addAdHocCalls, hasLength(1));
       expect(find.text('page /cart'), findsOneWidget);
-      expect(find.byType(HatlyServiceScreen, skipOffstage: false), findsNothing);
+      expect(
+          find.byType(HatlyServiceScreen, skipOffstage: false), findsNothing);
       final cartContext = tester.element(find.text('page /cart'));
       expect(GoRouter.of(cartContext).canPop(), isFalse);
     });
@@ -964,11 +952,8 @@ void main() {
           defaults: _allDefaults));
       await _settle(tester);
       await _basics(tester, typeKey: 'hatly-service-type-buy');
-      await tester.ensureVisible(_continueButton());
-      await tester.tap(_continueButton());
-      await _settle(tester);
-
-      final submitButton = find.byType(ElevatedButton).first;
+      final submitButton = _continueButton();
+      await tester.ensureVisible(submitButton);
       await tester.tap(submitButton);
       await tester.pump();
       await tester.tap(submitButton); // fires before the first completes
@@ -998,8 +983,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.byType(ElevatedButton).first);
       // Reading the photo is real file IO, which only completes outside the test's fake clock.
       for (var i = 0; i < 4; i++) {
         await tester.runAsync(
@@ -1051,8 +1034,6 @@ void main() {
       await _settle(tester);
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
-      await _settle(tester);
-      await tester.tap(find.byType(ElevatedButton).first);
       await _settle(tester);
 
       final call = cartApi.addAdHocCalls.single;
@@ -1135,8 +1116,6 @@ void main() {
 
       await tester.ensureVisible(_continueButton());
       await tester.tap(_continueButton());
-      await _settle(tester);
-      await tester.tap(find.byType(ElevatedButton).first);
       await _settle(tester);
 
       expect(uploads.audioSizes, [1234]);

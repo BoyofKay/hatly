@@ -216,6 +216,12 @@ class _ProductDetailsScreenState extends ConsumerState<ProductDetailsScreen> {
                               : buyXGetYLabel(l10n, offer) ??
                                   l10n.subtotalDiscountAvailable,
                         ),
+                      // Owner 2026-12-24: an item of the store's Offers section carries the offer tag here too.
+                      if (offer == null && product.inOffersCategory)
+                        HatlyBadge(
+                            key: const Key('product-offers-category-tag'),
+                            kind: HatlyBadgeKind.offer,
+                            label: l10n.badgeOffer),
                       if (!product.isAvailable)
                         HatlyBadge(
                             kind: HatlyBadgeKind.unavailable,

@@ -74,8 +74,9 @@ export default function AutoMessagesPage() {
 
       {s && (
         <Card title={t('Rules for all automatic messages', 'قواعد كل الرسائل التلقائية')} testId="auto-settings">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-            <LabeledSelect label={t('Promotional messages per customer per day', 'الرسائل الترويجية لكل عميل يوميًا')} value={s.dailyPromoLimit} disabled={!canEdit || busy === 'settings'}
+          {/* Owner 2026-12-24: the three settings line up, and "all messages" is the same On/Off switch as each message's. */}
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
+            <LabeledSelect label={t('Promotional messages a day', 'رسائل ترويجية في اليوم')} value={s.dailyPromoLimit} disabled={!canEdit || busy === 'settings'}
               onChange={(e) => void patchSettings({ dailyPromoLimit: Number(e.target.value) })} data-testid="auto-daily-limit">
               {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
             </LabeledSelect>
@@ -87,9 +88,10 @@ export default function AutoMessagesPage() {
               onChange={(e) => void patchSettings({ quietEndHour: Number(e.target.value) })} data-testid="auto-quiet-end">
               {hours.map((h) => <option key={h} value={h}>{hh(h)}</option>)}
             </LabeledSelect>
-            <div className="flex items-end">
-              <Button variant={s.paused ? 'primary' : 'danger'} disabled={!canEdit} loading={busy === 'settings'} onClick={() => void patchSettings({ paused: !s.paused })} data-testid="auto-pause">
-                {s.paused ? t('▶ Resume all', '▶ استئناف الكل') : t('⏸ Pause all', '⏸ إيقاف الكل مؤقتًا')}
+            <div className="flex items-center justify-end gap-2 pb-1">
+              <span className="text-sm font-medium text-gray-700">{t('All messages', 'كل الرسائل')}</span>
+              <Button size="sm" variant={s.paused ? 'secondary' : 'primary'} disabled={!canEdit} loading={busy === 'settings'} onClick={() => void patchSettings({ paused: !s.paused })} data-testid="auto-pause">
+                {s.paused ? t('⏸ Paused', '⏸ متوقفة مؤقتًا') : t('● On', '● يعمل')}
               </Button>
             </div>
           </div>
@@ -127,9 +129,9 @@ export default function AutoMessagesPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   {canEdit && <Button size="sm" onClick={() => setEditing(r)} data-testid={`auto-edit-${r.key}`}>{t('Edit', 'تعديل')}</Button>}
-                  <Button size="sm" variant={r.enabled ? 'primary' : 'secondary'} disabled={!canEdit} loading={busy === r.key}
+                  <Button size="sm" variant={r.enabled && !s?.paused ? 'primary' : 'secondary'} disabled={!canEdit} loading={busy === r.key}
                     onClick={() => void save(r.key, () => apiClient.patch(`/admin/auto-messages/rules/${r.key}`, { enabled: !r.enabled }))} data-testid={`auto-toggle-${r.key}`}>
-                    {r.enabled ? t('● On', '● يعمل') : t('○ Off', '○ متوقف')}
+                    {r.enabled ? (s?.paused ? t('⏸ On (all paused)', '⏸ يعمل (الكل متوقف)') : t('● On', '● يعمل')) : t('○ Off', '○ متوقف')}
                   </Button>
                 </div>
               </li>
