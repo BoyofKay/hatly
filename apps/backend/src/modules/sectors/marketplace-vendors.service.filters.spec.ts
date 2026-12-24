@@ -71,34 +71,28 @@ function buildHarness(seed: {
     return qb;
   }
 
-  // `manager.query` answers the branch-closure lookup: no branch is under a closure in these tests.
+  // `manager.query` answers two batch lookups: the "has an offer" query (PD-058: a running offer or an Offers section) and the
+  // branch-closure lookup (no branch is under a closure in these tests).
+  const getRawManyCalls: any[] = [];
   const branchesRepository = {
-    manager: { query: jest.fn(async () => []) }, createQueryBuilder: jest.fn(() => makeQb()) };
+    manager: {
+      query: jest.fn(async (sql: string, params: any[]) => {
+        if (sql.includes('FROM offers o')) {
+          getRawManyCalls.push(params[0]);
+          return [...branchIdsWithOffer].filter((id) => params[0].includes(id)).map((id) => ({ id }));
+        }
+        return [];
+      }),
+    },
+    createQueryBuilder: jest.fn(() => makeQb()),
+  };
   const serviceAreaResolverService = {
     resolveForPoint: jest.fn(async () => {
       throw new Error('resolveForPoint should not be called in these tests');
     }),
   };
 
-  const offerRows = [...branchIdsWithOffer].map((id) => ({ vendor_branch_id: id }));
-  const getRawManyCalls: any[] = [];
-  function makeOffersQb() {
-    let branchIds: string[] = [];
-    const qb: any = {
-      select: () => qb,
-      where: (_sql: string, params: any) => {
-        branchIds = params.branchIds;
-        getRawManyCalls.push(branchIds);
-        return qb;
-      },
-      andWhere: () => qb,
-      getRawMany: async () => offerRows.filter((r) => branchIds.includes(r.vendor_branch_id)),
-    };
-    return qb;
-  }
-  const offersRepository = {
-    createQueryBuilder: jest.fn(() => makeOffersQb()),
-  };
+  const offersRepository = {};
 
   const service = new MarketplaceVendorsService(
     sectorsRepository as any,

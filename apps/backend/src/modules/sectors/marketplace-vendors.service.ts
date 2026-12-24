@@ -287,15 +287,12 @@ export class MarketplaceVendorsService {
     const branchIds = branches.map((b) => b.id);
     const branchIdsWithOffer = new Set<string>();
     if (branchIds.length > 0) {
-      const rows: Array<{ vendor_branch_id: string }> = await this.offersRepository
-        .createQueryBuilder('offer')
-        .select('DISTINCT offer.vendor_branch_id', 'vendor_branch_id')
-        .where('offer.vendor_branch_id IN (:...branchIds)', { branchIds })
-        .andWhere('offer.is_active = true')
-        .andWhere('offer.start_at <= now()')
-        .andWhere('offer.end_at > now()')
-        .getRawMany();
-      for (const row of rows) branchIdsWithOffer.add(row.vendor_branch_id);
+      // ONE query for the page: a running offer, or an Offers section with a visible item (PD-058).
+      const rows: Array<{ id: string }> = await this.branchesRepository.manager.query(
+        `SELECT branch.id FROM vendor_branches branch WHERE branch.id = ANY($1::uuid[]) AND ${hasActiveOfferSql()}`,
+        [branchIds],
+      );
+      for (const row of rows) branchIdsWithOffer.add(row.id);
     }
 
     const underClosure = await branchIdsUnderClosure(this.branchesRepository.manager, branches.map((b) => b.id));
@@ -329,12 +326,22 @@ export class MarketplaceVendorsService {
  * never needs `addSelect`/raw-row hydration.
  */
 function hasActiveOfferSql(): string {
-  return `EXISTS (
+  return `(EXISTS (
     SELECT 1 FROM offers o
     WHERE o.vendor_branch_id = branch.id
       AND o.is_active = true
       AND o.deleted_at IS NULL
       AND o.start_at <= now()
       AND o.end_at > now()
-  )`;
+  ) OR ${OFFERS_SECTION_SQL('branch.id')})`;
 }
+
+/**
+ * PD-058: the store has an active "Offers" section with at least one item a customer can see — it counts as "has offers" for the
+ * Offers filter / sort and the offer badge, like a real offer does.
+ */
+const OFFERS_SECTION_SQL = (branchRef: string) => `EXISTS (
+    SELECT 1 FROM product_categories osc JOIN products osp ON osp.category_id = osc.id
+     WHERE osc.vendor_branch_id = ${branchRef} AND osc.is_offers = true AND osc.is_active = true AND osc.deleted_at IS NULL
+       AND osp.deleted_at IS NULL AND osp.is_available = true AND osp.approval_status = 'APPROVED'
+  )`;

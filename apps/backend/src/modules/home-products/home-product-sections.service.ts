@@ -3,7 +3,7 @@ import { DataSource } from 'typeorm';
 import { MarketplaceVendorsService, MarketplaceVendorView } from '../sectors/marketplace-vendors.service';
 import { SectorsService } from '../sectors/sectors.service';
 import { ActiveOfferSummary, OfferConsumptionService } from '../offers/offer-consumption.service';
-import { hasActiveOfferForProductSql } from '../products/products.service';
+import { isOfferForCustomerSql } from '../products/products.service';
 import { CacheSource, HomeSectionsCache } from './home-sections.cache';
 import {
   HOME_PRODUCT_SECTIONS_CONTRACT_VERSION,
@@ -306,12 +306,11 @@ export class HomeProductSectionsService {
                 WHERE ${visible} AND product.created_at >= now() - interval '${HOME_NEW_PRODUCT_WINDOW_DAYS} days'
              ) ranked WHERE ranked.rn <= $2 ORDER BY ranked.vendor_branch_id, ranked.rn`;
     } else {
-      const inOffersSection = `EXISTS (SELECT 1 FROM product_categories c WHERE c.id = product.category_id AND c.is_offers = true AND c.is_active = true AND c.deleted_at IS NULL)`;
       sql = `SELECT ranked.* FROM (
                SELECT ${BASE_COLUMNS}, NULL::bigint AS recent_orders,
                       ROW_NUMBER() OVER (PARTITION BY product.vendor_branch_id ORDER BY product.created_at DESC, product.id ASC) AS rn
                  FROM products product
-                WHERE ${visible} AND (${hasActiveOfferForProductSql()} OR ${inOffersSection})
+                WHERE ${visible} AND ${isOfferForCustomerSql()}
              ) ranked WHERE ranked.rn <= $2 ORDER BY ranked.vendor_branch_id, ranked.rn`;
     }
     const rows: Array<ProductRow & { rn: string }> = await this.dataSource.query(sql, [branchIds, perVendor]);
