@@ -1,0 +1,20 @@
+action=broadcast-resend arg=prod a1675e64 apply commit=ef7173bfb58e9f640f4b865e93a1a1a61e9f0e2a run=51670687232 started=2026-12-24T21:32:45Z
+
+==== broadcast a1675e64 (prod)  (21:32:48 UTC)
+    id    |  status   |   channels   |       created       |       recipients        
+----------+-----------+--------------+---------------------+-------------------------
+ a1675e64 | COMPLETED | {INBOX,PUSH} | 2026-12-24 20:57:31 | SENT 5, SKIPPED_CAP 624
+(1 row)
+
+
+==== resend to the customers skipped on the daily cap  (21:32:48 UTC)
+
+==== after (the sender delivers within a minute or two)  (21:32:48 UTC)
+    id    |  status   | recipients 
+----------+-----------+------------
+ a1675e64 | COMPLETED | SENT 629
+(1 row)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
