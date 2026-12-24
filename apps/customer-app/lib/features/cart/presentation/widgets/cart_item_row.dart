@@ -322,17 +322,22 @@ class _Price extends StatelessWidget {
           key: const Key('cart-item-price-pending'),
           style: context.type.small);
     }
-    if (item.hasOfferPreview) {
+    final payable = item.payableLineTotalMinor ?? line;
+    if (item.hasOfferPreview && payable < line) {
+      // Owner 2026-12-24: every discount reads the same in the cart and the checkout — the old price crossed out first, the new one
+      // in green after it. An offer that does not lower this line yet (e.g. Buy X get Y not reached) shows the plain price.
       return Wrap(
         crossAxisAlignment: WrapCrossAlignment.center,
         spacing: HatlySpacing.sm,
         children: [
-          LtrText(formatMinorUnits(item.payableLineTotalMinor ?? line, context),
-              style: context.type.body
-                  .copyWith(color: p.success, fontWeight: FontWeight.w800)),
           LtrText(formatMinorUnits(line, context),
+              key: Key('cart-item-was-${item.id}'),
               style: context.type.caption
                   .copyWith(decoration: TextDecoration.lineThrough)),
+          LtrText(formatMinorUnits(payable, context),
+              key: Key('cart-item-now-${item.id}'),
+              style: context.type.body
+                  .copyWith(color: p.success, fontWeight: FontWeight.w800)),
         ],
       );
     }
