@@ -89,7 +89,7 @@ class _Forced404Api implements HomeProductSectionsApi {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
   @override
   Future<HomeProductSectionsResult> fetch(
-          {Set<HomeSectionKind>? sections}) async =>
+          {Set<HomeSectionKind>? sections, bool full = false}) async =>
       throw const ApiException(
           code: 'NOT_FOUND',
           message: 'forced 404 -> the previous multi-request composition',

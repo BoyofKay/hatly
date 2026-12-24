@@ -25,13 +25,22 @@ class HomeSectionPayload {
 
 class HomeProductSectionsResult {
   const HomeProductSectionsResult(
-      {required this.vendors, required this.sections});
+      {required this.vendors,
+      required this.sections,
+      this.recommended = const [],
+      this.newStores = const []});
 
   /// The ranked source vendors (at most 6) — their offer flags feed the Offers row.
   final List<Vendor> vendors;
 
   /// Only the sections that were asked for (all three unless a retry named one).
   final Map<HomeSectionKind, HomeSectionPayload> sections;
+
+  /// PD-058: the stores the admin chose for the "Recommended" row, in order (empty = the row is hidden).
+  final List<Vendor> recommended;
+
+  /// PD-058: the newest stores across every sector (Explore's "New on Hatly"); empty from an older server.
+  final List<Vendor> newStores;
 }
 
 /// `GET /home/product-sections` — ONE public request for the three Home product rows (it replaces the three vendor-list requests plus
@@ -42,13 +51,16 @@ class HomeProductSectionsApi {
 
   final ApiClient _client;
 
-  Future<HomeProductSectionsResult> fetch({Set<HomeSectionKind>? sections}) {
+  /// [full] = the longer list behind a section's "See all" (PD-058), instead of the Home row.
+  Future<HomeProductSectionsResult> fetch(
+      {Set<HomeSectionKind>? sections, bool full = false}) {
     return _client.request(
       (dio) => dio.get(
         '/home/product-sections',
         queryParameters: {
           if (sections != null && sections.isNotEmpty)
             'sections': sections.map((k) => _wireIds[k]).join(','),
+          if (full) 'full': 'true',
         },
       ),
       (data) => parse(data),
@@ -59,6 +71,20 @@ class HomeProductSectionsApi {
     final body = (data as Map)['data'] as Map<String, dynamic>;
     final vendors = <Vendor>[
       for (final raw in (body['vendors'] as List? ?? const []))
+        if (_tryParse(() =>
+                ApiVendorRepository.vendorFromJson(raw as Map<String, dynamic>))
+            case final v?)
+          v,
+    ];
+    final recommended = <Vendor>[
+      for (final raw in (body['recommended'] as List? ?? const []))
+        if (_tryParse(() =>
+                ApiVendorRepository.vendorFromJson(raw as Map<String, dynamic>))
+            case final v?)
+          v,
+    ];
+    final newStores = <Vendor>[
+      for (final raw in (body['newStores'] as List? ?? const []))
         if (_tryParse(() =>
                 ApiVendorRepository.vendorFromJson(raw as Map<String, dynamic>))
             case final v?)
@@ -86,7 +112,11 @@ class HomeProductSectionsApi {
             p,
       ]);
     }
-    return HomeProductSectionsResult(vendors: vendors, sections: sections);
+    return HomeProductSectionsResult(
+        vendors: vendors,
+        sections: sections,
+        recommended: recommended,
+        newStores: newStores);
   }
 
   static T? _tryParse<T>(T Function() parse) {

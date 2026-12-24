@@ -151,7 +151,7 @@ export class ProductsService {
     const categories = await this.categoriesRepository.find({
       where: { vendorBranchId, isActive: true },
       // Same order as the admin menu screen and the store's "All" list.
-      order: { sortOrder: 'ASC', createdAt: 'DESC' },
+      order: { isOffers: 'DESC', sortOrder: 'ASC', createdAt: 'DESC' },
     });
     // PD-036, one query for the whole store: which sections have items a customer can see (approved, not deleted), and for a tile without
     // its own picture the first photo in the section's menu order (the same order as the store's list: sort order, then newest first).
@@ -438,6 +438,7 @@ export class ProductsService {
         name: dto.name,
         nameAr: dto.nameAr ?? null,
         sortOrder: dto.sortOrder ?? 0,
+        isOffers: dto.isOffers ?? false,
       }),
     );
   }
@@ -445,7 +446,7 @@ export class ProductsService {
   async adminListCategories(vendorBranchId?: string): Promise<ProductCategory[]> {
     return this.categoriesRepository.find({
       where: vendorBranchId ? { vendorBranchId } : {},
-      order: { sortOrder: 'ASC', createdAt: 'DESC' },
+      order: { isOffers: 'DESC', sortOrder: 'ASC', createdAt: 'DESC' },
     });
   }
 
@@ -462,6 +463,7 @@ export class ProductsService {
     if (dto.name !== undefined) category.name = dto.name;
     if (dto.nameAr !== undefined) category.nameAr = dto.nameAr;
     if (dto.sortOrder !== undefined) category.sortOrder = dto.sortOrder;
+    if (dto.isOffers !== undefined) category.isOffers = dto.isOffers;
     return this.categoriesRepository.save(category);
   }
 
@@ -833,7 +835,8 @@ export function hasActiveOfferForProductSql(): string {
 
 /** A reorder must name exactly the current items, each once — otherwise the menu changed meanwhile: refuse, the screen reloads. */
 /** The product's menu category position, as the admin arranged the categories (sort order, then newest category first). */
-export const PRODUCT_CATEGORY_ORDER_SQL = '(SELECT c.sort_order FROM product_categories c WHERE c.id = product.category_id)';
+/** Menu order of the product's section; PD-058: an "Offers" section comes before every other section. */
+export const PRODUCT_CATEGORY_ORDER_SQL = '(SELECT (CASE WHEN c.is_offers THEN 0 ELSE 1 END)::bigint * 4294967296 + c.sort_order FROM product_categories c WHERE c.id = product.category_id)';
 export const PRODUCT_CATEGORY_CREATED_SQL = '(SELECT c.created_at FROM product_categories c WHERE c.id = product.category_id)';
 
 export function assertSameSet(current: string[], requested: string[], what: string): void {

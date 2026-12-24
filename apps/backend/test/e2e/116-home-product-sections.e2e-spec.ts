@@ -3,6 +3,9 @@
  * and real Redis. The reference for "the sections mean what they always meant" is the composition the Customer app used to do itself
  * (sectors → 3 vendor lists → 18 per-vendor product requests → client-side qualification), ported here and driven through the EXISTING
  * public endpoints; the aggregation must produce the same products in the same order.
+ * PD-058 (owner 2026-12-24): the Featured row keeps that definition, but the product rows now draw from EVERY store customers can open,
+ * "Most ordered" counts the delivered orders of the last 30 days, a store's "Offers" section feeds the Offers row, items carry their store's
+ * name, and a separate "Recommended" row lists the stores the admin chose.
  */
 import { PostgresQueryRunner } from 'typeorm/driver/postgres/PostgresQueryRunner';
 import { bootWorld, World } from './support/world';
@@ -27,6 +30,23 @@ describe('E2E — Home product sections aggregation', () => {
   const v: Record<string, VendorFixture> = {};
   const p: Record<string, { id: string; priceMinor: number }> = {};
   let queryLog: string[] = [];
+  let customerId: string;
+  const testOrderIds: string[] = [];
+  /** `n` delivered orders that included the product (`daysAgo` old; `cancelledPart` = the store's part of the order was cancelled). */
+  const delivered = async (key: string, vendorKey: string, n: number, opts: { daysAgo?: number; cancelledPart?: boolean } = {}) => {
+    for (let i = 0; i < n; i++) {
+      const [order] = await world.ds.query(
+        `INSERT INTO orders (customer_id, subtotal_minor, order_number, status, created_at) VALUES ($1, 1000, $2, 'DELIVERED', now() - ($3 || ' days')::interval) RETURNING id`,
+        [customerId, `HP-${key}-${i}-${Math.random().toString(36).slice(2, 8)}`, String(opts.daysAgo ?? 1)],
+      );
+      testOrderIds.push(order.id);
+      const [segment] = await world.ds.query(
+        `INSERT INTO order_vendor_segments (order_id, group_type, vendor_branch_id${opts.cancelledPart ? ', status' : ''}) VALUES ($1, 'CATALOG', $2${opts.cancelledPart ? ", 'CANCELLED'" : ''}) RETURNING id`,
+        [order.id, v[vendorKey].branchId],
+      );
+      await world.ds.query(`INSERT INTO order_items (order_vendor_segment_id, product_id, quantity) VALUES ($1, $2, 1)`, [segment.id, p[key].id]);
+    }
+  };
   const realQuery = PostgresQueryRunner.prototype.query;
 
   const get = (path: string) => world.api('get', path);
@@ -110,7 +130,16 @@ describe('E2E — Home product sections aggregation', () => {
     await rate('a1', 10, 40);
     await rate('a2', 5, 20);
     await rate('c1', 1, 5);
-    // delivered counts → "most ordered"; created_at → "new" (some products are old)
+    // PD-058: "most ordered" = delivered orders of the last 30 days (d1 is outside the three sectors but IS a store customers can open)
+    customerId = (await s.customer('HP orders')).id;
+    await delivered('d1-1', 'd1', 5);
+    await delivered('a1-1', 'a1', 3);
+    await delivered('b1-1', 'b1', 2);
+    await delivered('a1-2', 'a1', 1);
+    await delivered('c1-1', 'c1', 1);
+    await delivered('a2-1', 'a2', 10, { daysAgo: 45 }); // too old
+    await delivered('a2-3', 'a2', 10, { cancelledPart: true }); // the store's part was cancelled
+    // all-time delivered counts no longer decide the row; created_at → "new" (some products are old)
     await world.ds.query('UPDATE products SET delivered_quantity_count = 9 WHERE id = $1', [p['a1-1'].id]);
     await world.ds.query('UPDATE products SET delivered_quantity_count = 5 WHERE id = $1', [p['a1-2'].id]);
     await world.ds.query('UPDATE products SET delivered_quantity_count = 7 WHERE id = $1', [p['b1-1'].id]);
@@ -155,18 +184,22 @@ describe('E2E — Home product sections aggregation', () => {
       for (const x of body.sections) expect(Object.keys(x).sort()).toEqual(['id', 'products', 'status']);
       const product = body.sections.find((x: any) => x.id === 'MOST_ORDERED').products[0];
       expect(Object.keys(product).sort()).toEqual(
-        ['activeOffer', 'categoryId', 'createdAt', 'deliveredQuantityCount', 'deliveredWeightGramsCount', 'description', 'descriptionAr', 'id', 'imageUrl', 'inventoryMode', 'isAvailable', 'name', 'nameAr', 'priceMinor', 'pricingUnit', 'quantity', 'vendorBranchId'].sort(),
+        ['activeOffer', 'categoryId', 'createdAt', 'deliveredQuantityCount', 'deliveredWeightGramsCount', 'description', 'descriptionAr', 'id', 'imageUrl', 'inOffersCategory', 'inventoryMode', 'isAvailable', 'name', 'nameAr', 'priceMinor', 'pricingUnit', 'quantity', 'recentOrderCount', 'vendorBranchId', 'vendorName', 'vendorNameAr'].sort(),
       );
+      expect(Object.keys(body).sort()).toEqual(['contractVersion', 'generatedAt', 'newStores', 'recommended', 'scope', 'sections', 'vendors']);
       expect(typeof product.priceMinor).toBe('number');
       expect(typeof product.deliveredQuantityCount).toBe('number');
       expect(body.vendors[0]).toEqual(expect.objectContaining({ id: v.b1.branchId, name: 'HP b1', hasOffer: true, ratingCount: 20 }));
-      expect(Object.keys(body.vendors[0]).sort()).toEqual(['coverImageUrl', 'hasOffer', 'id', 'isOpen', 'logoUrl', 'name', 'nameAr', 'ratingAverage', 'ratingCount']);
+      expect(Object.keys(body.vendors[0]).sort()).toEqual(['coverImageUrl', 'hasOffer', 'id', 'isOpen', 'logoUrl', 'name', 'nameAr', 'openingHours', 'ratingAverage', 'ratingCount', 'vendorId']);
     });
 
-    it('the three sections hold the right things: Most ordered (ordered ≥ once), New (last 30 days, available), Offers (a valid offer)', async () => {
+    it('the three sections hold the right things: Most ordered (delivered orders, last 30 days, all stores), New (last 30 days, available), Offers (a valid offer)', async () => {
       const { body } = await sections();
-      expect(ids(body, 'MOST_ORDERED')).toEqual([p['b1-1'].id, p['a1-1'].id, p['c1-1'].id, p['a1-2'].id]);
-      for (const product of body.sections.find((x: any) => x.id === 'MOST_ORDERED').products) expect(product.deliveredQuantityCount).toBeGreaterThan(0);
+      const ones = [p['a1-2'].id, p['c1-1'].id].sort();
+      expect(ids(body, 'MOST_ORDERED')).toEqual([p['d1-1'].id, p['a1-1'].id, p['b1-1'].id, ...ones]);
+      expect(body.sections.find((x: any) => x.id === 'MOST_ORDERED').products.map((x: any) => x.recentOrderCount)).toEqual([5, 3, 2, 1, 1]);
+      expect(ids(body, 'MOST_ORDERED')).not.toContain(p['a2-1'].id); // only orders older than 30 days
+      expect(ids(body, 'MOST_ORDERED')).not.toContain(p['a2-3'].id); // the store's part was cancelled
       for (const product of body.sections.find((x: any) => x.id === 'OFFERS').products) expect(product.activeOffer).not.toBeNull();
       const fresh = body.sections.find((x: any) => x.id === 'NEW').products;
       expect(fresh.length).toBeGreaterThan(0);
@@ -175,20 +208,23 @@ describe('E2E — Home product sections aggregation', () => {
       expect(ids(body, 'NEW')).not.toContain(p['a1-4'].id); // unavailable
     });
 
-    it('SAME products in the SAME order as the composition the app used to do itself (3 vendor lists + 18 product requests)', async () => {
+    it('the Featured stores are still the composition the app used to do itself; every legacy offer is still in the Offers row', async () => {
       const legacy = await legacyComposition();
       const { body } = await sections();
       expect(body.vendors.map((x: any) => x.id)).toEqual(legacy.vendors);
-      for (const id of SECTIONS) expect(ids(body, id)).toEqual(legacy[id]);
-      expect(legacy.MOST_ORDERED.length).toBeGreaterThan(0);
+      for (const id of legacy.OFFERS) expect(ids(body, 'OFFERS')).toContain(id);
       expect(legacy.OFFERS.length).toBeGreaterThan(0);
     });
 
-    it('the vendor outside the first three sectors, and unavailable / deactivated products, never appear; no product repeats across a section', async () => {
+    it('PD-058: a store outside the first three sectors is not Featured but its items DO appear; unavailable products never; no repeats; store names', async () => {
       const { body } = await sections();
       const all = body.sections.flatMap((x: any) => x.products);
-      expect(all.some((x: any) => x.vendorBranchId === v.d1.branchId)).toBe(false);
+      expect(all.some((x: any) => x.vendorBranchId === v.d1.branchId)).toBe(true);
       expect(body.vendors.map((x: any) => x.id)).not.toContain(v.d1.branchId);
+      // "New on Hatly" stores come from every sector too, newest first (d1 was created last)
+      expect(body.newStores[0].id).toBe(v.d1.branchId);
+      expect(body.newStores.map((x: any) => x.id)).toEqual(expect.arrayContaining([v.a1.branchId, v.c1.branchId]));
+      for (const x of all) expect(x.vendorName).toBe(Object.values(v).find((f) => f.branchId === x.vendorBranchId)!.name);
       expect(all.every((x: any) => x.isAvailable)).toBe(true);
       for (const x of body.sections) expect(new Set(x.products.map((q: any) => q.id)).size).toBe(x.products.length);
       expect(all.every((x: any) => Number(x.priceMinor) > 0)).toBe(true);
@@ -215,16 +251,13 @@ describe('E2E — Home product sections aggregation', () => {
 
   describe('empty and partial', () => {
     it('an empty section does not stop the others: with nothing ordered, Most ordered is an OK empty section and Offers/New still arrive', async () => {
-      await world.ds.query('UPDATE products SET delivered_quantity_count = 0, delivered_weight_grams_count = 0');
+      await world.ds.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = ANY($1::uuid[])`, [testOrderIds]);
       await clearHomeCache();
       const { body } = await sections();
       expect(body.sections.find((x: any) => x.id === 'MOST_ORDERED')).toEqual({ id: 'MOST_ORDERED', status: 'OK', products: [] });
       expect(ids(body, 'NEW').length).toBeGreaterThan(0);
       expect(ids(body, 'OFFERS').length).toBeGreaterThan(0);
-      await world.ds.query('UPDATE products SET delivered_quantity_count = 9 WHERE id = $1', [p['a1-1'].id]);
-      await world.ds.query('UPDATE products SET delivered_quantity_count = 5 WHERE id = $1', [p['a1-2'].id]);
-      await world.ds.query('UPDATE products SET delivered_quantity_count = 7 WHERE id = $1', [p['b1-1'].id]);
-      await world.ds.query('UPDATE products SET delivered_quantity_count = 3 WHERE id = $1', [p['c1-1'].id]);
+      await world.ds.query(`UPDATE orders SET status = 'DELIVERED' WHERE id = ANY($1::uuid[])`, [testOrderIds]);
     });
 
     it('a marketplace with no vendors at all answers 200 with three empty OK sections', async () => {
@@ -241,9 +274,9 @@ describe('E2E — Home product sections aggregation', () => {
     it('ONE failing section is reported as ERROR (not cached) while the other two are served; the next call recovers', async () => {
       const service = world.app.get(HomeProductSectionsService) as any;
       const original = service.topPerBranch.bind(service);
-      const spy = jest.spyOn(service, 'topPerBranch').mockImplementation(async (id: string, branchIds: string[]) => {
+      const spy = jest.spyOn(service, 'topPerBranch').mockImplementation(async (id: string, branchIds: string[], perVendor: number) => {
         if (id === 'NEW') throw new Error('boom');
-        return original(id, branchIds);
+        return original(id, branchIds, perVendor);
       });
       try {
         const { body } = await sections();
@@ -389,7 +422,7 @@ describe('E2E — Home product sections aggregation', () => {
       const first = results[0].body;
       for (const r of results) for (const id of SECTIONS) expect(ids(r.body, id)).toEqual(ids(first, id));
       expect(queryLog.filter((q) => q.includes('ROW_NUMBER()')).length).toBe(3);
-      expect(queryLog.filter((q) => q.includes('FROM marketplace_sectors') || q.includes('"marketplace_sectors"')).length).toBeLessThanOrEqual(4); // 1 sector list + the 3 sector lookups of the existing vendor listing — constant, not per request
+      expect(queryLog.filter((q) => q.includes('FROM marketplace_sectors') || q.includes('"marketplace_sectors"')).length).toBeLessThanOrEqual(5); // 1 sector list + the 3 sector lookups of the existing vendor listing + the all-stores list (PD-058) — constant, not per request
     });
 
     it('database statements for one cold request are a small constant (no per-vendor / per-product queries) and ZERO when warm', async () => {
@@ -401,6 +434,65 @@ describe('E2E — Home product sections aggregation', () => {
       expect(queryLog.length).toBe(0);
       // the legacy composition costs, per vendor-or-section request, at least 1 statement: 1 + 3 + 18 requests
       expect(cold).toBeLessThan(40);
+    });
+  });
+
+  describe('PD-058 — Offers section, Recommended stores, See all', () => {
+    it('items of a store\'s "Offers" section are in the Offers row (no discount), first in the store menu, and the section is listed first', async () => {
+      const category = expectData<any>(await admin('post', '/admin/product-categories', { vendorBranchId: v.d1.branchId, name: 'Offers', nameAr: 'العروض', isOffers: true }), 201);
+      expect(category.isOffers).toBe(true);
+      const bundle = expectData<any>(
+        await admin('post', '/admin/products', { vendorBranchId: v.d1.branchId, categoryId: category.id, name: 'Half chicken + 2 kofta', priceMinor: 15000, pricingUnit: 'PIECE', inventoryMode: 'OPEN' }),
+        201,
+      );
+      await world.ds.query(`UPDATE products SET approval_status = 'APPROVED' WHERE id = $1`, [bundle.id]);
+      await clearHomeCache();
+      const offered = (await sections()).body.sections.find((x: any) => x.id === 'OFFERS').products.find((x: any) => x.id === bundle.id);
+      expect(offered).toEqual(expect.objectContaining({ inOffersCategory: true, activeOffer: null, priceMinor: 15000, vendorName: 'HP d1' }));
+      const categories = expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/categories`));
+      expect(categories[0].id).toBe(category.id);
+      const menu = expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products`));
+      expect(menu[0].id).toBe(bundle.id);
+      // switching the section off takes its items out of the Offers row
+      expectData(await admin('patch', `/admin/product-categories/${category.id}`, { isOffers: false }));
+      expect(ids((await sections()).body, 'OFFERS')).not.toContain(bundle.id);
+    });
+
+    it('the Recommended row follows the admin\'s list and order; only admins with MANAGE_VENDORS may set it; inactive stores are refused', async () => {
+      const featured = (await sections()).body.vendors.map((x: any) => x.id);
+      expectData(await admin('post', '/admin/vendors/recommended', { ids: [v.d1.vendorId, v.a2.vendorId] }), 201);
+      const after = (await sections()).body;
+      expect(after.recommended.map((x: any) => x.id)).toEqual([v.d1.branchId, v.a2.branchId]);
+      // a recommended store with a second branch is listed ONCE (its first branch in the arranged order)
+      const [twin] = await world.ds.query(
+        `INSERT INTO vendor_branches SELECT (jsonb_populate_record(NULL::vendor_branches, to_jsonb(b) || jsonb_build_object('id', gen_random_uuid(), 'created_at', now() - interval '1 day'))).* FROM vendor_branches b WHERE b.id = $1 RETURNING id`,
+        [v.d1.branchId],
+      );
+      await clearHomeCache();
+      expect((await sections()).body.recommended.map((x: any) => x.id)).toEqual([v.d1.branchId, v.a2.branchId]);
+      await world.ds.query('DELETE FROM vendor_branches WHERE id = $1', [twin.id]);
+      await clearHomeCache();
+      expect(after.vendors.map((x: any) => x.id)).toEqual(featured); // the rating-based Featured row is unchanged
+      const inZoneB = (await sections(`?deliveryZoneId=${zoneB.id}`)).body;
+      expect(inZoneB.recommended).toEqual([]); // neither store serves zone B
+
+      const customer = await s.customer('Not an admin');
+      expect((await world.api('post', '/admin/vendors/recommended', { token: customer.accessToken, body: { ids: [] } })).status).toBe(403);
+      await world.ds.query('UPDATE vendors SET is_active = false WHERE id = $1', [v.c1.vendorId]);
+      expect((await admin('post', '/admin/vendors/recommended', { ids: [v.c1.vendorId] })).status).toBe(400);
+      await world.ds.query('UPDATE vendors SET is_active = true WHERE id = $1', [v.c1.vendorId]);
+
+      expectData(await admin('post', '/admin/vendors/recommended', { ids: [] }), 201);
+      expect((await sections()).body.recommended).toEqual([]);
+    });
+
+    it('`full=true` (See all) lists more than 3 items of a store, cached apart from the Home row', async () => {
+      const row = (await sections('?sections=NEW')).body;
+      const fullList = await sections('?sections=NEW&full=true');
+      expect(fullList.cache).toBe('MISS');
+      const ofC1 = (body: any) => body.sections[0].products.filter((x: any) => x.vendorBranchId === v.c1.branchId).length;
+      expect(ofC1(row)).toBe(3);
+      expect(ofC1(fullList.body)).toBe(4);
     });
   });
 });

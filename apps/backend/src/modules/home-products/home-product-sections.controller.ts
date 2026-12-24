@@ -18,7 +18,7 @@ export class HomeProductSectionsController {
   @Public()
   @Get('product-sections')
   async productSections(@Query() query: HomeProductSectionsQueryDto, @Res({ passthrough: true }) res: Response) {
-    const { response, cache } = await this.service.getSections({ sections: query.sections, deliveryZoneId: query.deliveryZoneId });
+    const { response, cache } = await this.service.getSections({ sections: query.sections, deliveryZoneId: query.deliveryZoneId, full: query.full === true });
     res.setHeader('X-Home-Cache', cache);
     return { data: response };
   }

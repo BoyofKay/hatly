@@ -40,6 +40,10 @@ export class Vendor extends BaseEntity {
   @Column({ name: 'display_order', type: 'int', nullable: true })
   displayOrder?: number | null;
 
+  /** PD-058: the store's place in the admin's "Recommended" Home row (1 = first); null = not recommended. */
+  @Column({ name: 'recommended_order', type: 'int', nullable: true })
+  recommendedOrder?: number | null;
+
   @OneToMany(() => VendorBranch, (branch) => branch.vendor)
   branches: VendorBranch[];
 }

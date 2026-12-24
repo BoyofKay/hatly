@@ -96,6 +96,7 @@ class HomeSectionProductsScreen extends ConsumerWidget {
                             key:
                                 Key('home-section-product-${entry.product.id}'),
                             product: entry.product,
+                            showStore: true,
                             extraBadge: entry.tag == HomeProductTag.newItem
                                 ? HatlyBadgeKind.newItem
                                 : null,

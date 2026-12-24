@@ -122,6 +122,13 @@ class ApiProductRepository implements ProductRepository {
       createdAt: json['createdAt'] is String
           ? DateTime.tryParse(json['createdAt'] as String)
           : null,
+      // PD-058 additive fields (GET /home/product-sections only).
+      storeName: json['vendorName'] is String &&
+              (json['vendorName'] as String).isNotEmpty
+          ? json['vendorName'] as String
+          : null,
+      storeNameAr: json['vendorNameAr'] as String?,
+      inOffersCategory: json['inOffersCategory'] == true,
       // Additive fields (only present on GET /products/:id).
       catalogProductId: json['catalogProductId'] as String?,
       vendor: json['vendor'] != null
