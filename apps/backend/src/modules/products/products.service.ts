@@ -268,7 +268,7 @@ export class ProductsService {
       qb = qb.andWhere('product.is_available = true');
     }
     if (params.hasOffers) {
-      qb = qb.andWhere(hasActiveOfferForProductSql());
+      qb = qb.andWhere(isOfferForCustomerSql());
     }
     if (params.minPriceMinor != null) {
       qb = qb.andWhere('product.price_minor >= :minPriceMinor', { minPriceMinor: params.minPriceMinor });
@@ -287,7 +287,7 @@ export class ProductsService {
       case 'offers':
         // Filters V1. Same "raw ORDER BY expression, no addSelect needed" reasoning as
         // MarketplaceVendorsService's own `sort=offers` — see that file's comment.
-        qb = qb.orderBy(hasActiveOfferForProductSql(), 'DESC').addOrderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
+        qb = qb.orderBy(isOfferForCustomerSql(), 'DESC').addOrderBy('product.created_at', 'DESC').addOrderBy('product.id', 'ASC');
         break;
       case 'bestSelling':
         qb = qb
@@ -831,6 +831,16 @@ export function hasActiveOfferForProductSql(): string {
         OR EXISTS (SELECT 1 FROM offer_categories oc2 WHERE oc2.offer_id = o.id AND oc2.product_category_id = product.category_id)
       )
   )`;
+}
+
+/** PD-058: the product sits in its store's active "Offers" section (an offer by placement, at its own price — no discount). */
+export function inOffersSectionSql(): string {
+  return `EXISTS (SELECT 1 FROM product_categories osc WHERE osc.id = product.category_id AND osc.is_offers = true AND osc.is_active = true AND osc.deleted_at IS NULL)`;
+}
+
+/** The customer "Offers" filter / sort (`hasOffers=true`, `sort=offers`): a real offer, or the store's Offers section (PD-058). */
+export function isOfferForCustomerSql(): string {
+  return `(${hasActiveOfferForProductSql()} OR ${inOffersSectionSql()})`;
 }
 
 /** A reorder must name exactly the current items, each once — otherwise the menu changed meanwhile: refuse, the screen reloads. */
