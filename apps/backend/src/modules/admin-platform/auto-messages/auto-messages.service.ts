@@ -230,10 +230,11 @@ export class AutoMessagesService implements OnApplicationBootstrap, OnModuleDest
       await m.query(`UPDATE auto_message_sends SET inbox_message_id = $2 WHERE id = $1`, [rows[0].id, msg.id]);
       if (this.outbox) {
         const en = c.lang === 'en';
+        const image = notificationImageUrl(rule.image_url);
         await this.outbox.enqueue(m, {
           eventKey: `auto:${rows[0].id}`, recipientUserId: c.customer_id, recipientKind: 'CUSTOMER', channel: 'PUSH', category: 'AUTO_MESSAGE', severity: 'INFO',
           title: en ? text.title_en : text.title_ar, body: en ? text.body_en : text.body_ar,
-          data: { type: 'BROADCAST', messageId: msg.id, channel: ANDROID_CHANNEL, ...(rule.image_url ? { imageUrl: rule.image_url } : {}) },
+          data: { type: 'BROADCAST', messageId: msg.id, channel: ANDROID_CHANNEL, ...(image ? { imageUrl: image } : {}) },
         });
       }
       return true;
@@ -410,6 +411,25 @@ export class AutoMessagesService implements OnApplicationBootstrap, OnModuleDest
       [customerId, orderId, dismissed ? 'DISMISSED' : 'SHOWN'],
     );
     return { ok: true };
+  }
+}
+
+/**
+ * A notification picture must be a full https address (phones download it themselves). An uploaded picture is stored as the server's own
+ * short reference (`/uploads/files/<name>`), so it is completed with this server's public API address (PROD_PUBLIC_API_URL on Production,
+ * STAGING_PUBLIC_API_URL on QA, or PUBLIC_API_URL). Null when there is no picture or no https address can be made.
+ */
+export function notificationImageUrl(stored: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!stored) return null;
+  if (stored.startsWith('https://')) return stored;
+  if (!stored.startsWith('/')) return null;
+  const api = env.PUBLIC_API_URL ?? env.PROD_PUBLIC_API_URL ?? env.STAGING_PUBLIC_API_URL;
+  if (!api) return null;
+  try {
+    const origin = new URL(api).origin;
+    return origin.startsWith('https://') ? `${origin}${stored}` : null;
+  } catch {
+    return null;
   }
 }
 
