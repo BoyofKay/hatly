@@ -1,3 +1,3 @@
-# Production: notification pictures accept WebP, stored as JPEG (PR 178), owner approved 2026-12-24
-ACTION=deploy
-ARG=
+# READ-ONLY: why the auto-message test push did not show (owner 2026-12-25)
+ACTION=push-report
+ARG=prod
