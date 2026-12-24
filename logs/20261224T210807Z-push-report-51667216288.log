@@ -1,0 +1,34 @@
+action=push-report arg=prod commit=5a586d8987dc1e8122494244ba0e9319cc4732a6 run=51667216288 started=2026-12-24T21:08:03Z
+
+==== customer phones registered for push (prod)  (21:08:05 UTC)
+ platform | active_tokens | customers |       newest        
+----------+---------------+-----------+---------------------
+ android  |           379 |       379 | 2026-12-24 20:42:52
+(1 row)
+
+
+==== broadcasts of the last 3 days  (21:08:05 UTC)
+    id    |  status   |   channels   |       created       |      finished       |       recipients        
+----------+-----------+--------------+---------------------+---------------------+-------------------------
+ 37c5d199 | COMPLETED | {INBOX,PUSH} | 2026-12-22 07:18:08 | 2026-12-22 07:25:46 | SENT 562
+ ce54f45f | COMPLETED | {INBOX,PUSH} | 2026-12-22 08:22:52 | 2026-12-22 08:23:04 | SKIPPED_CAP 562
+ 64f88ff6 | COMPLETED | {INBOX,PUSH} | 2026-12-23 20:41:46 | 2026-12-23 20:42:11 | SENT 614
+ 1a13f3c1 | COMPLETED | {INBOX,PUSH} | 2026-12-24 13:59:36 | 2026-12-24 14:00:16 | SENT 624
+ a1675e64 | COMPLETED | {INBOX,PUSH} | 2026-12-24 20:57:31 | 2026-12-24 20:58:07 | SENT 5, SKIPPED_CAP 624
+(5 rows)
+
+
+==== push results of the last 3 days (broadcasts and voucher announcements), by the platforms the customer registered  (21:08:06 UTC)
+   category   |       phones        | status  |     reason      |  n   
+--------------+---------------------+---------+-----------------+------
+ AUTO_MESSAGE | android             | SENT    |                 |    1
+ BROADCAST    | android             | SENT    |                 | 1481
+ BROADCAST    | android             | SKIPPED | NO_DEVICE       |    3
+ BROADCAST    | no phone registered | SENT    |                 |   11
+ BROADCAST    | no phone registered | SKIPPED | NO_DEVICE       |  884
+ BROADCAST    | no phone registered | SKIPPED | NO_VALID_DEVICE |   40
+(6 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
