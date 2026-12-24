@@ -453,9 +453,17 @@ describe('E2E — Home product sections aggregation', () => {
       expect(categories[0].id).toBe(category.id);
       const menu = expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products`));
       expect(menu[0].id).toBe(bundle.id);
+      // the customer "Offers" filters find it: the store's menu (hasOffers / sort=offers) and the sector's store list (hasOffers + badge)
+      expect(expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products?hasOffers=true`)).map((x) => x.id)).toEqual([bundle.id]);
+      expect(expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products?sort=offers`))[0].id).toBe(bundle.id);
+      const secD = expectData<any[]>(await get('/sectors')).find((x) => x.name.startsWith('Sec D'));
+      const withOffers = expectData<any[]>(await get(`/vendors?sectorId=${secD.id}&hasOffers=true`));
+      expect(withOffers.map((x) => x.id)).toEqual([v.d1.branchId]);
+      expect(withOffers[0].hasOffer).toBe(true);
       // switching the section off takes its items out of the Offers row
       expectData(await admin('patch', `/admin/product-categories/${category.id}`, { isOffers: false }));
       expect(ids((await sections()).body, 'OFFERS')).not.toContain(bundle.id);
+      expect(expectData<any[]>(await get(`/vendors?sectorId=${secD.id}&hasOffers=true`))).toEqual([]);
     });
 
     it('the Recommended row follows the admin\'s list and order; only admins with MANAGE_VENDORS may set it; inactive stores are refused', async () => {

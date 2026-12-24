@@ -13,7 +13,7 @@ import { CopyAppLinkButton } from '../../../components/marketing/CopyAppLinkButt
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { VendorFormModal } from '../../../components/admin/VendorFormModal';
 import { OpenCloseModal } from '../../../components/admin/OpenCloseModal';
-import { RecommendedStoresCard } from '../../../components/admin/RecommendedStoresCard';
+import { RecommendedStoresCard, RecommendToggle } from '../../../components/admin/RecommendedStoresCard';
 
 /**
  * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name and Arabic name; logo upload stays on the store page);
@@ -112,6 +112,7 @@ export default function VendorsPage() {
                   header: t('Actions', 'إجراءات'),
                   cell: (v: Vendor) => (
                     <div className="flex items-center justify-end gap-1.5">
+                      <RecommendToggle vendor={v} vendors={list.data ?? []} onSaved={list.reload} />
                       <CopyAppLinkButton kind="vendor" id={v.id} />
                       <Button size="sm" onClick={() => setEditing(v)}>{t('Edit', 'تعديل')}</Button>
                       <DeleteRecordButton
