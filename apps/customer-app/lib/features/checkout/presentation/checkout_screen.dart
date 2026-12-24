@@ -27,7 +27,6 @@ import 'checkout_error_messages.dart';
 import 'widgets/wasaly_consent_sheet.dart';
 import 'widgets/checkout_address_section.dart';
 import 'widgets/checkout_coupon_section.dart';
-import 'widgets/checkout_delivery_section.dart';
 import 'widgets/checkout_fulfillment_section.dart';
 import 'widgets/checkout_payment_section.dart';
 import 'widgets/checkout_summary_section.dart';
@@ -73,16 +72,13 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
         chosenName: address.deliveryZone?.displayName(arabic) ?? address.line1,
         suggestedName: suggested?.displayName(arabic),
         offerMovePin: false);
-    if (!mounted ||
-        answer == null ||
-        answer == PinCheckAnswer.movePin) {
+    if (!mounted || answer == null || answer == PinCheckAnswer.movePin) {
       return;
     }
     try {
       await ref.read(addressesApiProvider).answerPinCheck(addressId,
-          switchToZoneId: answer == PinCheckAnswer.switchZone
-              ? suggested?.id
-              : null);
+          switchToZoneId:
+              answer == PinCheckAnswer.switchZone ? suggested?.id : null);
       ref.invalidate(savedAddressesProvider);
       if (mounted) {
         ref.read(checkoutControllerProvider.notifier).selectAddress(addressId);
@@ -305,7 +301,14 @@ class _Content extends ConsumerWidget {
           ),
           const SizedBox(height: HatlySpacing.md),
         ],
-        if (quote.fulfillment != null && !isServiceRoute) ...[
+        // Owner 2026-12-24: when the cart's store does not offer pickup there is nothing to choose — the section is hidden. A cart
+        // with several stores keeps it: it says pickup works with one store at a time.
+        if (quote.fulfillment != null &&
+            !isServiceRoute &&
+            (quote.fulfillment!.pickupAvailable ||
+                quote.fulfillment!.isPickup ||
+                quote.fulfillment!.pickupUnavailableReason ==
+                    'PICKUP_SINGLE_VENDOR_ONLY')) ...[
           CheckoutFulfillmentSection(
             fulfillment: quote.fulfillment!,
             enabled: !checkout.isSubmitting,
@@ -337,8 +340,7 @@ class _Content extends ConsumerWidget {
           ),
           const SizedBox(height: HatlySpacing.lg),
         ],
-        CheckoutDeliverySection(quote: quote),
-        if (quote.delivery != null) const SizedBox(height: HatlySpacing.lg),
+        // Owner 2026-12-24: no separate delivery box — the fee is in the order cost, the time sits next to "Order summary".
         if (quote.payment != null) ...[
           CheckoutPaymentSection(
             quote: quote,
@@ -386,7 +388,7 @@ class _Content extends ConsumerWidget {
           const VerifyPhoneNowButton(),
         ],
         const SizedBox(height: HatlySpacing.lg),
-        CheckoutItemsSummary(cart: cartItems),
+        CheckoutItemsSummary(cart: cartItems, eta: quote.delivery?.eta),
         CheckoutTotals(
             quote: quote,
             deliveryOnly: cartItems.isDeliveryOnly,

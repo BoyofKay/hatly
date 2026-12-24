@@ -147,6 +147,15 @@ export class ProductsService {
     };
   }
 
+  /** Owner 2026-12-24: the ids of the store's active "Offers" sections — every item in one carries the offer tag (one small query per page). */
+  async offersCategoryIds(vendorBranchId: string): Promise<Set<string>> {
+    const rows = await this.categoriesRepository.find({
+      select: { id: true },
+      where: { vendorBranchId, isActive: true, isOffers: true },
+    });
+    return new Set(rows.map((r) => r.id));
+  }
+
   async getCategories(vendorBranchId: string): Promise<CustomerCategoryView[]> {
     const categories = await this.categoriesRepository.find({
       where: { vendorBranchId, isActive: true },

@@ -87,13 +87,12 @@ Future<void> _tapVisible(WidgetTester tester, Key key) async {
 void main() {
   group('layout — sections in the approved order', () {
     testWidgets(
-        'fulfilment → address → delivery estimate → payment → wallet → coupon → summary, with the CTA pinned',
+        'fulfilment → address → payment → wallet → coupon → summary, with the CTA pinned',
         (tester) async {
       await _pump(tester);
       final order = [
         find.byKey(const Key('checkout-fulfillment')),
         find.byKey(const Key('checkout-address-card')),
-        find.byKey(const Key('checkout-delivery-breakdown')),
         find.byKey(const Key('payment-cod')),
         find.byKey(const Key('checkout-wallet-switch')),
         find.byKey(const Key('checkout-coupon')),
@@ -118,8 +117,10 @@ void main() {
         (tester) async {
       await _pump(tester);
       expect(find.text('من 35 إلى 45 دقيقة'), findsOneWidget);
-      expect(find.byKey(const Key('checkout-delivery-fee')), findsOneWidget);
-      expect(_textOf(tester, const Key('checkout-delivery-fee')), '15 ج.م');
+      expect(find.byKey(const Key('checkout-summary-delivery-fee')),
+          findsOneWidget);
+      expect(_textOf(tester, const Key('checkout-summary-delivery-fee')),
+          '15 ج.م');
       expect(_textOf(tester, const Key('checkout-total')), '115 ج.م');
     });
 
@@ -135,15 +136,34 @@ void main() {
     });
 
     testWidgets(
-        'owner 2026-12-24: the delivery box expands to per-store preparation only — no base fee, no distance',
+        'owner 2026-12-24: the time sits next to "Order summary"; no separate delivery box with the fee',
         (tester) async {
       await _pump(tester);
-      expect(find.text('رسوم التوصيل الأساسية'), findsNothing);
-      await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')));
-      await tester.pumpAndSettle();
-      expect(find.text('رسوم التوصيل الأساسية'), findsNothing);
-      expect(find.text('3.4 كم'), findsNothing);
-      expect(find.text('حوالي 20 دقيقة'), findsOneWidget);
+      expect(
+          find.byKey(const Key('checkout-delivery-breakdown')), findsNothing);
+      expect(find.byKey(const Key('checkout-delivery-fee')), findsNothing);
+      final eta = tester.getCenter(find.byKey(const Key('checkout-eta')));
+      final title = tester.getCenter(find.text('ملخص الطلب'));
+      expect((eta.dy - title.dy).abs() < 12, isTrue,
+          reason: 'on the same line as the title');
+    });
+
+    testWidgets(
+        'owner 2026-12-24: no store in the cart offers pickup → "How do you want it" is hidden',
+        (tester) async {
+      final h = _Harness();
+      h.checkout.respond = (_) {
+        final q = quoteJson();
+        q['fulfillment'] = {
+          ...(q['fulfillment'] as Map<String, dynamic>),
+          'pickupAvailable': false,
+          'pickupUnavailableReason': 'BRANCH_PICKUP_DISABLED',
+        };
+        return q;
+      };
+      await _pump(tester, harness: h);
+      expect(find.byKey(const Key('checkout-fulfillment')), findsNothing);
+      expect(find.byKey(const Key('checkout-address-card')), findsOneWidget);
     });
 
     testWidgets('an unknown ETA says so — it is never invented',
@@ -158,9 +178,7 @@ void main() {
         return q;
       };
       await _pump(tester, harness: h);
-      expect(
-          find.text('لم يحدد المتجر وقت التحضير بعد، لذلك لا يوجد وقت متوقع'),
-          findsOneWidget);
+      expect(find.text('الوقت غير معروف'), findsOneWidget);
     });
 
     testWidgets('the coupon section is collapsed by default', (tester) async {
@@ -843,7 +861,6 @@ void main() {
                 height: 6000,
                 harness: h);
             await _tapVisible(tester, const Key('payment-pay-at-delivery'));
-            await _tapVisible(tester, const Key('checkout-delivery-breakdown'));
             await _tapVisible(tester, const Key('checkout-coupon'));
             expect(tester.takeException(), isNull);
           });

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/localization/l10n/app_localizations.dart';
 import '../../../core/theme/hatly_theme.dart';
+import '../../../shared_widgets/hatly_badge.dart';
 import '../../../shared_widgets/filter_action_button.dart';
 import '../../../shared_widgets/hatly_loading_view.dart';
 import '../../../shared_widgets/hatly_state_view.dart';
@@ -857,11 +858,27 @@ class _CategoryTilesGrid extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(
-                                child: HatlySoftImage(
-                                  url: category.tileImageUrl,
-                                  radius: 0,
-                                  placeholderIcon: Icons.category_outlined,
-                                  placeholderIconSize: 40,
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    HatlySoftImage(
+                                      url: category.tileImageUrl,
+                                      radius: 0,
+                                      placeholderIcon: Icons.category_outlined,
+                                      placeholderIconSize: 40,
+                                    ),
+                                    // Owner 2026-12-24: the store's Offers section carries the offer tag.
+                                    if (category.isOffers)
+                                      PositionedDirectional(
+                                        top: 8,
+                                        start: 8,
+                                        child: HatlyBadge(
+                                            key: Key(
+                                                'category-offer-tag-${category.id}'),
+                                            kind: HatlyBadgeKind.offer,
+                                            label: l10n.badgeOffer),
+                                      ),
+                                  ],
                                 ),
                               ),
                               Padding(
@@ -927,9 +944,13 @@ class _CategoryChipsRow extends StatelessWidget {
           const SizedBox(width: 8),
           for (final category in categories) ...[
             _CategoryChip(
+              key: category.isOffers
+                  ? Key('category-chip-offer-${category.id}')
+                  : null,
               label: isArabic && category.nameAr != null
                   ? category.nameAr!
                   : category.name,
+              isOffers: category.isOffers,
               selected: selectedCategoryId == category.id,
               onTap: () => onCategorySelected(category.id),
             ),
@@ -943,9 +964,16 @@ class _CategoryChipsRow extends StatelessWidget {
 
 class _CategoryChip extends StatelessWidget {
   const _CategoryChip(
-      {required this.label, required this.selected, required this.onTap});
+      {super.key,
+      required this.label,
+      required this.selected,
+      required this.onTap,
+      this.isOffers = false});
 
   final String label;
+
+  /// The store's Offers section: a tag icon before its name (owner 2026-12-24).
+  final bool isOffers;
   final bool selected;
   final VoidCallback onTap;
 
@@ -960,6 +988,12 @@ class _CategoryChip extends StatelessWidget {
     final p = context.palette;
     return ChoiceChip(
       label: Text(label),
+      avatar: isOffers
+          ? Icon(Icons.local_offer,
+              size: 14,
+              color: selected ? p.accentOn : HatlyColors.primaryOrange)
+          : null,
+      showCheckmark: false,
       selected: selected,
       onSelected: (_) => onTap(),
       selectedColor: HatlyColors.primaryOrange,

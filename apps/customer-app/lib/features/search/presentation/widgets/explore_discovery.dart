@@ -202,6 +202,8 @@ class _LowerSections extends ConsumerWidget {
                     product: newProducts[i].product,
                     width: width,
                     elevated: false,
+                    // Owner 2026-12-24: the store's name under each item, as on Home.
+                    showStore: true,
                     onTap: () =>
                         context.push(productRoute(newProducts[i].product.id)),
                     onQuickAdd: () =>

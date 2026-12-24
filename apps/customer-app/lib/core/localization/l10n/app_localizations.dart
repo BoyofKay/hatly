@@ -4934,6 +4934,12 @@ abstract class AppLocalizations {
   /// **'لا توجد عروض مطابقة لبحثك.'**
   String get offersNoMatch;
 
+  /// No description provided for @checkoutEtaUnknown.
+  ///
+  /// In ar, this message translates to:
+  /// **'الوقت غير معروف'**
+  String get checkoutEtaUnknown;
+
   /// No description provided for @settingsAccountSection.
   ///
   /// In ar, this message translates to:

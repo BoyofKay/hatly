@@ -451,8 +451,13 @@ describe('E2E — Home product sections aggregation', () => {
       expect(offered).toEqual(expect.objectContaining({ inOffersCategory: true, activeOffer: null, priceMinor: 15000, vendorName: 'HP d1' }));
       const categories = expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/categories`));
       expect(categories[0].id).toBe(category.id);
+      expect(categories[0].isOffers).toBe(true); // the app tags the section
       const menu = expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products`));
       expect(menu[0].id).toBe(bundle.id);
+      // owner 2026-12-24: every item of the section carries the offer tag in the store menu and on its own page
+      expect(menu[0].inOffersCategory).toBe(true);
+      expect(menu.filter((x) => x.id !== bundle.id).every((x) => x.inOffersCategory === false)).toBe(true);
+      expect(expectData<any>(await get(`/products/${bundle.id}`)).inOffersCategory).toBe(true);
       // the customer "Offers" filters find it: the store's menu (hasOffers / sort=offers) and the sector's store list (hasOffers + badge)
       expect(expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products?hasOffers=true`)).map((x) => x.id)).toEqual([bundle.id]);
       expect(expectData<any[]>(await get(`/vendor-branches/${v.d1.branchId}/products?sort=offers`))[0].id).toBe(bundle.id);

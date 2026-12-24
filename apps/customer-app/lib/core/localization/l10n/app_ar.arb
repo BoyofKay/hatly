@@ -1366,6 +1366,7 @@
   "@offersStoreDealAny": {"placeholders": {"value": {"type": "String"}}},
   "offersEmpty": "لا توجد عروض حاليًا. ارجع قريبًا!",
   "offersNoMatch": "لا توجد عروض مطابقة لبحثك.",
+  "checkoutEtaUnknown": "الوقت غير معروف",
   "settingsAccountSection": "الحساب",
   "settingsAppSection": "التطبيق",
   "searchFilterVendors": "متاجر",
