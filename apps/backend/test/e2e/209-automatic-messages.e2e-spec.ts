@@ -1,3 +1,4 @@
+import * as request from 'supertest';
 /**
  * PD-059 (owner 2026-12-24): automatic customer messages — admin controls, the cart reminder, the "never ordered" nudge, the
  * customer's "Offers & reminders" switch, quiet hours, the daily limit for promotional messages (cart reminders and the voucher-ending
@@ -176,5 +177,17 @@ describe('E2E — automatic messages (PD-059)', () => {
     expect((await world.api('post', `/customer/rating-prompt/${order.id}/seen`, { token: other.accessToken, body: {} })).status).toBe(404);
     expect((await world.api('post', `/customer/rating-prompt/${order.id}/seen`, { token: c.accessToken, body: { dismissed: true } })).status).toBe(200);
     expect(expectData<any>(await prompt())).toBeNull();
+  });
+
+  it('picture: JPEG, PNG or WebP may be uploaded; it is always stored as a JPEG (owner 2026-12-24); other files are refused', async () => {
+    const sharp = require('sharp');
+    const webp: Buffer = await sharp({ create: { width: 800, height: 400, channels: 4, background: { r: 255, g: 120, b: 0, alpha: 0.5 } } }).webp().toBuffer();
+    const post = () => request(world.baseUrl).post('/api/v1/admin/auto-messages/rules/CART_1/image').set('Authorization', `Bearer ${marketer.accessToken}`);
+    const ok = expectData<any>(await post().attach('image', webp, { filename: 'offer.webp', contentType: 'image/webp' }), 201);
+    expect(ok.imageUrl).toMatch(/\.jpg$/);
+    const png: Buffer = await sharp({ create: { width: 400, height: 200, channels: 3, background: '#00aa00' } }).png().toBuffer();
+    expect(expectData<any>(await post().attach('image', png, { filename: 'a.png', contentType: 'image/png' }), 201).imageUrl).toMatch(/\.jpg$/);
+    expect((await post().attach('image', Buffer.from('not an image'), { filename: 'a.gif', contentType: 'image/gif' })).status).toBe(400);
+    expect((await post().attach('image', Buffer.from('<html>pretending</html>'), { filename: 'a.webp', contentType: 'image/webp' })).status).toBe(400);
   });
 });

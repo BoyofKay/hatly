@@ -210,10 +210,10 @@ function RuleEditor({ rule, push, unit, unitText, title, onClose, onSaved }: { r
             {rule.key === 'FAVOURITE_OFFER' && !f.deepLink && <p className="text-xs text-gray-500 sm:col-span-2">{t('With no link chosen, it opens the store that has the offer.', 'بدون رابط، تفتح المتجر صاحب العرض.')}</p>}
             <LinkPicker value={f.deepLink ?? ''} onChange={(link) => set('deepLink', link)} />
             <div className="sm:col-span-2">
-              <div className="mb-1 text-sm font-medium text-gray-700">{t('Picture in the notification (JPEG/PNG, up to 1 MB, wide 2:1 looks best)', 'صورة في الإشعار (JPEG/PNG حتى ١ ميجابايت، العريضة ٢:١ أفضل)')}</div>
+              <div className="mb-1 text-sm font-medium text-gray-700">{t('Picture in the notification (JPEG, PNG or WebP up to 5 MB — saved as a JPEG every phone shows; wide 2:1 looks best)', 'صورة في الإشعار (JPEG أو PNG أو WebP حتى ٥ ميجابايت — تُحفظ JPEG تظهر على كل الهواتف؛ العريضة ٢:١ أفضل)')}</div>
               <div className="flex flex-wrap items-center gap-2">
                 {f.imageUrl && <img src={f.imageUrl} alt="" className="h-16 rounded-lg object-cover" />}
-                <input ref={file} type="file" accept="image/jpeg,image/png" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ''; }} />
+                <input ref={file} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={(e) => { const x = e.target.files?.[0]; if (x) void upload(x); e.target.value = ''; }} />
                 <Button size="sm" onClick={() => file.current?.click()} loading={busy}>{f.imageUrl ? t('Change picture', 'تغيير الصورة') : t('Add picture', 'إضافة صورة')}</Button>
                 {f.imageUrl && <Button size="sm" variant="ghost" onClick={() => void removeImage()}>{t('Remove', 'إزالة')}</Button>}
               </div>

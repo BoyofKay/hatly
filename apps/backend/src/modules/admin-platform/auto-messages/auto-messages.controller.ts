@@ -41,7 +41,7 @@ export class AdminAutoMessagesController {
   @Post('rules/:key([A-Z0-9_]{2,30})/image')
   @RequiresPermission(Permission.MANAGE_BROADCASTS)
   @Throttled(RateLimitPolicies.productImageUpload)
-  @UseInterceptors(FileInterceptor('image', { limits: singleFileMultipartLimits(1024 * 1024) }))
+  @UseInterceptors(FileInterceptor('image', { limits: singleFileMultipartLimits(5 * 1024 * 1024) }))
   async image(@CurrentUser() actor: AuthenticatedUser, @Param('key') key: string, @UploadedFile() file: Express.Multer.File) {
     return { data: await this.auto.uploadImage(key, requireUploadedFile(file, 'image'), actor.id) };
   }
