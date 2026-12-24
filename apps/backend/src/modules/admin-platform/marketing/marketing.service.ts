@@ -13,7 +13,7 @@ const QUIET = () => (process.env.BROADCAST_QUIET_HOURS ?? '22:00-08:00').split('
 /** Where a message's button leads (a closed list; the customer app maps each onto its own screens). Owner 2026-12-23: the link picker
  * adds a store category, Hatly, Wasaly, my addresses and all offers. */
 export const DEEP_LINKS =
-  /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|category\/[0-9a-f-]{36}\/[0-9a-f-]{36}|inbox|home|vouchers|offers|hatly|wasaly|addresses)$/;
+  /^(order\/[0-9a-f-]{36}|vendor\/[0-9a-f-]{36}|sector\/[0-9a-f-]{36}|offer\/[0-9a-f-]{36}|product\/[0-9a-f-]{36}|category\/[0-9a-f-]{36}\/[0-9a-f-]{36}|inbox|home|vouchers|offers|hatly|wasaly|addresses|cart)$/;
 
 export interface AudienceRules {
   lastOrderWithinDays?: number;
@@ -315,14 +315,17 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
   private async pushBroadcast(b: any, customerId: string): Promise<void> {
     if (!this.outbox) return;
     const [m] = await this.ds.query(
-      `SELECT m.id, coalesce(u.preferred_language, 'ar') AS lang FROM customer_inbox_messages m JOIN users u ON u.id = m.customer_user_id WHERE m.broadcast_id = $1 AND m.customer_user_id = $2`,
+      `SELECT m.id, coalesce(u.preferred_language, 'ar') AS lang, u.marketing_push_opt_out AS opted_out FROM customer_inbox_messages m JOIN users u ON u.id = m.customer_user_id WHERE m.broadcast_id = $1 AND m.customer_user_id = $2`,
       [b.id, customerId],
     );
     if (!m) return;
     const en = m.lang === 'en';
+    // PD-059: a customer who turned "Offers & reminders" off still gets the message in the app, but no phone notification.
+    const skip = m.opted_out ? { skipReason: 'CUSTOMER_OPTED_OUT' } : {};
     await this.outbox.enqueue(this.ds.manager, {
       eventKey: `broadcast:${b.id}`, recipientUserId: customerId, recipientKind: 'CUSTOMER', channel: 'PUSH', category: 'BROADCAST', severity: 'INFO',
-      title: en ? b.title_en : b.title_ar, body: en ? b.body_en : b.body_ar, data: { type: 'BROADCAST', messageId: m.id },
+      title: en ? b.title_en : b.title_ar, body: en ? b.body_en : b.body_ar,
+      data: { type: 'BROADCAST', messageId: m.id, channel: 'offers_reminders' }, ...skip,
     });
   }
 
@@ -453,7 +456,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     const v = (link ?? '').trim();
     const fixed: Record<string, [string, string]> = {
       '': ['Nothing (the message only)', 'لا شيء (الرسالة فقط)'], home: ['Home', 'الرئيسية'], inbox: ['Messages', 'الرسائل'], vouchers: ['My vouchers', 'قسائمي'],
-      offers: ['All offers', 'كل العروض'], hatly: ['Hatly — buy from a place', 'هاتلي من مكان'], wasaly: ['Wasaly — deliver to a place', 'وصّلي لمكان'], addresses: ['My addresses', 'عناويني'],
+      offers: ['All offers', 'كل العروض'], hatly: ['Hatly — buy from a place', 'هاتلي من مكان'], wasaly: ['Wasaly — deliver to a place', 'وصّلي لمكان'], addresses: ['My addresses', 'عناويني'], cart: ['My cart', 'سلتي'],
     };
     if (fixed[v]) return { link: v || null, en: fixed[v][0], ar: fixed[v][1], found: true };
     if (!DEEP_LINKS.test(v)) return { link: v, en: 'Not a valid link', ar: 'رابط غير صالح', found: false };

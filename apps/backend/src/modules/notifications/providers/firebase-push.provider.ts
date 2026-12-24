@@ -98,12 +98,18 @@ export class FirebasePushNotificationProvider implements PushNotificationProvide
     }
 
     try {
+      // PD-059: an automatic message / broadcast may carry a picture (`imageUrl`, https only) and an Android notification channel
+      // (`channel`); both ride in `data` so the outbox needs no new column. Neither is forwarded to the app as data.
+      const { imageUrl, channel, ...data } = params.data ?? {};
+      const image = typeof imageUrl === 'string' && imageUrl.startsWith('https://') ? imageUrl : undefined;
       const response = await getMessaging(this.app).sendEachForMulticast({
         tokens: params.tokens,
-        notification: { title: params.title, body: params.body },
-        data: params.data,
+        notification: { title: params.title, body: params.body, ...(image ? { imageUrl: image } : {}) },
+        data,
+        ...(channel || image ? { android: { notification: { ...(channel ? { channelId: channel } : {}), ...(image ? { imageUrl: image } : {}) } } } : {}),
         // iPhone (2026-12-11): play the standard alert sound like Android does; the alert itself comes from `notification`.
-        apns: { payload: { aps: { sound: 'default' } } },
+        // A picture needs `mutable-content` so the app's Notification Service Extension (app 1.28) can download and attach it.
+        apns: { payload: { aps: { sound: 'default', ...(image ? { 'mutable-content': 1 } : {}) } }, ...(image ? { fcmOptions: { imageUrl: image } } : {}) },
       });
 
       const invalidTokens: string[] = [];
