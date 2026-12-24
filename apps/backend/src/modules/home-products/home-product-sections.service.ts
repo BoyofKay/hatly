@@ -74,7 +74,7 @@ interface ProductRow {
 const BASE_COLUMNS = `product.id, product.vendor_branch_id, product.category_id, product.name, product.name_ar, product.description,
   product.description_ar, product.image_url, product.price_minor, product.is_available, product.pricing_unit, product.inventory_mode,
   product.quantity, product.delivered_quantity_count, product.delivered_weight_grams_count, product.created_at,
-  COALESCE((SELECT c.is_offers FROM product_categories c WHERE c.id = product.category_id), false) AS in_offers_category`;
+  COALESCE((SELECT c.is_offers AND c.is_active AND c.deleted_at IS NULL FROM product_categories c WHERE c.id = product.category_id), false) AS in_offers_category`;
 
 /**
  * ONE answer to "what do the Home rows contain" (`GET /home/product-sections`). PD-058 (owner 2026-12-24):
@@ -275,7 +275,8 @@ export class HomeProductSectionsService {
    *  - MOST_ORDERED: ranked by the delivered orders of the last 30 days that included the item (a cancelled store part or an item taken
    *    off the order does not count) — so the row follows what customers buy now, not all-time totals;
    *  - NEW: created in the last 30 days, newest first;
-   *  - OFFERS: a currently valid offer, or the store's "Offers" section (offers by placement) — the Offers section first, then newest.
+   *  - OFFERS: a currently valid offer, or the store's "Offers" section (offers by placement), newest first (so a store's real discounts
+   *    are not pushed out of the Home row by its Offers-section items).
    * Only items customers can see: approved (R7), not deleted, available.
    */
   private async topPerBranch(id: HomeSectionId, branchIds: string[], perVendor: number): Promise<Map<string, ProductRow[]>> {
@@ -308,7 +309,7 @@ export class HomeProductSectionsService {
       const inOffersSection = `EXISTS (SELECT 1 FROM product_categories c WHERE c.id = product.category_id AND c.is_offers = true AND c.is_active = true AND c.deleted_at IS NULL)`;
       sql = `SELECT ranked.* FROM (
                SELECT ${BASE_COLUMNS}, NULL::bigint AS recent_orders,
-                      ROW_NUMBER() OVER (PARTITION BY product.vendor_branch_id ORDER BY ${inOffersSection} DESC, product.created_at DESC, product.id ASC) AS rn
+                      ROW_NUMBER() OVER (PARTITION BY product.vendor_branch_id ORDER BY product.created_at DESC, product.id ASC) AS rn
                  FROM products product
                 WHERE ${visible} AND (${hasActiveOfferForProductSql()} OR ${inOffersSection})
              ) ranked WHERE ranked.rn <= $2 ORDER BY ranked.vendor_branch_id, ranked.rn`;
