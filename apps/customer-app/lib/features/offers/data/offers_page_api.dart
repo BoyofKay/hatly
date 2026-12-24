@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/providers.dart';
 import '../../products/data/api_product_repository.dart';
 import '../../products/domain/product.dart';
+import '../../promotions/domain/deal.dart';
 import '../../vendors/data/api_vendor_repository.dart';
 import '../../vendors/domain/vendor.dart';
 
@@ -78,8 +79,11 @@ class OffersPageData {
   const OffersPageData(
       {this.sectors = const [],
       this.stores = const [],
-      this.products = const []});
+      this.products = const [],
+      this.hatlyDeals = const []});
 
+  /// Hatly's own deals (free / cheaper delivery, order discounts) — for everyone, guests included.
+  final List<Deal> hatlyDeals;
   final List<OffersPageSector> sectors;
   final List<OffersPageStore> stores;
   final List<Product> products;
@@ -95,6 +99,12 @@ class OffersPageData {
     }
 
     return OffersPageData(
+      hatlyDeals: [
+        for (final raw in (body['hatlyDeals'] as List? ?? const []))
+          if (attempt(() => Deal.fromJson(raw as Map<String, dynamic>))
+              case final d?)
+            d,
+      ],
       sectors: [
         for (final raw in (body['sectors'] as List? ?? const []))
           if (attempt(() {

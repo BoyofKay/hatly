@@ -85,4 +85,23 @@ export interface OffersPageResponse {
   sectors: Array<{ id: string; name: string; nameAr: string | null }>;
   stores: OffersPageStore[];
   products: HomeProductView[];
+  /** Hatly's own automatic deals (free / discounted delivery, order discounts), in the app's `Deal` shape. */
+  hatlyDeals: OffersPageHatlyDeal[];
+}
+
+export interface OffersPageHatlyDeal {
+  promotionId: string;
+  name: string;
+  nameAr: string | null;
+  kind: 'AUTOMATIC';
+  target: string;
+  discountType: string;
+  discountValue: number;
+  maxDiscountMinor: number | null;
+  minSubtotalMinor: number | null;
+  maxDeliveredOrders: number | null;
+  maxOrderSharePercent: number | null;
+  newCustomersOnly: boolean;
+  endsAt: string;
+  status: 'AVAILABLE';
 }

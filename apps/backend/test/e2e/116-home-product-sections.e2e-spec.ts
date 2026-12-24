@@ -506,11 +506,16 @@ describe('E2E — Home product sections aggregation', () => {
 
   describe('PD-060 — the Offers page', () => {
     it('lists every offer item with its store, each store with its sector and store-wide deals, no banners; cached', async () => {
+      await world.ds.query(
+        `INSERT INTO promotions (name, name_ar, kind, target, discount_type, discount_value, scope_type, starts_at, ends_at, is_active, created_by_user_id)
+         VALUES ('Free delivery', 'توصيل مجاني', 'AUTOMATIC', 'DELIVERY_FEE', 'PERCENTAGE', 100, 'ALL', now() - interval '1 day', now() + interval '1 day', true, $1)`,
+        [customerId],
+      );
       await clearHomeCache();
       const first = await get('/home/offers-page');
       expect(first.headers['x-home-cache']).toBe('MISS');
       const page = expectData<any>(first);
-      expect(Object.keys(page).sort()).toEqual(['generatedAt', 'products', 'scope', 'sectors', 'stores']);
+      expect(Object.keys(page).sort()).toEqual(['generatedAt', 'hatlyDeals', 'products', 'scope', 'sectors', 'stores']);
       // the flash sale item and the store-wide deal's items are there, each item's store is in the stores list
       expect(page.products.map((x: any) => x.id)).toContain(p['a2-2'].id);
       const storeIds = new Set(page.stores.map((x: any) => x.id));
@@ -524,6 +529,8 @@ describe('E2E — Home product sections aggregation', () => {
       expect(page.sectors.map((x: any) => x.id)).toContain(b1.sectorId);
       // a store with no offer is not on the page
       expect(page.stores.every((x: any) => x.offerCount > 0)).toBe(true);
+      // Hatly's own deals are on the page too (free delivery), in the app's Deal shape
+      expect(page.hatlyDeals).toEqual([expect.objectContaining({ name: 'Free delivery', kind: 'AUTOMATIC', target: 'DELIVERY_FEE', discountValue: 100, status: 'AVAILABLE' })]);
       expect((await get('/home/offers-page')).headers['x-home-cache']).toBe('HIT');
     });
   });

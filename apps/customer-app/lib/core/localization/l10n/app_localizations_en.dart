@@ -2725,7 +2725,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offersAll => 'All';
 
   @override
-  String get offersVouchersTitle => 'Your vouchers & deals';
+  String get offersVouchersTitle => 'Your vouchers & Hatly deals';
 
   @override
   String get offersEndingSoon => 'Ending soon';

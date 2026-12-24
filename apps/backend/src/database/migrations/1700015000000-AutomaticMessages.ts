@@ -70,7 +70,7 @@ export class AutomaticMessages1700015000000 implements MigrationInterface {
       ('FAVOURITE_OFFER', 1440, 'New offer at {store} 🎉', 'عرض جديد من {store} 🎉', 'One of your favourite stores has a new offer. Take a look!', 'متجر من مفضلاتك نزّل عرض جديد. شوفه!', NULL),
       ('NEVER_ORDERED', 1440, 'Your first order is waiting 🎁', 'أول طلب ليك مستنيك 🎁', 'Order from any store and we bring it to your door.', 'اطلب من أي مكان وإحنا نوصّله لحد بابك.', 'home'),
       ('IDLE', 20160, 'We miss you 💛', 'وحشتنا 💛', 'See today''s offers on Hatly.', 'شوف عروض النهارده على هاتلي.', 'offers'),
-      ('RATING', 30, 'How was your order?', 'إيه رأيك في طلبك؟', 'Rate the store and the driver, it takes a few seconds.', 'قيّم المتجر والطيار، مش هتاخد غير ثواني.', NULL)`);
+      ('RATING', 30, 'How was your order?', 'إيه رأيك في طلبك؟', 'Rate your order, it takes a few seconds.', 'قيّم طلبك، مش هتاخد غير ثواني.', NULL)`);
   }
 
   public async down(q: QueryRunner): Promise<void> {

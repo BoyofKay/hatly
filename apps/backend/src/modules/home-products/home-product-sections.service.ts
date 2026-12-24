@@ -1,4 +1,4 @@
-import type { OffersPageDeal, OffersPageResponse, OffersPageStore } from './home-product-sections.types';
+import type { OffersPageDeal, OffersPageHatlyDeal, OffersPageResponse, OffersPageStore } from './home-product-sections.types';
 import { Injectable, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { MarketplaceVendorsService, MarketplaceVendorView } from '../sectors/marketplace-vendors.service';
@@ -154,7 +154,7 @@ export class HomeProductSectionsService {
    * sector and store-wide deals. No banners (owner). Public and the same for everyone in a zone: cached with the Home's epoch.
    */
   async offersPage(deliveryZoneId?: string): Promise<{ value: OffersPageResponse; cache: CacheOutcome }> {
-    const key = `home:offers-page:v1:e${await this.cache.epoch()}:${deliveryZoneId ?? 'all'}`;
+    const key = `home:offers-page:v2:e${await this.cache.epoch()}:${deliveryZoneId ?? 'all'}`;
     const resolved = await this.cache.getOrCompute<OffersPageResponse>(key, async () => {
       const [{ response }, stores] = await Promise.all([
         this.getSections({ sections: ['OFFERS'], full: true, deliveryZoneId }),
@@ -201,7 +201,22 @@ export class HomeProductSectionsService {
         `SELECT id, name, name_ar AS "nameAr" FROM marketplace_sectors WHERE id = ANY($1::uuid[]) AND is_active AND deleted_at IS NULL ORDER BY sort_order, name`,
         [sectorIds],
       );
-      return { generatedAt: new Date().toISOString(), scope: { deliveryZoneId: deliveryZoneId ?? null }, sectors, stores: pageStores, products };
+      // Hatly's own automatic deals (free / cheaper delivery, order discounts, campaigns): the same for everyone, so public here; the
+      // checkout still decides who gets them (new customers only, first orders, zones, stores).
+      const hatlyDeals = (await this.dataSource.query(
+        `SELECT id, name, name_ar, target, discount_type, discount_value, max_discount_minor, min_subtotal_minor, max_delivered_orders,
+                max_order_share_percent, new_customers_only, ends_at
+           FROM promotions
+          WHERE kind = 'AUTOMATIC' AND is_active AND coalesce(benefit, 'DISCOUNT') = 'DISCOUNT' AND starts_at <= now() AND ends_at > now()
+            AND (total_uses_limit IS NULL OR uses_count < total_uses_limit)
+          ORDER BY ends_at LIMIT 20`,
+      )).map((r: any): OffersPageHatlyDeal => ({
+        promotionId: r.id, name: r.name, nameAr: r.name_ar, kind: 'AUTOMATIC', target: r.target, discountType: r.discount_type,
+        discountValue: Number(r.discount_value), maxDiscountMinor: r.max_discount_minor == null ? null : Number(r.max_discount_minor),
+        minSubtotalMinor: r.min_subtotal_minor == null ? null : Number(r.min_subtotal_minor), maxDeliveredOrders: r.max_delivered_orders,
+        maxOrderSharePercent: r.max_order_share_percent, newCustomersOnly: !!r.new_customers_only, endsAt: new Date(r.ends_at).toISOString(), status: 'AVAILABLE',
+      }));
+      return { generatedAt: new Date().toISOString(), scope: { deliveryZoneId: deliveryZoneId ?? null }, sectors, stores: pageStores, products, hatlyDeals };
     });
     return { value: resolved.value, cache: resolved.source === 'CACHE' ? 'HIT' : resolved.source === 'BYPASS' ? 'BYPASS' : 'MISS' };
   }

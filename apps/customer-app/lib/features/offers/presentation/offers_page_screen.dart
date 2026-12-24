@@ -171,19 +171,30 @@ class _OffersPageScreenState extends ConsumerState<OffersPageScreen> {
             onSelected: (id) =>
                 setState(() => _sectorId = id.isEmpty ? null : id),
           ),
-        if (vouchers.isNotEmpty) ...[
+        if (vouchers.isNotEmpty || data.hatlyDeals.isNotEmpty) ...[
           _SectionTitle(l10n.offersVouchersTitle,
-              onMore: () => context.push('/profile/vouchers')),
+              onMore:
+                  signedIn ? () => context.push('/profile/vouchers') : null),
           SizedBox(
             height: 104,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(
                   horizontal: HatlySpacing.screenPadding),
-              itemCount: vouchers.length,
+              itemCount: vouchers.length + data.hatlyDeals.length,
               separatorBuilder: (_, __) =>
                   const SizedBox(width: HatlySpacing.sm),
-              itemBuilder: (context, i) => _VoucherChip(voucher: vouchers[i]),
+              // the customer's own vouchers first, then Hatly's deals for everyone (free delivery, ...)
+              itemBuilder: (context, i) => i < vouchers.length
+                  ? _DealChip(
+                      key: Key('offers-voucher-${vouchers[i].code}'),
+                      deal: vouchers[i].deal,
+                      onTap: () => context.push('/profile/vouchers'))
+                  : _DealChip(
+                      key: Key(
+                          'offers-hatly-deal-${data.hatlyDeals[i - vouchers.length].promotionId}'),
+                      deal: data.hatlyDeals[i - vouchers.length],
+                      hatly: true),
             ),
           ),
         ],
@@ -359,26 +370,30 @@ class _EndsIn extends StatelessWidget {
   }
 }
 
-class _VoucherChip extends StatelessWidget {
-  const _VoucherChip({required this.voucher});
-  final Voucher voucher;
+class _DealChip extends StatelessWidget {
+  const _DealChip(
+      {super.key, required this.deal, this.onTap, this.hatly = false});
+  final Deal deal;
+  final VoidCallback? onTap;
+  final bool hatly;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final arabic = Localizations.localeOf(context).languageCode == 'ar';
-    final d = voucher.deal;
+    final d = deal;
     return InkWell(
-      key: Key('offers-voucher-${voucher.code}'),
       borderRadius: BorderRadius.circular(14),
-      onTap: () => context.push('/profile/vouchers'),
+      onTap: onTap,
       child: Container(
         width: 210,
         padding: const EdgeInsets.all(HatlySpacing.sm),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(14),
-          gradient: const LinearGradient(
-              colors: [Color(0xFFFF7A1A), Color(0xFFFF4D4D)]),
+          gradient: LinearGradient(
+              colors: hatly
+                  ? const [Color(0xFF6C4CFF), Color(0xFFA26BFF)]
+                  : const [Color(0xFFFF7A1A), Color(0xFFFF4D4D)]),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

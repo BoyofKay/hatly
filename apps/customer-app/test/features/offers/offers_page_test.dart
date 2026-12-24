@@ -73,6 +73,17 @@ OffersPageData _data() => OffersPageData.parse({
             }
           ]),
         ],
+        'hatlyDeals': [
+          {
+            'promotionId': 'free-del',
+            'name': 'Free delivery',
+            'kind': 'AUTOMATIC',
+            'target': 'DELIVERY_FEE',
+            'discountType': 'PERCENTAGE',
+            'discountValue': 100,
+            'status': 'AVAILABLE',
+          }
+        ],
         'products': [
           _product('p-closed', 'Closed item', 'closed', section: true),
           _product('p-bundle', 'Half chicken bundle', 'grill', section: true),
@@ -117,6 +128,8 @@ void main() {
     expect(yassin < grill, isTrue, reason: 'more offers first (recommended)');
     expect(closed > grill, isTrue, reason: 'closed stores go to the bottom');
     expect(find.byKey(const Key('offers-banner-any')), findsNothing);
+    // Hatly's own deals show for everyone, guests included
+    expect(find.byKey(const Key('offers-hatly-deal-free-del')), findsOneWidget);
   });
 
   testWidgets('sector chips and search filter the stores', (tester) async {
