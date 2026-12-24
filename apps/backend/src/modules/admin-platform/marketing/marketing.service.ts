@@ -266,6 +266,16 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
     }
   }
 
+  private async broadcastCap(): Promise<number> {
+    try {
+      const [row] = await this.ds.query(`SELECT daily_promo_limit FROM auto_message_settings WHERE id = 1`);
+      if (row) return Math.max(1, Number(row.daily_promo_limit));
+    } catch {
+      /* table not there yet (older database): the environment setting */
+    }
+    return maxPerDay();
+  }
+
   private async send(b: any): Promise<void> {
     if (b.status === 'APPROVED') {
       const [aud] = await this.ds.query(`SELECT rules FROM audiences WHERE id = $1`, [b.audience_id]);
@@ -273,6 +283,9 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
       await this.ds.query(`INSERT INTO broadcast_recipients (broadcast_id, customer_user_id) SELECT $${values.length + 1}, a.id FROM (${sql}) a ON CONFLICT DO NOTHING`, [...values, b.id]);
       await this.ds.query(`UPDATE notification_broadcasts SET status = 'SENDING', started_at = coalesce(started_at, now()), updated_at = now() WHERE id = $1 AND status = 'APPROVED'`, [b.id]);
     }
+    // Owner 2026-12-25: broadcasts follow the admin's "Promotional messages a day" (Automatic messages page), at least 1 so a broadcast is
+    // never blocked outright; BROADCAST_MAX_PER_CUSTOMER_PER_DAY only when that setting does not exist.
+    const cap = await this.broadcastCap();
     for (let guard = 0; guard < 50; guard++) {
       const [{ status }] = await this.ds.query(`SELECT status FROM notification_broadcasts WHERE id = $1`, [b.id]);
       if (status !== 'SENDING') return;
@@ -289,7 +302,7 @@ export class MarketingService implements OnApplicationBootstrap, OnModuleDestroy
           `SELECT count(*)::int AS n FROM customer_inbox_messages WHERE customer_user_id = $1 AND broadcast_id IS NOT NULL AND broadcast_id <> $2 AND created_at > date_trunc('day', now() AT TIME ZONE '${REPORTING_TIMEZONE}') AT TIME ZONE '${REPORTING_TIMEZONE}'`,
           [r.customer_user_id, b.id],
         );
-        if (capped.n >= maxPerDay()) {
+        if (capped.n >= cap) {
           await this.ds.query(`UPDATE broadcast_recipients SET status = 'SKIPPED_CAP' WHERE id = $1`, [r.id]);
           continue;
         }
