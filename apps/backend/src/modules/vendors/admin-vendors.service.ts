@@ -87,6 +87,28 @@ export class AdminVendorsService {
     return this.listVendors();
   }
 
+  /**
+   * PD-058: saves the complete "Recommended" list (each id gets its place 1..n; stores left out are no longer recommended). Unknown or
+   * inactive stores are refused, so the row never promises a store customers cannot open. One transaction.
+   */
+  async setRecommendedVendors(ids: string[]): Promise<Vendor[]> {
+    await this.vendorsRepository.manager.transaction(async (m) => {
+      if (ids.length > 0) {
+        const found: Array<{ id: string }> = await m.query(`SELECT id FROM vendors WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL AND is_active = true`, [ids]);
+        if (found.length !== ids.length) {
+          throw new BadRequestException({ message: 'Only active stores can be recommended. Reload the page and try again.', details: { code: 'RECOMMENDED_UNKNOWN_STORE' } });
+        }
+      }
+      await m.query(`UPDATE vendors SET recommended_order = NULL, updated_at = now() WHERE recommended_order IS NOT NULL AND NOT (id = ANY($1::uuid[]))`, [ids]);
+      await m.query(
+        `UPDATE vendors v SET recommended_order = o.ord, updated_at = now() FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, ord)
+          WHERE v.id = o.id AND v.recommended_order IS DISTINCT FROM o.ord`,
+        [ids],
+      );
+    });
+    return this.listVendors();
+  }
+
   async getVendor(id: string): Promise<Vendor> {
     const vendor = await this.vendorsRepository.findOne({ where: { id } });
     if (!vendor) {

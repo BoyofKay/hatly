@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { ArrayUnique, IsArray, IsIn, IsOptional, IsUUID } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsIn, IsOptional, IsUUID } from 'class-validator';
 import { HOME_SECTION_IDS, HomeSectionId } from './home-product-sections.types';
 
 export class HomeProductSectionsQueryDto {
@@ -18,4 +18,10 @@ export class HomeProductSectionsQueryDto {
   @ArrayUnique()
   @IsIn(HOME_SECTION_IDS, { each: true })
   sections?: HomeSectionId[];
+
+  /** PD-058: the full list behind a section's "See all" (more items per store) instead of the Home row. Part of the cache key. */
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true' || value === '1')
+  @IsBoolean()
+  full?: boolean;
 }

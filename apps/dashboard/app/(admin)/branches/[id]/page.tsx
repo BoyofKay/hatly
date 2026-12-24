@@ -488,6 +488,7 @@ export default function BranchDetailPage() {
               )}
               <button onClick={() => handleRenameCategory(c)} className="text-start hover:underline">
                 {c.name}{c.nameAr ? <span className="ms-2 text-gray-500"><bdi dir="rtl">{c.nameAr}</bdi></span> : null}
+                {c.isOffers && <span className="ms-2 rounded-full bg-orange-100 px-2 py-0.5 text-[11px] font-semibold text-hatly-orangeDark" data-testid={`category-offers-badge-${c.id}`}>{t('Offers', 'عروض')}</span>}
               </button>
               </span>
               <div className="flex items-center gap-2">

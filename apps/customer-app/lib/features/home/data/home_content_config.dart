@@ -33,7 +33,7 @@ const int kHomePopularVendorCount = 4;
 const int kHomeProductSourceVendors = 3;
 const int kHomeProductsPerTagPerVendor = 3;
 const int kHomeMaxProductEntries = 10;
-const int kHomeMaxOffers = 8;
+const int kHomeMaxOffers = 12;
 const int kHomeMaxPromos = 5;
 
 /// How many of the best-rated vendors are queried for the "Most ordered", "New" and "Offers" rows (and their "See all" lists).

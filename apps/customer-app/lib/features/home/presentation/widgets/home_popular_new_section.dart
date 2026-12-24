@@ -40,6 +40,7 @@ class HomePopularNewSection extends StatelessWidget {
           itemBuilder: (context, i, width) => ProductCard(
             product: entries[i].product,
             width: width,
+            showStore: true,
             // Quiet section: only "New" carries information a card can't
             // already show; "Popular" is what the section itself says.
             extraBadge: entries[i].tag == HomeProductTag.newItem

@@ -230,6 +230,7 @@ export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, 
   const [name, setName] = useState(category?.name ?? '');
   const [nameAr, setNameAr] = useState(category?.nameAr ?? '');
   const [sortOrder, setSortOrder] = useState(String(category ? category.sortOrder ?? 0 : nextOrder));
+  const [isOffers, setIsOffers] = useState(category?.isOffers ?? false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ok = name.trim().length > 0 && nameAr.trim().length > 0 && /^\d+$/.test(sortOrder.trim());
@@ -240,7 +241,7 @@ export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, 
     setBusy(true);
     setError(null);
     try {
-      const fields = { name: name.trim(), nameAr: nameAr.trim(), sortOrder: Number(sortOrder.trim()) };
+      const fields = { name: name.trim(), nameAr: nameAr.trim(), sortOrder: Number(sortOrder.trim()), isOffers };
       if (category) await updateCategory(category.id, fields);
       else if (branchId) await createCategory({ vendorBranchId: branchId, ...fields });
       else throw new Error('branchId is required to add a category');
@@ -262,6 +263,13 @@ export function CategoryFormModal({ category, branchId, nextOrder = 0, onClose, 
         <LabeledInput label={t('Name (English)', 'الاسم (إنجليزي)')} required dir="ltr" value={name} onChange={(e) => setName(e.target.value)} />
         <LabeledInput label={t('Name (Arabic)', 'الاسم (عربي)')} required dir="rtl" value={nameAr} onChange={(e) => setNameAr(e.target.value)} />
         <LabeledInput label={t('Order in the menu (0 = first)', 'الترتيب في المنيو (0 = الأول)')} inputMode="numeric" dir="ltr" value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} hint={t('You can also drag categories in the list to reorder them.', 'يمكنك أيضًا سحب الأقسام في القائمة لتغيير ترتيبها.')} />
+        <label className="flex items-start gap-2 rounded-lg border border-orange-200 bg-orange-50/60 px-3 py-2 text-sm" data-testid="category-is-offers">
+          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-hatly-orange" checked={isOffers} onChange={(e) => setIsOffers(e.target.checked)} />
+          <span>
+            <span className="font-medium text-gray-900">{t('Offers section', 'قسم عروض')}</span>
+            <span className="block text-xs text-gray-600">{t('Shown first in this store\'s menu, and its items appear on the Offers page, Home and Explore. They sell at the price you set on each item — no discount is applied or shared.', 'يظهر أولًا في منيو هذا المتجر، وتظهر منتجاته في صفحة العروض والرئيسية واستكشف. تُباع بالسعر المحدد لكل منتج — دون خصم يُطبق أو يُقسّم.')}</span>
+          </span>
+        </label>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </form>
       {category && <div className="mt-4 border-t pt-3"><CategoryPicture category={category} onChanged={onImageChanged} /></div>}

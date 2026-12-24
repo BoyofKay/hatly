@@ -1616,6 +1616,12 @@ abstract class AppLocalizations {
   /// **'متاجر مميزة'**
   String get exploreSectionFeaturedVendors;
 
+  /// No description provided for @homeSectionRecommended.
+  ///
+  /// In ar, this message translates to:
+  /// **'متاجر مقترحة'**
+  String get homeSectionRecommended;
+
   /// No description provided for @exploreSectionNew.
   ///
   /// In ar, this message translates to:

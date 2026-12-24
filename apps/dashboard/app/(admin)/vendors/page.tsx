@@ -13,6 +13,7 @@ import { CopyAppLinkButton } from '../../../components/marketing/CopyAppLinkButt
 import { DeleteRecordButton } from '../../../components/admin/DeleteRecordButton';
 import { VendorFormModal } from '../../../components/admin/VendorFormModal';
 import { OpenCloseModal } from '../../../components/admin/OpenCloseModal';
+import { RecommendedStoresCard } from '../../../components/admin/RecommendedStoresCard';
 
 /**
  * Vendor directory — consumes `GET admin/vendors`. Add and Edit share one form (`VendorFormModal`: name and Arabic name; logo upload stays on the store page);
@@ -72,6 +73,7 @@ export default function VendorsPage() {
         <KpiCard label={t('Active', 'مفعّل')} value={num(all.filter((v) => v.isActive).length)} />
         <KpiCard label={t('Inactive', 'غير مفعّل')} value={num(all.filter((v) => !v.isActive).length)} tone={all.some((v) => !v.isActive) ? 'bad' : 'neutral'} />
       </div>
+      {can('MANAGE_VENDORS') && list.data && <RecommendedStoresCard vendors={list.data} onSaved={list.reload} />}
       <FilterBar onClear={() => { setQ(''); setStatus(''); }}>
         <div className="w-64"><LabeledInput label={t('Search by name', 'بحث بالاسم')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
         <div className="w-44"><LabeledSelect label={t('Status', 'الحالة')} value={status} onChange={(e) => setStatus(e.target.value)}><option value="">{t('Any', 'الكل')}</option><option value="ACTIVE">{t('Active', 'مفعّل')}</option><option value="INACTIVE">{t('Inactive', 'غير مفعّل')}</option></LabeledSelect></div>

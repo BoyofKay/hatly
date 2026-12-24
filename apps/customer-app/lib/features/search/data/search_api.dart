@@ -183,7 +183,8 @@ class SearchApi {
       },
     ).then((results) {
       // Journey events: only the number of results, never the words searched.
-      AppEvents.instance.log('search', props: {'results': results.vendors.total + results.products.total});
+      AppEvents.instance.log('search',
+          props: {'results': results.vendors.total + results.products.total});
       return results;
     });
   }

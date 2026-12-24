@@ -31,6 +31,13 @@ export interface HomeProductView {
   /** ISO-8601 — the app decides what counts as "new" from it (and so does the NEW section here). */
   createdAt: string;
   activeOffer: ActiveOfferSummary | null;
+  /** PD-058: the store's name, shown under the item on Home (additive). */
+  vendorName: string;
+  vendorNameAr: string | null;
+  /** PD-058: the item is in the store's "Offers" section — an offer by placement, at its own price (activeOffer may be null). */
+  inOffersCategory: boolean;
+  /** PD-058: delivered orders of the last 30 days that included it (Most ordered only; null elsewhere). */
+  recentOrderCount: number | null;
 }
 
 export type HomeSectionResult =
@@ -45,6 +52,10 @@ export interface HomeProductSectionsResponse {
   scope: { deliveryZoneId: string | null };
   /** The ranked source vendors (at most 6) the sections were drawn from — the app needs their offer flags for the Offers row. */
   vendors: MarketplaceVendorView[];
+  /** PD-058: the admin's "Recommended" stores, in the order set (a separate Home row). Additive; older apps ignore it. */
+  recommended: MarketplaceVendorView[];
+  /** PD-058: the 10 newest stores across every sector (one branch per store), newest first — Explore's "New on Hatly". Additive. */
+  newStores: MarketplaceVendorView[];
   /** Always the requested sections, in Home order. */
   sections: HomeSectionResult[];
 }

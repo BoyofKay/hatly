@@ -52,6 +52,11 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-23 22:35 UTC — PRODUCTION RELEASE of main `f014c57f` (notifications popup + compact, PR #170; owner: "Deploy to Production")
+- Notification setup opens as a popup (no Orders tab; /notification-setup kept for old links); Notifications screen compact; "Settings" tab renamed "What reaches me". QA first: qa-update run 51452525682.
+- Production: ops run 51454084214, release `20261223T223242Z-82b1996b1b1a`, backup `hatly-prod-20261223T223444Z.dump` (restore drill OK; off-site still not configured), 0 pending migrations, health 200.
+- Rollback target: `20261223T215214Z-71eed58a7478` (the 21:52 release of `ab32c2e8`). No app build needed.
+
 ### 2026-12-23 21:56 UTC — PRODUCTION RELEASE of main `ab32c2e8` (owner: "push the order revamp to the prod now and any other updates on the QA")
 - Contents: Order revamp / Operations Workspace (#158, #161–#164), events-report ops action (#159), customer app route-tracking fix (#160), per-product flash-sale prices (#165, already live since 20:12), broadcast link picker (#168, PD-057), release records (#166, #167). Approved version: main `ab32c2e8` (the `approved-2026-12-23` tag could not be pushed from the agent session; create it from this SHA if wanted).
 - Production: ops run 51446675882 (ops commit `8f2d110e`), backup `hatly-prod-20261223T215515Z.dump` (restore drill OK; off-site backup still not configured). Pending migrations: 0. Backend errors after the switch: 0; health 200.

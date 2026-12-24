@@ -34,6 +34,9 @@ class Product {
     this.deliveredQuantityCount = 0,
     this.deliveredWeightGramsCount = 0,
     this.createdAt,
+    this.storeName,
+    this.storeNameAr,
+    this.inOffersCategory = false,
   });
 
   final String id;
@@ -89,6 +92,16 @@ class Product {
 
   /// When the listing was created (the only recency signal that exists; there is no configurable "new" flag).
   final DateTime? createdAt;
+
+  /// PD-058: the store's name (Home rows and their "See all" lists only; null elsewhere) — shown under the item there.
+  final String? storeName;
+  final String? storeNameAr;
+
+  /// PD-058: the item is in its store's "Offers" section — an offer by placement at its own price ([activeOffer] may be null).
+  final bool inOffersCategory;
+
+  /// Shown on the Offers page / badge: a real discount, or a place in the store's Offers section.
+  bool get isOffer => activeOffer != null || inOffersCategory;
 
   /// Genuinely ordered at least once. A product that was never delivered is not "most ordered", however a sort ties.
   bool get hasBeenOrdered =>

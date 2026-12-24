@@ -77,7 +77,8 @@ bool isNewProduct(Product p, DateTime now,
 
 /// "Offers": the product carries a currently valid offer. The backend only reports offers checkout would honour (valid window,
 /// not exhausted, a real discount, never a weighed product), so presence is the whole test.
-bool isOfferProduct(Product p) => p.activeOffer != null;
+/// PD-058: a real discount, or an item of the store's "Offers" section (an offer by placement, at its own price).
+bool isOfferProduct(Product p) => p.isOffer;
 
 /// Interleaves per-vendor lists (so one vendor does not take the whole row), de-duplicates by product id and keeps only the
 /// products that satisfy [qualifies]. Pure — unit-tested.
@@ -116,15 +117,21 @@ List<HomeOffer> buildOffers({
   for (final entry in products) {
     final p = entry.product;
     final offer = p.activeOffer;
-    if (offer == null || !seenProducts.add(p.id)) continue;
-    final discounted = offer.isFlashSale &&
+    if (!p.isOffer || !seenProducts.add(p.id)) continue;
+    final discounted = offer != null &&
+        offer.isFlashSale &&
         offer.specialPriceMinor != null &&
         offer.specialPriceMinor! < p.priceMinor;
+    final store =
+        (p.storeNameAr ?? '').isNotEmpty ? p.storeNameAr : p.storeName;
     offers.add(
       HomeOffer(
         id: 'offer-${p.id}',
-        kind: offer.isFlashSale ? HomeOfferKind.flash : HomeOfferKind.product,
+        kind: offer != null && offer.isFlashSale
+            ? HomeOfferKind.flash
+            : HomeOfferKind.product,
         title: p.nameAr ?? p.name,
+        subtitle: store,
         imageUrl: p.imageUrl,
         priceMinor: discounted ? offer.specialPriceMinor : p.priceMinor,
         originalPriceMinor: discounted ? p.priceMinor : null,
@@ -176,7 +183,15 @@ class HomeSnapshot {
     required this.offers,
     required this.promos,
     this.failedSections = const {},
+    this.recommendedVendors = const [],
+    this.newStores = const [],
   });
+
+  /// PD-058: the newest stores across every sector (Explore's "New on Hatly"); empty from an older server.
+  final List<Vendor> newStores;
+
+  /// PD-058: the admin's "Recommended" stores, in order — a separate Home row (empty = hidden).
+  final List<Vendor> recommendedVendors;
 
   /// Sections the server could not produce this time (each is shown as its own retry card; the others render normally).
   final Set<HomeSectionKind> failedSections;
@@ -253,9 +268,32 @@ Future<List<HomeProductEntry>> loadHomeSection(
   }
 }
 
-/// The full list behind a Home section's "See all" — the same definition as the row, with more products per vendor.
+/// The full list behind a Home section's "See all" — the same definition as the row, with more products per store. PD-058: asked
+/// of the server (`full=true`, every store); a backend without it (404) falls back to the previous six-store composition.
 final homeSectionProductsProvider = FutureProvider.autoDispose
     .family<List<HomeProductEntry>, HomeSectionKind>((ref, kind) async {
+  try {
+    final result = await ref
+        .watch(homeProductSectionsApiProvider)
+        .fetch(sections: {kind}, full: true);
+    final payload = result.sections[kind];
+    if (payload == null || payload.failed) {
+      throw const ApiException(
+          code: 'SECTION_UNAVAILABLE',
+          message: 'section unavailable',
+          statusCode: 503);
+    }
+    final tag = switch (kind) {
+      HomeSectionKind.mostOrdered => HomeProductTag.popular,
+      HomeSectionKind.newest => HomeProductTag.newItem,
+      HomeSectionKind.offers => HomeProductTag.offer,
+    };
+    return [
+      for (final p in payload.products) HomeProductEntry(product: p, tag: tag)
+    ];
+  } on ApiException catch (error) {
+    if (error.statusCode != 404) rethrow;
+  }
   final vendorRepo = ref.watch(vendorRepositoryProvider);
   final productRepo = ref.watch(productRepositoryProvider);
   final sectors = orderHomeCategories(await ref.watch(sectorsProvider.future));
@@ -323,6 +361,8 @@ final homeSnapshotProvider =
 
   return HomeSnapshot(
       popularVendors: popularVendors,
+      recommendedVendors: result?.recommended ?? const [],
+      newStores: result?.newStores ?? const [],
       productEntries: products,
       offers: offers,
       promos: promos,

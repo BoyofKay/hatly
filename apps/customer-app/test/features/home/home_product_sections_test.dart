@@ -112,13 +112,16 @@ class _FakeSectionsApi implements HomeProductSectionsApi {
   final Future<HomeProductSectionsResult> Function(
       int call, Set<HomeSectionKind>? sections) handler;
   int calls = 0;
+  int fullCalls = 0;
   final requested = <Set<HomeSectionKind>?>[];
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   @override
-  Future<HomeProductSectionsResult> fetch({Set<HomeSectionKind>? sections}) {
+  Future<HomeProductSectionsResult> fetch(
+      {Set<HomeSectionKind>? sections, bool full = false}) {
     calls++;
+    if (full) fullCalls++;
     requested.add(sections);
     return handler(calls, sections);
   }
@@ -260,6 +263,88 @@ void main() {
       final result = parsed(responseJson(sections: [sectionJson('NEW')]));
       expect(result.sections[HomeSectionKind.newest]!.failed, isFalse);
       expect(result.sections[HomeSectionKind.newest]!.products, isEmpty);
+    });
+  });
+
+  group('PD-058: store names, Offers section, Recommended, See all', () {
+    test(
+        'store name and the Offers-section flag are parsed; an Offers-section item without a discount is an offer on the Home Offers row, with its store as subtitle',
+        () async {
+      final bundle = {
+        ...productJson('p-bundle', 'Half chicken + 2 kofta'),
+        'vendorName': 'Yaseen cleaning supplies',
+        'vendorNameAr': 'ياسين للمنظفات',
+        'inOffersCategory': true,
+      };
+      final result = parsed(responseJson(vendors: [
+        vendorJson('branch-1')
+      ], sections: [
+        sectionJson('OFFERS', products: [bundle]),
+        sectionJson('MOST_ORDERED'),
+        sectionJson('NEW'),
+      ])
+        ..['data']['recommended'] = [vendorJson('branch-9')]
+        ..['data']['newStores'] = [vendorJson('branch-7')]);
+      final p = result.sections[HomeSectionKind.offers]!.products.single;
+      expect(p.storeName, 'Yaseen cleaning supplies');
+      expect(p.storeNameAr, 'ياسين للمنظفات');
+      expect(p.inOffersCategory, isTrue);
+      expect(p.activeOffer, isNull);
+      expect(p.isOffer, isTrue);
+      expect(result.recommended.map((v) => v.id), ['branch-9']);
+
+      final c = ProviderContainer(overrides: [
+        homeDemoEnabledProvider.overrideWithValue(false),
+        homeProductSectionsApiProvider
+            .overrideWithValue(_FakeSectionsApi((_, __) async => result)),
+        ..._ForbiddenRepos.overrides,
+      ]);
+      addTearDown(c.dispose);
+      c.listen(homeSnapshotProvider, (_, __) {});
+      final snapshot = await c.read(homeSnapshotProvider.future);
+      expect(snapshot.offers.single.id, 'offer-p-bundle');
+      expect(snapshot.offers.single.kind, HomeOfferKind.product);
+      expect(snapshot.offers.single.subtitle, 'ياسين للمنظفات');
+      expect(snapshot.offers.single.originalPriceMinor, isNull);
+      expect(snapshot.recommendedVendors.map((v) => v.id), ['branch-9']);
+      expect(snapshot.newStores.map((v) => v.id), ['branch-7']);
+    });
+
+    test(
+        'an older server without the new fields parses as before (no store name, not an Offers-section item, no Recommended)',
+        () {
+      final result = parsed();
+      final p = result.sections[HomeSectionKind.newest]!.products.single;
+      expect(p.storeName, isNull);
+      expect(p.inOffersCategory, isFalse);
+      expect(result.recommended, isEmpty);
+    });
+
+    test(
+        'See all asks the server for the full list of that one section (no per-store requests)',
+        () async {
+      final api = _FakeSectionsApi(
+          (_, sections) async => parsed(responseJson(sections: [
+                sectionJson('OFFERS', products: [
+                  for (var i = 0; i < 25; i++)
+                    productJson('p-$i', 'Item $i', offer: {
+                      'mechanism': 'FLASH_SALE',
+                      'specialPriceMinor': 9000
+                    })
+                ])
+              ])));
+      final c = ProviderContainer(overrides: [
+        homeProductSectionsApiProvider.overrideWithValue(api),
+        ..._ForbiddenRepos.overrides,
+      ]);
+      addTearDown(c.dispose);
+      c.listen(homeSectionProductsProvider(HomeSectionKind.offers), (_, __) {});
+      final entries = await c
+          .read(homeSectionProductsProvider(HomeSectionKind.offers).future);
+      expect(entries.length, 25);
+      expect(entries.every((e) => e.tag == HomeProductTag.offer), isTrue);
+      expect(api.fullCalls, 1);
+      expect(api.requested.single, {HomeSectionKind.offers});
     });
   });
 
