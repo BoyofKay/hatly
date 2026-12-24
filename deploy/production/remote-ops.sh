@@ -16,6 +16,7 @@
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
 #   remote-ops.sh voucher-check "<qa|prod> [last4]"  (READ-ONLY: live vouchers' settings, holders, credit used; one customer's credit and orders)
 #   remote-ops.sh events-report "<qa|prod> [days]"   (READ-ONLY: customer app journey events — totals, builds, event names, detail keys, screens; counts only)
+#   remote-ops.sh broadcast-resend "<qa|prod> <first 8 of broadcast id> [apply]"  (customers a broadcast skipped on the daily cap get it again; without apply: counts only, owner 2026-12-25)
 #   remote-ops.sh push-report "<qa|prod> [last4]"  (READ-ONLY: why a push did or did not reach phones; counts and error codes only, 2026-12-22)
 #   remote-ops.sh super-admin "<qa|prod> show" | "<qa|prod> promote <last4>" | "<qa|prod> demote <last4>"  (second super admin, owner 2026-12-12)
 #                 | "<qa|prod> <android|ios> min <build|off>" | "<qa|prod> <android|ios> replace <store id|off>"
@@ -323,6 +324,45 @@ SQL
                     (o.external_kind IS NOT NULL) AS external
                FROM orders o JOIN users u ON u.id = o.customer_id WHERE $W ORDER BY o.created_at DESC LIMIT 5" </dev/null
     fi
+    ;;
+  broadcast-resend)
+    # Owner 2026-12-25 ("resend the broadcast to the skipped customers"): a broadcast's recipients skipped on the per-customer daily cap
+    # (SKIPPED_CAP) go back to PENDING and the broadcast back to SENDING, so the normal sender delivers it to them (inbox + push), once.
+    # Customers who already got it are untouched. Without "apply" it only counts. One transaction, written to admin_audit_logs.
+    read -r env bid mode extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    [[ "${bid:-}" =~ ^[0-9a-f]{8}$ ]] || { echo "second word must be the first 8 characters of the broadcast id"; exit 2; }
+    [ -z "${mode:-}" ] || [ "$mode" = apply ] || { echo "third word, if given, must be apply"; exit 2; }
+    br() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    step "broadcast $bid ($env)"
+    br -c "SELECT left(b.id::text, 8) AS id, b.status, b.channels, b.created_at::timestamp(0) AS created,
+                  (SELECT string_agg(r.status || ' ' || r.n, ', ') FROM (SELECT status, count(*) AS n FROM broadcast_recipients WHERE broadcast_id = b.id GROUP BY status) r) AS recipients
+             FROM notification_broadcasts b WHERE b.id::text LIKE '$bid%'" </dev/null
+    n="$(br -tA -c "SELECT count(*) FROM notification_broadcasts WHERE id::text LIKE '$bid%'" </dev/null)"
+    [ "$n" = 1 ] || { echo "expected exactly one broadcast starting with $bid, found $n"; exit 2; }
+    [ "${mode:-}" = apply ] || { echo "counts only; add apply to resend"; exit 0; }
+    step "resend to the customers skipped on the daily cap"
+    br <<SQL
+BEGIN;
+WITH b AS (SELECT id FROM notification_broadcasts WHERE id::text LIKE '$bid%' AND status = 'COMPLETED'),
+     r AS (UPDATE broadcast_recipients SET status = 'PENDING' WHERE broadcast_id IN (SELECT id FROM b) AND status = 'SKIPPED_CAP' RETURNING broadcast_id),
+     u AS (UPDATE notification_broadcasts SET status = 'SENDING', finished_at = NULL, updated_at = now() WHERE id IN (SELECT broadcast_id FROM r) RETURNING id)
+INSERT INTO admin_audit_logs (actor_user_id, actor_role, action, target_type, target_id, metadata)
+SELECT NULL, 'OPS', 'broadcast.resent_skipped', 'broadcast', u.id::text,
+       jsonb_build_object('recipients', (SELECT count(*) FROM r), 'via', 'ACTION=broadcast-resend')
+FROM u;
+COMMIT;
+SQL
+    step "after (the sender delivers within a minute or two)"
+    sleep 60
+    br -c "SELECT left(b.id::text, 8) AS id, b.status,
+                  (SELECT string_agg(r.status || ' ' || r.n, ', ') FROM (SELECT status, count(*) AS n FROM broadcast_recipients WHERE broadcast_id = b.id GROUP BY status) r) AS recipients
+             FROM notification_broadcasts b WHERE b.id::text LIKE '$bid%'" </dev/null
     ;;
   push-report)
     # READ-ONLY (owner 2026-12-22, "my brother's iPhone did not get the test broadcast"): phones registered for push by platform, the
