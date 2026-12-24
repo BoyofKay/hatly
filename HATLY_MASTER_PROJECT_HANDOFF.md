@@ -52,6 +52,10 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-24 20:53 UTC — PRODUCTION RELEASE of main `bf8c4ebf` (notification pictures accept WebP, stored as JPEG, PR #178; owner: "Deploy picture fix")
+- QA first: qa-update run 51664270546. Production: ops run 51664791191, release `20261224T205045Z-9ee0a09b8474`, backup `hatly-prod-20261224T205241Z.dump` (off-site still not configured), no migrations, 0 backend errors, health 200.
+- Rollback target: `20261224T201024Z-b69dd8f17167`. Production customer app 1.29.0+76 built: `customer-app-v1.29.0-b76-run51659803382` (owner uploads to Play).
+
 ### 2026-12-24 20:13 UTC — PRODUCTION RELEASE of main `106390e2` (PD-058 to PD-061, PRs #172–#176; owner: "deploy to the production" + promotional limit 10)
 - Offers category, Recommended stores, Home rows from all stores (PD-058); Offers page redesign, one discount style, delivery fee total only (PD-060); automatic messages, all OFF until switched on in admin (PD-059); checkout and Hatly/Wasaly request polish, Offers-section tag (PD-061); promotional daily limit set to 10 for the season.
 - QA first: qa-update runs 51640870398, 51654472804, 51658558172; QA customer app `customer-qa-v1.29.0-b76-run51654471909`.
