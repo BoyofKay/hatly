@@ -1,3 +1,3 @@
-# Production: notification picture URL + broadcasts follow the promotional daily limit (PR 180), owner approved 2026-12-25
-ACTION=deploy
-ARG=
+# Production: resend broadcast a1675e64 to the customers skipped on the daily cap, owner asked 2026-12-25
+ACTION=broadcast-resend
+ARG=prod a1675e64 apply
