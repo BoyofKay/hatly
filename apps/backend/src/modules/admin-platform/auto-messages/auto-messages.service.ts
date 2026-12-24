@@ -281,7 +281,7 @@ export class AutoMessagesService implements OnApplicationBootstrap, OnModuleDest
     const sets: string[] = [];
     const vals: unknown[] = [];
     const set = (col: string, v: unknown) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
-    if (input.dailyPromoLimit !== undefined) set('daily_promo_limit', int(input.dailyPromoLimit, 0, 5, 'Daily limit'));
+    if (input.dailyPromoLimit !== undefined) set('daily_promo_limit', int(input.dailyPromoLimit, 0, 10, 'Daily limit'));
     if (input.quietStartHour !== undefined) set('quiet_start_hour', int(input.quietStartHour, 0, 23, 'Quiet hours start'));
     if (input.quietEndHour !== undefined) set('quiet_end_hour', int(input.quietEndHour, 0, 23, 'Quiet hours end'));
     if (input.paused !== undefined) {

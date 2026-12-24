@@ -78,7 +78,7 @@ export default function AutoMessagesPage() {
           <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-4">
             <LabeledSelect label={t('Promotional messages a day', 'رسائل ترويجية في اليوم')} value={s.dailyPromoLimit} disabled={!canEdit || busy === 'settings'}
               onChange={(e) => void patchSettings({ dailyPromoLimit: Number(e.target.value) })} data-testid="auto-daily-limit">
-              {[0, 1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+              {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}</option>)}
             </LabeledSelect>
             <LabeledSelect label={t('Quiet hours from (Cairo)', 'ساعات الهدوء من (القاهرة)')} value={s.quietStartHour} disabled={!canEdit || busy === 'settings'}
               onChange={(e) => void patchSettings({ quietStartHour: Number(e.target.value) })} data-testid="auto-quiet-start">
