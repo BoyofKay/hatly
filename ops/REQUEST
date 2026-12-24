@@ -1,3 +1,3 @@
-# QA: automatic messages PD-059, Offers page PD-060, discount style (PR 174)
+# qa-update for PR 175 (main e7d49b4b)
 ACTION=qa-update
 ARG=
