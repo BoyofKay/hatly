@@ -93,7 +93,10 @@ class _ItemRow extends StatelessWidget {
                   textAlign: TextAlign.end,
                   style: context.type.caption),
             )
-          else if (item.lineTotalMinor != null && item.hasOfferPreview)
+          else if (item.lineTotalMinor != null &&
+              item.hasOfferPreview &&
+              (item.payableLineTotalMinor ?? item.lineTotalMinor!) <
+                  item.lineTotalMinor!)
             // Same as the cart: the offer price, with the old price crossed out next to it.
             Wrap(
               crossAxisAlignment: WrapCrossAlignment.center,
@@ -210,16 +213,6 @@ class CheckoutTotals extends StatelessWidget {
                         valueKey: const Key('checkout-summary-delivery-fee')))
                 : row(l10n.deliveryFee, l10n.checkoutDeliveryFeePending,
                     ltr: false),
-          if (!isPickup && (quote.delivery?.farStoreSurchargeMinor ?? 0) > 0)
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                l10n.checkoutFarStoreSurcharge(formatMinorUnits(
-                    quote.delivery!.farStoreSurchargeMinor, context)),
-                key: const Key('checkout-far-store-surcharge'),
-                style: context.type.caption,
-              ),
-            ),
           // Owner UAT 2026-12-05: every discount, itemised — which store or Hatly deal, its code, and how much.
           if (quote.discountLines.isNotEmpty)
             _DiscountsBreakdown(lines: quote.discountLines),

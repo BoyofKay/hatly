@@ -40,6 +40,8 @@ import { HomeProductsModule } from '../home-products/home-products.module';
 import { BusinessConfigModule } from '../business-config/business-config.module';
 import { MarketingController, CustomerInboxController } from './marketing/marketing.controller';
 import { MarketingService } from './marketing/marketing.service';
+import { AdminAutoMessagesController, CustomerAutoMessagesController } from './auto-messages/auto-messages.controller';
+import { AutoMessagesService } from './auto-messages/auto-messages.service';
 import { DirectoryController } from './directory/directory.controller';
 import { SystemController, TelemetryController, ConfigOverviewController } from './system/system.controller';
 import { MetricsRecorder, RequestMetricsInterceptor, SystemService } from './system/system.service';
@@ -57,7 +59,7 @@ import { TeamMonitoringService } from './team/team-monitoring.service';
  */
 @Module({
   imports: [TypeOrmModule.forFeature([User]), PermissionsModule, UsersModule, OrdersModule, WalletModule, AuthModule, UploadsModule, HomeProductsModule, BusinessConfigModule, PromotionsModule, NotificationsModule, FinanceModule],
-  controllers: [InsightsController, PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController, CustomerPriceConfirmationController, TeamMonitoringController, ExternalOrdersController],
-  providers: [InsightsService, ExternalOrdersService, TeamMonitoringService, PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, PriceConfirmationService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
+  controllers: [InsightsController, PasswordResetPublicController, PasswordResetAdminController, StaffAccountsController, AdminRecordsController, ExecutiveController, PermissionTemplatesController, AdminFinanceController, AdminOrderExtrasController, AdminOrderExceptionsController, AdminCustomersExtController, ReportsController, MediaController, MarketingController, CustomerInboxController, AdminAutoMessagesController, CustomerAutoMessagesController, DirectoryController, SystemController, TelemetryController, ConfigOverviewController, CustomerPriceConfirmationController, TeamMonitoringController, ExternalOrdersController],
+  providers: [InsightsService, ExternalOrdersService, TeamMonitoringService, PasswordResetService, StaffAccountsService, AdminRecordsService, BranchReadinessService, ExecutiveService, PermissionTemplatesService, AdminFinanceService, AdminOrderExtrasService, ManualTransferExpiryService, PriceConfirmationService, AdminCustomersExtService, ReportsService, MediaService, MarketingService, AutoMessagesService, SystemService, MetricsRecorder, { provide: APP_INTERCEPTOR, useClass: RequestMetricsInterceptor }],
 })
 export class AdminPlatformModule {}

@@ -22,4 +22,13 @@ export class HomeProductSectionsController {
     res.setHeader('X-Home-Cache', cache);
     return { data: response };
   }
+
+  /** PD-060: the Offers page (Profile → Offers): every offer item, grouped by store, with sectors and store-wide deals. Public. */
+  @Public()
+  @Get('offers-page')
+  async offersPage(@Query() query: HomeProductSectionsQueryDto, @Res({ passthrough: true }) res: Response) {
+    const { value, cache } = await this.service.offersPage(query.deliveryZoneId);
+    res.setHeader('X-Home-Cache', cache);
+    return { data: value };
+  }
 }

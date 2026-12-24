@@ -4784,6 +4784,156 @@ abstract class AppLocalizations {
   /// **'كلمة المرور والأمان'**
   String get settingsPasswordSection;
 
+  /// No description provided for @settingsNotificationsSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get settingsNotificationsSection;
+
+  /// No description provided for @settingsOffersReminders.
+  ///
+  /// In ar, this message translates to:
+  /// **'العروض والتذكيرات'**
+  String get settingsOffersReminders;
+
+  /// No description provided for @settingsOffersRemindersHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير السلة، القسائم اللي قربت تخلص والعروض الجديدة. تحديثات الطلبات بتوصلك دايمًا.'**
+  String get settingsOffersRemindersHint;
+
+  /// No description provided for @settingsOffersRemindersFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الحفظ. حاول مرة أخرى.'**
+  String get settingsOffersRemindersFailed;
+
+  /// No description provided for @notificationChannelOffers.
+  ///
+  /// In ar, this message translates to:
+  /// **'العروض والتذكيرات'**
+  String get notificationChannelOffers;
+
+  /// No description provided for @notificationChannelOrders.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديثات الطلبات'**
+  String get notificationChannelOrders;
+
+  /// No description provided for @offersSearchHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'ابحث في العروض…'**
+  String get offersSearchHint;
+
+  /// No description provided for @offersAll.
+  ///
+  /// In ar, this message translates to:
+  /// **'الكل'**
+  String get offersAll;
+
+  /// No description provided for @offersVouchersTitle.
+  ///
+  /// In ar, this message translates to:
+  /// **'قسائمك وعروض هاتلي'**
+  String get offersVouchersTitle;
+
+  /// No description provided for @offersEndingSoon.
+  ///
+  /// In ar, this message translates to:
+  /// **'تنتهي قريبًا'**
+  String get offersEndingSoon;
+
+  /// No description provided for @offersEndsInHours.
+  ///
+  /// In ar, this message translates to:
+  /// **'ينتهي خلال {hours} ساعة'**
+  String offersEndsInHours(int hours);
+
+  /// No description provided for @offersEndsInMinutes.
+  ///
+  /// In ar, this message translates to:
+  /// **'ينتهي خلال {minutes} دقيقة'**
+  String offersEndsInMinutes(int minutes);
+
+  /// No description provided for @offersByStore.
+  ///
+  /// In ar, this message translates to:
+  /// **'عروض المتاجر'**
+  String get offersByStore;
+
+  /// No description provided for @offersSortRecommended.
+  ///
+  /// In ar, this message translates to:
+  /// **'المقترح'**
+  String get offersSortRecommended;
+
+  /// No description provided for @offersSortRating.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأعلى تقييمًا'**
+  String get offersSortRating;
+
+  /// No description provided for @offersSortDiscount.
+  ///
+  /// In ar, this message translates to:
+  /// **'أكبر خصم'**
+  String get offersSortDiscount;
+
+  /// No description provided for @offersSortNewest.
+  ///
+  /// In ar, this message translates to:
+  /// **'الأحدث'**
+  String get offersSortNewest;
+
+  /// No description provided for @offersCount.
+  ///
+  /// In ar, this message translates to:
+  /// **'{count, plural, =1{عرض واحد} =2{عرضان} few{{count} عروض} other{{count} عرض}}'**
+  String offersCount(int count);
+
+  /// No description provided for @offersStoreOpen.
+  ///
+  /// In ar, this message translates to:
+  /// **'مفتوح'**
+  String get offersStoreOpen;
+
+  /// No description provided for @offersStoreClosed.
+  ///
+  /// In ar, this message translates to:
+  /// **'مغلق الآن'**
+  String get offersStoreClosed;
+
+  /// No description provided for @offersSeeStore.
+  ///
+  /// In ar, this message translates to:
+  /// **'افتح المتجر'**
+  String get offersSeeStore;
+
+  /// No description provided for @offersStoreDealOver.
+  ///
+  /// In ar, this message translates to:
+  /// **'{value} على الطلبات فوق {amount}'**
+  String offersStoreDealOver(String value, String amount);
+
+  /// No description provided for @offersStoreDealAny.
+  ///
+  /// In ar, this message translates to:
+  /// **'{value} على طلبك'**
+  String offersStoreDealAny(String value);
+
+  /// No description provided for @offersEmpty.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد عروض حاليًا. ارجع قريبًا!'**
+  String get offersEmpty;
+
+  /// No description provided for @offersNoMatch.
+  ///
+  /// In ar, this message translates to:
+  /// **'لا توجد عروض مطابقة لبحثك.'**
+  String get offersNoMatch;
+
   /// No description provided for @settingsAccountSection.
   ///
   /// In ar, this message translates to:

@@ -2671,6 +2671,100 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsPasswordSection => 'كلمة المرور والأمان';
 
   @override
+  String get settingsNotificationsSection => 'الإشعارات';
+
+  @override
+  String get settingsOffersReminders => 'العروض والتذكيرات';
+
+  @override
+  String get settingsOffersRemindersHint =>
+      'تذكير السلة، القسائم اللي قربت تخلص والعروض الجديدة. تحديثات الطلبات بتوصلك دايمًا.';
+
+  @override
+  String get settingsOffersRemindersFailed => 'تعذّر الحفظ. حاول مرة أخرى.';
+
+  @override
+  String get notificationChannelOffers => 'العروض والتذكيرات';
+
+  @override
+  String get notificationChannelOrders => 'تحديثات الطلبات';
+
+  @override
+  String get offersSearchHint => 'ابحث في العروض…';
+
+  @override
+  String get offersAll => 'الكل';
+
+  @override
+  String get offersVouchersTitle => 'قسائمك وعروض هاتلي';
+
+  @override
+  String get offersEndingSoon => 'تنتهي قريبًا';
+
+  @override
+  String offersEndsInHours(int hours) {
+    return 'ينتهي خلال $hours ساعة';
+  }
+
+  @override
+  String offersEndsInMinutes(int minutes) {
+    return 'ينتهي خلال $minutes دقيقة';
+  }
+
+  @override
+  String get offersByStore => 'عروض المتاجر';
+
+  @override
+  String get offersSortRecommended => 'المقترح';
+
+  @override
+  String get offersSortRating => 'الأعلى تقييمًا';
+
+  @override
+  String get offersSortDiscount => 'أكبر خصم';
+
+  @override
+  String get offersSortNewest => 'الأحدث';
+
+  @override
+  String offersCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count عرض',
+      few: '$count عروض',
+      two: 'عرضان',
+      one: 'عرض واحد',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get offersStoreOpen => 'مفتوح';
+
+  @override
+  String get offersStoreClosed => 'مغلق الآن';
+
+  @override
+  String get offersSeeStore => 'افتح المتجر';
+
+  @override
+  String offersStoreDealOver(String value, String amount) {
+    return '$value على الطلبات فوق $amount';
+  }
+
+  @override
+  String offersStoreDealAny(String value) {
+    return '$value على طلبك';
+  }
+
+  @override
+  String get offersEmpty => 'لا توجد عروض حاليًا. ارجع قريبًا!';
+
+  @override
+  String get offersNoMatch => 'لا توجد عروض مطابقة لبحثك.';
+
+  @override
   String get settingsAccountSection => 'الحساب';
 
   @override

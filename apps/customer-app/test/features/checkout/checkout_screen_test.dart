@@ -135,14 +135,14 @@ void main() {
     });
 
     testWidgets(
-        'the delivery breakdown expands to base fee, distance and per-vendor preparation',
+        'owner 2026-12-24: the delivery box expands to per-store preparation only — no base fee, no distance',
         (tester) async {
       await _pump(tester);
       expect(find.text('رسوم التوصيل الأساسية'), findsNothing);
       await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')));
       await tester.pumpAndSettle();
-      expect(find.text('رسوم التوصيل الأساسية'), findsOneWidget);
-      expect(find.text('3.4 كم'), findsOneWidget);
+      expect(find.text('رسوم التوصيل الأساسية'), findsNothing);
+      expect(find.text('3.4 كم'), findsNothing);
       expect(find.text('حوالي 20 دقيقة'), findsOneWidget);
     });
 

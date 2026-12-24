@@ -139,6 +139,7 @@ export const NAV: NavGroup[] = [
     items: [
       { href: '/banners', en: 'Banners', ar: 'البنرات', perms: ['MANAGE_HOME_BANNERS'] },
       { href: '/broadcasts', en: 'Broadcasts', ar: 'الرسائل الجماعية', perms: P.marketing },
+      { href: '/auto-messages', en: 'Automatic messages', ar: 'الرسائل التلقائية', perms: P.marketing },
       { href: '/audiences', en: 'Audiences', ar: 'الجمهور', perms: P.marketing },
       { href: '/campaigns', en: 'Campaigns', ar: 'الحملات', perms: P.marketing },
       { href: '/growth', en: 'Growth', ar: 'النمو', perms: P.marketing },

@@ -285,18 +285,39 @@ void main() {
     }
 
     testWidgets(
-        'the delivery breakdown names the zone and shows no distance for a zone price',
+        'owner 2026-12-24: the delivery box shows only the fee — no area pricing line, no distance',
         (tester) async {
       await tester.pumpWidget(hatlyTestApp(SingleChildScrollView(
           child: CheckoutDeliverySection(
               quote: CheckoutQuote.fromJson(_zoneQuote())))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')));
+      await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')),
+          warnIfMissed: false);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('checkout-delivery-zone')), findsOneWidget);
-      expect(find.textContaining('أبو نصيب'), findsOneWidget);
+      expect(find.byKey(const Key('checkout-delivery-zone')), findsNothing);
+      expect(find.byKey(const Key('checkout-delivery-fee')), findsOneWidget);
       expect(find.textContaining('كم'), findsNothing,
           reason: 'no distance line');
+    });
+
+    testWidgets(
+        'owner 2026-12-24: a delivery discount reads like everywhere else — old fee crossed out, new fee in green',
+        (tester) async {
+      final json = _zoneQuote(fee: 1000)..['deliveryFeeDiscountMinor'] = 800;
+      await tester.pumpWidget(hatlyTestApp(SingleChildScrollView(
+          child:
+              CheckoutDeliverySection(quote: CheckoutQuote.fromJson(json)))));
+      await tester.pumpAndSettle();
+      final was = tester.widget<Text>(find.descendant(
+          of: find.byKey(const Key('checkout-delivery-fee-was-top')),
+          matching: find.byType(Text)));
+      expect(was.style?.decoration, TextDecoration.lineThrough);
+      expect(was.data, contains('18'));
+      final now = tester.widget<Text>(find.descendant(
+          of: find.byKey(const Key('checkout-delivery-fee')),
+          matching: find.byType(Text)));
+      expect(now.data, contains('10'));
+      expect(now.style?.decoration, isNot(TextDecoration.lineThrough));
     });
 
     // PD-009 amended: Hatly Service is priced by the selected area — identical with or without a map pin.
@@ -341,7 +362,8 @@ void main() {
         expect(find.byKey(const Key('checkout-address-error')), findsNothing);
         expect(find.textContaining('22.50'), findsWidgets,
             reason: 'the server\'s final fee');
-        await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')));
+        await tester.tap(find.byKey(const Key('checkout-delivery-breakdown')),
+            warnIfMissed: false);
         await tester.pumpAndSettle();
         // the formula (zone fee × multiplier) is business logic: it is not displayed anywhere
         expect(
@@ -350,7 +372,7 @@ void main() {
         expect(find.textContaining('رسوم توصيل منطقتك'), findsNothing);
         expect(find.text('15 ج.م'), findsNothing,
             reason: 'the zone fee operand is not shown');
-        expect(find.byKey(const Key('checkout-delivery-zone')), findsOneWidget);
+        expect(find.byKey(const Key('checkout-delivery-zone')), findsNothing);
         expect(find.textContaining('كم'), findsNothing,
             reason: 'no distance for a zone price');
       });

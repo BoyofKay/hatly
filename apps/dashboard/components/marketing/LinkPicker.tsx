@@ -9,12 +9,12 @@ import { useLang } from '../../lib/ui/lang';
  * app understand: home, vouchers, offers, hatly, wasaly, addresses, vendor/<branch>, category/<branch>/<category>, product/<item>,
  * sector/<sector>. An older value (order/…, offer/…) is kept as it is unless another choice is made.
  */
-type Kind = '' | 'home' | 'store' | 'category' | 'product' | 'sector' | 'hatly' | 'wasaly' | 'vouchers' | 'addresses' | 'offers' | 'other';
+type Kind = '' | 'home' | 'store' | 'category' | 'product' | 'sector' | 'hatly' | 'wasaly' | 'vouchers' | 'addresses' | 'offers' | 'cart' | 'other';
 type Row = { id: string; name?: string; nameAr?: string | null; storeName?: string; storeNameAr?: string | null; branchName?: string; branchNameAr?: string | null; active?: boolean; priceMinor?: number };
 
 function parse(link: string): { kind: Kind; branchId: string; targetId: string } {
   const v = link.trim();
-  const fixed: Record<string, Kind> = { '': '', home: 'home', hatly: 'hatly', wasaly: 'wasaly', vouchers: 'vouchers', addresses: 'addresses', offers: 'offers' };
+  const fixed: Record<string, Kind> = { '': '', home: 'home', hatly: 'hatly', wasaly: 'wasaly', vouchers: 'vouchers', addresses: 'addresses', offers: 'offers', cart: 'cart' };
   if (v in fixed) return { kind: fixed[v], branchId: '', targetId: '' };
   const [k, a = '', b = ''] = v.split('/');
   if (k === 'vendor') return { kind: 'store', branchId: a, targetId: '' };
@@ -44,7 +44,7 @@ export function LinkPicker({ value, onChange }: { value: string; onChange: (link
 
   const choose = (k: Kind) => {
     setKind(k);
-    if (k === '' || k === 'home' || k === 'hatly' || k === 'wasaly' || k === 'vouchers' || k === 'addresses' || k === 'offers') onChange(k);
+    if (k === '' || k === 'home' || k === 'hatly' || k === 'wasaly' || k === 'vouchers' || k === 'addresses' || k === 'offers' || k === 'cart') onChange(k);
     else if (k === 'store' && branchId) onChange(`vendor/${branchId}`);
     else if (k !== 'other') onChange(''); // nothing chosen yet for this kind
   };
@@ -68,6 +68,7 @@ export function LinkPicker({ value, onChange }: { value: string; onChange: (link
         <option value="wasaly">{t('Wasaly — deliver to a place', 'وصّلي لمكان')}</option>
         <option value="vouchers">{t('My vouchers', 'قسائمي')}</option>
         <option value="addresses">{t('My addresses', 'عناويني')}</option>
+        <option value="cart">{t('My cart (app 1.28+)', 'سلتي (تطبيق 1.28+)')}</option>
         {kind === 'other' && <option value="other">{t('Current link (kept)', 'الرابط الحالي (يبقى)')}</option>}
       </LabeledSelect>
 
