@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_order_updates">تحديثات الطلبات</string>
+    <string name="channel_order_updates_description">طلباتك: القبول، في الطريق، التوصيل وتأكيد الأسعار.</string>
+    <string name="channel_offers_reminders">العروض والتذكيرات</string>
+    <string name="channel_offers_reminders_description">تذكير السلة، القسائم اللي قربت تخلص والعروض الجديدة.</string>
+</resources>

@@ -2700,6 +2700,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPasswordSection => 'Password & security';
 
   @override
+  String get settingsNotificationsSection => 'Notifications';
+
+  @override
+  String get settingsOffersReminders => 'Offers & reminders';
+
+  @override
+  String get settingsOffersRemindersHint =>
+      'Cart reminders, vouchers about to end and new offers. Order updates always arrive.';
+
+  @override
+  String get settingsOffersRemindersFailed => 'Could not save. Try again.';
+
+  @override
+  String get notificationChannelOffers => 'Offers & reminders';
+
+  @override
+  String get notificationChannelOrders => 'Order updates';
+
+  @override
   String get settingsAccountSection => 'Account';
 
   @override

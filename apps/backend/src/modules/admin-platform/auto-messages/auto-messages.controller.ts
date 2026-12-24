@@ -1,4 +1,7 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { RateLimitPolicies, Throttled } from '../../../common/throttling/rate-limit-policies';
+import { requireUploadedFile, singleFileMultipartLimits } from '../../products/multipart-limits';
 import { ApiTags } from '@nestjs/swagger';
 import { RequiresAnyPermission, RequiresPermission } from '../../permissions/decorators/requires-permission.decorator';
 import { Permission } from '../../permissions/permission.enum';
@@ -17,7 +20,7 @@ export class AdminAutoMessagesController {
   constructor(private readonly auto: AutoMessagesService) {}
 
   @Get()
-  @RequiresAnyPermission(Permission.MARKETING_VIEW, Permission.MANAGE_BROADCASTS)
+  @RequiresAnyPermission(Permission.MARKETING_VIEW, Permission.MANAGE_OFFERS, Permission.MANAGE_CAMPAIGNS, Permission.MANAGE_BROADCASTS)
   async overview() {
     return { data: await this.auto.overview() };
   }
@@ -32,6 +35,15 @@ export class AdminAutoMessagesController {
   @RequiresPermission(Permission.MANAGE_BROADCASTS)
   async rule(@CurrentUser() actor: AuthenticatedUser, @Param('key') key: string, @Body() body: any) {
     return { data: await this.auto.updateRule(key, body ?? {}, actor.id) };
+  }
+
+  /** The notification's picture: JPEG/PNG, up to 1 MB (what phones reliably show in the banner). */
+  @Post('rules/:key([A-Z0-9_]{2,30})/image')
+  @RequiresPermission(Permission.MANAGE_BROADCASTS)
+  @Throttled(RateLimitPolicies.productImageUpload)
+  @UseInterceptors(FileInterceptor('image', { limits: singleFileMultipartLimits(1024 * 1024) }))
+  async image(@CurrentUser() actor: AuthenticatedUser, @Param('key') key: string, @UploadedFile() file: Express.Multer.File) {
+    return { data: await this.auto.uploadImage(key, requireUploadedFile(file, 'image'), actor.id) };
   }
 
   @Post('rules/:key([A-Z0-9_]{2,30})/test')

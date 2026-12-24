@@ -4784,6 +4784,42 @@ abstract class AppLocalizations {
   /// **'كلمة المرور والأمان'**
   String get settingsPasswordSection;
 
+  /// No description provided for @settingsNotificationsSection.
+  ///
+  /// In ar, this message translates to:
+  /// **'الإشعارات'**
+  String get settingsNotificationsSection;
+
+  /// No description provided for @settingsOffersReminders.
+  ///
+  /// In ar, this message translates to:
+  /// **'العروض والتذكيرات'**
+  String get settingsOffersReminders;
+
+  /// No description provided for @settingsOffersRemindersHint.
+  ///
+  /// In ar, this message translates to:
+  /// **'تذكير السلة، القسائم اللي قربت تخلص والعروض الجديدة. تحديثات الطلبات بتوصلك دايمًا.'**
+  String get settingsOffersRemindersHint;
+
+  /// No description provided for @settingsOffersRemindersFailed.
+  ///
+  /// In ar, this message translates to:
+  /// **'تعذّر الحفظ. حاول مرة أخرى.'**
+  String get settingsOffersRemindersFailed;
+
+  /// No description provided for @notificationChannelOffers.
+  ///
+  /// In ar, this message translates to:
+  /// **'العروض والتذكيرات'**
+  String get notificationChannelOffers;
+
+  /// No description provided for @notificationChannelOrders.
+  ///
+  /// In ar, this message translates to:
+  /// **'تحديثات الطلبات'**
+  String get notificationChannelOrders;
+
   /// No description provided for @settingsAccountSection.
   ///
   /// In ar, this message translates to:

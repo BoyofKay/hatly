@@ -2671,6 +2671,25 @@ class AppLocalizationsAr extends AppLocalizations {
   String get settingsPasswordSection => 'كلمة المرور والأمان';
 
   @override
+  String get settingsNotificationsSection => 'الإشعارات';
+
+  @override
+  String get settingsOffersReminders => 'العروض والتذكيرات';
+
+  @override
+  String get settingsOffersRemindersHint =>
+      'تذكير السلة، القسائم اللي قربت تخلص والعروض الجديدة. تحديثات الطلبات بتوصلك دايمًا.';
+
+  @override
+  String get settingsOffersRemindersFailed => 'تعذّر الحفظ. حاول مرة أخرى.';
+
+  @override
+  String get notificationChannelOffers => 'العروض والتذكيرات';
+
+  @override
+  String get notificationChannelOrders => 'تحديثات الطلبات';
+
+  @override
   String get settingsAccountSection => 'الحساب';
 
   @override

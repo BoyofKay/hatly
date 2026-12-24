@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { REPORTING_TIMEZONE } from '../common/platform-sql';
 import { NotificationOutboxService } from '../../notifications/outbox/notification-outbox.service';
 import { DEEP_LINKS } from '../marketing/marketing.service';
+import { UploadsService } from '../../uploads/uploads.service';
 
 /**
  * PD-059 (owner 2026-12-24): automatic customer messages.
@@ -58,6 +59,7 @@ export class AutoMessagesService implements OnApplicationBootstrap, OnModuleDest
   constructor(
     private readonly ds: DataSource,
     @Optional() private readonly outbox?: NotificationOutboxService,
+    @Optional() private readonly uploads?: UploadsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -329,6 +331,18 @@ export class AutoMessagesService implements OnApplicationBootstrap, OnModuleDest
     vals.push(actorId);
     const rows = await this.ds.query(`UPDATE auto_message_rules SET ${sets.join(', ')}, updated_by_user_id = $${vals.length}, updated_at = now() WHERE key = $1 RETURNING key`, vals);
     if (rows.length === 0) throw new NotFoundException({ message: 'Unknown automatic message.', details: { code: 'NOT_FOUND' } });
+    return (await this.overview()).rules.find((r: any) => r.key === key);
+  }
+
+  /** Stores the picture through the project's upload provider (which checks the real bytes) and sets it on the rule. */
+  async uploadImage(key: string, file: { buffer: Buffer; mimetype: string; size: number }, actorId: string) {
+    if (!(PUSH_RULES as string[]).includes(key)) throw bad('Only push messages can have a picture.');
+    const ext = ({ 'image/jpeg': '.jpg', 'image/png': '.png' } as Record<string, string>)[file.mimetype];
+    if (!ext) throw bad('Only JPEG or PNG pictures can be shown in a notification.', 'UNSUPPORTED_IMAGE_TYPE');
+    if (file.size > 1024 * 1024) throw bad('The picture must be 1 MB or less.', 'IMAGE_TOO_LARGE');
+    if (!this.uploads) throw bad('Uploads are not available.', 'UPLOADS_UNAVAILABLE');
+    const upload = await this.uploads.upload(file.buffer.toString('base64'), `auto-message${ext}`, actorId);
+    await this.ds.query(`UPDATE auto_message_rules SET image_url = $2, updated_by_user_id = $3, updated_at = now() WHERE key = $1`, [key, upload.url, actorId]);
     return (await this.overview()).rules.find((r: any) => r.key === key);
   }
 

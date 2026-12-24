@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PD-059: the two kinds of notifications a customer can turn off separately in Android settings. -->
+<resources>
+    <string name="channel_order_updates">Order updates</string>
+    <string name="channel_order_updates_description">Your orders: accepted, on the way, delivered and price confirmations.</string>
+    <string name="channel_offers_reminders">Offers &amp; reminders</string>
+    <string name="channel_offers_reminders_description">Cart reminders, vouchers about to end and new offers.</string>
+</resources>
