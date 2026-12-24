@@ -35,4 +35,11 @@ export class ProductCategory extends BaseEntity {
 
   @Column({ name: 'is_active', type: 'boolean', default: true })
   isActive: boolean;
+
+  /**
+   * PD-058 (owner 2026-12-24): the store's "Offers" section. Its items are offers by placement only — shown first in the store's menu,
+   * on the Offers page, Home and Explore — and sell at their own price (no discount, nothing shared with the store).
+   */
+  @Column({ name: 'is_offers', type: 'boolean', default: false })
+  isOffers: boolean;
 }

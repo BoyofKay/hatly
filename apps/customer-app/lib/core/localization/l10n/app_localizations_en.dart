@@ -826,6 +826,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreSectionFeaturedVendors => 'Featured Vendors';
 
   @override
+  String get homeSectionRecommended => 'Recommended stores';
+
+  @override
   String get exploreSectionNew => 'New on Hatly';
 
   @override
@@ -2459,7 +2462,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get notificationCustomItemsRemovedTitle => 'Custom items removed from your order';
+  String get notificationCustomItemsRemovedTitle =>
+      'Custom items removed from your order';
 
   @override
   String notificationCustomItemsRemovedBody(String orderNumber) {

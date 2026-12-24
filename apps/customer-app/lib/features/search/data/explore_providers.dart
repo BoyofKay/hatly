@@ -20,6 +20,15 @@ import 'explore_logic.dart';
 final exploreNewVendorsProvider =
     FutureProvider.autoDispose<List<Vendor>>((ref) async {
   final demo = ref.watch(homeDemoEnabledProvider);
+  // PD-058: the server lists the newest stores of EVERY sector; the per-sector fan-out below only serves an older server.
+  try {
+    final fromServer = (await ref.watch(homeSnapshotProvider.future)).newStores;
+    if (fromServer.isNotEmpty) {
+      return fromServer.take(kExploreNewVendorCount).toList();
+    }
+  } catch (_) {
+    // fall through to the previous composition
+  }
   final repo = ref.watch(vendorRepositoryProvider);
   final address = ref.watch(homeActiveAddressProvider).valueOrNull;
 

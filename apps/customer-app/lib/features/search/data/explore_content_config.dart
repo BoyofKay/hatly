@@ -31,7 +31,7 @@ const int kExploreFeaturedCategoryMinTotal = 4;
 /// many are shown in total.
 const int kExploreNewVendorSectorFanout = kHomeVendorSectorFanout;
 const int kExploreNewVendorsPerSector = 3;
-const int kExploreNewVendorCount = 4;
+const int kExploreNewVendorCount = 6;
 
 /// Backend search only starts at this many characters (mirrors the backend's
 /// own gate); category matching uses the same threshold for consistency.

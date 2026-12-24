@@ -248,6 +248,42 @@ export class MarketplaceVendorsService {
     // (unlike the product-level version, it doesn't need to know WHICH offer, so no product/category
     // targeting resolution is needed here at all — any currently-active, in-window Offer row for the
     // branch is sufficient).
+    return { data: await this.toViews(branches), page, limit, total };
+  }
+
+  /**
+   * PD-058 (owner 2026-12-24): EVERY store a customer can open — any active sector, active branch, active vendor, and (when given) only the
+   * delivery zone's service area — in the admin-arranged order (PD-045). The Home product rows (Offers, Most ordered, New) draw from all of
+   * them, and the "Recommended" row is the subset the admin chose. `recommendedOrder` is the vendor's place in that row (null = not chosen).
+   */
+  async listAllVisible(deliveryZoneId?: string): Promise<Array<MarketplaceVendorView & { recommendedOrder: number | null; createdAt: Date }>> {
+    let serviceAreaId: string | null = null;
+    if (deliveryZoneId) {
+      const zone = await this.branchesRepository.manager
+        .getRepository(DeliveryZone)
+        .findOne({ where: { id: deliveryZoneId, isActive: true }, relations: { serviceArea: true } });
+      if (!zone || !zone.serviceArea?.isActive) return [];
+      serviceAreaId = zone.serviceAreaId;
+    }
+    let qb = this.branchesRepository
+      .createQueryBuilder('branch')
+      .innerJoinAndSelect('branch.vendor', 'vendor')
+      .innerJoin('marketplace_sectors', 'sector', 'sector.id = branch.marketplace_sector_id AND sector.is_active = true AND sector.deleted_at IS NULL')
+      .where('branch.is_active = true')
+      .andWhere('vendor.is_active = true');
+    if (serviceAreaId) qb = qb.andWhere('branch.service_area_id = :serviceAreaId', { serviceAreaId });
+    const branches = await qb
+      .orderBy('vendor.display_order', 'ASC', 'NULLS LAST')
+      .addOrderBy('branch.created_at', 'DESC')
+      .addOrderBy('branch.id', 'ASC')
+      .limit(2000)
+      .getMany();
+    const views = await this.toViews(branches);
+    return views.map((view, i) => ({ ...view, recommendedOrder: branches[i].vendor.recommendedOrder ?? null, createdAt: branches[i].createdAt }));
+  }
+
+  /** The customer view of a page of branches: two batch queries (offers, closures) for the whole page, never one per branch. */
+  private async toViews(branches: VendorBranch[]): Promise<MarketplaceVendorView[]> {
     const branchIds = branches.map((b) => b.id);
     const branchIdsWithOffer = new Set<string>();
     if (branchIds.length > 0) {
@@ -263,7 +299,7 @@ export class MarketplaceVendorsService {
     }
 
     const underClosure = await branchIdsUnderClosure(this.branchesRepository.manager, branches.map((b) => b.id));
-    const data = branches.map((branch) => ({
+    return branches.map((branch) => ({
       id: branch.id,
       vendorId: branch.vendorId,
       name: branch.vendor.name,
@@ -277,8 +313,6 @@ export class MarketplaceVendorsService {
       ratingCount: branch.ratingCount,
       hasOffer: branchIdsWithOffer.has(branch.id),
     }));
-
-    return { data, page, limit, total };
   }
 }
 

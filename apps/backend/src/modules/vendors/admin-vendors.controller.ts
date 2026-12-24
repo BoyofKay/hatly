@@ -12,6 +12,7 @@ import { AdminVendorsService } from './admin-vendors.service';
 import { CreateVendorDto } from './dto/create-vendor.dto';
 import { UpdateVendorDto } from './dto/update-vendor.dto';
 import { ReorderVendorsDto } from './dto/reorder-vendors.dto';
+import { SetRecommendedVendorsDto } from './dto/set-recommended-vendors.dto';
 import { CreateVendorBranchDto } from './dto/create-vendor-branch.dto';
 import { UpdateVendorBranchDto } from './dto/update-vendor-branch.dto';
 import { SetStoresPausedDto } from './dto/set-stores-paused.dto';
@@ -62,6 +63,13 @@ export class AdminVendorsController {
   @RequiresPermission(Permission.MANAGE_VENDORS)
   async reorder(@Body() dto: ReorderVendorsDto) {
     return { data: await this.adminVendorsService.reorderVendors(dto.ids) };
+  }
+
+  /** PD-058: the stores in the customer Home's "Recommended" row, in order (the complete list each time). */
+  @Post('recommended')
+  @RequiresPermission(Permission.MANAGE_VENDORS)
+  async setRecommended(@Body() dto: SetRecommendedVendorsDto) {
+    return { data: await this.adminVendorsService.setRecommendedVendors(dto.ids) };
   }
 
   @Get(':id')

@@ -167,6 +167,26 @@ class HomeScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: _sectionGap),
                               ],
+                              // PD-058: the stores the admin recommends — its own row, separate from the rating-based Featured row.
+                              if (snapshot.recommendedVendors.isNotEmpty) ...[
+                                KeyedSubtree(
+                                  key: const Key('home-recommended-stores'),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      HatlySectionHeader(
+                                          title: l10n.homeSectionRecommended),
+                                      const SizedBox(height: HatlySpacing.xs),
+                                      VendorRow(
+                                          vendors: snapshot.recommendedVendors,
+                                          onTap: (v) =>
+                                              context.push(vendorRoute(v.id))),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: _sectionGap),
+                              ],
                               // 5. Offers — products with a valid offer. "See all" opens the full list of the SAME definition.
                               if (snapshot.failedSections
                                   .contains(HomeSectionKind.offers))

@@ -821,6 +821,9 @@ class AppLocalizationsAr extends AppLocalizations {
   String get exploreSectionFeaturedVendors => 'متاجر مميزة';
 
   @override
+  String get homeSectionRecommended => 'متاجر مقترحة';
+
+  @override
   String get exploreSectionNew => 'جديد على هاتلي';
 
   @override
@@ -2434,7 +2437,8 @@ class AppLocalizationsAr extends AppLocalizations {
   }
 
   @override
-  String get notificationCustomItemsRemovedTitle => 'أُزيلت الأصناف الخاصة من طلبك';
+  String get notificationCustomItemsRemovedTitle =>
+      'أُزيلت الأصناف الخاصة من طلبك';
 
   @override
   String notificationCustomItemsRemovedBody(String orderNumber) {
@@ -2911,7 +2915,8 @@ class AppLocalizationsAr extends AppLocalizations {
   String get orderPriceDeclinePart => 'رفض الأصناف الخاصة';
 
   @override
-  String get orderPriceDeclinePartConfirmTitle => 'حذف الأصناف الخاصة من الطلب؟';
+  String get orderPriceDeclinePartConfirmTitle =>
+      'حذف الأصناف الخاصة من الطلب؟';
 
   @override
   String orderPriceDeclinePartConfirmBody(String stores) {

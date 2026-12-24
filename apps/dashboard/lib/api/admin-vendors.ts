@@ -11,6 +11,8 @@ export interface Vendor {
   isActive: boolean;
   /** PD-045: place in the admin-arranged store order (1 = first); null = not arranged yet (after, newest first). */
   displayOrder?: number | null;
+  /** PD-058: place in the customer Home's "Recommended" row (1 = first); null = not recommended. */
+  recommendedOrder?: number | null;
 }
 
 /** PD-036 (owner 2026-12-12): AUTO = large tiles when the store has 8 or more categories, small chips otherwise. */
@@ -188,6 +190,12 @@ export async function removeVendorCover(id: string): Promise<Vendor> {
 /** PD-045: saves the complete new order of the stores (first store first); returns the list in its new order. */
 export async function reorderVendors(ids: string[]): Promise<Vendor[]> {
   const res = await apiClient.post('/admin/vendors/reorder', { ids });
+  return res.data.data;
+}
+
+/** PD-058: saves the complete "Recommended" list (first store first; empty = no Recommended row). */
+export async function setRecommendedVendors(ids: string[]): Promise<Vendor[]> {
+  const res = await apiClient.post('/admin/vendors/recommended', { ids });
   return res.data.data;
 }
 

@@ -22,7 +22,11 @@ class ProductGridCard extends StatelessWidget {
       required this.product,
       required this.onTap,
       this.onQuickAdd,
-      this.extraBadge});
+      this.extraBadge,
+      this.showStore = false});
+
+  /// PD-058: show the store's name under the item (Home "See all" lists), when the product carries it.
+  final bool showStore;
 
   final Product product;
   final VoidCallback onTap;
@@ -53,7 +57,15 @@ class ProductGridCard extends StatelessWidget {
       badgeKind =
           offer.isFlashSale ? HatlyBadgeKind.flashSale : HatlyBadgeKind.offer;
       badgeLabel = offer.isFlashSale ? l10n.badgeFlashSale : l10n.badgeOffer;
+    } else if (product.inOffersCategory) {
+      badgeKind = HatlyBadgeKind.offer;
+      badgeLabel = l10n.badgeOffer;
     }
+    final store = !showStore
+        ? null
+        : (isArabic && (product.storeNameAr ?? '').isNotEmpty
+            ? product.storeNameAr
+            : product.storeName);
     final closedStore = product.vendor?.isOpen == false;
     if (badgeKind == null && extraBadge != null) {
       badgeKind = extraBadge;
@@ -120,6 +132,14 @@ class ProductGridCard extends StatelessWidget {
                     style: context.type.body.copyWith(
                         fontWeight: FontWeight.w700, color: p.textPrimary),
                   ),
+                  if (store != null)
+                    Text(
+                      store,
+                      key: const Key('product-grid-card-store'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.type.caption.copyWith(color: p.textMuted),
+                    ),
                   const Spacer(),
                   const SizedBox(height: HatlySpacing.xs),
                   Wrap(

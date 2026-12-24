@@ -22,7 +22,8 @@ class ProductCard extends StatelessWidget {
       this.width,
       this.extraBadge,
       this.onQuickAdd,
-      this.elevated = true});
+      this.elevated = true,
+      this.showStore = false});
 
   final Product product;
   final VoidCallback onTap;
@@ -37,6 +38,9 @@ class ProductCard extends StatelessWidget {
   /// Soft shadow under the card. Quiet rows (Popular & New) turn it off.
   final bool elevated;
 
+  /// PD-058: show the store's name under the item (Home rows and their "See all" lists), when the product carries it.
+  final bool showStore;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -44,6 +48,11 @@ class ProductCard extends StatelessWidget {
     final isArabic = Localizations.localeOf(context).languageCode == 'ar';
     final name =
         isArabic && product.nameAr != null ? product.nameAr! : product.name;
+    final store = !showStore
+        ? null
+        : (isArabic && (product.storeNameAr ?? '').isNotEmpty
+            ? product.storeNameAr
+            : product.storeName);
 
     final offer = product.activeOffer;
     final flashPrice = offer != null &&
@@ -65,6 +74,9 @@ class ProductCard extends StatelessWidget {
       badgeKind =
           offer.isFlashSale ? HatlyBadgeKind.flashSale : HatlyBadgeKind.offer;
       badgeLabel = offer.isFlashSale ? l10n.badgeFlashSale : l10n.badgeOffer;
+    } else if (product.inOffersCategory) {
+      badgeKind = HatlyBadgeKind.offer;
+      badgeLabel = l10n.badgeOffer;
     } else if (extraBadge != null) {
       badgeKind = extraBadge;
       badgeLabel = _label(l10n, extraBadge!);
@@ -75,6 +87,7 @@ class ProductCard extends StatelessWidget {
       enabled: product.isAvailable,
       label: [
         name,
+        if (store != null) store,
         formatMinorUnits(shownPrice, context),
         if (badgeLabel != null) badgeLabel
       ].join('، '),
@@ -126,6 +139,15 @@ class ProductCard extends StatelessWidget {
                       style: context.type.small.copyWith(
                           color: p.textPrimary, fontWeight: FontWeight.w600),
                     ),
+                    if (store != null)
+                      Text(
+                        store,
+                        key: const Key('product-card-store'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            context.type.caption.copyWith(color: p.textMuted),
+                      ),
                     const SizedBox(height: HatlySpacing.xs),
                     Wrap(
                       crossAxisAlignment: WrapCrossAlignment.center,

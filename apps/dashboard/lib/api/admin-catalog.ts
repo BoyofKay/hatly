@@ -9,6 +9,8 @@ export interface ProductCategory {
   isActive: boolean;
   /** PD-036: the category tile's own picture; null = the app shows the first product photo. */
   imageUrl?: string | null;
+  /** PD-058: an "Offers" section — shown first in the store's menu, its items on the Offers page, Home and Explore (no discount). */
+  isOffers?: boolean;
 }
 
 export type PricingUnit = 'PIECE' | 'WEIGHT';
@@ -38,6 +40,7 @@ export interface CreateProductCategoryInput {
   name: string;
   nameAr?: string;
   sortOrder?: number;
+  isOffers?: boolean;
 }
 
 /** `pricingUnit` selectable ONLY at creation — see UpdateProductInput's own comment. */
