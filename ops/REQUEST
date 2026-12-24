@@ -1,3 +1,3 @@
-# qa-update for PR 178 (WebP notification pictures)
-ACTION=qa-update
+# Production: notification pictures accept WebP, stored as JPEG (PR 178), owner approved 2026-12-24
+ACTION=deploy
 ARG=
