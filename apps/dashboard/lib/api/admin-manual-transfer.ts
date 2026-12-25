@@ -30,6 +30,8 @@ export interface ManualTransferPayment {
   /** F-06: money already confirmed as received for this payment (a second transfer for the rest); the review checks amount − received. */
   receivedMinor?: number;
   rejectionCode?: 'NO_TRANSFER' | 'WRONG_AMOUNT' | null;
+  /** Not-confirmed list only: when the order was placed. */
+  createdAt?: string;
 }
 
 /** The Manual Transfer payment of an order, found by its number (HT-…). */
@@ -50,6 +52,12 @@ export async function findTransferByOrderNumber(orderNumber: string): Promise<Tr
 
 export async function listUnderReviewPayments(): Promise<ManualTransferPayment[]> {
   const res = await apiClient.get('/admin/manual-transfer-payments');
+  return res.data.data;
+}
+
+/** Owner 2026-12-25: transfers the customer has not confirmed in the app yet (open orders) — Operations may approve one whose money arrived. */
+export async function listNotConfirmedPayments(): Promise<ManualTransferPayment[]> {
+  const res = await apiClient.get('/admin/manual-transfer-payments/not-confirmed');
   return res.data.data;
 }
 

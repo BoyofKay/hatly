@@ -7,6 +7,7 @@ import {
   TransferByOrder,
   approvePayment,
   findTransferByOrderNumber,
+  listNotConfirmedPayments,
   listUnderReviewPayments,
   rejectPayment,
 } from '../../lib/api/admin-manual-transfer';
@@ -28,6 +29,8 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
   const contentWidth = useWorkspaceContentWidth();
   const toast = useToast();
   const [payments, setPayments] = useState<ManualTransferPayment[] | null>(null);
+  // Owner 2026-12-25: transfers the customer has not confirmed in the app; approvable when the money is seen in Hatly's wallet.
+  const [waiting, setWaiting] = useState<ManualTransferPayment[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [action, setAction] = useState<{ kind: 'approve' | 'reject'; payment: ManualTransferPayment } | null>(null);
@@ -46,7 +49,9 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
     setError(null);
     setLoading(true);
     try {
-      setPayments(await listUnderReviewPayments());
+      const [review, notConfirmed] = await Promise.all([listUnderReviewPayments(), listNotConfirmedPayments().catch(() => [] as ManualTransferPayment[])]);
+      setPayments(review);
+      setWaiting(notConfirmed);
     } catch (err: any) {
       setError(apiErrorMessage(err, t('Failed to load pending transfers.', 'تعذّر تحميل التحويلات المعلّقة.')));
     } finally {
@@ -127,7 +132,7 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
                   ? t('the transfer was rejected.', 'تم رفض التحويل.')
                   : focusInfo.status === 'UNDER_REVIEW'
                     ? t('the transfer is waiting for review.', 'التحويل بانتظار المراجعة.')
-                    : t('waiting for the customer to send the money and confirm it in the app. Nothing to verify yet.', 'بانتظار أن يرسل العميل المبلغ ويؤكد ذلك في التطبيق. لا شيء للتحقق منه بعد.')}
+                    : t('the customer has not confirmed the transfer in the app yet. If the money already arrived, approve it in "Customer has not confirmed the transfer yet" below.', 'العميل لم يؤكد التحويل في التطبيق بعد. لو المبلغ وصل بالفعل، وافق عليه من «العميل لم يؤكد التحويل بعد» تحت.')}
           </p>
           {focusInfo !== 'none' && focusInfo.amountMinor != null && <p className="mt-1 text-xs text-gray-600">{t('Amount', 'المبلغ')}: {money(focusInfo.amountMinor)}{focusInfo.customerName ? <> · <bdi>{focusInfo.customerName}</bdi></> : null}</p>}
           {focusInfo !== 'none' && <Link href={`/order-management?order=${focusInfo.orderId}`} className="mt-2 inline-block text-sm font-medium text-hatly-orangeDark hover:underline">{t('Open the order →', 'افتح الطلب ←')}</Link>}
@@ -137,6 +142,7 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
       {!embedded && focusInfo && focusInfo !== 'none' && focusInfo.status === 'PAID' && <Link href={`/refund-requests?order=${encodeURIComponent(focusOrder ?? '')}`} className="mb-3 inline-block font-medium text-hatly-orangeDark hover:underline">{t('Open refund requests in Order Outcomes', 'افتح طلبات الاسترداد في نتائج الطلبات')}</Link>}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2">
         <p className="text-sm text-gray-600" data-testid="transfer-count"><b data-testid="transfer-count-value" className={payments?.length ? 'text-red-700' : 'text-gray-900'}>{payments ? payments.length : '—'}</b> {t('awaiting review', 'بانتظار المراجعة')}</p>
+        {!embedded && waiting.length > 0 && <p className="text-sm text-gray-600" data-testid="transfer-waiting-count">· <b className="text-gray-900">{waiting.length}</b> {t('not confirmed by the customer', 'لم يؤكدها العميل')}</p>}
         {!embedded && <input aria-label={t('Search', 'بحث')} className="ms-auto min-h-[40px] min-w-0 w-full rounded-lg border border-gray-300 px-3 text-sm sm:max-w-sm" placeholder={t('Order number, wallet or customer phone', 'رقم الطلب أو المحفظة أو هاتف العميل')} value={q} onChange={(e) => setQ(e.target.value)} data-testid="transfer-search" />}
       </div>
 
@@ -183,6 +189,25 @@ export function ManualTransferQueue({ orderNumber, embedded = false, onChanged }
         </ul>
       )}
 
+
+      {waiting.filter(matches).length > 0 && (
+        <section className="space-y-2 pt-3" data-testid="transfer-not-confirmed">
+          <h2 className="text-sm font-semibold text-gray-900">{t('Customer has not confirmed the transfer yet', 'العميل لم يؤكد التحويل بعد')} <span className="font-normal text-gray-500">({waiting.filter(matches).length})</span></h2>
+          <p className="text-xs text-gray-500">{t('If the money is already in Hatly\'s wallet, approve it here — the customer does not need to tap "I sent the transfer".', 'لو المبلغ وصل محفظة هاتلي بالفعل، وافق عليه من هنا — مش لازم العميل يضغط «حوّلت المبلغ».')}</p>
+          <ul className="space-y-2">
+            {waiting.filter(matches).map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-white p-3 text-sm" data-testid={`transfer-waiting-${p.orderNumber ?? p.orderId}`}>
+                <span className="text-lg font-semibold tabular-nums text-gray-900">{p.amountMinor != null ? money(expectedOf(p)!) : '—'}</span>
+                <Link href={`/order-management?order=${p.orderId}`} className="font-mono text-xs font-semibold text-hatly-orangeDark hover:underline" dir="ltr">{p.orderNumber ?? `#${p.orderId.slice(0, 8)}`}</Link>
+                <span className="min-w-0 break-words text-gray-700"><bdi>{p.customerName ?? '—'}</bdi>{p.customerPhone && <> · <a href={`tel:${p.customerPhone}`} dir="ltr" className="text-hatly-orangeDark hover:underline">{p.customerPhone}</a></>}</span>
+                <span className="text-gray-600">{p.electronicPaymentMethod ? walletWords(p.electronicPaymentMethod, t) : methodWords(p.method, t)}{p.hatlyNumber ? <> → <bdi dir="ltr" className="font-mono text-xs">{p.hatlyNumber}</bdi></> : null}</span>
+                {p.createdAt && <span className="text-xs text-gray-500">{t('ordered', 'اتطلب')} {ago(p.createdAt, locale)}</span>}
+                <Button variant="primary" className="ms-auto min-h-[44px]" disabled={p.amountMinor == null} title={p.amountMinor == null ? t('The order amount is not known yet.', 'مبلغ الطلب غير معروف بعد.') : undefined} onClick={() => { setActionError(null); setAction({ kind: 'approve', payment: p }); }} data-testid={`transfer-waiting-approve-${p.orderNumber ?? p.orderId}`}>{t('Money received — approve', 'المبلغ وصل — موافقة')}</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <RejectTransferDialog
         open={action?.kind === 'reject'}

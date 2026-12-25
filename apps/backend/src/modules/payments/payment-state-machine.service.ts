@@ -39,6 +39,9 @@ const TRANSITIONS: TransitionRule[] = [
   { from: PaymentStatus.PENDING, to: PaymentStatus.CUSTOMER_CLAIMED_TRANSFER, allowedRoles: [Role.CUSTOMER] },
   { from: PaymentStatus.CUSTOMER_CLAIMED_TRANSFER, to: PaymentStatus.UNDER_REVIEW, allowedRoles: [Role.ADMIN] },
   { from: PaymentStatus.UNDER_REVIEW, to: PaymentStatus.PAID, allowedRoles: [Role.ADMIN, Role.SUPER_ADMIN] },
+  // Owner 2026-12-25: Operations may approve a transfer that arrived although the customer never tapped "I sent the transfer" (still
+  // PENDING) — the same approval, with the same effects (order released to the store, preparation re-anchored).
+  { from: PaymentStatus.PENDING, to: PaymentStatus.PAID, allowedRoles: [Role.ADMIN, Role.SUPER_ADMIN] },
   { from: PaymentStatus.UNDER_REVIEW, to: PaymentStatus.REJECTED, allowedRoles: [Role.ADMIN, Role.SUPER_ADMIN] },
 ];
 

@@ -1150,6 +1150,13 @@ Why: waiting for the price before a store starts or a driver is sent slows every
 - **Order details** of a Hatly request from a place show the **Delivery Address** card only — no From/To route and no pick-up / drop-off point lines (owner 2026-12-14 UAT). A request from a store with no menu and Wasaly keep their route.
 - **The extra-places charge goes to the driver** (like the extra-store charge); the Hatly multiplier premium stays Hatly revenue.
 
+### PD-062 — Approving a transfer the customer did not confirm (owner 2026-12-25; `iteration/2026-12-25-confirm-unclaimed-transfer`)
+
+- Operations (permission *Verify manual payments*) may approve a bank / wallet transfer as **paid** even when the customer never tapped "I sent the transfer" (payment still `PENDING`), once the money is seen in Hatly's wallet. Amends PD-006 (`MANUAL_TRANSFER`): the claim is no longer required before approval.
+- Same approval with the same effects as after a claim: the order is released to the store, preparation timing starts then, pending refund entitlements convert as before (PD-004). Only while the order is open (not cancelled, delivered or failed) and its amount is known; one decision only (a second approval is refused). A "send the rest" transfer (part already received, F-06) is approved the same way, for the missing part. Open question for the owner: money that arrives after an unconfirmed transfer's order expired.
+- The Manual Transfer screen lists these under **"Customer has not confirmed the transfer yet"** (newest first, open orders only) with **"Money received — approve"** and the usual confirmation dialog. A transfer the customer did not confirm cannot be *rejected* (nothing was claimed); it simply expires as today.
+- If the customer taps "I sent the transfer" afterwards, nothing changes.
+
 ### PD-061 — Owner decisions of 2026-12-24 (QA feedback): a shorter checkout and request journey; the Offers section tag (APPROVED for QA; `iteration/2026-12-24b-checkout-polish`)
 
 - **Checkout, "How do you want it":** hidden when the cart's store does not offer pickup — there is nothing to choose. It stays when pickup is off only because the cart has several stores, so the customer learns why.

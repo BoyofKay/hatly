@@ -291,13 +291,12 @@ describe('E2E — weighted products & payments', () => {
       expect((await world.api('get', '/admin/manual-transfer-payments', { token: reviewer.accessToken })).body.data.map((p: any) => p.id)).not.toContain(payment.id);
     });
 
-    it('rejection records the reason and stops there; approval requires the review step first; only VERIFY_MANUAL_PAYMENTS may decide', async () => {
+    it('rejection records the reason and stops there; an unclaimed transfer cannot be rejected; only VERIFY_MANUAL_PAYMENTS may decide', async () => {
       const c = await cartWith();
       const order = (await place(c, 'MANUAL_TRANSFER')).body.data;
       const payment = await paymentOf(order.id);
-      // not claimed yet → cannot be approved straight from PENDING
-      const early = await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: reviewer.accessToken });
-      expect(early.status).toBe(409);
+      // not claimed yet → nothing to reject (approval of an unclaimed transfer: see the owner 2026-12-25 test below)
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/reject`, { token: reviewer.accessToken, body: { reason: 'x' } })).status).toBe(409);
       await world.api('post', `/payments/manual-transfer/orders/${order.id}/claim`, { token: c.accessToken, body: {} });
       const nobody = await s.admin([]);
       expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: nobody.accessToken })).status).toBe(403);
@@ -306,6 +305,32 @@ describe('E2E — weighted products & payments', () => {
       expect(rejected.status).toBeLessThan(300);
       expect(await paymentOf(order.id)).toMatchObject({ status: 'REJECTED', rejection_reason: 'amount mismatch' });
       expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: reviewer.accessToken })).status).toBe(409);
+    });
+
+    it('owner 2026-12-25: a transfer the customer never confirmed in the app can be approved when the money arrived; listed while the order is open', async () => {
+      const c = await cartWith();
+      const order = (await place(c, 'MANUAL_TRANSFER')).body.data;
+      const payment = await paymentOf(order.id);
+      const listed = expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken }));
+      expect(listed.find((x) => x.id === payment.id)).toEqual(expect.objectContaining({ orderNumber: order.orderNumber, status: 'PENDING', claimedAt: null }));
+      const nobody = await s.admin([]);
+      expect((await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: nobody.accessToken })).status).toBe(403);
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: nobody.accessToken })).status).toBe(403);
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: reviewer.accessToken })).status).toBeLessThan(300);
+      expect(await paymentOf(order.id)).toMatchObject({ status: 'PAID' });
+      // the customer tapping "I sent the transfer" afterwards changes nothing; a second approval is refused
+      expect((await world.api('post', `/payments/manual-transfer/orders/${order.id}/claim`, { token: c.accessToken, body: {} })).status).toBeLessThan(300);
+      expect(await paymentOf(order.id)).toMatchObject({ status: 'PAID' });
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: reviewer.accessToken })).status).toBe(409);
+      const after = expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken }));
+      expect(after.some((x) => x.id === payment.id)).toBe(false);
+      // a cancelled order's unclaimed transfer is neither listed nor approvable
+      const c2 = await cartWith();
+      const order2 = (await place(c2, 'MANUAL_TRANSFER')).body.data;
+      const payment2 = await paymentOf(order2.id);
+      await world.ds.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1`, [order2.id]);
+      expect(expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken })).some((x) => x.id === payment2.id)).toBe(false);
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment2.id}/approve`, { token: reviewer.accessToken })).status).toBe(409);
     });
 
     it('cancelling a PAID manual-transfer order records the full refund automatically (once); cancelling an unpaid one records none', async () => {
