@@ -93,8 +93,45 @@ export class AdminManualTransferService {
     };
   }
 
+  /**
+   * Owner 2026-12-25: transfers the customer has not confirmed in the app yet (payment PENDING) on orders that are still open, newest first,
+   * so Operations can approve one whose money already arrived. Same reviewer context as the review list.
+   */
+  async listNotConfirmed(): Promise<Array<Record<string, unknown>>> {
+    const rows: any[] = await this.dataSource.query(
+      `SELECT p.id, p.order_id, p.method, p.status, p.amount_minor, p.received_minor, p.created_at,
+              o.order_number, o.status AS order_status, o.total_minor, o.electronic_payment_method, u.full_name, u.phone
+         FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN users u ON u.id = o.customer_id
+        WHERE p.method = 'MANUAL_TRANSFER' AND p.status = 'PENDING' AND p.deleted_at IS NULL
+          AND o.status NOT IN ('CANCELLED', 'DELIVERED', 'FAILED_DELIVERY')
+        ORDER BY p.created_at DESC LIMIT 100`,
+    );
+    const numbers = await this.hatlyNumbers();
+    return rows.map((r) => ({
+      id: r.id,
+      orderId: r.order_id,
+      method: r.method,
+      status: r.status,
+      amountMinor: r.amount_minor != null ? Number(r.amount_minor) : null,
+      receivedMinor: Number(r.received_minor ?? 0),
+      createdAt: r.created_at,
+      claimedAt: null,
+      orderNumber: r.order_number,
+      orderStatus: r.order_status,
+      orderTotalMinor: r.total_minor != null ? Number(r.total_minor) : null,
+      customerName: r.full_name ?? null,
+      customerPhone: r.phone ?? null,
+      electronicPaymentMethod: r.electronic_payment_method ?? null,
+      hatlyNumber: numbers(r.electronic_payment_method ?? null),
+    }));
+  }
+
+  /**
+   * Approves the transfer as paid. Normally after the customer's claim (UNDER_REVIEW); since 2026-12-25 (owner) also a transfer the
+   * customer never confirmed in the app (PENDING), when the money is seen in Hatly's wallet — only while the order is still open.
+   */
   async approve(paymentId: string, adminUserId: string): Promise<Payment> {
-    await this.assertUnderReview(paymentId);
+    await this.assertApprovable(paymentId);
     return this.paymentStateMachine.transition({
       paymentId,
       to: PaymentStatus.PAID,
@@ -112,6 +149,21 @@ export class AdminManualTransferService {
       verifiedByUserId: adminUserId,
       rejectionReason: reason,
     });
+  }
+
+  private async assertApprovable(paymentId: string): Promise<void> {
+    const payment = await this.paymentsRepository.findOne({ where: { id: paymentId }, relations: { order: true } });
+    if (!payment) throw new NotFoundException('Payment not found.');
+    if (payment.status === PaymentStatus.PENDING) {
+      if (payment.method !== 'MANUAL_TRANSFER' || !payment.order || ['CANCELLED', 'DELIVERED', 'FAILED_DELIVERY'].includes(payment.order.status)) {
+        throw new ConflictException({ message: 'This transfer can no longer be approved: the order is closed.', details: { code: 'ORDER_CLOSED' } });
+      }
+      if (payment.amountMinor == null) {
+        throw new ConflictException({ message: 'The order amount is not known yet, so the transfer cannot be approved.', details: { code: 'AMOUNT_NOT_KNOWN' } });
+      }
+      return;
+    }
+    await this.assertUnderReview(paymentId);
   }
 
   private async assertUnderReview(paymentId: string): Promise<void> {
