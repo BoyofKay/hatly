@@ -21,7 +21,9 @@ async function supportWhatsapp(): Promise<string | null> {
     if (!res.ok) return null;
     const body = (await res.json()) as { data?: { whatsappNumber?: unknown } };
     const n = body.data?.whatsappNumber;
-    return typeof n === 'string' && /^\+?[0-9 ]{8,20}$/.test(n.trim()) ? n.trim() : null;
+    // Only the digits count (the setting may be typed with the "+" at either end or with spaces), shown in international form.
+    const digits = typeof n === 'string' ? n.replace(/[^0-9]/g, '') : '';
+    return digits.length >= 8 && digits.length <= 15 ? `+${digits}` : null;
   } catch {
     return null;
   }
