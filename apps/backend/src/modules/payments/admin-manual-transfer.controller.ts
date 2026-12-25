@@ -31,6 +31,13 @@ export class AdminManualTransferController {
   }
 
   /** The Manual Transfer payment of an order, by its number (HT-…) — what the refund form uses instead of an internal id. */
+  /** Owner 2026-12-25: transfers the customer has not confirmed in the app yet (open orders), for approval when the money arrived. */
+  @Get('not-confirmed')
+  @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
+  async listNotConfirmed() {
+    return { data: await this.adminManualTransferService.listNotConfirmed() };
+  }
+
   @Get('by-order/:orderNumber')
   @RequiresPermission(Permission.VERIFY_MANUAL_PAYMENTS)
   async byOrder(@Param('orderNumber') orderNumber: string) {
