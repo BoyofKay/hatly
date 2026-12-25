@@ -324,12 +324,21 @@ describe('E2E — weighted products & payments', () => {
       expect((await world.api('post', `/admin/manual-transfer-payments/${payment.id}/approve`, { token: reviewer.accessToken })).status).toBe(409);
       const after = expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken }));
       expect(after.some((x) => x.id === payment.id)).toBe(false);
-      // a cancelled order's unclaimed transfer is neither listed nor approvable
+      // owner 2026-12-26: the order was cancelled before the customer confirmed, then the money arrived — it stays listed and its
+      // approval records the full refund owed back (once); the order stays cancelled
       const c2 = await cartWith();
       const order2 = (await place(c2, 'MANUAL_TRANSFER')).body.data;
       const payment2 = await paymentOf(order2.id);
-      await world.ds.query(`UPDATE orders SET status = 'CANCELLED' WHERE id = $1`, [order2.id]);
-      expect(expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken })).some((x) => x.id === payment2.id)).toBe(false);
+      expectData(await world.api('patch', `/orders/${order2.id}/status`, { token: superAdmin.accessToken, body: { status: 'CANCELLED', cancellationReason: 'transfer not confirmed in time' } }));
+      expect(await eventsOf(order2.id, 'MANUAL_TRANSFER_REFUND_RECORDED')).toEqual([]);
+      const late = expectData<any[]>(await world.api('get', '/admin/manual-transfer-payments/not-confirmed', { token: reviewer.accessToken })).find((x) => x.id === payment2.id);
+      expect(late).toEqual(expect.objectContaining({ orderStatus: 'CANCELLED' }));
+      expect((await world.api('post', `/admin/manual-transfer-payments/${payment2.id}/approve`, { token: reviewer.accessToken })).status).toBeLessThan(300);
+      expect(await paymentOf(order2.id)).toMatchObject({ status: 'PAID' });
+      const refund = await eventsOf(order2.id, 'MANUAL_TRANSFER_REFUND_RECORDED');
+      expect(refund).toHaveLength(1);
+      expect(Number(refund[0].amount_minor)).toBe(Number(payment2.amount_minor));
+      expect((await world.ds.query(`SELECT status FROM orders WHERE id = $1`, [order2.id]))[0].status).toBe('CANCELLED');
       expect((await world.api('post', `/admin/manual-transfer-payments/${payment2.id}/approve`, { token: reviewer.accessToken })).status).toBe(409);
     });
 
