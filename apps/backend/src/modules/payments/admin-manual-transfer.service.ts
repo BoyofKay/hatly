@@ -103,7 +103,9 @@ export class AdminManualTransferService {
               o.order_number, o.status AS order_status, o.total_minor, o.electronic_payment_method, u.full_name, u.phone
          FROM payments p JOIN orders o ON o.id = p.order_id LEFT JOIN users u ON u.id = o.customer_id
         WHERE p.method = 'MANUAL_TRANSFER' AND p.status = 'PENDING' AND p.deleted_at IS NULL
-          AND o.status NOT IN ('CANCELLED', 'DELIVERED', 'FAILED_DELIVERY')
+          AND o.status NOT IN ('DELIVERED', 'FAILED_DELIVERY')
+          -- owner 2026-12-26: a cancelled order stays listed for 7 days — money that arrives late is approved so its refund is recorded
+          AND (o.status <> 'CANCELLED' OR o.updated_at > now() - interval '7 days')
         ORDER BY p.created_at DESC LIMIT 100`,
     );
     const numbers = await this.hatlyNumbers();
@@ -155,7 +157,9 @@ export class AdminManualTransferService {
     const payment = await this.paymentsRepository.findOne({ where: { id: paymentId }, relations: { order: true } });
     if (!payment) throw new NotFoundException('Payment not found.');
     if (payment.status === PaymentStatus.PENDING) {
-      if (payment.method !== 'MANUAL_TRANSFER' || !payment.order || ['CANCELLED', 'DELIVERED', 'FAILED_DELIVERY'].includes(payment.order.status)) {
+      // Owner 2026-12-26: a cancelled order (e.g. expired before the customer confirmed) may still be approved when the money arrived —
+      // the approval then records the refund owed back (PD-004 / PD-016 E), and the store is not told (the order stays cancelled).
+      if (payment.method !== 'MANUAL_TRANSFER' || !payment.order || ['DELIVERED', 'FAILED_DELIVERY'].includes(payment.order.status)) {
         throw new ConflictException({ message: 'This transfer can no longer be approved: the order is closed.', details: { code: 'ORDER_CLOSED' } });
       }
       if (payment.amountMinor == null) {
