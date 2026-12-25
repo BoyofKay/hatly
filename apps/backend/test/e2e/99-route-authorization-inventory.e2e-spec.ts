@@ -38,7 +38,7 @@ const PUBLIC_ALLOWED = new Set<string>([
   // Home aggregation (public catalogue composition) and the privacy-safe client telemetry intake / client config (no identifiers, throttled, size-limited)
   'GET /home/product-sections', 'POST /telemetry/client-metrics', 'GET /config/client',
   // Owner decision 2026-12-06: customer app update prompt — the latest build number and the update link only.
-  'GET /app-updates/customer',
+  'GET /app-updates/customer', 'GET /app-updates/versions', 'POST /app-events', 'GET /home/offers-page', 'GET /support/public-contact', // owner 2026-12-25: the public support page shows the support WhatsApp number
   'GET /app-updates/services', // owner 2026-12-10: which services are open (three booleans)
   'GET /vendor-branches/:branchId/categories', 'GET /vendor-branches/:branchId/products', 'GET /vendor-branches/:id', 'GET /vendors',
 ]);
