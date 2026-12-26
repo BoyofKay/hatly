@@ -43,6 +43,8 @@
 	<string>Hatly uses the microphone only when you record a voice note for a Hatly or Wasaly request.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Hatly can use your camera to take a picture for a custom request or a Hatly Service order, and to scan a voucher QR in My vouchers.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Hatly uses your location to find your delivery address and check that Hatly delivers there. Hatly only uses it while you use the app.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Hatly uses your location to find your delivery address and check that Hatly delivers there.</string>
 	<!-- Google Maps SDK key (production-readiness slice — see docs/PRODUCT_DECISIONS.md "Google Maps key architecture").
