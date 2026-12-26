@@ -1,3 +1,3 @@
-# Owner 2026-12-26: signed-up customers vs guests browsing (read-only)
-ACTION=users-report
-ARG=prod 30
+# qa-update: Insights app versions (PR 191)
+ACTION=qa-update
+ARG=
