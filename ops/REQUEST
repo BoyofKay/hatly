@@ -1,3 +1,3 @@
-# Production: approve a transfer that arrived after the order was cancelled (PR 186), owner approved 2026-12-26
-ACTION=deploy
-ARG=
+# Owner 2026-12-26: 1.29 is live on Play; raise the minimum Android customer build to 76
+ACTION=app-status
+ARG=prod android min 76
