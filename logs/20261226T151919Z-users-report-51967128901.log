@@ -1,0 +1,58 @@
+action=users-report arg=prod 30 commit=7e76fdd9b94c8f77fa726b3fb9ff52614dce0ba3 run=51967128901 started=2026-12-26T15:19:15Z
+
+==== signed-up customers (prod)  (15:19:17 UTC)
+ all_customers | phone_verified | blocked | new_24h | new_7d | new_30d | ordered_at_least_once 
+---------------+----------------+---------+---------+--------+---------+-----------------------
+           670 |            590 |       4 |      21 |    136 |     658 |                   120
+(1 row)
+
+
+==== signed-up customers by month  (15:19:17 UTC)
+  month  | signed_up 
+---------+-----------
+ 2026-10 |        11
+ 2026-11 |         2
+ 2026-12 |       657
+(3 rows)
+
+
+==== app visits, last 30 days: signed in vs browsing as a guest  (15:19:17 UTC)
+ visits | signed_in_visits | guest_visits | signed_in_customers 
+--------+------------------+--------------+---------------------
+    308 |              219 |           89 |                 101
+(1 row)
+
+
+==== per day: visits signed in vs guest, and new sign-ups  (15:19:18 UTC)
+    day     | signed_in_visits | guest_visits | new_signups 
+------------+------------------+--------------+-------------
+ 2026-11-27 |                0 |            0 |           1
+ 2026-12-01 |                0 |            0 |           1
+ 2026-12-02 |                0 |            0 |           1
+ 2026-12-03 |                0 |            0 |           2
+ 2026-12-05 |                0 |            0 |           1
+ 2026-12-06 |                0 |            0 |           2
+ 2026-12-08 |                0 |            0 |           9
+ 2026-12-09 |                0 |            0 |          36
+ 2026-12-10 |                0 |            0 |         106
+ 2026-12-11 |                0 |            0 |          16
+ 2026-12-12 |                0 |            0 |          32
+ 2026-12-13 |                0 |            0 |          96
+ 2026-12-14 |                0 |            0 |          85
+ 2026-12-15 |                0 |            0 |          46
+ 2026-12-16 |                0 |            0 |          33
+ 2026-12-17 |                0 |            0 |          24
+ 2026-12-18 |                0 |            0 |          23
+ 2026-12-19 |                0 |            0 |          16
+ 2026-12-20 |                0 |            0 |          12
+ 2026-12-21 |                0 |            0 |           8
+ 2026-12-22 |                0 |            0 |          33
+ 2026-12-23 |               36 |           11 |          24
+ 2026-12-24 |               51 |           20 |          14
+ 2026-12-25 |               88 |           30 |          25
+ 2026-12-26 |               44 |           28 |          12
+(25 rows)
+
+200  https://api.hatly.dev/api/v1/health/ready
+307  https://admin.hatly.dev/
+job status: success
