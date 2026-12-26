@@ -252,4 +252,34 @@ export class InsightsService {
     );
     return { ...r, screens: rows.map((x) => ({ screen: x.screen, views: n(x.views), sessions: n(x.sessions), leftHere: n(x.exits), leftHerePct: pct(n(x.exits), n(x.sessions)) })) };
   }
+
+  /**
+   * Owner 2026-12-26: which customer app build each signed-up customer uses, per platform. A customer's build is the latest one the
+   * server saw from them (push registration, app visit or order — the x-hatly-app header "customer-android/76"); customers never seen
+   * with it (very old builds, or signed up on the web) count as unknown. `active30d` = seen in the last 30 days.
+   */
+  async appVersions() {
+    const rows: any[] = await this.ds.query(
+      `WITH seen AS (
+         SELECT t.user_id AS customer_id, t.client_app AS app, coalesce(t.last_seen_at, t.updated_at) AS at FROM device_tokens t WHERE t.client_app IS NOT NULL
+         UNION ALL SELECT e.customer_id, e.app, e.occurred_at FROM app_events e WHERE e.customer_id IS NOT NULL AND e.app IS NOT NULL
+         UNION ALL SELECT o.customer_id, o.client_app, o.created_at FROM orders o WHERE o.client_app IS NOT NULL),
+       latest AS (
+         SELECT DISTINCT ON (s.customer_id) s.customer_id, s.app, s.at FROM seen s
+          WHERE s.app ~ '^customer-(android|ios)/[0-9]{1,10}$' ORDER BY s.customer_id, s.at DESC)
+       SELECT CASE WHEN l.app IS NULL THEN 'unknown' WHEN l.app LIKE 'customer-ios/%' THEN 'ios' ELSE 'android' END AS platform,
+              NULLIF(substring(l.app from '/([0-9]+)$'), '')::bigint AS build,
+              count(*)::int AS customers, count(*) FILTER (WHERE l.at > now() - interval '30 days')::int AS active
+         FROM users u LEFT JOIN latest l ON l.customer_id = u.id
+        WHERE u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND NOT u.is_system_account
+        GROUP BY 1, 2 ORDER BY 1, 2 DESC NULLS LAST`,
+    );
+    const pick = (platform: string) => rows.filter((r) => r.platform === platform).map((r) => ({ build: Number(r.build), customers: n(r.customers), active30d: n(r.active) }));
+    return {
+      android: pick('android'),
+      ios: pick('ios'),
+      unknown: n(rows.find((r) => r.platform === 'unknown')?.customers),
+      total: rows.reduce((a, r) => a + n(r.customers), 0),
+    };
+  }
 }
