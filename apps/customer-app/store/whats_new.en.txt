@@ -1,0 +1,7 @@
+• A new Offers page with all offers in one place
+• Recommended stores, and the store name under products
+• Fewer steps to check out and to place Hatly and Wasaly requests
+• Rate your order after delivery, and manage notifications from your account
+• Speed and stability improvements
+
+Important: after updating, please sign in once with your phone number. Your orders, wallet and addresses are kept.
