@@ -99,6 +99,28 @@ describe('E2E — Insights dashboards', () => {
     expect(a.stores[0]).toMatchObject({ carts: expect.any(Number) });
   });
 
+  it('app versions: each customer counted once, at the latest build seen; never seen = unknown', async () => {
+    const before = expectData<any>(await get('/admin/insights/app-versions'));
+    const a = await s.customer('Version Android');
+    const i = await s.customer('Version iPhone');
+    await s.customer('Version unknown');
+    await world.ds.query(
+      `INSERT INTO app_events (occurred_at, session_id, customer_id, app, name) VALUES
+         (now() - interval '40 days', gen_random_uuid(), $1, 'customer-android/9075', 'app_open'),
+         (now(), gen_random_uuid(), $1, 'customer-android/9076', 'app_open'),
+         (now(), gen_random_uuid(), $2, 'customer-ios/9072', 'app_open')`,
+      [a.id, i.id],
+    );
+    const v = expectData<any>(await get('/admin/insights/app-versions'));
+    expect(v.total).toBe(before.total + 3);
+    expect(v.unknown).toBe(before.unknown + 1);
+    expect(v.android.find((x: any) => x.build === 9076)).toEqual({ build: 9076, customers: 1, active30d: 1 });
+    expect(v.android.find((x: any) => x.build === 9075)).toBeUndefined();
+    expect(v.ios.find((x: any) => x.build === 9072)).toEqual({ build: 9072, customers: 1, active30d: 1 });
+    expect(v.android.concat(v.ios).reduce((t: number, x: any) => t + x.customers, 0) + v.unknown).toBe(v.total);
+    expect((await get('/admin/insights/app-versions', a.accessToken)).status).toBe(403);
+  });
+
   it('a customer cannot open Insights', async () => {
     const c = await s.customer('Curious customer');
     expect((await get('/admin/insights/segments', c.accessToken)).status).toBe(403);

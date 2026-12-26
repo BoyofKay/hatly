@@ -29,6 +29,7 @@ export default function InsightsPage() {
   const heat = useApi<any>('/admin/insights/heatmap', { from, to });
   const journey = useApi<any>('/admin/insights/journey', { from, to });
   const screens = useApi<any>('/admin/insights/screens', { from, to });
+  const versions = useApi<any>('/admin/insights/app-versions');
   const zones = useApi<any>('/admin/insights/zones', { from, to });
   const cohorts = useApi<any[]>('/admin/insights/cohorts', { weeks: 12 });
   const segments = useApi<any>('/admin/insights/segments');
@@ -87,6 +88,10 @@ export default function InsightsPage() {
           </Async>
         </Card>
       </div>
+
+      <Card title={t('Customer app versions', 'إصدارات تطبيق العملاء')} className="mb-4">
+        <Async state={versions} rows={3}>{versions.data && <AppVersions d={versions.data} />}</Async>
+      </Card>
 
       <Card title={t('Orders and drivers on shift, by weekday and hour', 'الطلبات والسائقون في الوردية، حسب اليوم والساعة')} className="mb-4">
         <Async state={heat} rows={4}>{heat.data && <Heatmap cells={heat.data.cells} />}</Async>
@@ -310,6 +315,55 @@ function Screens({ rows }: { rows: any[] }) {
         </tbody>
       </table>
       <p className="mt-2 text-xs text-gray-500">{t('"Left here" = the last screen of a visit that placed no order. A high share on a store, item or checkout screen is worth a look.', '«غادروا هنا» = آخر شاشة في زيارة لم ينتج عنها طلب. النسبة العالية في صفحة متجر أو منتج أو إتمام الطلب تستحق المراجعة.')}</p>
+    </div>
+  );
+}
+
+/** Build number → version name of the customer app (store releases; unknown builds show the number). */
+const CUSTOMER_BUILDS: Record<number, string> = {
+  52: '1.12.0', 53: '1.12.0', 54: '1.13.0', 55: '1.14.0', 56: '1.15.0', 57: '1.15.1', 59: '1.17.0', 60: '1.17.1', 61: '1.18.0', 62: '1.19.0',
+  63: '1.20.0', 64: '1.21.0', 65: '1.22.0', 66: '1.23.0', 67: '1.23.1', 68: '1.23.2', 69: '1.24.0', 70: '1.24.1', 71: '1.25.0', 72: '1.25.1',
+  73: '1.26.0', 74: '1.27.0', 75: '1.28.0', 76: '1.29.0',
+};
+
+function AppVersions({ d }: { d: { android: any[]; ios: any[]; unknown: number; total: number } }) {
+  const { t, num } = useLang();
+  const sum = (rows: any[]) => rows.reduce((a, r) => a + r.customers, 0);
+  const latest = Math.max(0, ...d.android.map((r) => r.build), ...d.ios.map((r) => r.build));
+  const table = (key: string, title: string, rows: any[]) => (
+    <div data-testid={`app-versions-${key}`}>
+      <h3 className="mb-2 text-sm font-semibold text-gray-700">{title} · <span className="tabular-nums">{num(sum(rows))}</span></h3>
+      {rows.length === 0 ? <p className="text-sm text-gray-500">{t('No customers seen yet.', 'لا يوجد عملاء بعد.')}</p> : (
+        <table className="w-full text-sm">
+          <thead><tr className="border-b text-xs text-gray-500">
+            <th className="py-2 text-start">{t('Version', 'الإصدار')}</th><th className="text-start">{t('Customers', 'العملاء')}</th>
+            <th className="text-start">{t('Share', 'النسبة')}</th><th className="text-start">{t('Active in 30 days', 'نشطون خلال 30 يومًا')}</th>
+          </tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.build} className="border-b">
+                <td className="py-1.5"><bdi dir="ltr">{CUSTOMER_BUILDS[r.build] ?? '—'} <span className="text-xs text-gray-500">({r.build})</span></bdi>
+                  {r.build === latest && <span className="ms-2 rounded-full bg-green-50 px-2 py-0.5 text-xs text-green-700">{t('Latest', 'الأحدث')}</span>}</td>
+                <td className="tabular-nums">{num(r.customers)}</td>
+                <td className="tabular-nums">{sum(rows) ? `${Math.round((r.customers / sum(rows)) * 100)}%` : '—'}</td>
+                <td className="tabular-nums">{num(r.active30d)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+  return (
+    <div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {table('android', 'Android', d.android)}
+        {table('ios', t('iPhone (iOS)', 'آيفون (iOS)'), d.ios)}
+      </div>
+      <p className="mt-3 text-xs text-gray-500" data-testid="app-versions-unknown">
+        {t(`${num(d.total)} signed-up customers. Each is counted once, at the latest version the app reported. ${num(d.unknown)} have no version yet (very old app versions, or never opened the app after signing up).`,
+           `${num(d.total)} عميلًا مسجّلًا. يُحسب كل عميل مرة واحدة على آخر إصدار أرسله التطبيق. ${num(d.unknown)} بدون إصدار معروف بعد (إصدارات قديمة جدًا، أو لم يفتحوا التطبيق بعد التسجيل).`)}
+      </p>
     </div>
   );
 }

@@ -62,4 +62,10 @@ export class InsightsController {
   async screens(@Query('from') from?: string, @Query('to') to?: string) {
     return { data: await this.insights.screens(from, to) };
   }
+
+  @Get('app-versions')
+  @RequiresPermission(Permission.VIEW_REPORTS)
+  async appVersions() {
+    return { data: await this.insights.appVersions() };
+  }
 }
