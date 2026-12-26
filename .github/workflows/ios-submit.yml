@@ -1,0 +1,47 @@
+name: Customer app iOS submit for review
+
+# Owner 2026-12-26: submit an already-uploaded customer iPhone build (ios-build.yml, upload_to_app_store_connect) for App Review
+# through the App Store Connect API, so no phone or Mac is needed. Manual only; never on a push. mode=check changes nothing.
+# Does not release the app: Apple's release setting on the version applies after approval. "What's new" text:
+# apps/customer-app/store/whats_new.{ar,en}.txt. Uses the same App Store Connect API key secrets as ios-build.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'App version, e.g. 1.29.0'
+        type: string
+        required: true
+      build_number:
+        description: 'Build number uploaded, e.g. 76'
+        type: string
+        required: true
+      mode:
+        description: 'check (read only) or submit'
+        type: choice
+        options: [check, submit]
+        default: check
+
+permissions:
+  contents: read
+
+concurrency:
+  group: customer-ios-submit
+  cancel-in-progress: false
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet "PyJWT[crypto]==2.10.1"
+      - name: App Store Connect
+        env:
+          BUNDLE_ID: dev.hatly.customer
+          APP_VERSION: ${{ inputs.version }}
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          MODE: ${{ inputs.mode }}
+          ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_IDENTIFIER }}
+          PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+        run: python3 .github/scripts/ios_submit.py
