@@ -52,6 +52,15 @@ Preserve the working tree; no reset/clean/stash/checkout-discard; no commit/push
 
 ## 12. Launch readiness — iteration log (newest first)
 
+### 2026-12-26 08:02 UTC — PRODUCTION RELEASE of main `a43be031` (approve a transfer that arrived after the order was cancelled → refund recorded, PR #186; owner: "Deploy to Production")
+- QA first. Production: ops run 51918758798, release `20261226T075949Z-2b4abc950b43`, backup `hatly-prod-20261226T080155Z.dump`, no migrations, 0 backend errors, health 200. Rollback target: `20261225T231712Z-538ee996e5e0`.
+
+### 2026-12-25 23:19 UTC — PRODUCTION HOT FIX of main `a416fbc7` (approve a transfer the customer did not confirm, PD-062, PR #185; owner: "hot fix … deploy to the production right away")
+- Production first (an order was waiting), QA updated after. Ops run 51863007075, release `20261225T231712Z-538ee996e5e0`, backup `hatly-prod-20261225T231913Z.dump`, 0 backend errors, health 200. Rollback target: `20261225T154733Z-7ec7050f9b75`.
+
+### 2026-12-25 15:50 UTC — PRODUCTION RELEASE of main `462db95c` (public support page hatly.dev/support, PRs #183–#184)
+- Ops run 51809516799, release `20261225T154733Z-7ec7050f9b75`, backup `hatly-prod-20261225T154930Z.dump`, health 200. Also: ops action `broadcast-resend` (PR #182) resent broadcast a1675e64 to 624 customers skipped on the old cap (run 51670687232, SENT 629).
+
 ### 2026-12-24 21:21 UTC — PRODUCTION RELEASE of main `3a3aeba7` (notification pictures reach phones; broadcasts follow the promotional daily limit, PR #180; owner: "Deploy both fixes")
 - Found with push-report (ops run on prod): the auto-message picture was a relative `/uploads/files/...` reference (dropped by the push provider), and broadcast a1675e64 skipped 624 customers on the fixed 1-per-day broadcast cap.
 - QA first: qa-update run 51668221829. Production: ops run 51668679246, release `20261224T211821Z-562719f301d0`, backup `hatly-prod-20261224T212019Z.dump` (off-site still not configured), no migrations, 0 backend errors, health 200.
