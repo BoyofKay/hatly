@@ -15,6 +15,7 @@
 #   remote-ops.sh push-check | push-on | push-off  (phone push via Firebase: validate the key Google-side / switch on / switch off)
 #   remote-ops.sh app-status "<qa|prod> <android|ios> <ACTIVE|MAINTENANCE|MIGRATION_RECOMMENDED|MIGRATION_REQUIRED|REVOKED>"
 #   remote-ops.sh voucher-check "<qa|prod> [last4]"  (READ-ONLY: live vouchers' settings, holders, credit used; one customer's credit and orders)
+#   remote-ops.sh users-report "<qa|prod> [days]"    (READ-ONLY, owner 2026-12-26: signed-up customers, and app visits signed in vs browsing as a guest; counts only)
 #   remote-ops.sh events-report "<qa|prod> [days]"   (READ-ONLY: customer app journey events — totals, builds, event names, detail keys, screens; counts only)
 #   remote-ops.sh broadcast-resend "<qa|prod> <first 8 of broadcast id> [apply]"  (customers a broadcast skipped on the daily cap get it again; without apply: counts only, owner 2026-12-25)
 #   remote-ops.sh push-report "<qa|prod> [last4]"  (READ-ONLY: why a push did or did not reach phones; counts and error codes only, 2026-12-22)
@@ -236,6 +237,45 @@ SQL
     $SUDO docker exec "$BE" curl -fsS -m 5 "http://127.0.0.1:3000/api/v1/app-updates/customer?platform=$plat&build=1000000" || echo "status call failed"
     echo
     $SUDO docker exec "$BE" curl -fsS -m 5 -o /dev/null -w 'health %{http_code}\n' http://127.0.0.1:3000/api/v1/health/ready || true
+    ;;
+  users-report)
+    # READ-ONLY (owner 2026-12-26): how many customers signed up, and how many app visits browse without signing in. Counts only.
+    # Guests have no account, so they are counted in visits (one app session each), not in people. Only app builds that send
+    # journey events (Android 1.26+, iPhone 1.29+) are seen in visits.
+    read -r env days extra <<<"$arg"
+    case "$env" in
+      prod) PG=hatly-prod-postgres-1 ;;
+      qa)   PG=hatly-staging-postgres-1 ;;
+      *) echo "first word must be qa or prod"; exit 2 ;;
+    esac
+    [ -z "${extra:-}" ] || { echo "too many words"; exit 2; }
+    days="${days:-7}"
+    [[ "$days" =~ ^[0-9]{1,2}$ ]] && [ "$days" -ge 1 ] && [ "$days" -le 30 ] || { echo "second word, if given, must be 1 to 30 days"; exit 2; }
+    q() { $SUDO docker exec -i "$PG" sh -c 'psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -P pager=off "$@"' sh "$@"; }
+    C="u.role = 'CUSTOMER' AND u.deleted_at IS NULL AND NOT u.is_system_account"
+    step "signed-up customers ($env)"
+    q -c "SELECT count(*) AS all_customers, count(*) FILTER (WHERE u.is_phone_verified) AS phone_verified, count(*) FILTER (WHERE NOT u.is_active) AS blocked,
+                 count(*) FILTER (WHERE u.created_at > now() - interval '1 day') AS new_24h, count(*) FILTER (WHERE u.created_at > now() - interval '7 days') AS new_7d,
+                 count(*) FILTER (WHERE u.created_at > now() - interval '30 days') AS new_30d,
+                 count(*) FILTER (WHERE EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = u.id)) AS ordered_at_least_once
+            FROM users u WHERE $C" </dev/null
+    step "signed-up customers by month"
+    q -c "SELECT to_char(date_trunc('month', u.created_at), 'YYYY-MM') AS month, count(*) AS signed_up FROM users u WHERE $C GROUP BY 1 ORDER BY 1" </dev/null
+    step "app visits, last $days days: signed in vs browsing as a guest"
+    q -c "WITH s AS (SELECT e.session_id, bool_or(e.customer_id IS NOT NULL) AS signed_in, min(e.occurred_at) AS at
+                       FROM app_events e WHERE e.occurred_at > now() - interval '$days days' GROUP BY 1)
+          SELECT count(*) AS visits, count(*) FILTER (WHERE signed_in) AS signed_in_visits, count(*) FILTER (WHERE NOT signed_in) AS guest_visits,
+                 (SELECT count(DISTINCT e.customer_id) FROM app_events e WHERE e.occurred_at > now() - interval '$days days') AS signed_in_customers
+            FROM s" </dev/null
+    step "per day: visits signed in vs guest, and new sign-ups"
+    q -c "WITH s AS (SELECT e.session_id, bool_or(e.customer_id IS NOT NULL) AS signed_in, (min(e.occurred_at) AT TIME ZONE 'Africa/Cairo')::date AS day
+                       FROM app_events e WHERE e.occurred_at > now() - interval '$days days' GROUP BY 1),
+               v AS (SELECT day, count(*) FILTER (WHERE signed_in) AS signed_in_visits, count(*) FILTER (WHERE NOT signed_in) AS guest_visits FROM s GROUP BY 1),
+               n AS (SELECT (u.created_at AT TIME ZONE 'Africa/Cairo')::date AS day, count(*) AS new_signups FROM users u
+                      WHERE $C AND u.created_at > now() - interval '$days days' GROUP BY 1)
+          SELECT coalesce(v.day, n.day) AS day, coalesce(v.signed_in_visits, 0) AS signed_in_visits, coalesce(v.guest_visits, 0) AS guest_visits,
+                 coalesce(n.new_signups, 0) AS new_signups
+            FROM v FULL JOIN n ON n.day = v.day ORDER BY 1" </dev/null
     ;;
   events-report)
     # READ-ONLY (owner 2026-12-23, PD-055): are the customer app's journey events arriving, from which builds, and with only the allowed
