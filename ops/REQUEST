@@ -1,3 +1,3 @@
-# Owner 2026-12-26: 1.29 is live on Play; raise the minimum Android customer build to 76
-ACTION=app-status
-ARG=prod android min 76
+# Owner 2026-12-26: signed-up customers vs guests browsing (read-only)
+ACTION=users-report
+ARG=prod 30
